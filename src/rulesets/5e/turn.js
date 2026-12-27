@@ -6,6 +6,9 @@ export const unspent = () => ({ action: false, bonus: false });
 /** The turn's entry with one `what` spent, or null when that one is gone; and one given back. */
 export const take = (cur, what) => cur[what] ? null : { ...cur, [what]: true };
 export const giveBack = (cur, what) => ({ ...cur, [what]: false });
+/** What the turn's controls say (MD-127). `bonus`: '' where there is no such thing; `left`: what the turn still holds, in a few words. */
+export const SAYS = { spent: 'Your action is used this turn.', bonus: 'Your bonus action is used this turn.', cost: 'Takes your action', group: 'Action', groupUsed: 'Action (used)', mark: 'action', dash: 'Dash', dashed: 'You have already dashed.', dashHint: '' };
+export const left = u => [u.action ? '' : 'Action', u.action && u.more > 0 ? `${u.more} more attack${u.more > 1 ? 's' : ''}` : '', u.bonus ? '' : 'Bonus action'].filter(Boolean);
 /** Attacks after the first of a turn are as good as it; they come with the Attack action (blows, below), not with another; and a Dash was the action. */
 export const strikePenalty = () => 0, strikesOn = () => false, dashStrikes = false;
 /** What a move takes besides movement: nothing. */

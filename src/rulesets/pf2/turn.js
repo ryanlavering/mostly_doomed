@@ -9,6 +9,9 @@ const at = (cur, used) => ({ ...cur, used, action: used >= ACTIONS, bonus: used 
 /** One action spent, or null when there is none left. `atk`: it was a Strike. */
 export const take = (cur, what, atk) => cur.action || !SPENDS.includes(what) ? null : { ...at(cur, (cur.used || 0) + 1), strikes: (cur.strikes || 0) + (atk ? 1 : 0) };
 export const giveBack = cur => at(cur, Math.max(0, (cur.used || 0) - 1));
+/** What the turn's controls say (MD-127): no bonus action, a count of what is left. */
+export const SAYS = { spent: 'Your three actions are used.', bonus: '', cost: 'Takes an action', group: 'Actions', groupUsed: 'Actions (all used)', mark: 'an action', dash: 'Stride again', dashed: 'You have walked twice: a third time is not possible yet.', dashHint: 'Your Speed once more' };
+export const left = u => { const n = ACTIONS - (u.used || 0); return n > 0 ? [`${n} action${n > 1 ? 's' : ''}`] : []; };
 /** What a Strike loses after `n` others this turn: 5, then 10; with an agile weapon 4, then 8. */
 export const strikePenalty = (n, agile) => -Math.min(2, n || 0) * (agile ? 4 : 5) || 0;
 /** Is there an action for one more Strike? */

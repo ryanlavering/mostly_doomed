@@ -2,7 +2,7 @@
 // A new game has three steps: Who plays? (start.js), Party (the Party sheet), Scene (the Roll the scene sheet). That one is under way is kept in this tab, so a reload keeps the step.
 import { el } from './icons.js';
 import { partyScreen, picking, pickTitle, closePick } from './partyscreen.js';
-import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable, seatLast, sheetOf, living, tableRules, lastGame, ruleSets, rulesName } from './roster.js';
+import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable, seatLast, sheetOf, living, tableRules, lastGame, ruleSets, rulesName, rulesTrial } from './roster.js';
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets } from '../table/sheets.js';
 import { keepCharacter } from '../table/party.js';
 import { clearScene } from '../table/scenepane.js';
@@ -32,7 +32,7 @@ export function makeFlow({ packRef }) {
       round: g && g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? g.enc.round : 0, party: g ? partyOf(g).map(({ c: e }) => e.card.name) : [] };
   }
   /** The rules to choose from, and the last game's. */
-  const rules = () => { const list = ruleSets(), was = lastGame().rules; return { list: list.map(id => ({ id, name: rulesName(id) })), last: list.includes(was) ? was : list[0] }; };
+  const rules = () => { const list = ruleSets(), was = lastGame().rules; return { list: list.map(id => ({ id, name: rulesName(id), trial: rulesTrial(id) })), last: list.includes(was) ? was : list[0] }; };
   /** Temporary heroes still standing in the game that is about to end: they can be kept first. */
   function survivors() {
     const t = c.table(), v = t.active && view(); if (!v || !v.ready || !isDM(v)) return [];

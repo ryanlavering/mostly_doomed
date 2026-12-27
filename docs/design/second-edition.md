@@ -26,10 +26,16 @@ Still unread: Paizo's separate Compatibility License.
 1. **The table's rules** (MD-114, done): `src/rulesets/pf2/`, played by bots in a test.
 2. **A sheet** (MD-117, done): `pf2/sheet.js` (`SHEETS.pf2`), `pf2/facts.js`, `pf2/gear.js` (20 weapons, 11 armors). Attributes, trained to legendary, Perception, three saves, Class DC, 1000 XP a level; fighter, rogue, cleric, wizard, level 1 to 4; quick create. Marked `draft`: no screen offers it.
 3. **Monsters** (MD-122, done): `pf2/bestiary.js` (53 creatures, levels -1 to 5, written by `scripts/packs/pf2-monsters.py`), `pf2/threat.js` (the size of a fight by the party's level), `pf2/reward.js` (XP not split). A table looks up the monsters of its own rules (`src/rulesets/monsters.js`).
-4. **New game** offers the rules (and the About screen then shows the ORC notice and both credits of NOTICE.md); the turn screen shows three actions instead of "Action" and "Bonus action". This is the first version the owner can play in Full auto.
+4. **New game** (MD-127, done) offers the rules, marked as an early trial; About shows the statements of NOTICE.md (`pf2/notice.js`); the turn screen counts three actions. What the controls say comes from the rules (`turn.SAYS`, `turn.left`), and what the rules lack (Dodge, Help, Hide, Ready, Disengage, a bonus action) is not offered. Random heroes are not wizards before step 6.
 5. **What a fight still lacks**: wounded, dying 2 after a critical, Stand and Step as actions, Raise a Shield, Reactive Strike for those who have it, conditions with values, area saves with four degrees.
 6. **Spells and class features**, healing first.
 7. **Resting and treasure**: ten-minute rests with Treat Wounds, a night, prices.
+
+## Known to be simplified in step 4
+
+- A cleric played by a bot heals with the table's stand-in, 1d8 + Wisdom, three times a fight. The rules' own Heal comes with step 6.
+- Opening a door and taking something take no action. Standing up costs half a Stride, as in 5e.
+- A mark by hand ("Use an action for something else") can be set once a turn.
 
 ## Known to be simplified in step 1
 

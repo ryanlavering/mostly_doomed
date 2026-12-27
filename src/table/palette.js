@@ -18,43 +18,44 @@ import { kindAt } from '../map/grid.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
 import { bodyRule } from './allow.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { isDark, lampOf, lampChoices, blindHere } from './lamps.js';
 
-const SPENT = 'Your action is used this turn.', BSPENT = 'Your bonus action is used this turn.';
 const near = (p, o) => Math.max(o.x - (p.x + (p.sz || 1) - 1), p.x - o.x, o.y - (p.y + (p.sz || 1) - 1), p.y - o.y) <= 1;
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 export function legalActions(g, key, pd, want = {}) {
   const p = g.pos[key], e = g.enc; if (!p || !e || e.phase !== 'combat' || activeKey(g) !== key || isOut(g, key) || e.defeat) return [];
+  const T = rulesetOfTable(g).turn, S = T.SAYS, may = act => !!T.stanceCost(act);   // MD-127: what these rules' turns have
   const u = e.acts[key] || {}, use = (g.use || {})[key] || {}, out = [], add = (group, id, label, o = {}) => out.push({ id, group, label, ok: !o.why, why: o.why || '', weight: o.weight || 0, ...(o.data || {}) });
-  const foes = foesOf(g, key).map(k => gap(p, g.pos[k], distOf(g))), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? SPENT : held ? `You are ${held}: no actions.` : why || '';
+  const foes = foesOf(g, key).map(k => gap(p, g.pos[k], distOf(g))), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? S.spent : held ? `You are ${held}: no actions.` : why || '';
   const a = pickAttack(g, key, pd, want), named = a.target ? a.target.slice(2) : '';
   const more = u.action && u.more > 0;   // MD-86
-  add('action', 'attack', more ? 'Attack again' : 'Attack', { why: more ? (held ? `You are ${held}: no actions.` : a.why || '') : act(a.why), weight: a.why ? 0 : 100, data: { hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
+  add('action', 'attack', more || u.strikes ? 'Attack again' : 'Attack', { why: more ? (held ? `You are ${held}: no actions.` : a.why || '') : act(a.why), weight: a.why ? 0 : 100, data: { spent: !!u.action && !more, hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
   for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc' && !isDead(l)) add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
   for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: 'Medicine against DC 10: no more death saves' } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
-  add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
-  add('action', 'dash', 'Dash', { why: act(use.dash ? 'You have already dashed.' : ''), weight: a.why && !close ? 70 : 10 });
-  add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage until your next turn' } });
+  if (T.MOVES.disengage) add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
+  add('action', 'dash', S.dash, { why: act(use.dash ? S.dashed : ''), weight: a.why && !close ? 70 : 10, data: { hint: S.dashHint } });
+  if (may('dodge')) add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage until your next turn' } });
   const by = beside(g, key), pals = Object.keys(g.pos).some(k => k !== key && k[0] !== 'm' && !isOut(g, k));
-  if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'An ally\'s next attack on it has advantage, until your next turn' } });
-  else add('action', 'help', 'Help', { why: act(pals ? 'No foe is next to you.' : 'Nobody is there to help.') });
-  const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: houseRule(g, 'peek') === 'turn' ? 'Roll Stealth: your next attack has advantage' : 'Roll Stealth: unseen until a foe has you in clear view' } });
+  if (may('help')) { if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'An ally\'s next attack on it has advantage, until your next turn' } });
+  else add('action', 'help', 'Help', { why: act(pals ? 'No foe is next to you.' : 'Nobody is there to help.') }); }
+  const eyes = watchers(g, key); if (may('hide')) add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: houseRule(g, 'peek') === 'turn' ? 'Roll Stealth: your next attack has advantage' : 'Roll Stealth: unseen until a foe has you in clear view' } });
   const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;
-  add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
+  if (may('ready')) add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
   for (const s of (pd && pd.spellsOf && key[0] === 'c' && pd.spellsOf(key.slice(2))) || []) {   // each spell says its cost and what is left
     const why = spellWhy(g, key, s), hurt = foes.length > 0 && Math.min(...foes) <= (s.kind === 'area' ? s.range + s.size : s.range), need = s.kind === 'heal' && Object.keys(g.dying || {}).some(k => g.pos[k] && g.dying[k].st !== 'dead' && gap(p, g.pos[k], distOf(g)) <= s.range);
     add('spell', 'spell:' + s.id, s.name, { why, weight: why ? 0 : need ? 92 : s.kind === 'heal' && hp <= 0.5 ? 65 : ['area', 'sure'].includes(s.kind) && hurt ? 58 : s.many > 1 && !s.ends && g.enc.round < 3 ? 57 : 1, data: { spell: s, hint: costText(s) } }); }
   for (const p of (pd && pd.powersOf && key[0] === 'c' && pd.powersOf(key.slice(2))) || []) {   // MD-28: class features
-    if (p.kind === 'quick') { for (const act of p.acts) { const seen = act === 'hide' && watchers(g, key)[0], no = held ? `You are ${held}: no actions.` : u.bonus ? BSPENT : p.left !== undefined && p.left < 1 ? 'No ki left: rest to get it back.' : act === 'dash' && use.dash ? 'You have already dashed.' : act === 'disengage' && use.dis ? 'You have already disengaged.' : seen ? `${seen.slice(2)} can see you.` : '';   // MD-50
+    if (p.kind === 'quick') { for (const act of p.acts) { const seen = act === 'hide' && watchers(g, key)[0], no = held ? `You are ${held}: no actions.` : u.bonus ? S.bonus : p.left !== undefined && p.left < 1 ? 'No ki left: rest to get it back.' : act === 'dash' && use.dash ? 'You have already dashed.' : act === 'disengage' && use.dis ? 'You have already disengaged.' : seen ? `${seen.slice(2)} can see you.` : '';   // MD-50
       add('bonus', `quick:${act}`, `${act[0].toUpperCase()}${act.slice(1)} (bonus action)`, { why: no, weight: no ? 0 : { dash: a.why && !close ? 72 : 7, disengage: close ? 52 : 3, hide: 48, dodge: close && u.action ? 53 : 5 }[act], data: { quick: { act, id: p.id, cost: p.left === undefined ? 0 : 1 }, hint: p.hint } }); } continue; }
     const why = held ? `You are ${held}: no actions.` : isChannel(p) ? channelWhy(g, key, p, pd) : p.kind === 'flurry' && !powerWhy(g, key, p) ? pickAttack(g, key, pd, {}, true).why || '' : powerWhy(g, key, p), need = p.kind === 'touch' && powerTargets(g, key, p).some(x => (g.dying || {})[x.k]);
     add(p.time, 'power:' + (isChannel(p) || p.kind === 'flurry' ? p.kind : p.id), p.name, { why, weight: why ? 0 : { rage: foes.some(d => d <= 35) ? 94 : 5, heal: hp <= 0.5 ? 89 : 3, die: 45, touch: need ? 93 : hp <= 0.5 ? 64 : 6, again: 86, flurry: 98, turn: turnable(g, key, p, pd).length > 1 ? 91 : 50, share: 62, sacred: g.enc.round < 3 ? 60 : 8, shape: foes.some(d => d <= 35) ? 75 : 20, unshape: 2 }[p.kind], data: { power: p, hint: `${p.hint} (${p.left}${p.unit ? ' ' + p.unit : ''} left)` } }); }
-  const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
+  const off = S.bonus && offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', off.free ? off.name : `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
-  else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });
+  else if (S.bonus && pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? S.bonus : 'Attack with one light weapon first.' });
   if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
   if (key[0] === 'c') {   // MD-53: the wounded, and the way out
     const run = fleeing(g, key), nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
@@ -68,17 +69,17 @@ export function legalActions(g, key, pd, want = {}) {
     if (!burns && ch) for (const c of lampChoices(g, key, hasFor(g, key, pd))) add('action', 'lamp:' + c.kind, c.kind === 'light' ? 'Cast Light' : c.kind === 'torch' ? 'Light a torch' : 'Light the belt lamp', { why: act(c.why), weight: blind ? 56 : 3, data: { lamp: c.kind, hint: blind ? 'You see nothing here but what is next to you' : 'Lights the place around you' } });
   }
   const bodies = openBodies(g).filter(b => searchWhy(g, b, key) !== null), free = bodyRule(g) === 'free';   // PD-469
-  for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : ': takes your action'}` } });
-  for (const f of openFeats(g)) if (lookWhy(g, f, key) !== null) add('action', 'feat:' + f.id, lookWords(f), { why: act(), weight: 2, data: { feat: f.id, hint: 'Takes your action' } });   // MD-24
+  for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : `: ${S.cost[0].toLowerCase()}${S.cost.slice(1)}`}` } });
+  for (const f of openFeats(g)) if (lookWhy(g, f, key) !== null) add('action', 'feat:' + f.id, lookWords(f), { why: act(), weight: 2, data: { feat: f.id, hint: S.cost } });   // MD-24
   if (g.map) for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue; const k = kindAt(g.map, x, y), what = { D: ['open', 'Open the door'], O: ['close', 'Close the door'], L: ['unlock', 'Try the lock'] }[k]; if (!what) continue;
     const blocked = k === 'O' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1)), sent = (g.dreq || []).some(r => r.key === key && r.x === x && r.y === y);
-    add(k === 'L' ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : k === 'L' ? act() : '', weight: k === 'D' ? 40 : 3, data: { door: { act: what[0], x, y }, ...(k === 'L' ? { hint: 'Takes your action: d20 + Dexterity' } : {}) } });
+    add(k === 'L' ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : k === 'L' ? act() : '', weight: k === 'D' ? 40 : 3, data: { door: { act: what[0], x, y }, ...(k === 'L' ? { hint: `${S.cost}: d20 + Dexterity` } : {}) } });
   }
   return out;
 }
 /** The few to show at once: the likeliest that can be done now, and always Attack while the action is unspent (it says itself why it cannot be made). The rest is behind More. */
 export function likeliest(list, n = 3) {
-  const out = list.filter(a => a.ok && a.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, n), atk = list.find(a => a.id === 'attack' && a.why !== SPENT);
+  const out = list.filter(a => a.ok && a.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, n), atk = list.find(a => a.id === 'attack' && !a.spent);
   return !atk || out.includes(atk) ? out : [...out.slice(0, n - 1), atk];
 }

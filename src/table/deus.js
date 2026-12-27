@@ -69,7 +69,7 @@ export async function tickNewcomers(t, g, solo, rng = Math.random) {
     if (comes(g)) for (const cid of late.who) {   // one at a time: the first who is still dead
       left = left.filter(x => x !== cid);
       const now = t.view().game, old = seats(now).find(c => c.card.cid === cid && c.seat); if (!old || !isGone(now, 'c:' + cid)) continue;   // brought back, or sent away
-      const alive = seats(now).filter(c => !isGone(now, 'c:' + c.card.cid)), system = now.rules || DEFAULT_RULES, S = SHEETS[system] || {}, known = Object.keys(S.classes || {}), sheet = id => (pd.bag.characters || []).find(c => c.id === id);
+      const alive = seats(now).filter(c => !isGone(now, 'c:' + c.card.cid)), system = now.rules || DEFAULT_RULES, S = SHEETS[system] || {}, known = Object.keys(S.classes || {}).filter(k => !(S.notRolled || []).includes(k)), sheet = id => (pd.bag.characters || []).find(c => c.id === id);
       const want = pickClasses(alive.map(c => c.card.cls), 1, rng)[0], level = newcomerLevel(alive.map(c => (sheet(c.card.cid) ? levelOf(sheet(c.card.cid)) : c.card.level) || 1));
       const id = await pd.randomCharacter({ system, class: !known.length || known.includes(want) ? want : known[Math.floor(rng() * known.length)], level, temporary: { room: (t.meta && t.meta.roomId) || 'x', at: Date.now(), since: (now.combats | 0) - (now.enc && now.enc.phase === 'combat' ? 1 : 0) } });
       if (S.xp) pd.charOps.edit(id, { xp: nearlyXp(level, S.xp) });

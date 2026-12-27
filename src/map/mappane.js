@@ -454,7 +454,9 @@ const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).repl
 const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === g.carry[key]).indexOf(key) === 1;
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
-  return { used: used.ft + standCost(g, key), max: rulesetOfTable(g).turn.reach(speedOf(g, key), used) }; }
+  const T = rulesetOfTable(g).turn, e = g.enc, ft = used.ft + standCost(g, key);
+  if (e && e.phase === 'combat' && T.moveSpends(used) && activeKey(g) === key && ((e.acts || {})[key] || {}).action) return { used: ft, max: ft };   // MD-127: where walking takes an action, none left means no step
+  return { used: ft, max: T.reach(speedOf(g, key), used) }; }
 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */
@@ -997,5 +999,5 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     budget: key => budget(g, key), moveHint: key => { st.moving = true; st.hint = `Tap where ${keyName(g, key)} goes.`; st.tapped = Date.now(); redo(); },
     ...(boss ? { show: dmDo.show, hide: dmDo.hide, remove: dmDo.remove } : {}) };
   return st.card = { tools: [zoom, ...tools], shown: boss ? [layerControls({ t, $, redo })] : [], board: null, parts: { name: m.label || 'Map', scroller: sc, aim,
-    status: $('div', { class: 'mapstatus' + (boss ? ' dm' : ''), 'aria-live': 'polite' }, ...info), said: !!(st.sel || st.peek || st.thing || (st.hint && Date.now() - (st.tapped || 0) < 8000)), area: st.aim ? null : below[0] || null, form: st.aim ? below[0] || null : null, off: describing() ? $('div', { class: 'row', 'data-describing': '' }, $('button', { class: 'small', onclick: () => { setDescribing(false); redo(); } }, 'Describing: tap a square · Stop')) : isDM ? layersOff({ $, redo }) : null, legend: L.bars ? legend() : null } };
+    status: $('div', { class: 'mapstatus' + (boss ? ' dm' : ''), 'aria-live': 'polite' }, ...info), said: !!(st.sel || st.peek || st.thing || (st.hint && Date.now() - (st.tapped || 0) < 8000)), echo: !(st.sel || st.peek || st.thing), area: st.aim ? null : below[0] || null, form: st.aim ? below[0] || null : null, off: describing() ? $('div', { class: 'row', 'data-describing': '' }, $('button', { class: 'small', onclick: () => { setDescribing(false); redo(); } }, 'Describing: tap a square · Stop')) : isDM ? layersOff({ $, redo }) : null, legend: L.bars ? legend() : null } };
 }

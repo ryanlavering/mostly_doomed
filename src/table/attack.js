@@ -21,7 +21,7 @@ export function offHand(g, key, pd) {
 }
 
 /** The attack the strip shows and the Attack button makes. `want` = {attack, target}, the person's own choice; what is not chosen is worked out: the nearest foe in reach, no disadvantage if it can be helped.
-    Returns {attacks, foes: [{k, d}], attack, target, dis, edge (what gives advantage or disadvantage, in words), cover} and `why` when it cannot be made. `off` = the off-hand attack. */
+    Returns {attacks, foes: [{k, d}], attack, target, dis, edge (what gives advantage or disadvantage, in words), less (what a further Strike of the turn loses), cover} and `why` when it cannot be made. `off` = the off-hand attack. */
 export function pickAttack(g, key, pd, want = {}, off = false) {
   const me = meOf(g, key, pd), here = g.pos[key], lying = here && isMonsterKey(key) ? Object.keys(g.pos).filter(k => k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') : [],   // the DM may strike at the fallen (PD-419): offered last
     foes = here ? [...new Set([...foesOf(g, key).filter(k => !lying.includes(k)), ...lying])].map(k => ({ k, d: gap(here, g.pos[k], distOf(g)), ...(lying.includes(k) ? { down: true } : {}) })).sort((a, b) => !!a.down - !!b.down || a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
@@ -36,7 +36,7 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
   const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, up = foes.filter(f => !f.down), fs = wf ? [wf] : up.length ? up : foes;   // the fallen only when chosen, or with nobody else left
   const edgesOf = (f, x) => { const e = edges(g, key, f.k, dis(f, x)); e.adv.push(...tacticsFor(g, key, f.k, x, me.tactics, null, k => !helpless(g, k)).adv); return e; };   // Pack Tactics too: the strip says what the roll will do (run 16, 040)
   const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
-  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edgesOf(f, a)), cover: coverFor(g, key, here, f.k) }; }
+  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edgesOf(f, a), rulesetOfTable(g).check), less: u.action ? 0 : rulesetOfTable(g).turn.strikePenalty(u.strikes, a.agile), cover: coverFor(g, key, here, f.k) }; }
   const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };
   { const x = as.find(x => grip(f, x) && no(f, x) === grip(f, x)); if (x) return { ...res, attack: x, why: `No ${String(x.label || 'attack').replace(/\s*\(.*$/, '')} on that foe: ${grip(f, x)}.` }; }
   if (as.some(x => /wall/.test(no(f, x) || ''))) return { ...res, why: `No clear line to ${wf ? 'that foe' : 'the nearest foe'}: a wall or a closed door is in the way.` };
@@ -48,7 +48,7 @@ export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false,
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, made = !off && !ready && u.action && u.more > 0 ? u.made : null, p = pickAttack(g, key, pd, want, off);
   if (g.halt && t.view().me !== (g.dm || t.view().host)) { say(PAUSED, true); return false; }
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
-  const id = `${tidOf(g)}|${key}|${off}|${ready}|${made ? made.length : 0}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
+  const id = `${tidOf(g)}|${key}|${off}|${ready}|${made ? made.length : 0}|${u.strikes || 0}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
   const before = () => { undoPoint(t, 'attack', 'attack', key); if (ready) t.submit('g/ready', { key, act: 'go' }); };   // PD-464; not before a throw that may be taken back (MD-16)
   playTurn(t, g, key, pd, { say, reaction: ready, own: true, before, onBack: () => { last = { id: '', at: 0 }; }, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(made ? { made } : {}), ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
   return true;

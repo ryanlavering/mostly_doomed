@@ -1,4 +1,4 @@
-// MD-117: a character of the second edition (src/rulesets/pf2/sheet.js, gear.js, facts.js): attributes, ranks, hit points, armor, weapons; quick create; and the same numbers at the table. No screen offers these rules yet.
+// MD-117: a character of the second edition (src/rulesets/pf2/sheet.js, gear.js, facts.js): attributes, ranks, hit points, armor, weapons; quick create; and the same numbers at the table.
 import { test, expect } from './helpers/app.mjs';
 import { quickCharacter } from '../src/creator.js';
 import { newCharacter, normalizeCharacter, sheetRolls, levelUp, skillBonus, saveBonus, initiativeBonus, passivePerception, speedOf, hpGuide, levelUpReady } from '../src/characters.js';
@@ -8,7 +8,7 @@ import { WEAPONS, KITS, weapon, armor, slowBy } from '../src/rulesets/pf2/gear.j
 import { poolsOf } from '../src/resources.js';
 import { planRoll } from '../src/sheetroll.js';
 import { attacksOf, handsView, resistancesOf } from '../src/hooks.js';
-import { ruleSets } from '../src/game/roster.js';
+import { ruleSets, rulesTrial } from '../src/game/roster.js';
 
 const seeded = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 const hero = (cls, species, stats, level = 1, items) => { const c = { ...newCharacter('x', 'pf2'), id: 'x', class: cls, species, level, stats: Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, { base: v }])) }; return { ...c, items: items || PF2_SHEET.kit(c) }; };
@@ -49,7 +49,7 @@ test('@quick MD-117: nothing of 5e\'s classes and species comes along: no Second
   for (const cls of Object.keys(CLASSES)) expect(poolsOf(hero(cls, 'Dwarf', { str: 14 }))).toEqual([]); expect([...resistancesOf(hero('Fighter', 'Dwarf', { str: 14 })).resist]).toEqual([]);
   const five = { class: 'Fighter', species: 'Dwarf', level: 1 }; expect(poolsOf(five).map(p => p.name)).toContain('Second Wind'); expect([...resistancesOf(five).resist]).toEqual(['poison']);
 });
-test('@quick MD-117: no screen offers these rules yet', () => { expect(ruleSets()).toEqual(['5e']); });
+test('@quick MD-127: New game offers them after 5e, and says what they lack', () => { expect(ruleSets()).toEqual(['5e', 'pf2']); expect(rulesTrial('5e')).toBe(''); expect(rulesTrial('pf2')).toContain('early trial'); });
 test('MD-117: in the page: made, seated, armed; the sheet opens at 390 and 320', async ({ app, page }) => {
   const errors = []; page.on('pageerror', e => errors.push(String(e))); await page.setViewportSize({ width: 390, height: 760 }); await app.open({ query: '' });
   const r = await page.evaluate(async () => { const pd = window.__pd, id = await pd.randomCharacter({ system: 'pf2', class: 'Fighter', level: 2 }), c = pd.charOps.find(id), card = pd.memberCard(id), a = pd.attacksOf(id)[0], key = a.damageKey, hit = pd.rollAttack(id, a.key), dmg = pd.rollAttack(id, key, { crit: true }), save = pd.rollSave(id, 'dex', { dc: 5 });

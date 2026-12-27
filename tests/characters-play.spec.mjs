@@ -79,9 +79,9 @@ test('XP can be set in Edit', async ({ app, page }) => {
   expect(await page.evaluate(i => window.__pd.charOps.find(i).xp, id)).toBe(2750);
 });
 
-test('New offers no choice of rules while 5e is the only set', async ({ app, page }) => {
+test('New offers the two rule sets, 5e first (MD-127)', async ({ app, page }) => {
   await app.open(); await app.nav.openChars();
-  await expect(page.locator('#charlist .lnew .btn, #charlist .lnew button').first()).toBeVisible(); await expect(page.locator('#chsystem')).toHaveCount(0);
+  await expect(page.locator('#charlist .lnew .btn, #charlist .lnew button').first()).toBeVisible(); expect(await page.locator('#chsystem option').allTextContents()).toEqual(['Dungeons & Dragons 5e', 'Second edition rules']); await expect(page.locator('#chsystem')).toHaveValue('5e');
 });
 
 /* the tiny second rule set in characters.js stands in for one to come (docs/design/rule-sets.md) */
@@ -90,7 +90,7 @@ const toy = page => page.evaluate(() => import('/src/characters.js').then(m => m
 test('a second rule set is offered once it exists; a character made with it uses it', async ({ app, page }) => {
   await app.open(); await toy(page); await app.nav.openChars();
   const sel = page.locator('#chsystem');
-  expect(await sel.locator('option').allTextContents()).toEqual(['Dungeons & Dragons 5e', 'Toy system (debug)']);
+  expect(await sel.locator('option').allTextContents()).toEqual(['Dungeons & Dragons 5e', 'Second edition rules', 'Toy system (debug)']);
   await sel.selectOption('toy'); await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window.__pd.charOps.list().at(-1) || {}).system)).toBe('toy');
 });

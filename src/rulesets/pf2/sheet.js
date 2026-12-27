@@ -65,7 +65,7 @@ export function quickScores(cls, species, background) {
 }
 
 export const PF2_SHEET = {
-  name: 'Second edition rules', draft: true,   // no screen offers it before step 4 (the owner reads the publisher's terms first)
+  name: 'Second edition rules', trial: 'An early trial. Three actions a turn, levels 1 to 4. No spells, feats or class features yet.',   // MD-127
   abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: SKILLS, saves: SAVES, saveNames: { con: 'Fortitude', dex: 'Reflex', wis: 'Will' }, xp: [0, 1000, 2000, 3000], maxLevel: 4, asiLevels: [],
   hitDice: [], hpAbility: 'con', hpPerLevel: ch => (classOf(ch) || { hp: 8 }).hp, hpOnce: ch => ancestryOf(ch).hp,
   rankNames: RANKS, rankBonus, saveRank, skillFloor: (ch, skill) => skill === 'perception' ? perceptionRank(ch) : 0,
@@ -74,5 +74,6 @@ export const PF2_SHEET = {
   /** The class's own skills first; as many more as the class gives, and one for each point of Intelligence. */
   skillRules: (rules, int) => ({ ...rules, pick: rules.pick + Math.max(0, int) }), ownSkills: cls => (CLASSES[cls] || { own: [] }).own,
   kit: ch => (KITS[lc(ch.class)] || []).map(([name, type, equipped], i) => ({ id: 'kit' + (i + 1), name, type, uses: null, equipped })),
-  classes: CLASSES, extraSkills: 2, extraSaves: 0, species: Object.keys(ANCESTRIES), backgrounds: Object.keys(BACKGROUNDS),
+  classes: CLASSES, notRolled: ['Wizard'],   // a random hero is not one of these: without spells a wizard has only a staff (step 6)
+  extraSkills: 2, extraSaves: 0, species: Object.keys(ANCESTRIES), backgrounds: Object.keys(BACKGROUNDS),
 };

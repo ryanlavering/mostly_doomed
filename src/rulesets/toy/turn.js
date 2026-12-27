@@ -8,6 +8,9 @@ export const unspent = () => ({ action: false, bonus: false, used: 0 });
 const at = (cur, used) => ({ ...cur, used, action: used >= ACTIONS, bonus: used >= ACTIONS });
 /** The turn's entry with one `what` spent, or null when there is none left. */
 export const take = (cur, what) => cur.action || !SPENDS.includes(what) ? null : at(cur, (cur.used || 0) + 1);
+/** What the turn's controls say (MD-127): no bonus action, a count of what is left. */
+export const SAYS = { spent: 'Your three actions are used.', bonus: '', cost: 'Takes an action', group: 'Actions', groupUsed: 'Actions (all used)', mark: 'an action', dash: 'Hurry', dashed: 'You have already hurried.', dashHint: '' };
+export const left = u => { const n = ACTIONS - (u.used || 0); return n > 0 ? [`${n} action${n > 1 ? 's' : ''}`] : []; };
 export const strikePenalty = () => 0, strikesOn = () => false, dashStrikes = false;
 export const giveBack = cur => at(cur, Math.max(0, (cur.used || 0) - 1));
 export const freshMove = tid => ({ tid, ft: 0, dash: false, dis: false, diagN: 0 });

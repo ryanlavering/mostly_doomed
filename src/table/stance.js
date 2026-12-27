@@ -97,8 +97,8 @@ export function edges(g, key, target, why = '') {
   if (g.map) { const x = darkEdges(g, key, target); if (!hidden) adv.push(...x.adv); if (it.hide === undefined) dis.push(...x.dis); }   // MD-102
   return {adv, dis};
 }
-/** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel. */
-export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
+/** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel; `R` = the rules' check part: where help is a number and no second die, the number (MD-127). */
+export const edgeText = (e, R = null) => R && !R.twice ? (n => !e.adv.length && !e.dis.length ? '' : n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}: ${(n > 0 ? e.adv : e.dis).join(', ')}` : `${[...e.adv, ...e.dis].join(', ')}: even`)(R.edgeBonus(e.adv.length > 0, e.dis.length > 0)) : e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
 export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || !!stanceOf(g, key).given || !!stanceOf(g, target).lit || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
 /** What helps and hinders a save, for rollSave: dodging gives advantage on Dexterity saves, squeezing (MD-87) disadvantage. {} when nothing does. */

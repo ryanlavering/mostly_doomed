@@ -3,6 +3,7 @@ import { el, button, icon, iconed } from './icons.js';
 import { startPicture } from './mapart.js';
 import { charCard } from './charcard.js';
 import { PACK_SRD51 } from '../pack-srd51.js';
+import { NOTICE as PF2_NOTICE } from '../rulesets/pf2/notice.js';
 import { packBox } from './packbox.js';
 import { storyBox } from './storybox.js';
 import { connNote } from '../table/connsay.js';   // MD-23
@@ -38,8 +39,9 @@ export function makeStart({ name, characters }) {
       const go = async (mode, name_) => { const all = [...body.querySelectorAll('button')]; for (const b of all) b.disabled = true; if (await flow.begin(mode, name_, chosen)) return close(); for (const b of all) b.disabled = false; say.textContent = 'That did not work. Try again.'; say.hidden = false; };
       const big = (label, sub, glyph, fn) => { const b = iconed(button('gfchoice', null, fn), glyph, 28); b.dataset.who = label; const t = el('span'); t.append(el('b', '', label), el('small', '', sub)); b.append(t); return b; };
       if (rules.list.length > 1) {
-        const pick = el('select'); for (const r of rules.list) pick.append(new Option(r.name, r.id)); pick.value = chosen; pick.onchange = () => { chosen = pick.value; };
-        const l = el('label', '', 'Rules'); l.append(pick); body.append(l);
+        const pick = el('select'); for (const r of rules.list) pick.append(new Option(r.name, r.id)); pick.value = chosen;
+        const l = el('label', '', 'Rules'), about = el('small', 'gftrial'), tell = () => { const r = rules.list.find(x => x.id === pick.value); about.textContent = (r && r.trial) || ''; about.hidden = !about.textContent; };
+        pick.onchange = () => { chosen = pick.value; tell(); }; tell(); l.append(pick, about); body.append(l);
       }
       body.append(big('Just me', friends.length ? `Bots play whoever you do not. The game of ${friends.join(', ')} ends.` : 'Bots play whoever you do not', 'one', () => go('solo')),
         big('With friends', friends.length ? `${friends.join(', ')} stay${friends.length > 1 ? '' : 's'} at the table` : 'Invite others with a link or a code', 'many', () => friends.length ? go('friends') : who(true)), say);
@@ -83,6 +85,7 @@ export function makeStart({ name, characters }) {
     function credits() {
       const body = screen('About this game', ''), part = (title, ...lines) => { body.append(el('h2', '', title)); for (const x of lines) { const p = el('p'); for (const bit of x.split(/(https:\/\/\S+[\w/])/)) { if (!bit.startsWith('https://')) { p.append(bit); continue; } const a = el('a', '', bit); a.href = bit; a.target = '_blank'; a.rel = 'noopener'; p.append(a); } body.append(p); } };
       part('Rules', PACK_SRD51.license.attribution, 'It has been arranged for this game.');
+      part('Second edition rules', ...PF2_NOTICE);   // MD-127: what the ORC License asks to be shown
       part('Lettering', 'Grenze Gotisch, under the SIL Open Font License 1.1.');
       part('Libraries', 'Trystero and qrcode-generator, both under the MIT licence.');
       part('Your own monsters'); body.append(packBox());

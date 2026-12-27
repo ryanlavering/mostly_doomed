@@ -79,7 +79,7 @@ async function fill(t, size, rng) {
   const g = t.view().game, here = Object.values(g.cards).filter(c => !c.away && !isGone(g, 'c:' + c.card.cid));
   const sheets = here.map(c => chars().find(x => x.id === c.card.cid)).filter(x => !x || !deathOf(x).dead);
   const level = partyLevel(here.map(c => (chars().find(x => x.id === c.card.cid) ? levelOf(chars().find(x => x.id === c.card.cid)) : c.card.level) || 1));
-  const made = [], system = g.rules || DEFAULT_RULES, known = Object.keys((SHEETS[system] || {}).classes || {});
+  const made = [], system = g.rules || DEFAULT_RULES, S = SHEETS[system] || {}, known = Object.keys(S.classes || {}).filter(k => !(S.notRolled || []).includes(k));
   for (const want of pickClasses(here.map(c => c.card.cls), size - sheets.length, rng)) {
     const cls = !known.length || known.includes(want) ? want : known[Math.floor(rng() * known.length)];   // a class the table's rules do not have
     const id = await pd.randomCharacter({ system, class: cls, level, temporary: { room, at: Date.now(), since: g.combats | 0 } });

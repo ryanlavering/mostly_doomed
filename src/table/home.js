@@ -132,7 +132,8 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const aimed = sel ? null : aimButtons({ t, g, me, isDM, $, aim, mine: now.mine || now.monMine });
   const ask = top1 && (top1.rank === 0 || (!(aimed || sel) && (top1.stop || !offerOf(t)))) ? top1 : null;   // PD-464: nor does what can wait cover the line that has Undo
   /* PD-462: what the map says about the tapped thing is the hint, in place of the usual line */
-  const told = !sel && m && m.status && m.said && m.status.childNodes.length && !ask && !now.foeAim ? m.status : null;
+  const past = !!(m && m.echo && now.again);   // MD-127: one more blow to make: the line says what it does, the last one is in the log
+  const told = !past && !sel && m && m.status && m.said && m.status.childNodes.length && !ask && !now.foeAim ? m.status : null;
   if (!told && m && m.status) m.status.classList.add('aside');
   const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
   let buttons = now.buttons;
@@ -162,7 +163,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
   if (ask) buttons = ask.status ? buttons.slice(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length) : [];   // the question's answers stand where the buttons were
   const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = B.over ? [] : now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
-  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || said2(status) ? null : status, form, g.map && !B.over ? firstCard : null];
+  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || past || said2(status) ? null : status, form, g.map && !B.over ? firstCard : null];
   put(ui.scroll, content); put(ui.btns, buttons);
   const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt || (g.map && firstCard));
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);
