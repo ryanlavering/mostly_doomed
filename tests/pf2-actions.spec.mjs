@@ -4,10 +4,11 @@ import { openTable, justMe, openSheet } from './helpers/table.mjs';
 import { game, reactorsFor, warnedOf } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { legalActions } from '../src/table/palette.js';
-import { acOfKey, playTurn } from '../src/table/botrun.js';
+import { acOfKey, playTurn, tickBots } from '../src/table/botrun.js';
 import { pickAttack } from '../src/table/attack.js';
 import { savedAs } from '../src/table/burst.js';
 import { stanceOf, stanceWords, woundsOf, tollOn, valsOf } from '../src/table/stance.js';
+import { overWords, partyOver } from '../src/table/over.js';
 import { TABLE_RULES } from '../src/rulesets/index.js';
 import { BESTIARY } from '../src/rulesets/pf2/bestiary.js';
 
@@ -83,6 +84,12 @@ test('@quick MD-131: an area save has four degrees: nothing, half, all, twice', 
   expect([savedAs({ rules: 'pf2' }, { total: 25, die: 12 }, 15), savedAs({ rules: 'pf2' }, { total: 15, die: 20 }, 15), savedAs({ rules: 'pf2' }, { total: 14, die: 20 }, 15), savedAs({ rules: 'pf2' }, { total: 15, die: 1 }, 15), savedAs({ rules: 'pf2' }, { total: 5, die: 4 }, 15)]).toEqual([{ ok: true, n: 25, deg: 2 }, { ok: true, n: 15, deg: 2 }, { ok: true, n: 14 }, { ok: false, n: 15 }, { ok: false, n: 5, deg: -1 }]);
   expect([savedAs({}, { total: 25, die: 20 }, 15), savedAs({}, { total: 14, die: 20 }, 15)]).toEqual([{ ok: true, n: 25 }, { ok: false, n: 14 }]);
   for (const [rules, degs] of [['pf2', { 'c:a': -1 }], ['5e', undefined]]) { const t = fight('Zombie Brute 1', rules); t.submit('g/tpl', { shape: 'cube', x: 2, y: 3, dir: 0, size: 10, save: 'dex', dc: 15, dmg: '2d6', type: 'fire', half: true, spell: 'Fire', auto: true, n: 7 }); const x = t.g.tpl[0]; expect(x.hits).toContain('c:a'); t.submit('g/tplsave', { id: x.id, key: 'c:a', ok: false, n: 3, deg: -1 }); expect(t.g.tpl[0].degs).toEqual(degs); }
+});
+test('@quick MD-133: left for dead, the dying value goes down and comes back up, and the checks go on to the end', async () => {
+  const t = fight(), pd = { ...pdOf(), save() {}, healFor: () => ({ kind: 'none' }) }, state = {}; for (const k of ['c:a', 'c:b']) t.submit('g/down', { key: k, crit: true }); t.submit('g/down', { key: ZB, fled: true }); t.submit('g/stabilize', { key: 'c:b' });
+  t.g = { ...t.g, cards: Object.fromEntries(Object.entries(t.g.cards).map(([k, c]) => [k, { ...c, card: { ...c.card, hp: { cur: 0, max: 20 } } }])) }; const words = overWords(t.g, partyOver(t.g)).lines.join(' '); expect(words).toContain('Ada: dying 2'); expect(words).not.toMatch(/death save|good|bad/);
+  const dice = [14, 5, 14, 5, 14, 14], seen = []; for (let i = 0; i < 12 && t.g.dying['c:a'].st === 'dying'; i++) { tickBots(t, t.g, pd, state, { delay: 0, say() {}, rng: () => (dice[seen.length] - 1) / 20 + .01 }); await new Promise(r => setTimeout(r, 1)); if (seen.at(-1) !== t.g.dying['c:a'].f) seen.push(t.g.dying['c:a'].f); }
+  expect(seen).toEqual([1, 2, 1, 2, 1, 0]); expect(t.g.dying['c:a'].st).toBe('stable'); expect(partyOver(t.g).kind).toBe('out');
 });
 for (const width of [390, 320]) test(`MD-131: the turn offers Step, the shield and standing up; the DM sets a condition with its value, ${width} px`, async ({ page, app }) => {
   test.setTimeout(60000); page.setDefaultTimeout(8000); await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);

@@ -5,6 +5,7 @@
    'dead'  everyone is dead. Only that is Game over; by house rule `ends` also when the last of the first heroes is dead and others live (`first`, MD-116).
    Ends the fight by "the monsters leave"; the saves are the ordinary ones (botrun.js, npc rules in encounter.js). */
 import { host } from './host.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { decideMode } from './decide.js';
 import { loadStore, restoreSnap } from './snapctl.js';
 import { undoPoint } from './undo.js';
@@ -36,7 +37,7 @@ export function overWords(g, o, isDM = true) {
   if (o.first) return { title: 'Game over', lines: [`${g.tally.end.nm} was the last of the first heroes.`, `Still standing around: ${list(heirs(g).map(c => c.name.split(' ')[0]))}.`] };
   if (o.kind === 'dead') return { title: 'Game over', lines: [n > 1 ? `Everyone is dead: ${list(o.rows.map(r => r.name.split(' ')[0]))}.` : `${o.rows[0].name} is dead.`, (g.combats | 0) > 1 ? `They lasted ${g.combats} fights. Mostly doomed; now entirely.` : 'It was a short adventure. Mostly doomed; now entirely.'] };
   if (o.kind === 'down') return { title: 'Everyone is down', lines: ['The fight is lost, but not everyone is dead yet.', [dying && `Dying: ${dying}.`, stable && `Out cold: ${stable}.`, dead && `Dead: ${dead}.`].filter(Boolean).join(' '), ...(isDM ? [] : ['The DM decides what happens.'])] };
-  if (o.kind === 'fate') return { title: 'Left for dead', lines: ['The enemies are gone. Three good death saves and they live; three bad ones and they do not.', ...o.rows.map(r => `${r.name.split(' ')[0]}: ${r.st === 'dying' ? `${r.s} good, ${r.f} bad` : r.st === 'stable' ? 'will live' : 'dead'}`)] };
+  if (o.kind === 'fate') return { title: 'Left for dead', lines: [`The enemies are gone. ${rulesetOfTable(g).down.fateText}`, ...o.rows.map(r => `${r.name.split(' ')[0]}: ${r.st === 'dying' ? rulesetOfTable(g).down.shortTally(r) : r.st === 'stable' ? 'will live' : 'dead'}`)] };
   return { title: 'Somebody made it', lines: [`${stable} will wake with 1 HP in a few hours.`, ...(dead ? [`${dead} ${be('dead', 'is', 'are')} dead.`] : [])] };
 }
 

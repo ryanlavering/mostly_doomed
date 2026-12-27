@@ -469,8 +469,8 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (x.st === 'dead') continue;   // HP on the sheet does not undo a death: the DM does, on purpose
       const hp = hpNow(g, k, pd, v.me, isDM0);
       if (isDM0 && hp && hp.cur > 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'damage')) { t.submit('g/revive', { key: k }); continue; }
-      const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0) + '|' + (g.combats | 0) + '|' + (g.restored ? g.restored.at : '');   // a new fight or a rewind is a new save
-      if (!vote && x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
+      const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0) + '|' + (g.combats | 0) + '|' + (g.restored ? g.restored.at : '');   // a new fight or a rewind is a new save. Only the last one is remembered: under some rules the count goes up and down and comes back to where it was (MD-133)
+      if (!vote && x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && (state.saved || (state.saved = {}))[k] !== tag) { state.saved[k] = tag; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
     } }
   if (vote) return;
   if (g.enc && g.enc.phase === 'free' && (g.enc.burst || []).length) return;   // nobody strolls off while a death effect is still to be dealt with

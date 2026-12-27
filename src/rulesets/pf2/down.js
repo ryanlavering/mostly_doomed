@@ -31,3 +31,4 @@ export const tallyWords = ({ f }) => f >= DEAD ? 'dead' : f ? `dying ${f}` : 'no
 export const saveName = 'recovery check';
 export const saveMark = x => tallyWords(x);
 export const hurtWords = x => tallyWords(x);
+export const fateText = 'A recovery check each time: at dying 0 they live, at dying 4 they do not.', shortTally = tallyWords, MARKS = { good: 0, bad: 4 };

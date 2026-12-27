@@ -35,3 +35,5 @@ export const saveMark = ({ s, f }, n) => n >= 10 ? `${s} of 3` : `${f} of 3 fail
 export const hurtWords = ({ f }) => `${f} failed death save${f === 1 ? '' : 's'}`;
 /** No such thing as being wounded, and a critical hit makes no fall worse. */
 export const wounds = () => 0, critFalls = false;
+/** What is said while the fallen are left to their fate, one's count in short, and how many marks a card shows for good and bad. */
+export const fateText = 'Three good death saves and they live; three bad ones and they do not.', shortTally = ({ s, f }) => `${s} good, ${f} bad`, MARKS = { good: 3, bad: 3 };
