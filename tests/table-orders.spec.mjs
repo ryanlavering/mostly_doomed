@@ -91,5 +91,6 @@ test('MD-137: a button on the map lets the party show through it, and is solid a
   const op = () => chip(page).evaluate(e => +getComputedStyle(e).opacity);
   await put(true); await expect.poll(op).toBeCloseTo(.3); await page.screenshot({ path: 'test-results/shots/md137-390.png' });
   await chip(page).locator('select').focus(); await expect.poll(op).toBe(1); await chip(page).locator('select').blur(); await expect.poll(op).toBeCloseTo(.3);
+  await page.locator('#tabledrawer [data-viewchip] select').focus(); await page.locator('#tabledrawer [data-viewchip] select').selectOption('party'); await expect.poll(() => page.evaluate(() => document.activeElement.tagName)).not.toBe('SELECT');   // a choice made: not solid for ever
   await put(false); await expect.poll(op).toBe(1);
 });
