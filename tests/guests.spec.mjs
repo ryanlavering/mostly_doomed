@@ -396,3 +396,60 @@ test('1280x800: the code stands beside the map while the door is open, over neit
   await page.screenshot({ path: 'test-results/shots/md129-door-1280.png' });
   await openSheet(page, 'people'); await doorSwitch(page).uncheck(); await closeSheet(page); await expect(side).toHaveCount(0);
 });
+
+/* ---- step 5: orders by guests ---- */
+import { guestMay } from '../src/table/orders.js';
+import { makeMap } from '../src/map/grid.js';
+
+test('@quick a guest holding a hero may call an order, not the way out: one for each in a round, the last counts, the log says who', () => {
+  const sat = red(table(), 'g/sit', { cid: 'vex' }, 'ben'), map = makeMap(24, 6, 'o');
+  const g = { ...sat, map, pos: { 'c:vex': { x: 1, y: 1, sz: 1 }, 'c:rook': { x: 1, y: 2, sz: 1 }, 'm:Orc 1': { x: 9, y: 1, sz: 1 }, 'm:Orc 2': { x: 9, y: 3, sz: 1 } }, enc: { phase: 'combat', n: 1, round: 1, turn: 0, order: ['c:vex', 'c:rook', 'm:Orc 1'], down: {}, acts: {}, queue: [] } };
+  expect([guestMay(g, 'ben'), guestMay(g, 'cy'), guestMay(g, 'dm'), guestMay({ ...g, own: false }, 'ben')]).toEqual([true, false, false, false]);
+  const call = (g, d, a = 'ben') => red(g, 'g/order', { who: 'Ben', ...d }, a);
+  const one = call(g, { k: 'foe', key: 'm:Orc 1' }); expect(one.orders).toMatchObject({ foe: 'm:Orc 1', weigh: ['foe'] }); expect(one.elog.at(-1)).toBe('Ben calls: all on Orc 1.');
+  const two = call(one, { k: 'stand' }); expect(two.orders).toMatchObject({ will: 'stand', weigh: ['will'] }); expect(two.orders.foe).toBeUndefined();   // the last one counts
+  expect(call(g, { k: 'foe', key: 'm:Orc 1' }, 'cy')).toBe(g); expect(call(g, { k: 'way', dir: 'e' })).toBe(g); expect(call(g, { k: 'off' })).toBe(g); expect(call({ ...g, halt: true }, { k: 'stand' }).orders).toBeFalsy();
+  const mine = red(g, 'g/order', { k: 'stand' }); expect(call(mine, { k: 'foe', key: 'm:Orc 2' }).orders).toMatchObject({ will: 'stand', foe: 'm:Orc 2' });   // the table's person's stays
+  const weighed = red(one, 'g/order', { k: 'heard', what: 'foe', deaf: ['c:rook', 'm:Orc 1'] }); expect(weighed.orders.weigh).toEqual([]);
+  expect(red(one, 'g/order', { k: 'heard', what: 'foe', deaf: [] }, 'ben')).toBe(one);
+  const flee = call(g, { k: 'flee' }); expect(flee.orders.will).toBe('flee'); expect(flee.flight).toBeFalsy();
+  expect(red(flee, 'g/order', { k: 'heard', what: 'will', x: 23, y: 2, dir: 'e' }).flight).toMatchObject({ st: 'flee', at: { x: 23, y: 2 } });
+  const stuck = red(flee, 'g/order', { k: 'heard', what: 'will' }); expect(stuck.orders).toBeFalsy(); expect(stuck.elog.at(-1)).toBe('There is no way out they know of.');
+  const free = { ...g, enc: { ...g.enc, phase: 'free', round: 0 } }; expect(call(free, { k: 'pin', x: 20, y: 2 }).orders.go).toEqual({ k: 'pin', x: 20, y: 2 }); expect(call(free, { k: 'stand' })).toBe(free);
+});
+
+for (const size of [[390, 700], [320, 640]]) test(`${size.join('x')}: a guest's ⚑ calls a target and a stand; the log says who`, async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const [cid] = await heroes(page);
+  const b = await guest(page, context, { size }); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  await limit(page, 600000); await startFight(page); await harmless(page);
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true })); await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false }));
+  const chip = b.locator('#tabledrawer [data-orderchip] select');
+  await expect(chip).toBeVisible(); await expect(b.locator('#tabledrawer [data-viewchip]')).toBeHidden();
+  expect((await b.locator('#tabledrawer [data-orderchip]').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await chip.locator('option').allTextContents()).not.toContain('Take the order back');
+  await chip.selectOption('m:Ogre 1');
+  await until(page, () => (window.__pdTable.view().game.orders || {}).foe === 'm:Ogre 1' && !(window.__pdTable.view().game.orders.weigh || []).length);
+  await chip.selectOption('stand');
+  await until(page, () => (window.__pdTable.view().game.orders || {}).will === 'stand');
+  expect(await page.evaluate(() => [window.__pdTable.view().game.orders.foe, window.__pdTable.view().game.elog.filter(l => l.startsWith('Ben calls'))])).toEqual([undefined, ['Ben calls: all on Ogre 1.', 'Ben calls: stand and fight.']]);
+  expect(await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('between fights a guest taps a square and calls "Explore here"; the ways out are not offered', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const [cid] = await heroes(page);
+  const b = await guest(page, context); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  await page.evaluate(() => window.__pdTable.submit('g/allowset', { heed: 'all' }));
+  await setOut(page); await until(b, () => (window.__pdTable.view().game.enc || {}).phase === 'free');
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true }));   // the bots stand still while the guest looks
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false }));
+  await expect(b.locator('#tabledrawer [data-orderchip] option', { hasText: /Leave|Take the way|Go / })).toHaveCount(0);
+  await expect(b.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
+  const box = await b.locator('#tabledrawer canvas[data-map]').boundingBox(), w = 24, h = 6;
+  await b.mouse.click(box.x + 5.5 * box.width / w, box.y + 3.5 * box.height / h);
+  await b.locator('#tabledrawer .abtns').getByRole('button', { name: 'Explore here' }).click();
+  await until(page, () => window.__pdTable.view().game.elog.some(l => l === 'Ben calls: explore over there.'));
+});

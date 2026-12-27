@@ -130,7 +130,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
-  if (!isDM || !g.map) ui.chips.remove(); else { ui.eye.show(t, g); const o = mayOrder(g, isDM); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
+  const o = !!g.map && mayOrder(g, isDM, me); if (!g.map || (!isDM && !o)) ui.chips.remove(); else { ui.eye.hidden = !isDM; if (isDM) ui.eye.show(t, g); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
   put(ui.count, tallyChip(g, $, () => openSheet('score'))); tickSound(t, g, { cheer: cheer(t, g, ui.map, $), lost: (partyOver(g) || {}).kind === 'dead', all: isDM && !playerViewOn(t) });   // MD-95, MD-99, MD-92
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
