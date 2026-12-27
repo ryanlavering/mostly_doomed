@@ -21,8 +21,8 @@ export function rollOffer({ rules, avoid = [], rng = Math.random }) {
 /** An offer that was put by while the page started anew, or null. */
 export const cleanOffer = o => o && typeof o === 'object' && typeof o.rules === 'string' && Object.hasOwn(TOUGH, o.danger) && rolled(o.rolls) && Array.isArray(o.heroes) && o.heroes.length === PARTY_SIZE && o.heroes.every(h => h && h.patch && typeof h.patch.name === 'string') ? o : null;
 
-/** The card in `body`. `roll()` gives an offer, `play(offer)` resolves to false when it did not work; `kept`: the running game that Play puts by, `rulesName`: the rules when they are not the usual ones. */
-export function doomCard(body, { roll, play, kept = '', rulesName = '' }) {
+/** The card in `body`. `roll()` gives an offer, `play(offer)` resolves to false when it did not work; `kept`: the running game that Play puts by. */
+export function doomCard(body, { roll, play, kept = '' }) {
   body.classList.add('doom'); let offer, left = WAIT, held = false, busy = false, was = Date.now();
   const art = el('div', 'dart'), title = el('h1', 'gothic'), words = el('p'), danger = el('p', 'ddanger'), crew = el('div', 'dcrew'), note = el('p', 'dnote'), foot = el('div', 'dfoot');
   const count = el('span', 'dcount'), bar = el('i', 'dbar'), go = button('gold', null, start), hold = button('', 'Pause', () => { held = !held; show(); }), again = iconed(button('', 'Reroll', deal), 'die', 20);
@@ -33,7 +33,7 @@ export function doomCard(body, { roll, play, kept = '', rulesName = '' }) {
     offer = roll(); left = WAIT; held = false; was = Date.now(); art.innerHTML = picture(offer.rolls); title.textContent = sceneLabel(offer.rolls); words.textContent = sceneWords(offer.rolls);
     danger.replaceChildren(el('b', '', offer.danger[0].toUpperCase() + offer.danger.slice(1)), ` ${ODDS[offer.danger]}`); danger.dataset.danger = offer.danger;
     crew.replaceChildren(...offer.heroes.map(({ patch: p }) => { const d = el('div', 'dhero'), t = el('span'); t.append(el('b', '', p.name), el('small', '', [p.species, p.class].filter(Boolean).join(' '))); iconed(d, classGlyph(p.class), 22); d.append(t); return d; }));
-    note.textContent = [rulesName, kept && `${kept} goes to Saved games.`].filter(Boolean).join(' '); note.hidden = !note.textContent; show();
+    note.textContent = kept ? `${kept} goes to Saved games.` : ''; note.hidden = !note.textContent; show();
   }
   function show() {
     const n = Math.ceil(left); count.textContent = held ? '' : String(n); bar.style.width = `${held ? 0 : 100 * (1 - left / WAIT)}%`;

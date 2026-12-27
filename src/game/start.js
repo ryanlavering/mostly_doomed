@@ -93,11 +93,11 @@ export function makeStart({ name, characters }) {
       part('Your own stories'); body.append(storyBox());   // MD-63
     }
     /* MD-128: one tap, a whole game on a card. A running game of one's own is saved when Play is pressed; one with friends, or somebody else's, is asked about first */
-    const OFFER = 'md.play.doom', lastRules = () => { const r = flow.rules(); return r.list.find(x => x.id === r.last); };
+    const OFFER = 'md.play.doom', usualRules = () => flow.rules().list[0];   // MD-134: always the usual rules, whatever the last game used; others are chosen in New game
     function doomed() {
       const info = flow.game(); if (info && !info.setting && (!info.dm || info.friends.length)) return ending(false, doomed, 'doomed');
-      const rules = lastRules(), saves = !!info && info.dm && !info.setting && !info.over && info.party.length > 0, names = ((window.__pd.bag || {}).characters || []).map(c => c.name);
-      doomCard(screen('Get doomed already!', 'A whole game, rolled'), { roll: () => rollOffer({ rules: rules.id, avoid: names }), kept: saves ? info.place || info.title : '', rulesName: rules.id === flow.rules().list[0].id ? '' : `${rules.name}.`,
+      const rules = usualRules(), saves = !!info && info.dm && !info.setting && !info.over && info.party.length > 0, names = ((window.__pd.bag || {}).characters || []).map(c => c.name);
+      doomCard(screen('Get doomed already!', 'A whole game, rolled'), { roll: () => rollOffer({ rules: rules.id, avoid: names }), kept: saves ? info.place || info.title : '',
         play: async offer => {
           if (saves && flow.game()) { try { sessionStorage.setItem(OFFER, JSON.stringify(offer)); } catch { return false; } return putAside(flow.table(), 'doom'); }
           return flow.doom(offer);

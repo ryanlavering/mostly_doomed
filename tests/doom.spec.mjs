@@ -37,3 +37,8 @@ test('MD-128: left alone it begins after ten seconds; the next one keeps the run
   await at(page, 'play').click(); await expect.poll(async () => { try { const g = await game(page); return g && g.names.sort().join(); } catch { return ''; } }, { timeout: 30000 }).toBe([...second].sort().join());
   expect(await page.evaluate(() => import('/src/game/saves.js').then(m => m.all()).then(l => l.map(r => r.party.sort().join())))).toEqual([[...first].sort().join()]);
 });
+test('MD-134: after a game with other rules the button still rolls a D&D game', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await page.evaluate(() => import('/src/game/roster.js').then(m => { const k = 'md.party.last', l = m.lastGame(); localStorage.setItem(k, JSON.stringify({ ...l, rules: 'pf2', party: [] })); })); expect(await page.evaluate(() => import('/src/game/roster.js').then(m => m.lastGame().rules))).toBe('pf2');
+  await tap(page).click(); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 25000 }).toBeTruthy();
+  expect(await page.evaluate(() => [window.__pdTable.view().game.rules || '5e', ...new Set(window.__pd.bag.characters.map(c => c.system || '5e'))])).toEqual(['5e', '5e']);
+});
