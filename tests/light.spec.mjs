@@ -116,3 +116,16 @@ test('MD-120: from a light outward each square is a little darker and bluer than
     for (let i = 1; i < sum.length; i++) { expect(sum[i], `${kind}: brightness ${sum.map(Math.round)}`).toBeLessThan(sum[i - 1] + 6); expect(blue[i], `${kind}: blue ${blue.map(v => v.toFixed(2))}`).toBeGreaterThan(blue[i - 1] - .02); }
   }
 });
+
+test('owner, 2026-12-26: four torches in a heap light a square no brighter than one, and the tops of walls stay in the night', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual'));
+  for (let i = 0; i < 4; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  const r = await page.evaluate(async () => {
+    const { encode } = await import('/src/map/grid.js'), t = window.__pdTable, wait = ms => new Promise(f => setTimeout(f, ms)), keys = Object.values(t.view().game.cards).map(c => 'c:' + c.card.cid), cells = Array(24 * 9).fill('o'); for (let i = 0; i < 24; i++) cells[i] = cells[24 * 8 + i] = 's';
+    t.submit('g/map', { enc: encode({ w: 24, h: 9, cells }), label: 'Cave', mood: { far: 12, time: 'noon', sky: 'clear', dark: true } }); keys.forEach((key, i) => t.submit('g/place', { key, x: 2 + i % 2, y: 4 + (i >> 1) })); localStorage.setItem('md.table.eyes.' + t.meta.roomId, 'party'); t.emit('state');
+    const see = () => { const c = document.querySelector('#tabledrawer canvas[data-map]'), C = c.width / +c.dataset.w, sum = (x, y) => { const d = c.getContext('2d').getImageData(Math.ceil(x * C) + 2, Math.ceil(y * C) + 2, C - 4, C - 4).data, n = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) n[i % 4] += d[i] / (d.length / 4); return n; }; return { floor: sum(4, 4), wall: sum(4, 0), light: c.dataset.light, url: c.toDataURL() }; };
+    t.submit('g/lamp', { key: keys[1], kind: 'torch' }); await wait(700); const one = see(); keys.forEach(key => { if (key !== keys[1]) t.submit('g/lamp', { key, kind: 'torch' }); }); await wait(700); return { one, four: see() }; });
+  const fs = await import('node:fs'); fs.mkdirSync('test-results/shots', { recursive: true }); for (const k of ['one', 'four']) fs.writeFileSync(`test-results/shots/torches-${k}.png`, Buffer.from(r[k].url.split(',')[1], 'base64'));
+  expect(r.one.light).toMatch(/lamps 1/); expect(r.four.light).toMatch(/lamps 4/); r.four.floor.forEach((v, i) => expect(Math.abs(v - r.one.floor[i]), `${r.one.floor.map(Math.round)} then ${r.four.floor.map(Math.round)}`).toBeLessThan(6));
+  expect(r.four.floor[0]).toBeGreaterThan(r.four.floor[2]); expect(r.four.wall[2]).toBeGreaterThan(r.four.wall[0]);   // the floor is warm, the wall's top blue
+});

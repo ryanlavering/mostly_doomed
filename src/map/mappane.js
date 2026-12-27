@@ -411,7 +411,9 @@ export function lampTick(t, g) {
   if (n) saveLocal(t, m); return n;
 }
 
-let darkSig = '', darkOf = null;
+let darkSig = '', darkOf = null, glowSheet = null;
+/** A light's colour `#rrggbb` at strength k, as it falls on black. */
+const shine = (hex, k) => `rgb(${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k))})`;
 const knownOf = m => { const o = []; m.cells.forEach((k, n) => { if (k !== 'u') o.push(n % m.w + ',' + Math.floor(n / m.w)); }); return o; };
 /** Day for night: `k` = how much of it (1 = all). */
 export const NIGHT = [24, 38, 80], night = (k = 1) => `rgba(${NIGHT},${(.52 * k).toFixed(3)})`;
@@ -430,14 +432,20 @@ function drawDark(x, g, m, C, cv, all, draw, eyes = partyOn(g)) {   // eyes: who
   for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { if (m.cells[j * m.w + i] === 'u') continue; const c = i + ',' + j; let how = view.get(c);
     if (before && how === 'lit' && !bright.has(c)) { how = before.get(c); if (!how && !all && !F.known.has(c)) { veil.add(c); continue; } }   // the light has not got there yet
     if (how) n[how]++;
+    if (!all && how && m.cells[j * m.w + i] === 's') { fill(i, j, night()); continue; }   // the top of a wall is above any torch: it stays in the night
     if (all) { if (how === 'dark') fill(i, j, night(.3)); else if (how !== 'lit' && !bright.has(c)) fill(i, j, '#00000030'); }   // MD-107: the DM sees the place; light and darkvision are a hint over it
     else if (how === 'dark') fill(i, j, night(next(i, j, 'lit') === 1 ? .82 : 1)); else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit') { if (bright.get(c) !== 2) fill(i, j, night(.1 + .6 * (deep.get(c) ?? 1))); const s = shade.get(c); if (s) fill(i, j, `rgba(0,0,0,${s})`); } else fill(i, j, one ? '#000000c0' : '#00000099'); }
-  const shown = lamps.filter(l => all || view.has(l.x + ',' + l.y));
-  for (const l of shown) {
-    const f = F.of.get(l.key) || {}, up = f.reach !== undefined; if (up && !f.reach) continue;
-    const h = l.sz * C / 2, p = g.pos[l.key] || {}, cx = (p.fx ?? l.x) * C + h, cy = (p.fy ?? l.y) * C + h, r = (l.bright + l.dim + .5) * C * (up ? f.reach : 1), gr = x.createRadialGradient(cx, cy, Math.min(C * .3, r / 3), cx, cy, r), cold = l.kind === 'light';
-    gr.addColorStop(0, up ? f.tone + 'b0' : cold ? '#dfe9ff66' : '#ffc46a77'); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? f.tone + '66' : cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, up ? f.tone + (f.reach < .6 ? '30' : '10') : cold ? '#cfdcff00' : '#ff9a3c00');
-    x.save(); if (all) x.globalAlpha = .4; x.beginPath(); for (const c of l.cells.keys()) if ((all || view.has(c)) && bright.has(c)) { const [i, j] = c.split(',').map(Number); x.rect(i * C, j * C, C, C); } x.clip(); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore();
+  const shown = lamps.filter(l => all || view.has(l.x + ',' + l.y)), GW = Math.ceil(m.w * C), GH = Math.ceil(m.h * C);
+  if (shown.length) {   // all lights go onto one black sheet, where the brighter one counts, and then over the map: two torches side by side are no brighter than one (owner, 2026-12-26)
+    const sheet = glowSheet || (glowSheet = document.createElement('canvas')); if (sheet.width !== GW || sheet.height !== GH) { sheet.width = GW; sheet.height = GH; }
+    const y = sheet.getContext('2d'); y.globalCompositeOperation = 'source-over'; y.fillStyle = '#000'; y.fillRect(0, 0, GW, GH); y.globalCompositeOperation = 'lighten';
+    for (const l of shown) {
+      const f = F.of.get(l.key) || {}, up = f.reach !== undefined; if (up && !f.reach) continue;
+      const h = l.sz * C / 2, p = g.pos[l.key] || {}, cx = (p.fx ?? l.x) * C + h, cy = (p.fy ?? l.y) * C + h, r = (l.bright + l.dim + .5) * C * (up ? f.reach : 1), gr = y.createRadialGradient(cx, cy, Math.min(C * .3, r / 3), cx, cy, r), cold = l.kind === 'light';
+      gr.addColorStop(0, up ? shine(f.tone, .69) : cold ? shine('#dfe9ff', .4) : shine('#ffb552', .46)); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? shine(f.tone, .4) : cold ? shine('#cfdcff', .18) : shine('#ff8c2c', .22)); gr.addColorStop(1, up ? shine(f.tone, f.reach < .6 ? .19 : .06) : '#000');
+      y.save(); y.beginPath(); for (const c of l.cells.keys()) if ((all || view.has(c)) && bright.has(c)) { const [i, j] = c.split(',').map(Number); if (m.cells[j * m.w + i] !== 's') y.rect(i * C, j * C, C, C); } y.clip(); y.fillStyle = gr; y.beginPath(); y.arc(cx, cy, r, 0, 7); y.fill(); y.restore();
+    }
+    x.save(); if (all) x.globalAlpha = .4; x.globalCompositeOperation = 'screen'; x.drawImage(sheet, 0, 0); x.restore();
   }
   cv.dataset.light = `lit ${n.lit} dark ${n.dark} touch ${n.touch} lamps ${shown.length}`; if (F.rising) cv.dataset.flare = Math.max(...late.map(k => F.of.get(k).n)); else delete cv.dataset.flare;
   flares.again(F.left, () => { if (cv.isConnected && st.lastDraw === draw) draw(); }); return veil;
