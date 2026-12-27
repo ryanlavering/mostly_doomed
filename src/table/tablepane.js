@@ -59,6 +59,7 @@ import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
 import { tickGuestClock } from './guestclock.js';
+import { tickDoor, doorCard } from './door.js';
 import { tickStandIn, standInCards, standBack, comeHome, watchStandIn } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -97,7 +98,7 @@ const CSS = `
 #tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowset .row select{flex:1 1 9em;width:auto;min-width:0}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
 #tabledrawer .nowhand{align-items:center}#tabledrawer .nowhand span{flex:1}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-#tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
+#tabledrawer .lanbox{margin:0 0 8px;font-size:14px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
 #tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
@@ -328,6 +329,7 @@ function renderGame({ table: t, view, $ }) {
       parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => pushSheet('roll') }, 'Next adventure')] : nextMapRow({ t, g, $ }))); }
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
+  if (isDM && isSolo(t, view)) B.device.push(doorCard({ t, $, lan: isLocalHost(location.hostname) && !savedLan() }));   // MD-129
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
   if (page && page.flow) {   // the game page has one party screen (docs/design/first-settling.md); the tracker strip goes with the turn order
     B.idle.push(...B.tracker); B.tracker = [];
@@ -386,6 +388,7 @@ const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.
 function tick() {
   if (!table || !table.active) { dropMat(); dropVisits(); return; }   // MD-16: the table left: the mat goes with it
   syncRoom(table);
+  { const v = table.view(); if (v.ready) tickDoor(table, v.me === (v.game.dm || v.host) && soloNow()); }   // MD-129: the door stays open behind the start screen too
   if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
   { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
@@ -538,7 +541,7 @@ export function toggleTable(force) {
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
       const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = '192.168.1.20:' + (location.port || '80'); inp.value = savedLan(); inp.setAttribute('aria-label', 'LAN address for invite links');
-      inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
+      inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) { table.base = inviteBase(location, inp.value); table.emit('state'); } };
       lab.append(inp); box.append(lab); drawer.append(box); drawer.lanbox = box;
     }
     const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);

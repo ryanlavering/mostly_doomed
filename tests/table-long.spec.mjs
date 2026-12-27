@@ -7,7 +7,7 @@ import { makeRoom } from '../src/table/makeroom.js';
 import { trimLog, LIMITS } from '../src/characters.js';
 
 test('@quick the library: fold only what is new, the cut over a net (late, away, new host, not the host), old and newer saves, a full device', async () => {
-  await import('../lib/game_table/test/reducer.test.mjs'); await import('../lib/game_table/test/cut.test.mjs');   // asserts as they load
+  await import('../lib/game_table/test/reducer.test.mjs'); await import('../lib/game_table/test/cut.test.mjs'); await import('../lib/game_table/test/invite.test.mjs');   // asserts as they load
 });
 
 test('@quick a full device gives up the oldest automatic snapshot, then the place left longest ago, never one made by hand', () => {

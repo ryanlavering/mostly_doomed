@@ -325,3 +325,74 @@ test('the table is away: a guest is told so and is not offered to run it', async
   await expect(b.locator('#tabledrawer [data-standin="table"]')).toContainText('The table is away. The game goes on when it is back.', { timeout: 20000 });
   await expect(b.locator('#tabledrawer [data-standin="table"] button')).toHaveCount(0);
 });
+
+/* ---- step 4: the door ---- */
+const doorSwitch = page => page.locator('#tabledrawer input[aria-label="Let guests in"]');
+/** The code a camera would read off a QR on screen. */
+const scan = (page, sel) => page.evaluate(async sel => {
+  const c = document.querySelector(sel); if (!c) return '';
+  const { decodeBlob } = await import('/lib/game_table/src/qr.js'), text = await decodeBlob(await new Promise(r => c.toBlob(r))); return text || '';
+}, sel);
+const secretOf = text => JSON.parse(atob(text.slice(text.indexOf('TBL1.') + 5).replace(/-/g, '+').replace(/_/g, '/'))).l;
+const PEOPLE = '#tabledrawer [data-door] canvas', SIDE = '#tabledrawer [data-doorside] canvas';
+async function knocker(page, context, name) {
+  const b = await context.newPage(); await ownStorage(b, 'guest-' + name); await b.setViewportSize({ width: 390, height: 700 });
+  await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag); await openTable(b); return b;
+}
+const knock = (b, code, name, ms = 15000) => b.evaluate(([code, name, ms]) => window.__pdTable.join(code, name, { timeoutMs: ms }).then(() => 'in', e => String(e.message)), [code, name, ms]);
+/** Only one of the two places holds a code at 390 px: the People sheet. */
+const code = async (page, sel = PEOPLE) => { let text = ''; await expect.poll(async () => (text = await scan(page, sel))).toContain('TBL1.'); return text; };
+
+test('the door: off at the start; on, whoever has the code is in without a question; off, the code is dead; a new code each time', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  await openSheet(page, 'people'); const box = doorSwitch(page);
+  await expect(box).not.toBeChecked(); await expect(page.locator(PEOPLE)).toHaveCount(0);
+  await box.check(); await expect(page.locator('#tabledrawer [data-doorwarn]')).toHaveText('Anyone with this code can walk in.');
+  await expect(page.locator('#tabledrawer [data-doorlan]')).toContainText('localhost'); await expect(page.locator('#tabledrawer .lanbox input')).toBeVisible();
+  const first = await code(page);
+  expect((await box.evaluate(n => n.closest('label').getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator(PEOPLE).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/md129-door-390.png' });
+  await expect(page.locator('#tabledrawer [data-doorside]')).toBeHidden();   // on a phone it is only in People
+  const b = await knocker(page, context, 'Ben');
+  expect(await knock(b, first, 'Ben')).toBe('in');
+  await until(page, () => window.__pdTable.view().members.some(m => m.name === 'Ben'));
+  await expect(page.locator('.modal', { hasText: 'Join request' })).toHaveCount(0);
+  await expect(gcard(b)).toContainText('You are watching. Join in?');
+  // nothing of the door is in the shared log
+  expect(await page.evaluate(s => JSON.stringify([...window.__pdTable.ops.values()]).includes(s), secretOf(first))).toBe(false);
+  await box.uncheck(); await expect(page.locator(PEOPLE)).toHaveCount(0);
+  const c = await knocker(page, context, 'Cy');
+  expect(await knock(c, first, 'Cy', 6000)).toMatch(/declined|Nobody confirmed/);   // the closing lobby may still be there to say no
+  await box.check(); const second = await code(page); expect(secretOf(second)).not.toBe(secretOf(first));
+});
+
+test('the door stays open: a new code when the old one runs out, after the network was away, and after a reload', async ({ app, page }) => {
+  test.setTimeout(120000); await ownTable(app, page);
+  await openSheet(page, 'people'); await doorSwitch(page).check();
+  const a = secretOf(await code(page)), next = was => expect.poll(async () => { const t = await scan(page, PEOPLE); return !!t && secretOf(t) !== was; }, { timeout: 20000 }).toBe(true);
+  await page.evaluate(() => { window.__pdTable.lobbyTtlMs = 5000; }); await next(a);
+  await page.evaluate(() => { window.__pdTable.lobbyTtlMs = 900000; }); const c = secretOf(await code(page));
+  await page.evaluate(() => window.dispatchEvent(new Event('online'))); await next(c);
+  const d = secretOf(await code(page));
+  await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.bag); await openTable(page);
+  await until(page, () => window.__pdTable.view().ready);
+  await openSheet(page, 'people'); await expect(doorSwitch(page)).toBeChecked(); await next(d);
+});
+
+test('1280x800: the code stands beside the map while the door is open, over neither the map nor a button', async ({ app, page }) => {
+  test.setTimeout(120000); await ownTable(app, page); await hall(page); await page.setViewportSize({ width: 1280, height: 800 });
+  await openSheet(page, 'people'); await doorSwitch(page).check(); await code(page); await closeSheet(page);
+  const side = page.locator('#tabledrawer [data-doorside]');
+  await expect(side).toBeVisible(); await expect(side).toContainText('Scan to join'); await expect(side).toContainText('Anyone with this code can walk in.');
+  await code(page, SIDE);
+  const [mapBox, sideBox] = [await page.locator('#tabledrawer .hmap').boundingBox(), await side.boundingBox()];
+  expect(sideBox.x).toBeGreaterThanOrEqual(mapBox.x + mapBox.width - 1); expect(sideBox.y).toBeLessThan(mapBox.y + mapBox.height / 2);   // beside it
+  const over = await page.evaluate(() => {
+    const d = document.querySelector('#tabledrawer [data-doorside]').getBoundingClientRect(), hit = r => r.width && r.height && r.left < d.right - 1 && r.right > d.left + 1 && r.top < d.bottom - 1 && r.bottom > d.top + 1;
+    return [...document.querySelectorAll('#tabledrawer .hmap, #tabledrawer [data-home] button, #tabledrawer [data-home] select')].filter(n => !n.closest('[data-doorside]') && n.offsetParent && hit(n.getBoundingClientRect())).map(n => n.className + ' ' + n.textContent.slice(0, 20));
+  });
+  expect(over).toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/md129-door-1280.png' });
+  await openSheet(page, 'people'); await doorSwitch(page).uncheck(); await closeSheet(page); await expect(side).toHaveCount(0);
+});
