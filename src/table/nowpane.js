@@ -31,7 +31,7 @@ import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snap
 import { openSheet, homeSheets, sheetId } from './sheets.js';
 import { approach, openFoe } from './aim.js';
 import { provokes } from '../map/oa.js';
-import { reactorsFor } from './pd-game.js';
+import { warnedOf } from './pd-game.js';
 
 import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
@@ -131,7 +131,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   const act2 = a => {
     const q = a.quick, id = q ? q.act : a.id, quick = q ? { bonus: true, ...(q.cost ? { paid: true } : {}) } : {};   // MD-50: for the bonus action
     if (q && q.cost) { undoPoint(t, 'power', a.label, act); if (!(pd0.usePower(act.slice(2), q.id, q.cost) || {}).ok) return; }
-    if (id === 'dash' || id === 'disengage') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
+    if (id === 'dash' || id === 'disengage' || id === 'step') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
+    else if (id === 'raise') t.submit('g/stance', { key: act, act: 'raise', n: a.n });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
     else if (a.id === 'escape') { const skill = escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng)); }
@@ -177,7 +178,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
         const way = approach(g, act, aim, g.pos[p.target], Math.max(1, Math.floor((p.attack.reach || 5) / 5)), at => !pickAttack({ ...g, pos: { ...g.pos, [act]: { ...g.pos[act], ...at } } }, act, pd0, { ...mem.pick, target: p.target }).why);
         if (way && way.ft <= feetLeft) {
           now.actions.splice(now.actions.indexOf(atk), 1, { id: 'moveto', label: `Move to it, ${way.ft} ft`, way });
-          const hits = provokes(g.pos[act], way.path, reactorsFor(g, act), { disengaged: !!((g.use || {})[act] || {}).dis });
+          const hits = provokes(g.pos[act], way.path, warnedOf(g, act), { disengaged: !!((g.use || {})[act] || {}).dis });
           if (hits.length) { now.text = `${name} is ${(p.foes.find(f => f.k === p.target) || {}).d} ft away. ${hits.map(k => nameOf(g, k)).join(', ')} can strike as you leave.`;
             const dis = pal && pal.find(a => a.id === 'disengage' && a.ok); if (dis) { now.actions = now.actions.filter(a => a.id !== 'disengage'); now.actions.splice(now.actions.findIndex(a => a.id === 'moveto') + 1, 0, { id: 'disengage', label: 'Disengage', pal: dis, kept: true }); } }
         } else { now.actions.splice(now.actions.indexOf(atk), 1); if (way) now.text = `${name} is ${way.ft} ft of walking away: too far this turn.`; }

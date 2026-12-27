@@ -31,7 +31,7 @@ import { reduceFeats } from './feats.js';
 import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, spellsOn } from './boons.js';
-import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
+import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted, walkPays, keepWounds } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { noteWalk, lit, goneFrom } from '../map/walk.js';
@@ -57,7 +57,9 @@ const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); re
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
-export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
+export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, ...(rulesetOfTable(g).turn.reactsWithin ? {any: true} : {}), hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !rulesetOfTable(g).turn.reacts({foe: isMonsterKey(k), name: k.slice(2), cls: (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card) || {}).cls}) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
+/** The same, for a warning before the walk: where only some can strike back, that a foe is one of them is not told beforehand. */
+export const warnedOf = (g, key) => { const l = reactorsFor(g, key); return rulesetOfTable(g).turn.reactsSecret ? l.filter(r => !isMonsterKey(r.key)) : l; };
 const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);
 /** PD-459: a roll as an event: whose it is by its label or its roller; a label of the DM's that names nobody on the board is left out (a set's name could give a hidden monster away). */
 function rollEvent(g, uid, r, dm) {
@@ -102,7 +104,7 @@ export const game = {
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({trail: {at: 0, by: {}}, tally: null, lamps: {}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(out), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(keepWounds(g, out, op)), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -402,15 +404,15 @@ export const game = {
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: landed(g.map, tok, {x: last.x, y: last.y, q: !!tok.big}, othersOf(g, key))}}; }
-        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN, rulesetOfTable(g).distance);
+        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.step ? 0 : u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
-        const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, g.pos[k])}));
+        const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, {...g.pos[k], any: rulesetOfTable(g).turn.reactsWithin})}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
-        const T = rulesetOfTable(g).turn, cost = g.enc && g.enc.phase === 'combat' && activeKey(g) === key ? T.moveSpends(u) : null, paid = cost ? T.take(g.enc.acts[key] || T.unspent(), cost) : null; if (cost && !paid) return g;   // under some rules moving takes an action
+        const own = g.enc && g.enc.phase === 'combat' && activeKey(g) === key, pays = own ? walkPays(g, key, u) : null, paid = pays && pays !== g.enc.acts[key] && pays.used ? pays : null; if (own && !pays) return g; if (u.step && (d.path.length > 1 || r.ft > 5)) return g;   // under some rules moving takes an action
         const end = landed(g.map, tok, last, othersOf(g, key)), up = standCost(g, key), ft = u.ft + up + r.ft * dragOf(g, key), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
         const stood = standUp(g, key);
-        return {...tell(stood, null, g.enc && g.enc.phase === 'combat' ? {k: 'move', a: key, n: ft - u.ft, ...(up ? {w: 'standing up first'} : {})} : false), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: end}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash, end), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run), ...(paid ? {paid: true} : {})}}, ...(paid ? {enc: {...stood.enc, acts: {...stood.enc.acts, [key]: paid}}} : {})};
+        return {...tell(stood, null, g.enc && g.enc.phase === 'combat' ? {k: 'move', a: key, n: ft - u.ft, ...(up ? {w: 'standing up first'} : {})} : false), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: end}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash, end), use: {...g.use, [key]: u.step ? {...u, step: false, dis: false} : {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run), ...(paid ? {paid: true} : {})}}, ...(paid ? {enc: {...stood.enc, acts: {...stood.enc.acts, [key]: paid}}} : {})};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);
@@ -421,7 +423,7 @@ export const game = {
         const T = rulesetOfTable(g).turn;
         if (!g.pos[d.key] || typeof d.act !== 'string' || !Object.hasOwn(T.MOVES, d.act) || !(a === dm || owns(g, a, d.key))) return g;
         const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || T.unspent();
-        const next = T.take(cur, T.moveCost(d.bonus)); if (live && !next) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
+        const next = T.take(cur, T.moveCost(d.bonus)); if ((live && !next) || (T.MOVES[d.act].mark.step && (!live || u.step))) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
         const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${T.MOVES[d.act].told}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
         return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: T.MOVES[d.act].does}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: next}}} : {}), use: {...g.use, [d.key]: {...u, ...T.MOVES[d.act].mark}}};
       }

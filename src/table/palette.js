@@ -5,7 +5,8 @@ import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
 import { gap, rangeOf, distOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
-import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed } from './stance.js';
+import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed, stanceOf } from './stance.js';
+import { shieldFor } from './botrun.js';
 import { marksOn } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { houseRule } from './allow.js';
@@ -38,6 +39,8 @@ export function legalActions(g, key, pd, want = {}) {
   const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
   if (T.MOVES.disengage) add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', S.dash, { why: act(use.dash ? S.dashed : ''), weight: a.why && !close ? 70 : 10, data: { hint: S.dashHint } });
+  if (T.MOVES.step) add('action', 'step', 'Step', { why: act(use.step ? 'Tap a square next to you.' : ''), weight: close ? 40 : 3, data: { hint: 'One square, and nobody may strike at you for it' } });
+  { const n = may('raise') ? shieldFor(g, key, pd) : 0; if (n) add('action', 'raise', 'Raise your shield', { why: act(), weight: u.strikes > 1 ? 101 : 45, data: { n, hint: `+${n} AC until your next turn` } }); }
   if (may('dodge')) add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage until your next turn' } });
   const by = beside(g, key), pals = Object.keys(g.pos).some(k => k !== key && k[0] !== 'm' && !isOut(g, k));
   if (may('help')) { if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'An ally\'s next attack on it has advantage, until your next turn' } });
@@ -56,7 +59,8 @@ export function legalActions(g, key, pd, want = {}) {
   const off = S.bonus && offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', off.free ? off.name : `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (S.bonus && pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? S.bonus : 'Attack with one light weapon first.' });
-  if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
+  if (T.standSpends() && (stanceOf(g, key).prone || sheetProne(g, key))) add('action', 'stand', 'Stand up', { why: act(), weight: 102, data: { hint: S.stand } });
+  else if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
   if (key[0] === 'c') {   // MD-53: the wounded, and the way out
     const run = fleeing(g, key), nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
     if (run && atWay(g, key)) add('free', 'out', 'Leave by the way out', { weight: 99, data: { hint: loadOf(g, key) ? 'With whoever you carry' : 'Off the map: your part in this fight is over' } });

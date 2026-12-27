@@ -26,6 +26,7 @@ export const tightHurtsSave = () => false;
 export const coverSave = () => 0;
 export const reactionBack = reacted => reacted || {};
 export const reactionSpent = () => true;
+export const reacts = () => true, reactsWithin = false, reactsSecret = false, standSpends = () => null, raises = () => 0;
 
 /** An attack is an action: nothing more comes with it. */
 export const extraAttacks = () => 0;

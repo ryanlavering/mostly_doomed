@@ -13,7 +13,7 @@ import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } f
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost, landed, sizeAt } from '../map/path.js';
 import { awardOf } from './xp.js';
-import { turnStance, dropStance, lieProne } from './stance.js';
+import { turnStance, dropStance, lieProne, woundsOf } from './stance.js';
 import { deathOf, areaFor } from './burst.js';
 import { targets, clean as cleanTpl } from '../map/template.js';
 
@@ -234,8 +234,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
       if (isDM && d.key && d.key[0] === 'c' && g.pos[d.key] && !(g.dying && g.dying[d.key]) && !(e && e.phase === 'combat')) {   // a character falls outside a fight: dying all the same, and any move they had waiting is off
-        const g1 = dropAll(g, d.key), dead = d.dead === true, D = rulesetOfTable(g).down, is = `is ${D.fallWords(dead)}`;
-        return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: D.fallen(dead)}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}));
+        const g1 = dropAll(g, d.key), dead = d.dead === true, D = rulesetOfTable(g).down, x0 = D.fallen(dead, d.crit === true), is = `is ${D.fallWords(dead, x0)}`;
+        return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: x0}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}));
       }
       if (!isDM || !e || e.phase !== 'combat' || !(g.pos[d.key] || isLost(e, d.key)) || !e.order.includes(d.key)) return g;
       const hitAt = typeof d.by === 'string' && ((g.oa || []).find(o => o.mover === d.key && o.reactor === d.by && o.tid === tidOf(g)) || {}).at, tk = g.pos[d.key];
@@ -245,7 +245,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       g = dropStance(g, d.key); if (d.fled !== true && !e.down[d.key]) g = addBody(g, d.key, a + ':' + op.s);   // PD-469: it can be searched
       const p = g.pos[d.key], nm = d.key.slice(2), boom = isMonsterKey(d.key) && d.fled !== true && !e.down[d.key] && g.map && p && deathOf(nm) ? {burst: [...(e.burst || []), {name: nm, x: p.x, y: p.y, sz: p.sz || 1, hits: caught(g, d.key, nm)}]} : {};
       let e2 = {...g.enc, down: {...e.down, [d.key]: true}, ...boom}, g2 = {...g, enc: e2};
-      if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) { const D = rulesetOfTable(g).down, is = `is ${D.fallWords(d.dead === true)}`; g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: D.fallen(d.dead === true)}}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}); }
+      if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) { const D = rulesetOfTable(g).down, x0 = D.fallen(d.dead === true, d.crit === true, woundsOf(g, d.key)), is = `is ${D.fallWords(d.dead === true, x0)}`; g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: x0}}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}); }
       else if (d.key[0] !== 'c' && !e.down[d.key]) g2 = say(g2, null, d.fled === true ? {k: 'guard', a: d.key, w: 'flees'} : {k: 'down', t: d.key});
       if (isMonsterKey(d.key)) { const {[d.key]: _t, ...pos} = g2.pos; g2 = {...g2, pos, oa: (g2.oa || []).filter(o => o.mover !== d.key && o.reactor !== d.key)}; }   // its token goes at once, not when the fight ends (owner, 2026-12-23): the body's mark stays, and its square is free
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
@@ -269,7 +269,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/dfail': {   // damage at 0 HP: a failed death save, two from a critical hit; as much as the maximum kills (SRD). It ends being stable
       const x = g.dying && g.dying[d.key]; if (!isDM || !x || x.st === 'dead' || ![1, 2].includes(d.n)) return g;
-      const D = rulesetOfTable(g).down, now = D.hurtDown(x, d.n, d.dead === true), {st} = now; if (now === x) return g;   // rules under which a blow does nothing more to the fallen
+      const D = rulesetOfTable(g).down, now = D.hurtDown(x, d.n, d.dead === true, woundsOf(g, d.key)), {st} = now; if (now === x) return g;   // rules under which a blow does nothing more to the fallen
       const o = say({...g, dying: {...g.dying, [d.key]: {...now, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : D.hurtWords(now)}.`, {k: 'down', t: d.key, w: `is hurt while down: ${st === 'dead' ? 'dead' : D.hurtWords(now)}`});
       return st === 'dead' && x.due ? onward(o, d.key) : settle(o);
     }

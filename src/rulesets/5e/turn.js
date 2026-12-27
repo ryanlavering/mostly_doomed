@@ -7,7 +7,7 @@ export const unspent = () => ({ action: false, bonus: false });
 export const take = (cur, what) => cur[what] ? null : { ...cur, [what]: true };
 export const giveBack = (cur, what) => ({ ...cur, [what]: false });
 /** What the turn's controls say (MD-127). `bonus`: '' where there is no such thing; `left`: what the turn still holds, in a few words. */
-export const SAYS = { spent: 'Your action is used this turn.', bonus: 'Your bonus action is used this turn.', cost: 'Takes your action', group: 'Action', groupUsed: 'Action (used)', mark: 'action', dash: 'Dash', dashed: 'You have already dashed.', dashHint: '' };
+export const SAYS = { spent: 'Your action is used this turn.', bonus: 'Your bonus action is used this turn.', cost: 'Takes your action', group: 'Action', groupUsed: 'Action (used)', mark: 'action', dash: 'Dash', dashed: 'You have already dashed.', dashHint: '', stand: '', stood: '' };
 export const left = u => [u.action ? '' : 'Action', u.action && u.more > 0 ? `${u.more} more attack${u.more > 1 ? 's' : ''}` : '', u.bonus ? '' : 'Bonus action'].filter(Boolean);
 /** Attacks after the first of a turn are as good as it; they come with the Attack action (blows, below), not with another; and a Dash was the action. */
 export const strikePenalty = () => 0, strikesOn = () => false, dashStrikes = false;
@@ -36,6 +36,11 @@ export const coverSave = (ac, ability) => ability === 'dex' ? ac : 0;
 export const reactionBack = (reacted, key) => { const { [key]: _, ...rest } = reacted || {}; return rest; };
 /** `mark` = the round its reaction was used in, if it was. In a fight it is gone until the creature's own turn; with only the tracker, once a round. */
 export const reactionSpent = (mark, inFight, round) => inFight ? mark !== undefined : mark === round;
+
+/** Who has a reaction to strike with: everybody. Leaving the reach calls for it, not a step inside it, and everybody may know. */
+export const reacts = () => true, reactsWithin = false, reactsSecret = false;
+/** Getting up takes no action (it costs movement: conditions.standFt); a shield is worn, not raised. */
+export const standSpends = () => null, raises = () => 0;
 
 /** Extra Attack (SRD 5.1): how many attacks more than one the Attack action of this class and level has. */
 export function extraAttacks(cls, level) {

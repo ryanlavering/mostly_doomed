@@ -13,3 +13,5 @@ export const savesNow = () => false;
 export const tends = () => false;
 export const tallyWords = () => '';
 export const saveName = '', saveMark = () => '', hurtWords = () => '';
+/** No such thing as being wounded, and a critical hit makes no fall worse. */
+export const wounds = () => 0, critFalls = false;

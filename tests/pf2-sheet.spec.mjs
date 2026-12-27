@@ -43,7 +43,7 @@ test('@quick MD-117: quick create: every class, ancestry and level is whole; the
     expect([p.level, p.xp, p.hp.max]).toEqual([level, (level - 1) * 1000, hpGuide(c).total]); expect('alignment' in p || 'hitDie' in p).toBe(false); const n = Object.keys(p.proficient.skills); expect(n).toHaveLength(CLASSES[cls].pick + Math.max(0, (s.int - 10) / 2)); expect(n).toEqual(expect.arrayContaining(CLASSES[cls].own)); expect(n).not.toContain('perception');
     expect(normalizeCharacter(c).dropped).toEqual([]); expect(rulesetOf(c).card(c, null).facts.map(f => f.value).join()).not.toMatch(/NaN|undefined/); expect(sheetRolls(c).some(r => r.kind === 'ATTACK' && r.key !== 'atk:unarmed')).toBe(true);
   }
-  expect(quickScores('Fighter', 'Dwarf', 'Warrior')).toEqual({ str: 18, dex: 12, con: 16, int: 10, wis: 14, cha: 8 }); for (const l of Object.values(KITS)) for (const [name, type] of l) expect(type === 'armor' ? armor(name) : weapon(name), name).toBeTruthy(); expect(new Set(WEAPONS.map(w => w.name)).size).toBe(WEAPONS.length);
+  expect(quickScores('Fighter', 'Dwarf', 'Warrior')).toEqual({ str: 18, dex: 12, con: 16, int: 10, wis: 14, cha: 8 }); for (const l of Object.values(KITS)) for (const [name, type] of l) expect(type === 'shield' || (type === 'armor' ? armor(name) : weapon(name)), name).toBeTruthy(); expect(new Set(WEAPONS.map(w => w.name)).size).toBe(WEAPONS.length);
 });
 test('@quick MD-117: nothing of 5e\'s classes and species comes along: no Second Wind, no resistance to poison', () => {
   for (const cls of Object.keys(CLASSES)) expect(poolsOf(hero(cls, 'Dwarf', { str: 14 }))).toEqual([]); expect([...resistancesOf(hero('Fighter', 'Dwarf', { str: 14 })).resist]).toEqual([]);

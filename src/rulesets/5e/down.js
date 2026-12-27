@@ -33,3 +33,5 @@ export const tallyWords = ({ s, f }) => `${s} success${s === 1 ? '' : 'es'}, ${f
 export const saveName = 'death save';
 export const saveMark = ({ s, f }, n) => n >= 10 ? `${s} of 3` : `${f} of 3 failed`;
 export const hurtWords = ({ f }) => `${f} failed death save${f === 1 ? '' : 's'}`;
+/** No such thing as being wounded, and a critical hit makes no fall worse. */
+export const wounds = () => 0, critFalls = false;

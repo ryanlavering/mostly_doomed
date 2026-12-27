@@ -1,6 +1,6 @@
 // The second edition's common weapons and armor (docs/design/second-edition.md; the numbers are Player Core's, see NOTICE.md). Pure, no imports.
 // A weapon record has the shape of a pack's, so the hands and the map read it as they read 5e's: `properties` holds "two-handed", "reach", "range 60/120". What only these rules know is beside it: agile, finesse, deadly.
-// Not counted yet: reloading takes no action, a die that grows in two hands, volley, sweep and the like; a shield does nothing until it can be raised.
+// Not counted yet: reloading takes no action, a die that grows in two hands, volley, sweep and the like; a shield counts while it is raised (turn.js), and Shield Block is not here yet.
 
 const W = (name, category, damage, damageType, properties = '', more = {}) => ({ name, category, damage, damageType, properties, ...more });
 const thrown = ft => `thrown (range ${ft}/${2 * ft})`, range = ft => `two-handed, range ${ft}/${2 * ft}`;   // two range steps: the second costs 2, as the table's long range does
@@ -30,6 +30,6 @@ export const slowBy = (a, str) => !a ? 0 : Math.max(0, ({ light: 0, medium: 5, h
 export const KITS = {
   fighter: [['Greatsword', 'twohand', true], ['Chain mail', 'armor', true], ['Shortbow', 'ranged', false]],
   rogue: [['Rapier', 'melee', true], ['Leather armor', 'armor', true], ['Shortbow', 'ranged', false], ['Dagger', 'melee', false]],
-  cleric: [['Mace', 'melee', true], ['Scale mail', 'armor', true], ['Javelin', 'ranged', false]],
+  cleric: [['Mace', 'melee', true], ['Steel shield', 'shield', true], ['Scale mail', 'armor', true], ['Javelin', 'ranged', false]],
   wizard: [['Staff', 'melee', true], ['Crossbow', 'ranged', false]],
 };

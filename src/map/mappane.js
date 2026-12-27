@@ -3,7 +3,7 @@
 import { lights } from './flare.js';
 import { drawTile, liftCover, kitOf } from './tiles.js';
 import { castOwn, dmCast } from '../table/castrun.js';
-import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
+import { stanceWords, standCost, slowed, stanceOf, helpless, walkPays } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { distOf } from '../table/range.js';
 import { originOk } from '../table/spells.js';
@@ -24,7 +24,7 @@ import { countMoves, millRound } from './mill.js';   // MD-89
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findWay, doorInWay, stands, overlaps, fits, sidesOf, landed } from './path.js';
 import { provokes } from './oa.js';
-import { reactorsFor } from '../table/pd-game.js';
+import { warnedOf } from '../table/pd-game.js';
 import { planPlace, planReveal, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import { PAUSED } from '../table/pause.js';
@@ -337,7 +337,7 @@ function slipAway(t, g, m, key, to) {
   const n = to.path ? to.path.findIndex(p => allDark(g.map, p.x, p.y, sz)) : 0, lit = to.path ? to.path.slice(0, n) : [];
   if (fight && lit.length) {
     t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: lit, tell: true });
-    if (provokes(tok, lit, reactorsFor(g, key), { disengaged: !!((g.use[key] || {}).dis) }).length) return `${name} stops at the edge of the dark: an opportunity attack comes first. Then tap the dark square again.`;
+    if (provokes(tok, lit, warnedOf(g, key), { disengaged: !!((g.use[key] || {}).dis) }).length) return `${name} stops at the edge of the dark: an opportunity attack comes first. Then tap the dark square again.`;
   }
   m.staged = { ...(m.staged || {}), [key]: { x: end.x, y: end.y, ...sidesOf(end), reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
   if (!fight) m.hiddenRows = [...new Set([...(m.hiddenRows || []), name])];
@@ -463,7 +463,7 @@ const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === 
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   const T = rulesetOfTable(g).turn, e = g.enc, ft = used.ft + standCost(g, key);
-  if (e && e.phase === 'combat' && T.moveSpends(used) && activeKey(g) === key && ((e.acts || {})[key] || {}).action) return { used: ft, max: ft };   // MD-127: where walking takes an action, none left means no step
+  if (e && e.phase === 'combat' && activeKey(g) === key && !walkPays(g, key, used)) return { used: ft, max: ft };   // MD-127: where walking takes an action, none left means no step
   return { used: ft, max: T.reach(speedOf(g, key), used) }; }
 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
@@ -969,7 +969,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   };
   let danger = null;   // PD-462: {key, who, spent} when the previewed step leaves a foe's reach
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
-    const u = g.use[st.sel], hits = provokes(g.pos[st.sel], st.dest.path, reactorsFor(g, st.sel), { disengaged: !!(u && u.dis) });
+    const u = g.use[st.sel], hits = provokes(g.pos[st.sel], st.dest.path, warnedOf(g, st.sel), { disengaged: !!(u && u.dis) });
     if (hits.length) { const who = hits.map(k => keyName(g, k)).join(', '); danger = { key: st.sel, who, spent: !!(g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action) };
       info.push($('p', { class: 'muted' }, `Leaving ${who}'s reach provokes an opportunity attack.`)); }
   }

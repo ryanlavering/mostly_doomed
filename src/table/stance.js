@@ -43,6 +43,22 @@ const cardOf = (g, k) => ((Object.values(g.cards || {}).find(c => k[0] === 'c' &
 export const tired = (g, k) => cardOf(g, k).exh || 0;
 export const halfSpeed = (g, k) => rulesetOfTable(g).conditions.standFt(cardOf(g, k).speed, tired(g, k));
 /** Awake again after 0 HP: still on the ground, in a fight. */
+/** What a walk by `key` takes out of its turn, getting up first where it lies: the turn's entry after it, the same one when it is free, null when there is not enough left. */
+export function walkPays(g, key, use) {
+  const T = rulesetOfTable(g).turn, cur = ((g.enc && g.enc.acts) || {})[key] || T.unspent();
+  return [stanceOf(g, key).prone && T.standSpends(), T.moveSpends(use)].reduce((u, what) => u && what ? T.take(u, what) : u, cur);
+}
+/** How wounded, also while down (the rules' down.wounds). */
+export const woundsOf = (g, k) => ((((((g.enc && g.enc.stance) || {})[k] || {}).conds || {}).wounded) || {}).n || 0;
+/** After an op: whoever stopped dying in this fight is wounded, under rules that know it. */
+export function keepWounds(was, g, op) {
+  if (g.dying === was.dying || !g.enc || g.enc.phase !== 'combat' || !was.enc || was.enc.phase !== 'combat' || !['g/dsave', 'g/revive', 'g/stabilize', 'g/tend', 'g/power', 'g/cast'].includes(op.k)) return g;
+  const D = rulesetOfTable(g).down;
+  for (const k of Object.keys(was.dying || {})) { const n = D.wounds(was.dying[k], (g.dying || {})[k], woundsOf(was, k)), s = ((g.enc.stance || {})[k]) || {}; if (n) g = put(g, k, {...s, conds: {...s.conds, wounded: {n: Math.min(4, n)}}}); }
+  return g;
+}
+/** What a raised shield adds to the AC. */
+export const shieldAc = (g, k) => stanceOf(g, k).raise || 0;
 export const lieProne = (g, k) => rulesetOfTable(g).conditions.LIST.includes('prone') && g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
 export const standUp = (g, k) => stanceOf(g, k).prone ? put(g, k, without(stanceOf(g, k), 'prone')) : g;
@@ -116,7 +132,7 @@ export function saveCover(g, x, k) {
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
-  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k) : []), s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
+  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover], distOf(g)) <= r.ft && clear(g.map, g.pos[k], g.pos[mover], distOf(g)); }) || null;
@@ -183,8 +199,9 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     }
     case 'g/stance': {   // Dodge, Help, Hide, Ready: each is the turn's action
       if (d.act === 'stand') {   // no action, half the speed
-        if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key);
-        return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
+        if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key), R = rulesetOfTable(g).turn, pays = R.standSpends(), paid = pays && R.take(e.acts[key] || R.unspent(), pays), up = standUp(g, key);
+        if (pays) return paid ? say({...up, enc: {...up.enc, acts: {...e.acts, [key]: paid}}, use: {...g.use, [key]: {...use, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up.`, {k: 'guard', a: key, w: 'stands up'}) : g;
+        return say({...up, use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
       }
       const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
@@ -192,6 +209,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
         return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
       const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: next}}}; };
+      if (d.act === 'raise') return !cur.raise && [1, 2].includes(d.n) && T.raises({foe: monster(key), name: nm, shield: 'shield'}) ? act({raise: d.n}, `${nm} raises a shield: +${d.n} AC until their next turn.`, 'raises a shield', {x: `+${d.n} AC until their next turn`}) : g;
       if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`, 'dodges', {x: 'Attacks on them have disadvantage until their next turn.'});
       if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`, 'helps against', {t: d.on}) : g;
       if (d.act === 'ready') {

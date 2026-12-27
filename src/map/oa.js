@@ -9,11 +9,11 @@ export function gap(a, b) {
 const sizeAt = (m, p) => (m.big || m.sz || 1) - (p.q ? 1 : 0);   // MD-87: squeezed, it is one smaller
 export function leavingFrom(mover, path, r) {
   const cells = Math.max(1, Math.floor((r.reach || 5) / 5)); let cur = {x: mover.x, y: mover.y, sz: mover.sz || 1};
-  for (const p of path) { const nxt = {x: p.x, y: p.y, sz: sizeAt(mover, p)}; if (gap(cur, r) <= cells && gap(nxt, r) > cells) return {x: cur.x, y: cur.y}; cur = nxt; }
+  for (const p of path) { const nxt = {x: p.x, y: p.y, sz: sizeAt(mover, p)}; if (gap(cur, r) <= cells && (r.any || gap(nxt, r) > cells)) return {x: cur.x, y: cur.y}; cur = nxt; }
   return null;
 }
 /** Reactors the mover provokes while walking `path` from `from`. reactors: [{key, x, y, sz, reach (ft), hostile, reacted (bool), conds[]}].
-    A step provokes when the mover starts it inside the reactor's reach and ends it outside; one prompt per reactor per move. */
+    A step provokes when the mover starts it inside the reactor's reach and ends it outside; one prompt per reactor per move. `any`: a step inside the reach does too (the rules' turn.reactsWithin). */
 export function provokes(mover, path, reactors, {disengaged = false} = {}) {
   if (disengaged) return [];
   const out = [], seen = new Set();
@@ -23,7 +23,7 @@ export function provokes(mover, path, reactors, {disengaged = false} = {}) {
     for (const r of reactors) {
       if (seen.has(r.key) || !r.hostile || r.reacted || (r.conds || []).some(c => NO_REACT.includes(String(c).toLowerCase()))) continue;
       const cells = Math.max(1, Math.floor((r.reach || 5) / 5));
-      if (gap(cur, r) <= cells && gap(nxt, r) > cells) { seen.add(r.key); out.push(r.key); }
+      if (gap(cur, r) <= cells && (r.any || gap(nxt, r) > cells)) { seen.add(r.key); out.push(r.key); }
     }
     cur = nxt;
   }
