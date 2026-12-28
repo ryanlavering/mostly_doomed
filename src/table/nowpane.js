@@ -1,4 +1,5 @@
 /* PD-347 R1, PD-460: what this person can do now, as parts for the home screen (home.js): stage chip, one line, buttons, questions, and what is behind More. A view over nowState (now.js). */
+import { gi, said } from '../art/icons.js';
 import { folds } from './folds.js';
 import { openBodies } from './bodies.js';
 import { openFeats, lookSkill } from './feats.js';
@@ -220,9 +221,9 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) notes.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) notes.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me), hands = [];
-  if (isDM) for (const u of up) hands.push($('div', { class: 'row nowhand', role: 'alert', 'data-qk': 'hand:' + u, 'data-nonstop': '' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
-  const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, '⏸') : $('span', { class: 'badge muted nowrole' }, 'DM'))
-    : $('button', { class: 'nowcorner' + (myHand ? ' primary' : ''), 'aria-label': myHand ? 'Lower your hand' : 'Raise your hand', 'aria-pressed': String(myHand), title: myHand ? 'The DM sees your hand. Tap to lower it.' : 'Raise your hand: the DM is told', onclick: () => t.submit('g/raise', { up: !myHand }) }, '✋');   // one spot for everybody (PD-348.34)
+  if (isDM) for (const u of up) hands.push($('div', { class: 'row nowhand', role: 'alert', 'data-qk': 'hand:' + u, 'data-nonstop': '' }, $('span', {}, ...said('hand', `${who(u)} raised a hand.`)), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
+  const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, gi('pause', 20)) : $('span', { class: 'badge muted nowrole' }, 'DM'))
+    : $('button', { class: 'nowcorner' + (myHand ? ' primary' : ''), 'aria-label': myHand ? 'Lower your hand' : 'Raise your hand', 'aria-pressed': String(myHand), title: myHand ? 'The DM sees your hand. Tap to lower it.' : 'Raise your hand: the DM is told', onclick: () => t.submit('g/raise', { up: !myHand }) }, gi('hand', 22));   // one spot for everybody (PD-348.34)
   const left = () => { const u = (e.acts || {})[act] || {}; const ft = aim && g.pos[act] ? `${Math.max(0, aim.budget(act).max - aim.budget(act).used)} ft` : ''; return [ft, ...rulesetOfTable(g).turn.left(u)].filter(Boolean).join(' · ') || 'Nothing left but moving'; };
   return { stage: now.stage, chip: now.chip, mode: e ? 'Play' : 'Design', text: now.text, act, mine, monMine, foeAim, again: next, buttons: shown.map(button), extras: [...extras], readies, more, notes, asks, hands, corner, left: mine && !g.halt ? left() : '' };
 }

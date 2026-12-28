@@ -1,4 +1,5 @@
 /* MD-59: giving the party an order: the ⚑ chip on the map, and what a tap on a foe, a square or a way out offers. Only on the device that runs the bots; the rules are orders.js's. */
+import { gi } from '../art/icons.js';
 import { listeners, mayTarget, orderWords, whoIsDeaf, guestMay } from './orders.js';
 import { nearestWay } from './fleebot.js';
 import { waysFrom, depthNow } from './journey.js';
@@ -48,7 +49,7 @@ export function choicesNow(t, g) {
 /** The chip: made once, like the view chip, so that an open list lives through the bots' moves. */
 export function orderChip($) {
   let t = null, now = []; const word = $('span', {}), sel = $('select', { 'aria-label': 'Orders for the party', onchange: () => { const v = sel.value, g = t.view().game; sel.value = ''; if (v === 'off') return order(t, g, { k: 'off' }); const c = choicesNow(t, g).find(x => x.v === v); if (c) order(t, g, c.d); } });
-  const el = $('label', { class: 'hview hord', 'data-orderchip': '', title: 'What the party should do' }, $('span', { 'aria-hidden': 'true' }, '⚑'), word, sel);
+  const el = $('label', { class: 'hview hord', 'data-orderchip': '', title: 'What the party should do' }, $('span', { 'aria-hidden': 'true' }, gi('flag', 18)), word, sel);
   el.show = (t1, g) => {
     t = t1; now = choicesNow(t, g); const w = orderWords(g), sig = JSON.stringify([now.map(c => c.label), w, fight(g)]); if (sel.dataset.sig === sig) return; sel.dataset.sig = sig;
     if (word.textContent !== (w || 'Orders')) word.textContent = w || 'Orders'; el.classList.toggle('on', !!w);

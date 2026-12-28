@@ -392,7 +392,7 @@ function tick() {
   syncRoom(table);
   { const v = table.view(); if (v.ready) { const own = v.me === (v.game.dm || v.host) && soloNow(); tickDoor(table, own); tickAwake(own && doorOn(table)); } }   // MD-129: the door stays open behind the start screen too
   if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
-  { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
+  { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table !' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
   try { registerGuard(table, pd()); } catch (e) { console.warn('hand guard', e); }   // PD-365: the sheet follows the table's weapon rule during that character's fight

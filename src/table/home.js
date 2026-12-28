@@ -1,5 +1,6 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { gi, said } from '../art/icons.js';
 import { refitMap } from '../map/mappane.js';
 import { doorSide } from './door.js';   // MD-129
 import { tradeSheet } from './tradepane.js';
@@ -43,10 +44,10 @@ import { isSolo } from './party.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
-const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened', '📜'], ['edit', 'Edit the map', '🖌️', 'dm'], ['shown', 'What is shown', '👁️', 'dmmap'], ['snaps', 'Go back in time', '↶', 'dmmap'], ['ask', 'Ask or offer', '💬'], ['people', 'People', '👥'], ['settings', 'Settings', '⚙️']];
+const MENU = [['party', 'Party', 'party'], ['log', 'What happened', 'scroll'], ['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear']];
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
-const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
+const GAME_MENU = [MENU[0], ['newscene', 'New scene', 'map', 'dm'], ['newgame', 'New game', 'dice'], MENU[1], ['maptools', 'Map and time', 'brush', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
 const TITLE = { score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
@@ -70,7 +71,7 @@ function build($) {
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
   const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
-  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($), flag = orderChip($), chips = el('div', { class: 'hchips' }, eye, flag); const count = el('div', { class: 'hcount' }); map.append(count, actVeil); mid.append(actBar);
+  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, gi('compass', 24)), eye = viewChip($), flag = orderChip($), chips = el('div', { class: 'hchips' }, eye, flag); const count = el('div', { class: 'hcount' }); map.append(count, actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
   actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
@@ -164,7 +165,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
   if (firstCard && !g.map && firstCard.classList.contains('tostart')) for (const x of buttons) x.classList.remove('primary');   // MD-23: the card's row has the one gold button
   const foe = !sel && aim && !aim.thing && (aim.peek || aim.sel), book = foe && foe[0] === 'm' ? bookOf(g, isDM, foe) : null;   // MD-123: beside the words, so it takes no place from the four buttons
-  const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, '📖 Read') : null;
+  const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, ...said('book', 'Read')) : null;
   let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null), read);
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
@@ -197,18 +198,18 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   if (id === 'wrap' && !B.wrapOn) setTimeout(() => { if (sheet() && sheet().id === 'wrap') homeSheets(); }, 0);   // the fight is wrapped up
   const allowed = ([, , , w]) => !w || (isDM && (w === 'dm' || g.map));
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
-  const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
+  const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), label);
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
     ...(first && first.away ? [$('button', { type: 'button', class: 'mout', 'data-toneeds': '', onclick: () => { homeSheets(); bringBack(t); } }, 'What you need to start')] : []),   // MD-23: put away, and back
-    ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight
-    ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
-    ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
-    $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, `${soundLevel() === 'off' ? '🔇' : '🔊'} Sound: ${soundLevel()}`),   // MD-92
-    $('button', { type: 'button', class: 'mout', 'data-tokens': tokenLook(), title: 'What stands on the tokens: pictures, small pictures, emoji or letters', onclick: () => { setTokenLook(nextLook(tokenLook())); t.emit('state'); redraw(); } }, `${{ letters: '🔤', emoji: '🧝' }[tokenLook()] || '🖼️'} Tokens: ${LOOKS.find(([k]) => k === tokenLook())[1]}`),   // MD-109, MD-142
-    ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, '📖 The Book')] : []),   // MD-123
-    ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, '❓ How to play')] : []),   // MD-124
-    $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight
-    ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
+    ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, ...said('list', 'What follows'))] : []),   // MD-35; not one of the eight
+    ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, ...said('compass', 'World map'))] : []),   // MD-30
+    ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, ...said('journal', 'Journal'))] : []),   // MD-33
+    $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, ...said(soundLevel() === 'off' ? 'mute' : 'sound', `Sound: ${soundLevel()}`)),   // MD-92
+    $('button', { type: 'button', class: 'mout', 'data-tokens': tokenLook(), title: 'What stands on the tokens: simple or detailed pictures, emoji or letters', onclick: () => { setTokenLook(nextLook(tokenLook())); t.emit('state'); redraw(); } }, ...said('person', `Tokens: ${LOOKS.find(([k]) => k === tokenLook())[1]}`)),   // MD-109, MD-142
+    ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, ...said('book', 'The Book'))] : []),   // MD-123
+    ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, ...said('help', 'How to play'))] : []),   // MD-124
+    $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, ...said('dice', 'Dice')),   // MD-16; not one of the eight
+    ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...said('dice', 'Back to the dice'))] : []),
     ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];

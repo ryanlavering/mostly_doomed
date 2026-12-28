@@ -1,4 +1,5 @@
 // The start screen (PD-476) and New game's first step: Continue, New game, Join a game, Characters. The table pane says when it shows; gameflow.js does what is chosen.
+import { ARTISTS } from '../art/icons.js';
 import { el, button, icon, iconed } from './icons.js';
 import { startPicture } from './mapart.js';
 import { charCard } from './charcard.js';
@@ -88,7 +89,8 @@ export function makeStart({ name, characters }) {
       part('Rules', PACK_SRD51.license.attribution, 'It has been arranged for this game.');
       part('Second edition rules', ...PF2_NOTICE);   // MD-127: what the ORC License asks to be shown
       part('Lettering', 'Grenze Gotisch, under the SIL Open Font License 1.1.');
-      part('Pictures', 'On the tokens: Tiny Dungeon by Kenney and Tiny Creatures by Clint Bellanger, or the tiles of Dungeon Crawl Stone Soup by its artists. All given to everybody under CC0 1.0.');   // MD-142
+      part('Pictures', 'On the tokens: Tiny Dungeon by Kenney and Tiny Creatures by Clint Bellanger, or the tiles of Dungeon Crawl Stone Soup by its artists. All given to everybody under CC0 1.0.');
+      part('Icons', `From game-icons.net, made by ${Object.values(ARTISTS).slice(0, -1).join(', ')} and ${Object.values(ARTISTS).at(-1)}, under CC BY 3.0. The colours are ours.`);   // MD-142
       part('Libraries', 'Trystero and qrcode-generator, both under the MIT licence.');
       part('Your own monsters'); body.append(packBox());
       part('Your own stories'); body.append(storyBox());   // MD-63

@@ -17,6 +17,10 @@ The data is in `packs/srd-5.1.pack.json`, the module built from it, `src/pack-sr
 - Tiny Dungeon, by Kenney (https://kenney.nl/assets/tiny-dungeon), and Tiny Creatures, by Clint Bellanger (https://clintbellanger.net).
 - Dungeon Crawl Stone Soup tiles, by the Crawl artists and the makers of the RLTiles (https://github.com/crawl/tiles, which lists them).
 
+## Icons in buttons, badges and the log
+
+`src/art/paths.js` and `src/guide/icons.svg` hold icons from https://game-icons.net, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons made by Lorc, Delapouite, Sbed, Skoll and Guard13007. `src/art/icons.js` says which drawing is whose. Changed: the black background is taken off, the colour is that of the text around them, and long decimals are rounded.
+
 ## Libraries
 
 `lib/game_table/vendor/table-vendor.js` bundles Trystero (MIT) and qrcode-generator (MIT).

@@ -52,7 +52,7 @@ const fits = async d => { for (const width of [390, 320]) { await d.page().setVi
 test('everyone down: one panel, the saves on the cards, their fate, and the stable wake', async ({ app, page }) => {
   test.setTimeout(90000); const d = await lost(app, page, 'big', ['stable', 'dying']), over = d.locator('[data-overkind]');
   await expect(over).toHaveAttribute('data-overkind', 'down'); await expect(d.locator('.htop')).toContainText('Everyone is down'); await expect(d.locator('[data-now]')).not.toContainText('Stabilise');
-  await expect(d.locator('[data-partyrow] .dsaves').first()).toHaveAttribute('data-dsaves', /^\d\/\d$/); await expect(d.locator('[data-partyrow] .mnm i', { hasText: '💀' })).toHaveCount(0); await fits(d); await page.screenshot({ path: 'test-results/shots/over-down.png' });
+  await expect(d.locator('[data-partyrow] .dsaves').first()).toHaveAttribute('data-dsaves', /^\d\/\d$/); await expect(d.locator('[data-partyrow] .mnm [data-gi=skull]')).toHaveCount(0); await fits(d); await page.screenshot({ path: 'test-results/shots/over-down.png' });
   await over.getByRole('button', { name: 'Roll their fate' }).click();
   await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return Object.values(g.cards).filter(c => !(g.dying || {})['c:' + c.card.cid]).length; }), { timeout: 30000 }).toBeGreaterThan(0); await expect(over).toHaveCount(0);
 });

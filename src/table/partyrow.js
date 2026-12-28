@@ -1,4 +1,5 @@
 /* PD-460: the party row under the log (design section 3) and a member's card. A view over g.cards and g.npcs: only what the public state holds about the party and its allies, never monsters. */
+import { gi } from '../art/icons.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { giveBack, standUp } from './guestpane.js';   // MD-129
 import { activeKey } from './encounter.js';
@@ -26,7 +27,7 @@ export function members(g) {
 /** MD-58 (owner, 2026-12-24): during a fight the tiles stand in turn order; after it they are back where they were. Who is not in the order (yet) comes last. */
 export function inTurnOrder(g) { const all = members(g), o = g.enc && g.enc.phase === 'combat' ? g.enc.order : [], at = m => { const i = o.indexOf(m.key); return i < 0 ? o.length : i; }; return all.sort((a, b) => at(a) - at(b)); }
 const condsOf = (g, m) => { const l = [...(m.c ? m.c.card.conds || [] : [])]; for (const w of [...Object.keys(marksOn(g, m.key)), ...stanceWords(g, m.key)]) if (!l.some(x => String(x).toLowerCase() === w.toLowerCase())) l.push(cap(w)); return l; };
-const ICONS = { prone: '🔻', poisoned: '🤢', grappled: '✊', stunned: '💫', raging: '🔥', dodging: '🌀', restrained: '⛓', frightened: '😱', charmed: '💗', blinded: '🕶', paralyzed: '🧊', unconscious: '💤' };
+const ICONS = { ...Object.fromEntries(['prone', 'poisoned', 'grappled', 'stunned', 'raging', 'dodging', 'restrained', 'frightened', 'charmed', 'blinded', 'paralyzed'].map(k => [k, k])), unconscious: 'asleep' };
 const downed = (g, m) => !!(g.enc && g.enc.down && g.enc.down[m.key]) || (m.c ? isGone(g, m.key) : false) || (hpOfMember(g, m)?.cur ?? 1) <= 0 || !!(g.dying || {})[m.key];
 const formOf = (g, m) => ((g.boons || {})[m.key] || {}).form;   // MD-52: in a beast's form the beast's numbers show
 const hpOfMember = (g, m) => { const f = formOf(g, m); return f ? { cur: f.hp, max: f.max } : m.c ? m.c.card.hp : m.npc.hp; };
@@ -42,16 +43,16 @@ export const row = { sel: '' };
 const shortName = (all, m) => { const first = n => n.split(' ')[0]; return all.filter(x => first(x.name) === first(m.name)).length > 1 || !m.c ? m.name : first(m.name); };
 function cell({ g, me, $, m, crew, short, one, up, names, weapon, onTap }) {
   const hp = barOf(m.key, hpOfMember(g, m), 'row', !!g.enc), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], D = rulesetOfTable(g).down, marks = deathMarks($, dy, D);
-  const who = !c ? 'ally' : c === handEntry(g, me) && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
+  const who = !c ? 'ally' : c === handEntry(g, me) && !c.bot && !c.seat ? 'you' : c.bot ? 'bot' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
   const lv = c ? c.card.level || 1 : 0;   // MD-99
-  const label = mineSeat ? 'you' : who, st = formOf(g, m) ? '🐾' : conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
-  const icon = dy && dy.st === 'dying' ? '💔' : dy && dy.st === 'stable' ? '💤' : down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
+  const label = mineSeat ? 'you' : who, ci = conds.length ? ICONS[conds[0].toLowerCase()] : '', st = formOf(g, m) ? [gi('beast')] : conds.length ? [gi(ci || 'magic'), conds.length > 1 ? '+' : ''] : [];
+  const icon = dy && dy.st === 'dying' ? 'dying' : dy && dy.st === 'stable' ? 'asleep' : down ? 'skull' : iconFor(c && c.card.cls) || (c ? '' : 'ally');
   return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? cheered(c.card.cid) ? ' cheered' : '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
     'aria-label': `${m.name}${lv ? `, level ${lv}` : ''}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, ${D.saveName}s ${D.shortTally(dy)}` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
-    $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, icon) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
+    $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, gi(icon)) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
     marks || $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
-    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), lv ? $('span', { class: 'mlv' }, 'L' + lv) : null, crew && label === '🤖' ? null : $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
+    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st.length ? ' ' : '', ...st), lv ? $('span', { class: 'mlv' }, 'L' + lv) : null, crew && label === 'bot' ? null : $('span', { class: label === 'you' ? 'me' : 'pl' }, label === 'bot' ? gi('bot') : label)));
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */

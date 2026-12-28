@@ -1,6 +1,7 @@
 /* PD-454: the DM's map layers and player view (docs/design/solo-adventure.md, "DM map view").
    Layers are this device's choice about what is DRAWN: kept in localStorage, never sent, and they change no rule. A player's board is never affected.
    The party's view (or one character's) draws the board through the players' own path (renderMap with isDM = false, on the published map), so it shows what was really sent. */
+import { gi } from '../art/icons.js';
 import { encode } from './grid.js';
 import { projectMap } from '../table/project.js';
 import { isSolo } from '../table/party.js';
@@ -45,7 +46,7 @@ export function viewBox({ t, g, $ }) {
 /** The chip on the map: made once, so an open list is not closed by the bots' moves; `chip.show(t, g)` keeps it current. */
 export function viewChip($) {
   let t = null; const word = $('span', {}), sel = $('select', { 'aria-label': 'Whose view', onchange: e => setEyes(t, e.target.value) });
-  const el = $('label', { class: 'hview', 'data-viewchip': '', title: 'Whose view of the map' }, $('span', { 'aria-hidden': 'true' }, '👁'), word, sel);
+  const el = $('label', { class: 'hview', 'data-viewchip': '', title: 'Whose view of the map' }, $('span', { 'aria-hidden': 'true' }, gi('eye', 20)), word, sel);
   el.show = (t1, g) => { t = t1; const w = fill(sel, t, g, $).replace(/:.*/, ''); if (word.textContent !== w) word.textContent = w; };
   return el;
 }

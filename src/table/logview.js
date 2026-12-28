@@ -1,5 +1,6 @@
 /* PD-459: the log under the board (docs/design/table-panel-mobile.md section 2): one event, one line: icon, who, what, to whom, number. Newest on top and large.
    A view over g.events (events.js); the home screen places logBox() where it likes. A blow's line waits for the blow on the board (motion.js). */
+import { gi } from '../art/icons.js';
 import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, lineText, sideOf, dmNotes } from './events.js';
 import { newsIn } from '../map/motion.js';
 import { openSheet } from './sheets.js';
@@ -33,7 +34,7 @@ function arrived(t, g) {
 function lineEl($, g, e, { cls = '', tag = 'button', onclick } = {}) {
   const name = namer(g), shown = tag === 'button' ? short(g) : name, roll = lineRoll(e), num = roll && !roll.say ? null : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
   return $(tag, { class: `ev ${sideOf(e)} ${cls}`, 'data-ev': e.id, 'data-kind': e.k, ...(tag === 'button' ? { type: 'button', 'aria-label': lineText(e, name), onclick } : {}) },
-    $('span', { class: 'ic', 'aria-hidden': 'true' }, (KINDS[e.k] || ['💬'])[0]), $('span', { class: 'tx' }, ...words, tag === 'button' && e.x ? $('small', { class: 'dx' }, e.x) : null), roll ? $('span', { class: 'evroll', title: roll.say || `rolled ${roll.n}`, 'data-roll': String(roll.n) }, String(roll.n)) : null, num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
+    $('span', { class: 'ic', 'aria-hidden': 'true' }, gi((KINDS[e.k] || ['talk'])[0])), $('span', { class: 'tx' }, ...words, tag === 'button' && e.x ? $('small', { class: 'dx' }, e.x) : null), roll ? $('span', { class: 'evroll', title: roll.say || `rolled ${roll.n}`, 'data-roll': String(roll.n) }, String(roll.n)) : null, num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
 }
 const rule = ($, r) => $('div', { class: 'rd' }, `Round ${r}`);
 /** Lines, newest first, with a rule where a round begins and a hairline gap between turns. */
@@ -82,7 +83,9 @@ export const LOG_CSS = `
 #tabledrawer .ev{display:flex;align-items:center;gap:7px;width:100%;min-height:27px;padding:0 2px 0 5px;margin:0;border:0;border-left:4px solid #5a6273;border-radius:0;background:none;font:inherit;text-align:left;color:#c9cdd5;cursor:pointer}
 #tabledrawer .tllines>.ev{height:27px}
 #tabledrawer .ev.us{border-left-color:#5f9ff0}#tabledrawer .ev.them{border-left:4px double #ff5a4a}#tabledrawer .ev.dm{border-left-color:#ffd166}
-#tabledrawer .ev .ic{flex:none;width:22px;height:22px;border-radius:6px;background:#2b3140;display:grid;place-items:center;font-size:13px;line-height:1}
+#tabledrawer .ev .ic{flex:none;width:22px;height:22px;border-radius:6px;background:#2b3140;display:grid;place-items:center;font-size:15px;line-height:1;color:#dfe3ea}
+/* the colour says what sort of news it is */
+#tabledrawer .ev:is([data-kind=hit],[data-kind=shot],[data-kind=crit],[data-kind=burn],[data-kind=save],[data-kind=hurt]) .ic{color:#ff9f8f}#tabledrawer .ev:is([data-kind=heal],[data-kind=up]) .ic{color:#7fe3a4}#tabledrawer .ev:is([data-kind=xp],[data-kind=loot],[data-kind=story]) .ic{color:#ffd166}#tabledrawer .ev:is([data-kind=spell],[data-kind=power],[data-kind=cond]) .ic{color:#cdb0ff}
 #tabledrawer .ev .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ev b{font-weight:600}#tabledrawer .ev b.us{color:#9ecbff}#tabledrawer .ev b.them{color:#ff9f8f}
 #tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
@@ -94,7 +97,7 @@ export const LOG_CSS = `
 #tabledrawer .hmid.acting:has([data-undo]) .hact:not(.need),#tabledrawer .hmid.acting:has([data-undo]) .hact.low{max-height:107px}
 #tabledrawer .now1{display:flex;align-items:center;min-height:42px;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .now1 .ev{min-height:40px;font-size:16px;color:var(--gt-fg)}#tabledrawer .now1 .ev .tx{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-#tabledrawer .now1 .ev .ic{width:27px;height:27px;font-size:16px}#tabledrawer .now1 .ev .n{font-size:20px}#tabledrawer .now1 .ev .n.no{font-size:14px}
+#tabledrawer .now1 .ev .ic{width:27px;height:27px;font-size:18px}#tabledrawer .now1 .ev .n{font-size:20px}#tabledrawer .now1 .ev .n.no{font-size:14px}
 #tabledrawer .now1.new .ev{animation:tlarrive .3s ease-out}@keyframes tlarrive{from{background:#ffffff26;transform:translateY(-8px)}}
 @media (prefers-reduced-motion:reduce){#tabledrawer .now1.new .ev{animation:none}}
 #tabledrawer .rd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;line-height:20px;color:var(--gt-mut)}#tabledrawer .rd::before,#tabledrawer .rd::after{content:'';flex:1;height:1px;background:#4a5262}

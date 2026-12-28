@@ -36,7 +36,7 @@ test('@quick MD-111: faces and class badges sit in the middle, also where the ph
     const E = await import('/src/map/emoji.js'), B = await import('/src/map/classbadge.js'), out = {}, R = 100;
     const mid = (draw, scale) => { const c = document.createElement('canvas'); c.width = c.height = 400; const x = c.getContext('2d'); x.scale(scale, scale); draw(x, 200 / scale); const d = x.getImageData(0, 0, 400, 400).data; let l = 400, r = -1, t = 400, b = -1; for (let j = 0; j < 400; j++) for (let i = 0; i < 400; i++) if (d[(j * 400 + i) * 4 + 3] > 24) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = j; } return r < 0 ? 99 : Math.max(Math.abs((l + r + 1) / 2 - 200), Math.abs((t + b + 1) / 2 - 200)); };
     for (const e of ['🧑‍🌾', '🕷️', '🥷', '💂']) for (const k of [1, 2]) out[e + k] = mid((x, m) => E.drawEmoji(x, e, m, m, R), k);
-    for (const e of ['⚔️', '🗡️', '🌿']) { const rr = R * .18, plain = Object.assign(document.createElement('canvas'), { width: 400, height: 400 }).getContext('2d'); let at = null; const draw = plain.drawImage; plain.drawImage = function (c, x, y, w, h) { at = [x + w / 2, y + h / 2]; return draw.call(this, c, x, y, w, h); }; B.drawBadge(plain, e, 200, 200, R); out[e] = at ? Math.max(Math.abs(at[0] - 200 - R * .34), Math.abs(at[1] - 200 + R * .34)) : 99; }
+    for (const e of ['fighter', 'rogue', 'druid', 'skull']) for (const k of [1, 2]) out[e + k] = mid((x, m) => B.drawBadge(x, e, m - R * .34, m + R * .34, R), k);   // MD-143: drawn, not written
     P.fillText = was; return out; });
   for (const [e, n] of Object.entries(off)) expect(n, e).toBeLessThan(1.6);
 });

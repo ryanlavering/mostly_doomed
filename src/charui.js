@@ -1,5 +1,6 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
+import { gi } from './art/icons.js';
 import { flatHpOf, castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
@@ -550,7 +551,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const grid = el('div', 'ch-align'), line = el('div', 'ch-hint'); grid.id = 'chalign'; line.id = 'chalignline';
     const paint = () => { line.textContent = c.alignment ? `${ALIGNMENT_NAMES[c.alignment]}: ${ALIGNMENT_LINES[c.alignment]}` : 'Tap a square. Tap it again to clear.'; for (const b of grid.children) { const on = b.dataset.a === c.alignment; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
     for (const a of ALIGNMENTS) { const b = el('button', 'ch-al', ALIGNMENT_NAMES[a]); b.type = 'button'; b.dataset.a = a; b.title = ALIGNMENT_LINES[a]; b.onclick = () => { const next = c.alignment === a ? undefined : a; const r = sv({ alignment: next ?? '' }); if (r.ok) { c.alignment = next || ''; paint(); } }; grid.append(b); }
-    const rnd = btn('🎲 Random', '', () => { const a = pickAlignment(rng, null); const r = sv({ alignment: a }); if (r.ok) { c.alignment = a; paint(); } }); rnd.id = 'chalignrnd'; wrap.append(grid, line, rnd); paint();
+    const rnd = btn('Random', '', () => { const a = pickAlignment(rng, null); const r = sv({ alignment: a }); if (r.ok) { c.alignment = a; paint(); } }); rnd.id = 'chalignrnd'; rnd.prepend(gi('dice'), ' '); wrap.append(grid, line, rnd); paint();
     wrap.append(el('div', 'ch-lbl', 'Backstory'));
     const bs = el('textarea'); bs.id = 'chbackstory'; bs.rows = 6; bs.maxLength = LIMITS.text; bs.value = c.backstory || ''; bs.placeholder = 'Where they came from'; bs.onkeydown = e => e.stopPropagation(); bs.onchange = () => sv({ backstory: bs.value });
     const gen = el('div', 'ch-gen'); gen.id = 'chgen'; gen.hidden = !view.gen; const locks = view.locks || (view.locks = {});
@@ -801,7 +802,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const w = el('div', 'ch-sheet ch-create');
     const cancel = () => { ops.remove(c.id); go('list'); };
     const text = (key, max, ph) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.value = cr[key]; i.placeholder = ph || ''; i.oninput = () => { cr[key] = i.value; delete cr.gen[key]; }; i.onkeydown = e => e.stopPropagation(); return i; };
-    const line = (label, input, dice, id) => { const l = el('label', 'ch-field'), g = el('div', 'ch-rowdice'); if (id) input.id = id; g.append(input); l.append(el('span', '', label), g); w.append(l); return { g, input, dice: () => { const d = btn('🎲', '', dice); d.className = 'btn dice'; d.setAttribute('aria-label', 'Random ' + label); if (id) d.id = id + '-dice'; g.append(d); } }; };
+    const line = (label, input, dice, id) => { const l = el('label', 'ch-field'), g = el('div', 'ch-rowdice'); if (id) input.id = id; g.append(input); l.append(el('span', '', label), g); w.append(l); return { g, input, dice: () => { const d = btn('', '', dice); d.append(gi('dice', 20)); d.className = 'btn dice'; d.setAttribute('aria-label', 'Random ' + label); if (id) d.id = id + '-dice'; g.append(d); } }; };
     const nameL = line('Name', text('name', LIMITS.name, 'Name'), () => { cr.name = randomName(rng, { species: cr.species }); cr.gen.name = true; again(); }, 'chcrname'); nameL.dice();
     const spL = line('Species', text('species', 40), () => { cr.species = randomOption(rng, 'species', sys); cr.gen.species = true; again(); }, 'chcrspecies'); combo(spL.input, sh.species || [], 'Standard species'); spL.dice();
     const clL = line('Class', text('cls', 40), () => { cr.cls = randomOption(rng, 'class', sys, lean); cr.gen.cls = true; again(); }, 'chcrclass'); combo(clL.input, Object.keys(sh.classes || {}), 'Standard classes'); clL.dice();
@@ -892,7 +893,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, sys.backgrounds || [], 'Standard backgrounds');
     combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
     for (const [inp, id, make] of [[name, 'chname', () => randomName(rng, { species: species.value })], [species, 'chspecies', () => randomOption(rng, 'species', c.system || '5e')], [cls, 'chclass', () => randomOption(rng, 'class', c.system || '5e')], [background, 'chbackground', () => randomOption(rng, 'background', c.system || '5e')]]) {
-      const d = btn('🎲', '', () => { inp.value = make(); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); }); d.className = 'btn dice'; d.id = id + '-dice'; d.setAttribute('aria-label', 'Random ' + id.slice(2)); inp.closest('label').append(d); }
+      const d = btn('', '', () => { inp.value = make(); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); }); d.append(gi('dice', 20)); d.className = 'btn dice'; d.id = id + '-dice'; d.setAttribute('aria-label', 'Random ' + id.slice(2)); inp.closest('label').append(d); }
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const xpF = field('XP', num(c.xp || 0, 0, 9999999)); xpF.id = 'chxp';
     const spd = field('Speed (feet)', num(c.speed, 0, 120)); spd.id = 'chspeedin'; spd.placeholder = String(speedOf({ species: c.species })); const mvF = field('Other movement', text(c.moves, 120)); mvF.id = 'chmoves'; mvF.placeholder = 'fly 30, swim 20';

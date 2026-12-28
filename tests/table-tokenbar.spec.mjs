@@ -36,6 +36,6 @@ test('the bars follow the damage on both devices, and the badge is as big as its
   for (const [p, n] of [[page, 'dm'], [b, 'player']]) { await showBoard(p); await p.screenshot({ path: `test-results/shots/bars-${n}.png` }); }
   await b.setViewportSize({ width: 390, height: 700 }); await b.waitForTimeout(500); await showBoard(b); await b.screenshot({ path: 'test-results/shots/bars-phone.png' });
   // PD-443: the fight list has the class icon, and a skull once dead
-  const icon = b.locator('#tabledrawer .prow.fight .cicon'); await expect(icon).toHaveText('⚔️');
-  await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'c:thorn', dead: true })); await expect(icon).toHaveText('💀');
+  const icon = b.locator('#tabledrawer .prow.fight .cicon svg'); await expect(icon).toHaveAttribute('data-gi', 'fighter');
+  await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'c:thorn', dead: true })); await expect(icon).toHaveAttribute('data-gi', 'skull');
 });

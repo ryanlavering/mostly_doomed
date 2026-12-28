@@ -20,7 +20,7 @@ export function picture(rolls) {
 function member(c, editParty, gone) {   // gone: dead, and not coming along (MD-51)
   const hp = gone && c.card.hp ? { ...c.card.hp, cur: 0 } : c.card.hp, pct = hp && hp.max ? Math.max(0, Math.min(100, 100 * hp.cur / hp.max)) : 0;
   const b = button('smem', null, editParty), name = el('b'); name.append(el('span', '', String(c.card.name || '?').split(' ')[0]));
-  if (gone) { name.prepend('💀 '); b.dataset.gone = ''; b.style.opacity = '.6'; } else iconed(name, classGlyph(c.card.cls), 17);
+  if (gone) { iconed(name, 'skull', 17); b.dataset.gone = ''; b.style.opacity = '.6'; } else iconed(name, classGlyph(c.card.cls), 17);
   const bar = el('i', 'bar'), fill = el('i'); fill.style.width = pct + '%'; if (pct <= 50) fill.className = pct <= 25 ? 'low' : 'half'; bar.append(fill);
   b.append(name, bar, el('small', '', gone ? 'dead' : hp ? `${hp.cur}/${hp.max}` : ''));
   return b;

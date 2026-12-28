@@ -47,7 +47,7 @@ test('@quick the public record of a walk carries no square of a monster in the p
 
 test('@quick the badge: a class for a character, the skull for the dead, none on a small token or a monster', () => {
   const g = { cards: { p: { card: { cid: 'a', cls: 'Wizard' } } }, dying: {} };
-  expect([badgeFor(g, 'c:a', 40), badgeFor(g, 'c:a', 20), badgeFor(g, 'm:Orc', 40), badgeFor({ ...g, dying: { 'c:a': { st: 'dead' } } }, 'c:a', 40)]).toEqual(['🧙', '', '', '💀']);
+  expect([badgeFor(g, 'c:a', 40), badgeFor(g, 'c:a', 20), badgeFor(g, 'm:Orc', 40), badgeFor({ ...g, dying: { 'c:a': { st: 'dead' } } }, 'c:a', 40)]).toEqual(['wizard', '', '', 'skull']);
   for (const a of [-Math.PI / 2, 0, Math.PI, Math.PI * 1.5]) { const d = Math.atan2(Math.sin(roundBadge(a) + Math.PI / 4), Math.cos(roundBadge(a) + Math.PI / 4)); expect(Math.abs(d)).toBeGreaterThan(.49); }
 });
 

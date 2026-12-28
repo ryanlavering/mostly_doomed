@@ -1,4 +1,6 @@
 // The line icons of the new game's screens (PD-476), from the approved mock-up.
+import { iconFor } from '../table/classicon.js';
+import { USE, giSvg } from '../art/icons.js';
 const P = {
   one: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',
   many: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 010 7M18 14c3 .6 4 3 4 6"/>',
@@ -15,10 +17,11 @@ const P = {
   boot: '<path d="M8 4v9l-3 3v3h14v-2l-7-3V4z"/>',
   bag: '<path d="M8 8c-4 4-5 7-4 10s4 3 8 3 7 0 8-3 0-6-4-10zM8 8h8M9 8L7 3h10l-2 5"/>',
 };
-export const icon = (name, size = 22) => `<svg class="ic" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[name]}</svg>`;
+/** A line icon, or a drawn one (src/art/icons.js) by its name there. */
+export const icon = (name, size = 22) => !P[name] && USE[name] ? giSvg(name, size).replace('class="gi"', 'class="ic gi"') : `<svg class="ic" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[name]}</svg>`;
 /** A button (or other element) with an icon and text: `text` is never read as HTML. */
 export function iconed(node, name, size) { node.insertAdjacentHTML('afterbegin', icon(name, size)); return node; }
 export const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 export const button = (cls, text, onclick) => { const b = el('button', cls, text); b.type = 'button'; if (onclick) b.onclick = onclick; return b; };
-/** The class picture of a character. */
-export const classGlyph = (cls, dead) => dead ? 'heart' : ({ fighter: 'shield', paladin: 'shield', barbarian: 'shield', wizard: 'star', sorcerer: 'star', cleric: 'star', warlock: 'star', druid: 'star', artificer: 'star', bard: 'note', rogue: 'sword', ranger: 'sword', monk: 'sword' })[String(cls || '').trim().toLowerCase()] || 'one';
+/** The class picture of a character; the skull for the dead, somebody for a class of the group's own making. */
+export const classGlyph = (cls, dead) => iconFor(cls, dead) || 'one';

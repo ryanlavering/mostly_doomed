@@ -1,7 +1,7 @@
 /* PD-456: the class picture of PD-443 as a small badge on the edge of a character's token; the skull for the dead. Left out where it would be too small to read. */
 import { iconFor } from '../table/classicon.js';
 import { isGone } from '../table/dead.js';
-import { drawGlyph } from './glyph.js';
+import { drawGi } from '../art/icons.js';
 
 const AT = -Math.PI / 4, HALF = .5, MIN = 28;   // top right: the HP bar is at the foot; halo arcs leave this much of the ring free for it
 export function badgeFor(g, key, size) {
@@ -14,5 +14,5 @@ export const roundBadge = a => AT + HALF + (a + Math.PI / 2) * (Math.PI * 2 - HA
 export function drawBadge(x, icon, cx, cy, r) {
   const rr = Math.max(7, r * .18), bx = cx + r * .34, by = cy - r * .34;
   x.save(); x.beginPath(); x.arc(bx, by, rr, 0, 7); x.fillStyle = '#10131a'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#e8e2d0'; x.stroke();
-  drawGlyph(x, icon, bx, by, rr * 1.3); x.restore();
+  drawGi(x, icon, bx, by, rr * 1.45); x.restore();
 }
