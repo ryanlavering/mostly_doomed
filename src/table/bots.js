@@ -95,7 +95,7 @@ export function plan(g, me, opts = {}) {
 function turnPlan(g, me, opts) {
   const key = me.key, steps = [], diag = (g.mode && g.mode.diag) || '555', pos = g.pos[key];
   if (!pos || !g.map) return [{t: 'endturn'}];
-  const foes = foesOf(g, key), role = me.role || 'melee', hurt = !me.formed && key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
+  const foes = foesOf(g, key), role = me.role || 'melee', hurt = !me.formed && key[0] !== 'n' && (me.routed || me.hp <= Math.ceil(me.maxHp / 4));   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
     const close = Math.min(...foes.map(f => gap(pos, g.pos[f], distOf(g)))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
@@ -158,7 +158,7 @@ function turnPlan(g, me, opts) {
   }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
-    if (role === 'support' && me.heal && !worded && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
+    if (role === 'support' && me.heal && !worded && !me.routed && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
       const f = k => k === key ? me.hp / me.maxHp : isOut(state, k) ? 0 : (opts.hp && opts.hp[k]) ?? 1;
       const pick = [key, ...Object.keys(state.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !(state.dying && state.dying[k] && state.dying[k].st === 'dead'))]
         .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k], distOf(g)) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
@@ -166,7 +166,7 @@ function turnPlan(g, me, opts) {
     }
     // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits; cornered, it fights on below.
     const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), null, 2, distOf(g));
-    if (w === 'safe') return [...steps, {t: 'endturn'}];
+    if (w === 'safe' || (!w && me.routed && (nearest(state, key, foes) || {d: 99}).d > 30)) return [...steps, {t: 'endturn', ...(me.routed ? {away: true} : {})}];   // MD-132: whoever lost heart does not come back from the far corner; out of reach counts as running, so it is soon gone
     if (w) {
       const nr = near(), close = nr && nr.d <= 5, budget = close || w.ft <= speed ? speed : speed * 2, n = steps.length;
       if (close) steps.push({t: 'disengage'}); else if (budget > speed) steps.push({t: 'dash'});

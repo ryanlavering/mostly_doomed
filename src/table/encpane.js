@@ -25,6 +25,7 @@ import { toughNow, toughBelow, toughMode } from './tough.js';
 import { hurtable } from './canhurt.js';
 import { folkFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
+import { tickMorale } from './morale.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
@@ -175,7 +176,7 @@ function putIn(t, g, e) {
   e.tried = Date.now(); e.n = (e.n || 0) + 1; return !missing().length;
 }
 export function tickEntry(t, g) {
-  tickBoss(t, g);
+  tickBoss(t, g); tickMorale(t, g, host(), autopilotOn(g));
   const e = state.entering; if (!e || !g.map) return;
   if (g.map.label !== e.label) return;
   if (!putIn(t, g, e) && e.n < TRIES) return;   // a square lost to somebody else is no reason to stay outside: they were left out for good, and with nobody in no scene began

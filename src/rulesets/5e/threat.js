@@ -11,6 +11,10 @@ export const crowd = n => n <= 1 ? 1 : n === 2 ? 1.5 : n <= 6 ? 2 : n <= 10 ? 2.
 /** Is it a foe at all, and one that may lead? */
 export const foe = cr => cr >= .125;
 export const leads = cr => cr >= .5;
+/** Does one of `top` lead others of `next` at most: twice the foe, and more than a pushover. */
+export const heads = (top, next) => leads(top) && worth(top) >= 2 * worth(next);
+/** Holding one's nerve when the leader falls: the save, its number, and how much harder with half of them down. */
+export const MORALE = { save: 'wis', dc: 10, half: 2 };
 /** A boss keeps at least this much of the budget for its helpers. */
 export const SPARE = 50;
 /** What a fight of that worth brings each of n. */
