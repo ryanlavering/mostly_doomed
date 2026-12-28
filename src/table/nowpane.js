@@ -111,7 +111,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     'offhand': () => strike(true),
     'use-action': a => t.submit('g/eact', { key: act, act: 'action', ...(a.undo ? { undo: true } : { hand: true }) }),
     'use-bonus': a => t.submit('g/eact', { key: act, act: 'bonus', ...(a.undo ? { undo: true } : { hand: true }) }),
-    'death-save': () => after(ownRoll(t, { key: act, title: `${nameOf(g, act)}: death save`, sub: '10 or more is a success', dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: act, n })),
+    'death-save': () => after(ownRoll(t, { key: act, title: `${nameOf(g, act)}: death save`, sub: '10 or more is a success', save: true, dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: act, n })),
     'end-turn': () => t.submit('g/endturn', {hand: true}),
     'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },

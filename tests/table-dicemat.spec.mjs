@@ -39,7 +39,12 @@ test('Rolled for you (the default) rolls at once and loads nothing of Pretty Dic
   expect(seen.filter(u => /standmat|pretty_dice|throw=1/.test(u))).toEqual([]);
 });
 
-test('Full auto never opens the mat', async ({ app, page }) => {
+test('MD-151: in Full auto a person who plays the character throws for its attack; a save the game asks for is rolled', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } }); await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'); window.__pdTable.emit('state'); });
+  const own = await page.evaluate(async k => { const { throwsOwn } = await import('/src/table/ownroll.js'), t = window.__pdTable, g = t.view().game; return [throwsOwn(t, g, k), throwsOwn(t, g, k, true)]; }, key); expect(own).toEqual([true, false]);
+  await attackBtn(page).click(); await expect(mat(page)).toContainText('to hit'); await throwBtn(page).click(); await expect(mat(page)).toContainText('Now throw'); await throwBtn(page).click(); await acted(page, key);
+});
+test('Full auto never opens the mat by itself', async ({ app, page }) => {
   const { key } = await fight(app, page, { decide: 'big' });
   await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
   await expect(mat(page)).toHaveCount(0);
@@ -217,7 +222,7 @@ test('MD-88: a row tapped on the sheet goes on the mat, over the sheet; back rol
   await row.evaluate(n => n.click()); await expect(throwBtn(page)).toBeEnabled(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 }); const now = await rolls(page); expect(now.length).toBe(before + 1); expect(now.at(-1).detail).toContain('18');
 });
 
-test('the Dice choice: in the menu, two cards, and Full auto says nothing is thrown', async ({ app, page }) => {
+test('the Dice choice: in the menu, two cards, and what Full auto still rolls for you', async ({ app, page }) => {
   let looks = 0; page.on('request', r => { if (r.method() === 'HEAD' && r.url().includes('throwpage')) looks++; });
   await fight(app, page, { mode: 'code', decide: 'big' });
   await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
@@ -247,7 +252,7 @@ test('with no Pretty Dice at the address the choice stays on Rolled for you, and
 });
 
 // The real page, from a Pretty Dice checkout beside this one (PD_THROW_DIR); it is not in this repository, so without it the test is skipped.
-const REAL = resolve(process.env.PD_THROW_DIR || '../pretty_dice-throw');
+const REAL = resolve(process.env.PD_THROW_DIR || '../pretty_dice');
 test('the real Pretty Dice throw page: a save, then an attack after the mat was put away', async ({ app, page }) => {
   test.skip(!existsSync(join(REAL, 'src/throwpage.js')), 'no Pretty Dice with a throw page beside this checkout');
   test.setTimeout(240000);

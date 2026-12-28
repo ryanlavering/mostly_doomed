@@ -28,7 +28,7 @@ Only faces, never sums: adding, keeping, crits, rerolls stay in the game's rules
 - After a hit the damage dice are laid out at once in the same mat: "a hit. Now throw 1d8+3".
 - Never a dead end: the mat not ready in 12 s, `no`, a number that is no face of that die, no landing in 15 s, the page put away, a pause, or the turn gone: rolled in code once, or not at all when the action is no longer allowed. One throw counts once.
 - With "Rolled for you" nothing of Pretty Dice is loaded. The frame is kept between throws and dropped when the choice changes or the table is left.
-- Full auto and bots roll in code. A DM's rolls for monsters roll in code.
+- Bots roll in code. In Full auto a person who has taken over a hero throws for what they do with it (MD-151); saves, death saves and concentration are rolled in code there. A DM's rolls for monsters roll in code.
 - Address: `/pretty_dice/` on the same web address; when it is not there (a copy of the game somewhere else), the choice says so and stays on "Rolled for you".
 
 ## Second round (MD-88, 2026-12-26)

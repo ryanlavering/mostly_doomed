@@ -1,5 +1,6 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+import { cuts, splitUp } from './split.js';
 import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { undoPending } from './undo.js';
@@ -211,9 +212,9 @@ function dmLine(g, x, pd) {
 export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null, text = '', was = x } = {}) {
   const tt = x.target, ally = isAlly(tt), far = !isDM && isMonsterKey(tt), own = isDM ? [dmLine(g, x, pd), changedNote(was, x)].filter(Boolean).join(' ') : '', h = ally || far ? { down: false } : hurt(g, tt, x.n, pd, t, isDM, x.crit);
   noted(t, own, () => say(text || resText(x, nameIn(g), was, h.note || ''), hitEvent(x, h.note, text, was)));
-  if (far && x.n > 0) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
+  if (far && (x.n > 0 || x.cut)) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.cut ? { cut: true } : {}), ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
   if (ally) hurt(g, tt, x.n, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
-  toss();
+  toss(); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
   if (h.down && isDM) t.submit('g/down', { key: tt, ...(h.dead ? { dead: true } : {}), ...(x.crit && tt[0] === 'c' && rulesetOfTable(g).down.critFalls ? { crit: true } : {}), ...(x.oa ? { by: x.key } : {}) });
   else if (!h.down && !(isDM && after && after()) && x.rider) t.submit('g/rider', { key: x.key, target: tt, spell: x.rider });   // slowed, no reactions, ... (PD-418); the fallen are past caring
 }
@@ -362,7 +363,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why === 'weak to it' ? `weak to ${at.type}: ${res.applied - dmg} more than ${dmg}` : res.why === 'resistant' && res.applied !== Math.floor(dmg / 2) ? `resistant to ${at.type}: ${dmg - res.applied} less than ${dmg}` : `${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg}`})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
-      Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
+      Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`, ...(cuts(tt, [at.type, ...(at.plus || []).map(p => p.type)]) ? { cut: true } : {}) });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
       t.submit('g/eact', { key, act: 'action' });
@@ -426,7 +427,7 @@ export function tickHits(t, g, isDM, pd) {
   if (!isDM || !pd || !pd.bag) return;
   for (const x of g.hits || []) {
     if (!t.submit('g/hitdone', { id: x.id }) || !g.enc || g.enc.down[x.target] || !(g.pos[x.target] || isLost(g.enc, x.target))) continue;
-    if (hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) });
+    if (x.n > 0 && hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) }); else if (x.cut) splitUp(t, x.target, pd);
   }
 }
 /** For a card laid by hand; one that resolves itself is castrun.js's. P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */

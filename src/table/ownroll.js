@@ -11,17 +11,17 @@ export const diceMode = () => { try { return localStorage.getItem(KEY) === 'thro
 export function setDiceMode(v) { try { if (v === 'throw') localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private mode */ } if (v !== 'throw') dropMat(); }
 const dmOf = (t, g) => g.dm || t.view().host;
 
-/** Is this roll one this person throws by hand? Their own character; never a bot's, a monster's, or anybody's in Full auto. */
-export function throwsOwn(t, g, key) {
-  if (diceMode() !== 'throw' || !key || key[0] !== 'c' || playsItself(t)) return false;
+/** Is this roll one this person throws by hand? Their own character; never a bot's or a monster's. In Full auto what they choose to do with it is still theirs (MD-151), but `save`, a roll the game asks for (a save, a death save, concentration), is made for them. */
+export function throwsOwn(t, g, key, save = false) {
+  if (diceMode() !== 'throw' || !key || key[0] !== 'c' || (save && playsItself(t))) return false;
   const me = t.view().me;
   return plays(g, key, me, { isDM: me === dmOf(t, g) }) === 'me';
 }
-/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
+/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, save, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
     Rolled for you: run() now, its value returned. Thrown: a promise of run()'s value, or of null when it was taken back or is no longer allowed. */
 export function ownRoll(t, ask, run) {
   const rng = () => nextFace(Math.random), g = t.view().game;
-  if (!throwsOwn(t, g, ask.key) || !throwable(ask.dice)) return run(rng);
+  if (!throwsOwn(t, g, ask.key, !!ask.save) || !throwable(ask.dice)) return run(rng);
   const tid = tidOf(g), placed = !!(g.pos || {})[ask.key];
   const alive = () => { const now = t.view().game; return t.active !== false && !!now && !(now.halt && t.view().me !== dmOf(t, now)) && (ask.anyTurn || tidOf(now) === tid) && (!placed || !!now.pos[ask.key]) && (!ask.alive || !!ask.alive(now)); };
   return openMat({ ...ask, alive }).then(r => r.back || !alive() ? null : r.faces ? withFaces(ask.dice, r.faces, () => run(rng)) : run(rng));
@@ -39,7 +39,7 @@ export function diceBox({ t, $ }) {
     card('code', 'Rolled for you', 'At once. The number shows on the map and in the log. Nothing else to load.'),
     card('throw', 'I throw mine', 'Your own rolls go on the Pretty Dice mat, over the lower half of the table. Bots still roll at once.', there === false),
     there === false ? $('p', { class: 'muted', 'data-nomat': '' }, 'Pretty Dice is not at this web address, so your dice are rolled for you.') : null,
-    mode === 'throw' && playsItself(t) ? $('div', { 'data-fullauto': '' }, $('p', { class: 'muted' }, 'This table is on Full auto, which rolls everything for you. To throw, let it ask you about something.'),
+    mode === 'throw' && playsItself(t) ? $('div', { 'data-fullauto': '' }, $('p', { class: 'muted' }, 'This table is on Full auto. Take over a hero and you throw for what they do on their turn. Saving throws, and what the bots do, are rolled for you.'),
       $('button', { type: 'button', class: 'small', onclick: () => { setDecide(t, 'big'); t.emit('state'); } }, 'Ask me at big moments')) : null);
 }
 /* the menu keeps the sheet's cards together */

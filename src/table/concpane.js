@@ -29,8 +29,8 @@ export async function rollConc(t, c, pd = host()) {
   if (busy.has(c.id) || !pd || typeof pd.rollSave !== 'function') return false;
   busy.add(c.id);
   try {
-    const g = t.view().game, own = pd.diceFor && throwsOwn(t, g, c.key) ? pd.diceFor(cidOf(c), 'save:con') : null, run = () => pd.rollSave(cidOf(c), 'con', {dc: c.dc});
-    const r = own ? await ownRoll(t, {key: c.key, title: `Concentration: CON save`, sub: `DC ${c.dc}`, dice: own.dice, back: false, anyTurn: true, alive: n => (n.conc || []).some(x => x.id === c.id && x.ok === undefined)}, run) : await run();
+    const g = t.view().game, own = pd.diceFor && throwsOwn(t, g, c.key, true) ? pd.diceFor(cidOf(c), 'save:con') : null, run = () => pd.rollSave(cidOf(c), 'con', {dc: c.dc});
+    const r = own ? await ownRoll(t, {key: c.key, title: `Concentration: CON save`, sub: `DC ${c.dc}`, dice: own.dice, back: false, save: true, anyTurn: true, alive: n => (n.conc || []).some(x => x.id === c.id && x.ok === undefined)}, run) : await run();
     if (own && r === null) return false;
     const now = (t.view().game.conc || []).find(x => x.id === c.id);
     if (!now || !r || !r.ok || !Number.isInteger(r.total)) { if (now) { failed.add(c.id); t.emit('state'); } return false; }

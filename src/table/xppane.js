@@ -9,7 +9,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 
 const levelsOf = g => Object.values((g && g.cards) || {}).filter(c => !c.away && (!g.award || g.award.cids.includes(c.card.cid))).map(c => Number(c.card.level) || 1);
 /** The XP of the fight's foes: {total, unknown}. How it is counted is the rules' (MD-15). */
-export const foeXp = (foes, pool, g = null) => rulesetOfTable(g).reward.foeXp(foes, pool, levelsOf(g));
+export const foeXp = (foes, pool, g = null) => { const parts = new Set((((host() || {}).bag || {}).init || { rows: [] }).rows.filter(r => r.part).map(r => r.name)); return rulesetOfTable(g).reward.foeXp(foes.filter(f => !parts.has(f)), pool, levelsOf(g)); };   // MD-149: what came off a split ooze brings nothing more
 
 let sure = '';   // the offer the DM tapped Dismiss on once: the second tap gives nobody XP
 /** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */

@@ -32,7 +32,7 @@ export function sweep() {
     for (const [n0] of t.traits || []) { const n = plain(n0); if (!TRAITS[n]) unknown.add(n); put('trait', n, /^Death (Burst|Throes)$/.test(n) && !deathOf(m.name) ? 'N' : TRAITS[n] || '?'); }
     for (const [n0] of t.actions || []) { const n = plain(n0); if (norm(n) === 'multiattack') put('multiattack', n, m.multi ? 'P' : 'N'); else if (!hits.has(norm(n))) put('action', n, QUIET.has(n) ? 'E' : 'N'); }
     for (const a of m.attacks || []) { const v = riderVerdict(a); if (v) put('hit', a.name, v); }
-    for (const [n] of t.reactions || []) put('reaction', plain(n), 'N');
+    for (const [n] of t.reactions || []) put('reaction', plain(n), plain(n) === 'Split' ? 'P' : 'N');
     if (t.legendary) put('legendary', 'Legendary actions', 'N');
     if (t.unfazed) put('immunity', 'Condition immunities', m.ignores ? 'P' : 'N');
     if (t.saves) { const info = monsterInfo(m), off = [...t.saves.matchAll(/(Str|Dex|Con|Int|Wis|Cha)\s*\+?(\d+)/g)].some(x => saveModOf(info, x[1].toLowerCase()) !== +x[2]); put('saves', 'Trained saves', off ? 'N' : 'P'); }

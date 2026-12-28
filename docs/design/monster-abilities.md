@@ -11,14 +11,14 @@ State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the
 | Multiattack | 142 | 137 | 0 | 5 | 0 | 0 |
 | Actions that are not attacks | 213 | 0 | 0 | 184 | 29 | 0 |
 | What a hit brings besides damage | 134 | 77 | 0 | 35 | 0 | 22 |
-| Reactions | 12 | 0 | 0 | 12 | 0 | 0 |
+| Reactions | 12 | 2 | 0 | 10 | 0 | 0 |
 | Legendary actions (monsters) | 30 | 0 | 0 | 30 | 0 | 0 |
 | Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
 | Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 115 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 104 of 206 (96 and 89 before MD-148).
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 116 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 105 of 206 (96 and 89 before MD-148).
 
-Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save.
+Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split.
 
 ## Wrong numbers, not missing abilities (put right by MD-148; this is what was found)
 1. **Trained saves are ignored** for all 92 monsters that have them; over the 315 saves listed they are 4.3 too low on average. Lich Constitution: book +10, game +3. `saveModOf` (src/hooks.js) reads `m.saves`, but the 5e pack has none and `cleanMonster` (src/packs.js) would drop it. The numbers are in src/monster-text.js.
@@ -29,14 +29,14 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 
 ## Missing families, a suggested order
 1. Area actions with a save and Recharge: breath weapons, mephits, screeches, spores. One mechanism, the most monsters.
-2. When hurt or at 0 HP: Split, Undead Fortitude, Relentless, Regeneration, Heated Body. Small, and seen at low levels.
+2. When hurt or at 0 HP: Undead Fortitude, Relentless, Regeneration, Heated Body. Small, and seen at low levels.
 3. Save helpers: Magic Resistance (24), Brave, Dark Devotion, Fey Ancestry, Legendary Resistance (23).
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Rampage, Reckless, Blood Frenzy, Sneak Attack, Flyby.
 5. Start-of-turn auras and gazes: Stench, Fire Aura, Petrifying Gaze, Frightful Presence (21).
 6. Monster spellcasting (12 Spellcasting, 24 Innate).
 7. Legendary actions (30), Parry (6), swallow and engulf, shape changing, invisibility.
 
-## Split (Ochre Jelly, Black Pudding)
+## Split (Ochre Jelly, Black Pudding), built with MD-149
 Rule: Medium or larger, at least 10 HP, subjected to lightning or slashing: two new ones, one size smaller, each with half the HP rounded down.
 - It triggers though the hit does 0 damage: both are immune to slashing and lightning.
 - Needs a second token in a free square beside it, its own HP row, and a place in the turn order (suggested: right after the original).
