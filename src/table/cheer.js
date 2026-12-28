@@ -1,6 +1,6 @@
 /* MD-99 (owner, 2026-12-25): "When characters level up, there should be a clear indication (woohoo!)". Every device sees it from the public card, however the level came: Full auto, a sheet, a level given by hand.
    A gold banner over the map for a few seconds, and the hero's cell in the party row shines. Nothing to tap, and nothing waits for it. */
-import { said } from '../art/icons.js';
+import { giLabel } from '../art/icons.js';
 const SHOW_MS = 3600;
 const st = { room: null, was: null, saves: null, list: [], until: 0, box: null, timer: 0 };
 /** {cid: {nm, lv}} of everybody at the table. */
@@ -26,10 +26,10 @@ export function cheer(t, g, map, $) {
     if (st.box) st.box.remove(); st.box = $('div', { class: 'cheer', role: 'status', 'data-cheer': '' }, $('b', {}, ...title), $('span', {}, words)); st.until = at + SHOW_MS;
     clearTimeout(st.timer); st.timer = setTimeout(() => { if (st.box) st.box.remove(); st.box = null; st.list = []; t.emit('state'); }, SHOW_MS);
   };
-  if (saved) { st.list = [{ cid: s.cid }]; show(said('d20', 'Natural 20!'), savedWords(s)); }
+  if (saved) { st.list = [{ cid: s.cid }]; show(giLabel('d20', 'Natural 20!'), savedWords(s)); }
   else if (up.length) {
     st.list = [...(at < st.until ? st.list : []).filter(x => !up.some(y => y.cid === x.cid)), ...up].filter(x => x.lv);
-    show(said('star', 'Woohoo!'), cheerWords(st.list));
+    show(giLabel('star', 'Woohoo!'), cheerWords(st.list));
   }
   if (st.box && map && st.box.parentNode !== map) map.append(st.box);
   return saved || up.length > 0;

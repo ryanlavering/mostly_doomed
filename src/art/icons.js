@@ -26,7 +26,7 @@ export function gi(name, size) {
   return made.get(k).cloneNode(true);
 }
 /** Icon and words, for a button: spread into its children. */
-export const said = (name, words) => [gi(name), ' ' + words];
+export const giLabel = (name, words) => [gi(name), ' ' + words];
 
 const shapes = new Map();
 /** Draws it on a canvas, `size` across, with its middle on (cx, cy). */

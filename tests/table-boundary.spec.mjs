@@ -10,7 +10,8 @@ const SRC = path.join(ROOT, 'src');
 const HOST = path.join(SRC, 'table', 'host.js');
 // Modules outside src/table and src/map that the D&D layer may import (relative to src/). Growing this list is a boundary decision.
 // rulesets/table.js (MD-15): the table's side of the rule sets, a leaf that holds only pure rule parts.
-const ALLOW = new Set(['characters.js', 'armor.js', 'rulesets/table.js']);
+// art/icons.js (MD-143): the drawn icons, a leaf that imports only its own paths and knows nothing of the game or the dice app.
+const ALLOW = new Set(['characters.js', 'armor.js', 'rulesets/table.js', 'art/icons.js']);
 const LIB = path.join(ROOT, 'lib', 'game_table');   // the shared table library (its own repo later)
 
 const files = ['table', 'map'].flatMap(d => fs.readdirSync(path.join(SRC, d)).filter(f => f.endsWith('.js')).map(f => path.join(SRC, d, f))).filter(f => f !== HOST);

@@ -1,5 +1,5 @@
 /* MD-95: the count on the map (maps finished, fights won), and the score sheet it opens; Game over shows the same words. */
-import { gi, said } from '../art/icons.js';
+import { giLabel } from '../art/icons.js';
 import { totals, tallied } from './tally.js';
 import { epitaph, heroLines, rank, an } from './epitaph.js';
 import { partyOver } from './over.js';
@@ -7,7 +7,7 @@ import { partyOver } from './over.js';
 /** The small count in the map's corner, or null while there is nothing to count. */
 export function tallyChip(g, $, open) {
   if (!g.map || !tallied(g)) return null; const { maps, won } = g.tally, w = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
-  return $('button', { type: 'button', class: 'htally', 'data-tally': `${maps} ${won}`, 'aria-label': `${w(maps, 'map')} finished, ${w(won, 'fight')} won. Open the score sheet`, onclick: open }, $('span', { 'aria-hidden': 'true' }, ...said('map', `${maps}\u00a0 `), ...said('fighter', won)));
+  return $('button', { type: 'button', class: 'htally', 'data-tally': `${maps} ${won}`, 'aria-label': `${w(maps, 'map')} finished, ${w(won, 'fight')} won. Open the score sheet`, onclick: open }, $('span', { 'aria-hidden': 'true' }, ...giLabel('map', `${maps}\u00a0 `), ...giLabel('fighter', won)));
 }
 const names = g => ((partyOver(g) || {}).rows || []).map(r => r.name);
 export function epitaphBox(g, $) { return $('div', { class: 'epitaph', 'data-epitaph': '' }, epitaph(g, names(g)).join(' ')); }
@@ -17,7 +17,7 @@ export function scoreSheet({ g, $ }) {
   return [$('p', { class: 'srank' }, rank(g)), over ? epitaphBox(g, $) : null,
     $('dl', { class: 'score', 'data-score': '' }, ...totals(g).flatMap(([k, v]) => [$('dt', {}, k), $('dd', {}, String(v))])),
     g.tally.big ? $('p', {}, `Hardest blow: ${g.tally.big.nm} hit ${an(g.tally.big.foe)} for ${g.tally.big.n}.`) : null,
-    rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, ...(r.dead ? said('skull', r.nm) : [r.nm])), $('span', {}, r.text)))].filter(Boolean);
+    rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, ...(r.dead ? giLabel('skull', r.nm) : [r.nm])), $('span', {}, r.text)))].filter(Boolean);
 }
 export const SCORE_CSS = `
 #tabledrawer .htally{position:absolute;left:0;top:0;z-index:1;height:44px;min-width:44px;padding:0 6px;border:0;background:none;color:inherit;font-size:14px;white-space:pre}#tabledrawer .htally span{display:block;padding:4px 9px;border-radius:12px;background:#1d2026d9;border:1px solid var(--gt-line)}

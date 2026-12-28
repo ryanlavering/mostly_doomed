@@ -1,7 +1,7 @@
 /* MD-129 (docs/design/guests.md): guests at a running game, the device side. State: g/own, g/sit, g/stand (guests.js). The sheet goes by whisper, never in an op.
    A guest asks for a hero, gets the sheet, and only then sits: until the g/sit op the bot plays on, and from the g/stand op it plays again. So no moment has nobody playing the hero.
    On the guest's device the sheet only visits (temporary.visit): it is in no list, is not offered for saving, and goes when the hero is given back. */
-import { said } from '../art/icons.js';
+import { giLabel } from '../art/icons.js';
 import { host } from './host.js';
 import { guestEntry, guestsOf, guestly, holdsNone, uidOf, keyOf, entriesOf } from './owners.js';
 import { activeKey } from './encounter.js';
@@ -232,5 +232,5 @@ export function joinChip({ t, view, $ }) {
 export function leaveRow({ t, view, $ }) {
   if (!isVisitor(view)) return [];
   const e = guestEntry(view.game, view.me), own = entriesOf(view.game, view.me).filter(([, c]) => !c.away && !c.guest).map(([, c]) => c.card.name);
-  return [$('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); t.leave(); } }, ...said('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} leaves with you`) : null)];
+  return [$('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); t.leave(); } }, ...giLabel('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} leaves with you`) : null)];
 }
