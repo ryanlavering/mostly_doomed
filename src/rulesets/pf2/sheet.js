@@ -1,8 +1,9 @@
 // The second edition's character (docs/design/second-edition.md, step 2): the SHEETS entry of src/characters.js. Attribute scores are kept as scores (18 is +4), so every sum of the sheet works as it is.
-// Four classes, levels 1 to 4: what changes at level 5 (attributes, weapon training) is not here yet. No feats, no spells, no skill increases. The numbers are Player Core's, see NOTICE.md.
+// Four classes, levels 1 to 4: what changes at level 5 (attributes, weapon training) is not here yet. No feats, no spells but the cleric's Heal (heal.js), no skill increases. The numbers are Player Core's, see NOTICE.md.
 import { modOf, levelOf } from '../../sheetmath.js';
 import { handsOf, weaponRec } from '../../weapons.js';
 import { weapon, armor, slowBy, KITS } from './gear.js';
+import { pools } from './heal.js';
 
 const lc = s => String(s || '').trim().toLowerCase();
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
@@ -65,12 +66,12 @@ export function quickScores(cls, species, background) {
 }
 
 export const PF2_SHEET = {
-  name: 'Second edition rules', trial: 'An early trial. Three actions a turn, levels 1 to 4. No spells, feats or class features yet.',   // MD-127
+  name: 'Second edition rules', trial: 'An early trial. Three actions a turn, levels 1 to 4. Clerics can heal; no other spells, feats or class features yet.',   // MD-127
   abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: SKILLS, saves: SAVES, saveNames: { con: 'Fortitude', dex: 'Reflex', wis: 'Will' }, xp: [0, 1000, 2000, 3000], maxLevel: 4, asiLevels: [],
   hitDice: [], hpAbility: 'con', hpPerLevel: ch => (classOf(ch) || { hp: 8 }).hp, hpOnce: ch => ancestryOf(ch).hp,
   rankNames: RANKS, rankBonus, saveRank, skillFloor: (ch, skill) => skill === 'perception' ? perceptionRank(ch) : 0,
   initiative: ch => ({ label: 'Initiative (Perception)', ability: 'wis', bonus: modOf(ch, 'wis') + rankBonus(ch, perceptionRank(ch)) }),
-  speed: speedOf, rows, quickScores, noAlignment: true,
+  speed: speedOf, rows, quickScores, pools, noAlignment: true,
   /** The class's own skills first; as many more as the class gives, and one for each point of Intelligence. */
   skillRules: (rules, int) => ({ ...rules, pick: rules.pick + Math.max(0, int) }), ownSkills: cls => (CLASSES[cls] || { own: [] }).own,
   kit: ch => (KITS[lc(ch.class)] || []).map(([name, type, equipped], i) => ({ id: 'kit' + (i + 1), name, type, uses: null, equipped })),

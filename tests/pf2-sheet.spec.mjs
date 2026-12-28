@@ -46,7 +46,7 @@ test('@quick MD-117: quick create: every class, ancestry and level is whole; the
   expect(quickScores('Fighter', 'Dwarf', 'Warrior')).toEqual({ str: 18, dex: 12, con: 16, int: 10, wis: 14, cha: 8 }); for (const l of Object.values(KITS)) for (const [name, type] of l) expect(type === 'shield' || (type === 'armor' ? armor(name) : weapon(name)), name).toBeTruthy(); expect(new Set(WEAPONS.map(w => w.name)).size).toBe(WEAPONS.length);
 });
 test('@quick MD-117: nothing of 5e\'s classes and species comes along: no Second Wind, no resistance to poison', () => {
-  for (const cls of Object.keys(CLASSES)) expect(poolsOf(hero(cls, 'Dwarf', { str: 14 }))).toEqual([]); expect([...resistancesOf(hero('Fighter', 'Dwarf', { str: 14 })).resist]).toEqual([]);
+  for (const cls of Object.keys(CLASSES)) expect(poolsOf(hero(cls, 'Dwarf', { str: 14 })).map(p => p.id)).toEqual(cls === 'Cleric' ? ['font'] : []); expect([...resistancesOf(hero('Fighter', 'Dwarf', { str: 14 })).resist]).toEqual([]);
   const five = { class: 'Fighter', species: 'Dwarf', level: 1 }; expect(poolsOf(five).map(p => p.name)).toContain('Second Wind'); expect([...resistancesOf(five).resist]).toEqual(['poison']);
 });
 test('@quick MD-127: New game offers them after 5e, and says what they lack', () => { expect(ruleSets()).toEqual(['5e', 'pf2']); expect(rulesTrial('5e')).toBe(''); expect(rulesTrial('pf2')).toContain('early trial'); });

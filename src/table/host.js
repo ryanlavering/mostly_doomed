@@ -60,7 +60,7 @@ export const HOST_MEMBERS = {
   heed:            { group: 'rules',      doc: 'How likely a character is to follow an order to the party, 0 to 1, by alignment (MD-59).' },
   nerve:           { group: 'rules',      doc: 'How a character leans when the party votes to stand (above 0) or flee (below 0), by alignment, class and species (MD-53).' },
   settle:          { group: 'rules',      doc: 'Decide what a bot\'s sheet leaves open (subclass, fighting style, Expertise); the words for what was chosen, or an empty string.' },
-  powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|rage|again|quick, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
+  powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|mend|rage|again|quick, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
   usePower:        { group: 'rules',      doc: 'Spend n uses (or points) of a class feature on the sheet and switch a rage on; returns {ok}.' },
   formsOf:         { group: 'rules',      doc: 'The beast forms a character can take with Wild Shape, the best for a fight first: [{name, hp, max, ac, speed, cr, str, dex, con, atk}] (MD-52).' },
   formOf:          { group: 'characters', doc: 'The beast form a character is in now, kept on the sheet, or null.' },

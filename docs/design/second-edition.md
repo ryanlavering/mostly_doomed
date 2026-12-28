@@ -28,8 +28,14 @@ Still unread: Paizo's separate Compatibility License.
 3. **Monsters** (MD-122, done): `pf2/bestiary.js` (53 creatures, levels -1 to 5, written by `scripts/packs/pf2-monsters.py`), `pf2/threat.js` (the size of a fight by the party's level), `pf2/reward.js` (XP not split). A table looks up the monsters of its own rules (`src/rulesets/monsters.js`).
 4. **New game** (MD-127, done) offers the rules, marked as an early trial; About shows the statements of NOTICE.md (`pf2/notice.js`); the turn screen counts three actions. What the controls say comes from the rules (`turn.SAYS`, `turn.left`), and what the rules lack (Dodge, Help, Hide, Ready, Disengage, a bonus action) is not offered. Random heroes are not wizards before step 6.
 5. **What a fight still lacked** (MD-131, done): dying 2 after a critical, wounded, Stand and Step as actions, Raise a Shield, Reactive Strike for fighters and the seven creatures that have it in full, conditions with values, area saves with four degrees.
-6. **Spells and class features**, healing first.
+6. **Spells and class features**, healing first. a) Heal (MD-140, done): `pf2/heal.js`, `src/table/mend.js`. b) cantrips and the spells of rank 1 and 2 for clerics and wizards, then random wizards. c) sneak attack.
 7. **Resting and treasure**: ten-minute rests with Treat Wounds, a night, prices.
+
+## Known to be simplified in step 6
+
+- Heal comes from the healing font only (four a day, of the highest rank); a cleric's ordinary slots are not here yet.
+- A Heal does not call for a Reactive Strike, and needs no free hand.
+- Bots do not use Heal against the undead, and use the three-action one only with no foe within 30 ft.
 
 ## Known to be simplified in step 5
 
@@ -42,7 +48,6 @@ Still unread: Paizo's separate Compatibility License.
 
 ## Known to be simplified in step 4
 
-- A cleric played by a bot heals with the table's stand-in, 1d8 + Wisdom, three times a fight. The rules' own Heal comes with step 6.
 - Opening a door and taking something take no action.
 - A mark by hand ("Use an action for something else") can be set once a turn.
 
@@ -55,7 +60,7 @@ Still unread: Paizo's separate Compatibility License.
 
 ## Known to be simplified in step 2
 
-- No feats, spells, class features, skill increases or background skill. A cleric (warpriest) and a wizard have only their weapon until step 6, so a wizard is weak until then. A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
+- No feats, spells, class features, skill increases or background skill. A cleric (warpriest) has its weapon and Heal, a wizard only its weapon until step 6 is done, so a wizard is weak until then. A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
 - Levels stop at 4: at 5 attributes and weapon training change.
 - Only the cleric starts with a shield. Reloading takes no action. Dice that grow in two hands, volley, sweep, forceful and the like are left out.
 - The ranks and numbers were compared with the records of github.com/foundryvtt/pf2e on 2026-12-26: all the same.

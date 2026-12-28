@@ -1,6 +1,8 @@
 // The second edition's answers for cards and the sheet head: AC, Speed, Perception, the three saves and the Class DC.
 import { SHEETS, levelOf, levelUpReady, xpForNext, modOf, signed, saveBonus, skillBonus } from '../../characters.js';
 import { acOf, speedOf, rows, refFor, classDc } from './sheet.js';
+import { powers } from './heal.js';
+import { poolsOf } from '../../resources.js';
 
 const identity = (level, species, cls) => ['Level ' + level, species, cls].filter(Boolean).join(' ');
 const F = (id, label, short, value, more = {}) => ({ id, label, short, value: String(value), ...more });
@@ -14,7 +16,7 @@ const dice = r => r.terms.map(t => `${t.count}d${t.sides}`).join('+') + (r.bonus
 const attacks = (c, ref) => { const l = rows(c, ref); return l.filter(r => r.kind === 'ATTACK').map(a => ({ name: a.label.replace(/ attack$/, ''), hit: { key: a.key, text: signed(a.bonus) }, dmg: (d => d && { key: d.key, text: dice(d) })(l.find(r => r.key === a.key.replace('atk:', 'dmg:'))) })); };
 const card = (c, ref) => { const a = attacks(c, ref)[0]; return { identity: identity(levelOf(c), c.species, c.class), facts: facts(c), down: down(c), attack: a ? `${a.name} ${a.hit.text}, ${a.dmg.text}` : '', pips: null, conditions: [...(c.conditions || [])], progress: progress(c), tags: levelUpReady(c) ? [{ text: 'Level up', due: true, act: 'levelup' }] : [], note: '' }; };
 export default {
-  known: true, dead: () => false, facts, card, ref: refFor,
+  known: true, dead: () => false, facts, card, ref: refFor, powers: c => powers(c, poolsOf(c)),
   /** What the table's card holds: {ac, speed}. */
   defense: c => ({ ac: acOf(c).ac, speed: speed(c) }),
   publicCard: p => ({ identity: identity(p.level || 1, p.species, p.cls), facts: [p.ac != null && F('ac', 'Armor class', 'AC', p.ac), p.speed != null && F('speed', 'Speed in feet', 'Speed', p.speed), p.init != null && F('init', 'Initiative', 'Init', signed(p.init))].filter(Boolean), down: p.hp && p.hp.cur <= 0 ? 'Down' : '', conditions: [...(p.conds || [])] }),

@@ -10,6 +10,7 @@ import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
 import { powerWhy, powerTargets } from './powers.js';
+import { affords } from './mend.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
@@ -144,6 +145,16 @@ function turnPlan(g, me, opts) {
   if (touch && woundedAlly) {
     if (gap(here, state.pos[woundedAlly.k], distOf(g)) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
     if (gap(here, state.pos[woundedAlly.k], distOf(g)) <= 5) return [...steps, {t: 'power', power: touch.id, target: woundedAlly.k}, {t: 'endturn'}];
+  }
+  // MD-140: healing by one, two or three actions. Three when it helps three friends and no foe is near enough to have a share; two from where it stands, or after a walk; a touch when that is all there is time for.
+  const mend = power('mend'); if (mend) {
+    const f = k => k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp), [touchIt, throwIt, burst] = mend.ways, can = n => affords(g, key, n), at = (c, k, ft) => k === key || (gap(c, state.pos[k], distOf(g)) <= ft && clear(g.map, c, state.pos[k], distOf(g)));
+    const hurtOnes = [key, ...patientsOf(state, key)].map(k => ({k, f: f(k)})).filter(x => x.f <= 0.5).sort((a, b) => a.f - b.f || (a.k < b.k ? -1 : 1)), one = hurtOnes[0], use = (w, k) => [...steps, {t: 'power', power: mend.id, kind: 'mend', acts: w.acts, target: k}];
+    if (hurtOnes.filter(x => at(here, x.k, burst.range)).length >= 3 && can(burst.acts) && !foes.some(k => at(here, k, burst.range))) return [...use(burst, one.k), {t: 'endturn'}];
+    if (one) {
+      const reach = w => { if (at(here, one.k, w.range)) return can(w.acts); if (!can(w.acts + 1)) return false; const p = approach(state, key, one.k, w.range, speed, diag); return !!p && p.ft <= speed && move(p, speed) > 0; };
+      const w = [throwIt, touchIt].find(reach); if (w) { steps.push(...use(w, one.k).slice(steps.length)); if (!steps.some(s => s.t === 'move')) strike(); return [...steps, {t: 'endturn'}]; }
+    }
   }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {

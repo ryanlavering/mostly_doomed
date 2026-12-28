@@ -9,7 +9,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => 
 export const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 export const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 export const boonsOf = (g, k) => (g.boons || {})[k] || {};
-const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action'], sacred: ['action'], shape: ['action'], unshape: ['bonus']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
+const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action'], sacred: ['action'], shape: ['action'], unshape: ['bonus'], mend: ['action']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal', 'mend'];
 export const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
 export const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
 const spellsIn = v => { const s = Object.entries(isObj(v) ? v : {}).filter(([n, x]) => ['bless', 'bane', 'guidance', 'turned', 'sacred-weapon'].includes(n) && isObj(x)).map(([n, x]) => [n, {by: String(x.by || '').slice(0, 40), ...(Number.isInteger(x.until) ? {until: x.until} : {})}]); return s.length ? {spells: Object.fromEntries(s)} : {}; };   // boons.js
@@ -28,6 +28,8 @@ export function powerTargets(g, key, p) {
   return Object.keys(g.pos).filter(k => side(k) === side(key) && (p.kind === 'die' ? k !== key && !out(g, k) && !boonsOf(g, k).die : !dead(k)))
     .map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= ft && (p.kind === 'die' || !g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
+/** The turn's entry of `key` after `n` actions more, by the table's rules, or null when there are not so many (MD-140). */
+export function payActs(g, key, n) { const T = rulesetOfTable(g).turn; let u = (g.enc.acts || {})[key] || T.unspent(); for (let i = 0; u && i < n; i++) u = T.take(u, 'action'); return u; }
 /** Why it cannot be used now, or ''. */
 export function powerWhy(g, key, p) {
   const e = g.enc, u = (e && e.acts && e.acts[key]) || {}, fight = !!e && e.phase === 'combat';
@@ -73,6 +75,7 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       const aimed = ['die', 'touch'].includes(d.kind); if (aimed && !powerTargets(g, key, p).some(x => x.k === d.on)) return g;
       if (d.kind === 'die' && !DICE.includes(d.die)) return g;
       const form = d.kind === 'shape' ? cleanForm(d.form) : null; if ((d.kind === 'shape' && (!form || formOn(g, key))) || (d.kind === 'unshape' && !formOn(g, key))) return g;
+      if (d.kind === 'mend') { const n = Number.isInteger(d.acts) && d.acts >= 1 && d.acts <= 3 ? d.acts : 0, next = n && (e.phase === 'combat' ? payActs(g, key, n) : {}); return !next ? g : e.phase === 'combat' ? {...g, enc: {...e, acts: {...e.acts, [key]: next}}} : {...g}; }
       const u = e.acts && e.acts[key] || {action: false, bonus: false};
       const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true, ...(u.more !== undefined ? {more: 0, made: []} : {})} : {...u, [time]: true}}}}, who = nameOf(g, key);
       if (d.kind === 'shape') return tell(give(o, key, {form}), `${who} takes the shape of a ${form.name}.`, {k: 'power', a: key, w: `takes the shape of a ${form.name}`, x: `${form.hp} HP, armour ${form.ac}, speed ${form.speed} ft`});

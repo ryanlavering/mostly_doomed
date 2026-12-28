@@ -27,6 +27,7 @@ import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
+import { isMend, doMend, mendTargets } from './mend.js';
 import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { shopAbout } from './shopbots.js';
@@ -234,9 +235,11 @@ export function healNow(t, g, key, target, n, pd, head, detail, say, isDM) {
   applyEffect(t, g, target, { heal: n }, pd, head + detail, say, isDM, key);
 }
 /** MD-28: use a class feature: spent on the sheet here, told and paid for at the table. Returns why not, or ''. `n` = the HP out of a healing pool. */
-export function doPower(t, g, key, p, { on = key, n = 1, pd, isDM, rng = Math.random, say = () => {} }) {
+export function doPower(t, g, key, p, { on = key, n = 1, acts = 1, pd, isDM, rng = Math.random, say = () => {} }) {
   if (p.kind === 'shape' || p.kind === 'unshape') return doShape(t, g, key, p, { pd, form: on });   // MD-52
   if (isChannel(p)) return doChannel(t, g, key, p, { pd, heal: (k, n, text) => healNow(t, t.view().game, key, k, n, pd, text, ` for ${n}`, say, isDM) });   // MD-50
+  if (isMend(p)) return doMend(t, g, key, p, { acts, on, pd, roll: d => rollDice(d, rng), heal: (k, n, words) => {   // MD-140
+    const th = hpNow(g, k, pd, t.view().me, isDM), got = th ? Math.min(n, Math.max(0, th.max - Math.max(0, th.cur))) : n, nm = nameIn(g); if (got || k === on) healNow(t, t.view().game, key, k, n, pd, `${nm(key)} heals ${k === key ? 'themselves' : nm(k)}`, ` for ${got}${got < n ? ` (rolled ${n})` : ''} (${words})`, say, isDM); } });
   const why = powerWhy(g, key, p); if (why) return why;
   const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), touch = p.kind === 'touch', pay = touch ? Math.max(1, Math.min(p.left, n)) : 1;
   if (!(pd.usePower(key.slice(2), p.id, pay) || {}).ok) return 'That cannot be used now.';
@@ -391,7 +394,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     } else if (s.t === 'power') {   // MD-28
       const now = t.view().game, p = (pd.powersOf ? pd.powersOf(key.slice(2)) : []).find(x => x.id === s.power && (!s.kind || x.kind === s.kind)); if (!p || (p.kind === 'again' && !foesOf(now, key).length)) continue;
       const hp = p.kind === 'touch' && hpNow(now, s.target, pd, t.view().me, isDM), lost = hp ? Math.max(1, hp.max - Math.max(0, hp.cur)) : p.left;
-      if (doPower(t, now, key, p, { on: s.target || key, n: lost, pd, isDM, rng, say })) continue;
+      if (doPower(t, now, key, p, { on: s.target || key, n: lost, acts: s.acts, pd, isDM, rng, say })) continue;
       if (p.kind === 'again') {   // one more action: what is left of the turn is thought through again from here
         const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0, base = meOf(at, key, pd);
         steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
@@ -546,7 +549,8 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
     const hp = hpNow(g, target, pd, t.view().me, isDM); if (hp && hp.cur > 0) return true;   // healed: on their feet in a moment
     const p = g.pos[target], theirs = !!(pd.giveAwayPotion && pd.hasPotion && pd.hasPotion(target.slice(2)));
     for (const key of mine) {
-      const me = meOf(g, key, pd), kind = me.heal ? 'heal' : theirs ? 'theirs' : me.potion && pd.giveAwayPotion ? 'give' : ''; const lay = me.powers && me.powers.find(x => x.kind === 'touch' && x.left > 0); if (!kind && !me.word && !lay) continue;
+      const me = meOf(g, key, pd), kind = me.heal ? 'heal' : theirs ? 'theirs' : me.potion && pd.giveAwayPotion ? 'give' : ''; const lay = me.powers && me.powers.find(x => x.kind === 'touch' && x.left > 0); const mend = me.powers && me.powers.find(x => isMend(x) && x.left > 0); if (!kind && !me.word && !lay && !mend) continue;
+      if (mend) { const far = mendTargets(g, key, mend, mend.ways[1], pd).some(x => x.k === target), mw = far ? { left: 0, path: [] } : walkTo(g, key, me, p, 1); if (mw) ways.push({ target, key, t: 'power', power: mend.id, acts: far ? 2 : 1, w: mw, cost: mw.left }); }   // MD-140
       const w = kind ? walkTo(g, key, me, p, 1) : null; if (w) ways.push({ target, key, t: kind, w, cost: w.left + (kind === 'heal' ? 0 : 12) });
       const lw = lay ? walkTo(g, key, me, p, 1) : null; if (lw) ways.push({ target, key, t: 'power', power: lay.id, w: lw, cost: lw.left });   // MD-28
       if (me.word && gap(g.pos[key], p, distOf(g)) <= 60 && clear(g.map, g.pos[key], p, distOf(g))) ways.push({ target, key, t: 'word', w: { left: 0, path: [] }, cost: 9 });
@@ -559,7 +563,7 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
   s.tries[target] = (s.tries[target] || 0) + 1; s.next = now + (opts.exploreAfter ?? 1200) * waitK(g);
   const nm = k => ((entryOf(g, k) || [0, { card: {} }])[1].card || {}).name || 'Someone', say = (n, ev) => (opts.say || (() => {}))(n, false, ev);
   if (best.t === 'theirs') { const gave = pd.giveAwayPotion(target.slice(2)) || {}; if (gave.ok) healNow(t, g, key, target, rollDice(gave.dice || '2d4+2', rng), pd, `${nm(key)} gives ${nm(target)} the potion from their own pack`, '', say, isDM); return true; }
-  playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target, ...(best.power ? { power: best.power } : {}) }] }); return true;
+  playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target, ...(best.power ? { power: best.power } : {}), ...(best.acts ? { acts: best.acts } : {}) }] }); return true;
 }
 /** MD-40: one round of the search after a fight: all go at once. Whatever one of them finds brings the rest there, then they fan out again. */
 function tickSweep(t, g, pd, state, mine, opts, now) {

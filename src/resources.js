@@ -1,7 +1,7 @@
 // v5.0 slice 8: class resources (pools). Pure: maxima come from the class table and level, `ch.pools` holds what is spent (never derived values).
 // Recharge: 'long' comes back on a long rest, 'short' on a short or long rest. SRD 5.1.
 import { levelOf, modOf } from './sheetmath.js';
-import { hasSlots, slotsLeft, hitDiceLeft, casterKind, rulesOf, DEFAULT_RULES } from './characters.js';
+import { SHEETS, hasSlots, slotsLeft, hitDiceLeft, casterKind, rulesOf, DEFAULT_RULES } from './characters.js';
 import { innatePools } from './spellgrants.js';
 
 const step = (level, table) => { let v = 0; for (const [at, n] of table) if (level >= at) v = n; return v; };   // [[levelFrom, value], ...] ascending
@@ -28,7 +28,9 @@ const cls = ch => String((ch && ch.class) || '').trim().toLowerCase();
 
 /** The pools this character has: [{id, name, unit, max, used, left, recharge, summary}], hidden when the maximum is 0. */
 export function poolsOf(ch) {
-  const out = []; if (rulesOf(ch) !== DEFAULT_RULES) return out;   // these are 5e's: another set's fighter has no Second Wind (MD-117)
+  const out = []; if (rulesOf(ch) !== DEFAULT_RULES) {   // these are 5e's: another set's fighter has no Second Wind (MD-117); its sheet may bring pools of its own (MD-140)
+    const S = SHEETS[rulesOf(ch)]; return ((S && S.pools && S.pools(ch)) || []).map(p => { const used = Math.max(0, Math.min(p.max, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0)); return { unit: '', ...p, used, left: p.max - used }; });
+  }
   for (const p of POOLS[cls(ch)] || []) {
     const max = p.max(ch); if (!(max > 0)) continue;
     const used = Math.max(0, Math.min(max, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0));

@@ -57,6 +57,7 @@ async function plainSave(g, pd, x, k, t) {
 }
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
+  if (x.mend) { if (all) changeHp(t, g, k, 'heal', all, pd, true, null, true); t.submit('g/elog', { text: `${x.spell} reaches ${nameOf(g, k)} too.`, ev: false }); return `${nameOf(g, k)} is healed`; }   // MD-140: how much is not said (healRule)
   const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k]) : undefined, why = '';
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
