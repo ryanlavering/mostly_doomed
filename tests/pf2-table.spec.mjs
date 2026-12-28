@@ -8,6 +8,7 @@ import { pickAttack } from '../src/table/attack.js';
 import { edgeText } from '../src/table/stance.js';
 import { attacksOf } from '../src/hooks.js';
 import { newCharacter } from '../src/characters.js';
+import { classesFor } from '../src/table/party.js';
 import { PF2_SHEET, CLASSES } from '../src/rulesets/pf2/sheet.js';
 
 const T = TABLE_RULES.pf2.turn, F = TABLE_RULES['5e'].turn;
@@ -34,9 +35,13 @@ test('@quick MD-127: a fist and a dagger are agile, a longsword is not: the seco
   const of = name => { const c = { ...newCharacter('x', 'pf2'), id: 'x', class: 'Fighter', items: name ? [{ id: 'w', name, type: 'melee', equipped: true }] : [] }; return attacksOf(c)[0]; };
   expect([of(''), of('Dagger'), of('Longsword')].map(a => [a.label, T.strikePenalty(1, a.agile)])).toEqual([['Fist attack', -4], ['Dagger attack', -4], ['Longsword attack', -5]]);
 });
+test('@quick MD-141: four random heroes are one of each class, whatever was rolled; 5e keeps what it rolled', () => {
+  let n = 1; const rng = () => (n = n * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 40; i++) expect(classesFor('pf2', [], 4, rng).sort()).toEqual(['Cleric', 'Fighter', 'Rogue', 'Wizard']);
+  const seen = new Set(); for (let i = 0; i < 40; i++) classesFor('5e', [], 4, rng).forEach(c => seen.add(c)); expect(seen.size).toBeGreaterThan(8);
+});
 test('@quick MD-127: the words the licence asks for are the same on About and in NOTICE.md', () => {
   const file = readFileSync(new URL('../NOTICE.md', import.meta.url), 'utf8').split('## Second-edition rules (ORC)')[1].trim().replace(/`/g, '').split(/\n\n+/); expect(NOTICE).toEqual(file); expect(NOTICE.join(' ')).toContain('TX 9-307-067');
-  expect(PF2_SHEET.notRolled.every(c => Object.hasOwn(CLASSES, c))).toBe(true);
+  expect((PF2_SHEET.notRolled || []).every(c => Object.hasOwn(CLASSES, c))).toBe(true);
 });
 
 for (const width of [390, 320]) test(`MD-127: New game with these rules, and a turn by hand, ${width} px`, async ({ page, app }) => {
@@ -46,7 +51,7 @@ for (const width of [390, 320]) test(`MD-127: New game with these rules, and a t
   await page.locator('.startscreen').getByRole('button', { name: /New game/ }).click(); await expect(over.getByLabel('Rules')).toHaveValue('5e'); await expect(over.locator('.gftrial')).toBeHidden();
   await over.getByLabel('Rules').selectOption('pf2'); await expect(over.locator('.gftrial')).toContainText('An early trial'); await flat(); await over.getByRole('button', { name: /Just me/ }).click();
   await page.getByRole('button', { name: 'Fill with random heroes' }).click(); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).length === 4);
-  const seen = await page.evaluate(() => window.__pd.bag.characters.filter(c => c.temporary).map(c => [c.system, c.class])); expect(seen.every(([s, c]) => s === 'pf2' && c !== 'Wizard'), JSON.stringify(seen)).toBe(true);
+  const seen = await page.evaluate(() => window.__pd.bag.characters.filter(c => c.temporary).map(c => [c.system, c.class])); expect(seen.every(([s, c]) => s === 'pf2' && ['Fighter', 'Rogue', 'Cleric', 'Wizard'].includes(c)) && seen.some(([, c]) => c === 'Wizard'), JSON.stringify(seen)).toBe(true);
   await page.getByRole('button', { name: 'Play it yourself' }).first().click();
   const key = await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, g = () => t.view().game, me = Object.values(g().cards).find(c => !c.bot), k = 'c:' + me.card.cid;
     for (const [id, c] of Object.entries(g().cards)) if (c !== me && c.seat) t.submit('g/unseat', { id }); localStorage.setItem('md.table.automon', '0'); window.__pd.charOps.edit(me.card.cid, { items: [{ id: 'w', name: 'Longsword', type: 'melee', equipped: true }] });

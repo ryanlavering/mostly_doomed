@@ -45,7 +45,9 @@ export function pickClasses(have, n, rng = Math.random) {
 /** The same for the rules `system`: a class they do not have, or that is not rolled there, becomes one they have. */
 export function classesFor(system, have, n, rng = Math.random) {
   const S = SHEETS[system] || {}, known = Object.keys(S.classes || {}).filter(k => !(S.notRolled || []).includes(k));
-  return pickClasses(have, n, rng).map(want => !known.length || known.includes(want) ? want : known[Math.floor(rng() * known.length)]);
+  return pickClasses(have, n, rng).map(want => {
+    if (!known.length || known.includes(want)) return want; const same = (Object.values(ROLES).find(l => l.includes(want)) || []).filter(c => known.includes(c)), from = same.length ? same : known; return from[Math.floor(rng() * from.length)];   // one that does the same in a party, where there is one
+  });
 }
 /** The level a newcomer joins at: the middle of the party's (the lower of two middles), 1 with nobody there. */
 export const partyLevel = levels => levels.length ? [...levels].sort((a, b) => a - b)[(levels.length - 1) >> 1] : 1;
