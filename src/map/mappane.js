@@ -69,6 +69,7 @@ import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { peoplePart, tells, person } from './people.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
+import { mostSharp, lookAfter } from './sharp.js';
 import { drawWay, drawExit, drawPin, drawAim } from './waymark.js';
 import { listeners, guestMay } from '../table/orders.js';
 import { deadTag } from '../table/dead.js';
@@ -507,14 +508,20 @@ function scroller(cv, m, redo) {
 }
 /** PD-461: the person moved the map: it stays where they put it until the next turn. */
 function personMoved() { st.sliding = 0; if (st.g) st.movedAt = tidOf(st.g); }
+/** The view slides to `to`. After its time it is there, however slow the device was and whatever stopped it half way (owner, 2026-12-28: the map in the wrong place). A finger on the map ends it (st.sliding = 0). */
+const arrive = (d, to) => { if (Math.abs(d.scrollLeft - to.l) > 1 || Math.abs(d.scrollTop - to.t) > 1) d.scrollTo({ left: to.l, top: to.t, behavior: 'instant' }); st.scroll = to; };
+function slide(d, to, still) {
+  st.scroll = st.slideTo = to; st.sliding = still ? 0 : Date.now() + 2000; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' }); if (still) return;
+  setTimeout(() => { if (st.slideTo !== to || !st.sliding || st.cell !== +d.dataset.slid || st.touching) return; st.sliding = 0; arrive(d, to); }, 700); d.dataset.slid = st.cell;
+}
 /** MD-83: the map to `cell` px a square with (x, y) in the middle, in one smooth move. */
 function glideTo(d, cv, cell, x, y) {
   const was = cv.getBoundingClientRect(), W = d.clientWidth, H = d.clientHeight, still = matchMedia('(prefers-reduced-motion: reduce)').matches, hold = (v, max) => Math.round(Math.max(0, Math.min(max, v)));
   const to = { l: hold(x * cell - W / 2, cv.dataset.w * cell - W), t: hold(y * cell - H / 2, cv.dataset.h * cell - H) }, same = cell === st.cell; st.scroll = st.slideTo = to;
-  if (same) { st.sliding = still ? 0 : Date.now() + 700; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' }); return; }
+  if (same) return slide(d, to, still);
   st.cell = cell; if (!still) { st.zooming = Date.now() + 450; st.sliding = st.zooming; } st.redo(); d.scrollLeft = to.l; d.scrollTop = to.t; if (still) return;
   const now = cv.getBoundingClientRect(), a = cv.animate([{ transformOrigin: '0 0', transform: `translate(${was.left - now.left}px, ${was.top - now.top}px) scale(${was.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 400, easing: 'ease-in-out' });
-  a.finished.catch(() => {}).then(() => { st.zooming = 0; if (!st.autoFit) delete cv.dataset.fitting; });
+  a.finished.catch(() => {}).then(() => { st.zooming = 0; if (st.slideTo === to && st.sliding && st.cell === cell && !st.touching) arrive(d, to); if (!st.autoFit) delete cv.dataset.fitting; });
 }
 /** MD-83: in a fight the map comes as close as it can with everybody involved in view, and goes back when they spread out or the fight ends. Not over a zoom of the person's own. True: the map is where it should be. `mine`: the token this person is to move. */
 function frame(g, d, cv, shown, key, mine) {
@@ -541,7 +548,7 @@ function follow(t, g, me, isDM, shown) {
     const clamp = (v, max) => Math.round(Math.max(0, Math.min(max, v))), to = { l: clamp(x - d.clientWidth / 2, d.scrollWidth - d.clientWidth), t: clamp(y - d.clientHeight / 2, d.scrollHeight - d.clientHeight) };
     if (Math.abs(to.l - from.l) < 2 && Math.abs(to.t - from.t) < 2) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    st.scroll = st.slideTo = to; st.sliding = still ? 0 : Date.now() + 700; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' });
+    slide(d, to, still);
   }));
 }
 /** MD-48: whom the view goes with while the party walks about: the character this person plays, else whoever is nearest to the middle of the party. */
@@ -652,7 +659,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'It stays on this device until you tap Done; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
   if (newBoard(m) && E) st.scroll = null; const C = st.cell, cv = st.cv || (st.cv = $('canvas', { 'aria-label': 'Map', 'data-map': '1' }));
   /* MD-142: as sharp as the screen, up to twice; a large map less, for the phone's memory. Everything below still counts in the W by H of the page */
-  const W = m.w * C, H = m.h * C, Q = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST_DOTS / (W * H)))), qw = Math.round(W * Q), qh = Math.round(H * Q);
+  const W = m.w * C, H = m.h * C, Q = Math.max(1, Math.min(mostSharp(), window.devicePixelRatio || 1, Math.sqrt(MOST_DOTS / (W * H)))), qw = Math.round(W * Q), qh = Math.round(H * Q);
   if (cv.width !== qw || cv.height !== qh) { cv.width = qw; cv.height = qh; } cv.dataset.w = m.w; cv.dataset.h = m.h; if ((st.autoFit || st.zooming > Date.now()) && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
   cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${Q === 1 ? '' : `;width:${W}px;height:${H}px`}`;
   if (st.wired) st.wired.abort(); const { signal } = (st.wired = new AbortController());
@@ -700,7 +707,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const look = tokenLook(), faces = partyPics(Object.values(g.cards).map(c => c.card), look), face = key => picFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name, again);   // MD-109, MD-142
     cv.dataset.faces = look;
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
-    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit), i * C, low * C]); } }
+    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit, cv.width / W), i * C, low * C, C, C]); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class
@@ -723,7 +730,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     cv.dataset.fronts = [...fronts.keys()].join(' ');
     if (!E) for (const q of [st.thing, st.peek && g.pos[st.peek]]) if (q) { const n = (q.sz || 1) * C; x.save(); x.setLineDash([5, 4]); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(q.x * C + 2, q.y * C + 2, n - 4, n - 4); x.restore(); }   // PD-462: what a tap aimed at
     cv.dataset.bars = bars.join('; '); if (moving.length) cv.dataset.moving = moving.join('; '); else delete cv.dataset.moving;
-    mo.animate(cv, draw);
+    mo.animate(cv, draw); lookAfter(cv.width / W);
     for (const [key, p] of L.hidden ? staged : []) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); const em = face(key); if (em) { drawPic(x, em, cx, cy, r); drawTag(x, numberOf(keyName(g, key)), cx, cy, r); } x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (!em) x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
     for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p && drawn(k)) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
@@ -771,7 +778,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const pts = new Map(); let two = null, tapE = null;
   const painter = () => !!E && !st.aim && isPaint(st.tool), pad = E ? PAD() : 0;   // pad: the room around the board in edit mode
   const pair = () => { const [p, q] = [...pts.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)) }; };
-  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; sc.scrollLeft = pad + two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = pad + two.fy * cv.height * k - (c.y - r.top); two.k = k; };
+  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; sc.scrollLeft = pad + two.fx * W * k - (c.x - r.left); sc.scrollTop = pad + two.fy * H * k - (c.y - r.top); two.k = k; };
   for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false, signal });   // the browser would scroll or zoom the page instead
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.paintTs = Date.now(); cv.dataset.hold = st.paintTs;   // the drawer keeps still while a finger is down
     if (pts.size === 1) { if (!painter()) { tapE = e; st.touching = true; e.stopImmediatePropagation(); } return; }

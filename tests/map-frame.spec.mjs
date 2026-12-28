@@ -14,8 +14,9 @@ test('@quick MD-83: when the map moves: closer once a turn and only when it is w
   expect(s()).toBe('move'); expect(s({ fresh: false })).toBe('stay'); expect(s({ cell: 36, framed: true })).toBe('stay'); expect(s({ cell: 50, framed: true, seen: false, fresh: false })).toBe('move'); expect(s({ want: 12, cell: 50, framed: true })).toBe('out'); expect(s({ want: 12 })).toBe('');
 });
 
+test.use({ deviceScaleFactor: 3 });   // as phones are
 const look = page => page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'), cv = d.querySelector('canvas'), r = cv.getBoundingClientRect(), b = d.getBoundingClientRect(), C = r.width / +cv.dataset.w, g = window.__pdTable.view().game;
-  return { cell: Math.round(cv.width / +cv.dataset.w), still: !cv.getAnimations().some(a => a.playState === 'running'), all: Object.values(g.pos).every(p => r.left + p.x * C >= b.left - 1 && r.left + (p.x + 1) * C <= b.right + 1 && r.top + p.y * C >= b.top - 1 && r.top + (p.y + 1) * C <= b.bottom + 1) }; });
+  return { cell: Math.round(cv.offsetWidth / +cv.dataset.w), still: !cv.getAnimations().some(a => a.playState === 'running'), all: Object.values(g.pos).every(p => r.left + p.x * C >= b.left - 1 && r.left + (p.x + 1) * C <= b.right + 1 && r.top + p.y * C >= b.top - 1 && r.top + (p.y + 1) * C <= b.bottom + 1) }; });
 const settled = async (page, ok) => { await expect.poll(async () => { const l = await look(page); return l.still && ok(l); }, { timeout: 8000 }).toBe(true); return look(page); };
 async function fight(page) {
   await page.setViewportSize({ width: 390, height: 740 }); await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual'));
@@ -51,4 +52,14 @@ test('MD-84: a badge stays on its token while the map zooms, slides or is dragge
     return { off, went }; }, act);
   for (const act of ['drag', 'zoom']) { const r = await watch(act); expect(r, act).not.toBe(null); expect(r.went, `${act}: the token moved on the screen`).toBeGreaterThan(20); expect(r.off, act).toBeLessThan(.35); await expect(page.locator('.hpop')).toHaveCount(0, { timeout: 4000 }); }
   expect((await look(page)).cell).toBeLessThan(near.cell);
+});
+test('MD-145: on a slow device the view still ends where it was going, whatever is redrawn on the way', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: window.__k, x: 8, y: 8 }); t.submit('g/place', { key: 'm:Orc', x: 11, y: 9 }); }); await page.waitForTimeout(2500); const near = await settled(page, l => l.cell > 18 && l.all);
+  /* a slide that takes three seconds, and ends, as in a browser, as soon as anybody sets the place; a redraw every 100 ms */
+  await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'), real = d.scrollTo.bind(d); let run = 0; window.__slides = 0;
+    for (const p of ['scrollLeft', 'scrollTop']) { const was = Object.getOwnPropertyDescriptor(Element.prototype, p); Object.defineProperty(d, p, { configurable: true, get() { return was.get.call(d); }, set(v) { run++; was.set.call(d, v); } }); }
+    d.scrollTo = o => { const my = ++run; if (o.behavior !== 'smooth') return real({ ...o, behavior: 'instant' }); window.__slides++; const a = [d.scrollLeft, d.scrollTop], t0 = Date.now(), step = () => { if (my !== run) return; const k = Math.min(1, (Date.now() - t0) / 3000); real({ left: a[0] + (o.left - a[0]) * k, top: a[1] + (o.top - a[1]) * k, behavior: 'instant' }); if (k < 1) setTimeout(step, 30); }; step(); };
+    setInterval(() => window.__pdTable.emit('state'), 100); });
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: window.__k, x: 17, y: 18 }); t.submit('g/place', { key: 'm:Orc', x: 20, y: 19 }); }); await page.waitForTimeout(4000);
+  const end = await look(page); expect([end.cell, end.all, await page.evaluate(() => window.__slides > 0)]).toEqual([near.cell, true, true]);
 });

@@ -67,9 +67,9 @@ export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
   x.drawImage(stamp(k, C, edges, variantOf(i, j), bare, kit), i * C, j * C);
 }
 /** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over them after. */
-export function liftCover(cv, k, i, j, C, kit = 'wild') {
-  const c = document.createElement('canvas'); c.width = c.height = C; const x = c.getContext('2d');
-  x.drawImage(cv, i * C, j * C, C, C, 0, 0, C, C); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, variantOf(i, j), true, kit), 0, 0); return c;
+export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1) {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
+  const c = document.createElement('canvas'), n = c.width = c.height = Math.round(C * q), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, variantOf(i, j), true, kit), 0, 0, n, n); return c;
 }
 /** The same picture as a CSS background, for the paint palette; darker, so the word on it can be read. */
 const urls = {};

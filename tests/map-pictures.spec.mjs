@@ -45,3 +45,15 @@ test('MD-142: on a phone with a fine screen the map is drawn twice as sharp and 
   const s = await cv.evaluate(c => { const x = c.getContext('2d').getTransform().a; return { q: c.width / parseFloat(c.style.width), shape: c.width / c.height - c.dataset.w / c.dataset.h, x, faces: c.dataset.faces }; });
   expect(s.q).toBeGreaterThan(1.2); expect(s.q).toBeLessThanOrEqual(2.01); expect(Math.abs(s.shape)).toBeLessThan(.02); expect(Math.abs(s.x - s.q)).toBeLessThan(.05); expect(s.faces).toBe('tiny'); await cx.close();
 });
+test('@quick MD-145: the cover put back over a token is the same picture as on the board, dot for dot, on a fine screen too', async ({ app, page }) => {
+  await app.open(); const off = await page.evaluate(async () => { const { drawTile, liftCover } = await import('/src/map/tiles.js'), C = 24, out = {};
+    for (const q of [1, 1.5, 2]) { const cv = document.createElement('canvas'); cv.width = 5 * C * q; cv.height = 4 * C * q; const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(q, 0, 0, q, 0, 0); for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) drawTile(x, i === 3 && j === 2 ? 'h' : 'o', i, j, C, () => 'o'); x.fillStyle = '#ff7a3d55'; x.fillRect(0, 0, 5 * C, 4 * C);
+      const n = C * q, was = x.getImageData(3 * n, 2 * n, n, n).data, f = liftCover(cv, 'h', 3, 2, C, 'wild', q); x.imageSmoothingEnabled = false; x.drawImage(f, 3 * C, 2 * C, C, C); const now = x.getImageData(3 * n, 2 * n, n, n).data; let bad = 0; for (let k = 0; k < was.length; k++) if (Math.abs(was[k] - now[k]) > 6) bad++;
+      out[q] = [f.width, bad, [...f.getContext('2d').getImageData(0, 0, n, n).data].some(v => v)]; } return out; });
+  expect(off).toEqual({ 1: [24, 0, true], 1.5: [36, 0, true], 2: [48, 0, true] });
+});
+test('@quick MD-145: a device that cannot keep up gets a lighter map, step by step; one that can, or saves its battery, keeps the sharp one', async () => {
+  const { pacer, LOOKS } = await import('../src/map/sharp.js'), feed = (p, ms, n = LOOKS) => { let down = 0; for (let i = 0; i < n; i++) down += p.saw(typeof ms === 'function' ? ms(i) : ms); return down; };
+  const fast = pacer(); feed(fast, 17, 200); feed(fast, 34, 200); expect(fast.most()).toBe(2); feed(fast, i => i % 5 ? 17 : 300, 200); expect(fast.most(), 'a hitch now and then').toBe(2); feed(fast, 5000, 200); expect(fast.most(), 'away').toBe(2);
+  const slow = pacer(); expect(feed(slow, 80)).toBe(1); expect(slow.most()).toBe(1.5); feed(slow, 20, 100); expect(slow.most()).toBe(1.5); feed(slow, 60); expect(slow.most()).toBe(1); expect(feed(slow, 90, 100)).toBe(0);
+});
