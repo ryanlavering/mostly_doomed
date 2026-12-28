@@ -23,9 +23,9 @@ export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune
     const at = s.level ? s.slots[0] : 0, price = at ? 2 + at : 0;
     for (const w of s.ways || [{ acts: s.acts, dmg: s.dmg }]) {
       if (!(w.acts <= acts)) continue;
-      const dmg = diceAt(w.dmg, s, at), each = average(dmg) * (s.save ? .75 : 1), base = { spell: s, at, acts: w.acts, dmg }, worth = n => n * each - price - (w.acts - 2);   // an action more is worth about a point
+      const dmg = diceAt(w.dmg, s, at), each = average(dmg) * (s.kind === 'attack' ? Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * 1.15 : s.save ? .75 : 1), base = { spell: s, at, acts: w.acts, dmg }, worth = n => n * each - price - (w.acts - 2);   // an action more is worth about a point
       if (s.kind === 'area') { for (const a of areas(g, key, s)) { const hit = targets(a, g.pos).filter(k => (g.dying || {})[k]?.st !== 'dead' && !(k[0] === 'm' && !foes.includes(k))), on = hit.filter(k => foes.includes(k) && !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ ...base, area: a, on, worth: worth(on.length) }); } continue; }
-      if (!['save', 'sure'].includes(s.kind)) continue;
+      if (!['save', 'sure', 'attack'].includes(s.kind)) continue;
       const on = spellTargets(g, key, s).filter(x => !immune(x.k, s.type)).sort((a, b) => (b.k === focus) - (a.k === focus) || (hp[a.k] ?? 1) - (hp[b.k] ?? 1) || a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, manyAt(s, at)).map(x => x.k);
       if (on.length) try1({ ...base, on, worth: worth(on.length) });
     }

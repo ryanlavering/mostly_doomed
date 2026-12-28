@@ -4,7 +4,7 @@ import { modOf, levelOf } from '../../sheetmath.js';
 import { handsOf, weaponRec } from '../../weapons.js';
 import { weapon, armor, slowBy, KITS } from './gear.js';
 import { pools } from './heal.js';
-import { slots, spells } from './spells.js';
+import { slots, spells, spellRows } from './spells.js';
 
 const lc = s => String(s || '').trim().toLowerCase();
 export const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
@@ -52,7 +52,7 @@ export function rows(ch, ref) {
   };
   for (const h of handsOf(ch, R).held) if (h.kind === 'weapon') add(h.id, weaponRec(R, h.name) || h.rec, h.item.bonus || 0);
   if (!out.length) add('unarmed', { name: 'Fist', category: 'Simple Melee', damage: '1d4', damageType: 'bludgeoning', agile: true, finesse: true }, 0);
-  return out;
+  return [...out, ...spellRows(ch, d20)];
 }
 
 const BACKGROUNDS = { Acolyte: ['int', 'wis'], Artisan: ['str', 'int'], Criminal: ['dex', 'int'], Farmhand: ['con', 'wis'], Gambler: ['dex', 'cha'], Guard: ['str', 'cha'], Hunter: ['dex', 'wis'], Merchant: ['int', 'cha'], Noble: ['int', 'cha'], Sailor: ['str', 'dex'], Scholar: ['int', 'wis'], Scout: ['dex', 'wis'], Warrior: ['str', 'con'] };

@@ -22,7 +22,7 @@ import { tokenLook, setTokenLook, nextLook, LOOKS } from '../map/tokenpic.js';
 import { tickSound, soundLevel, nextLevel } from './sound.js';
 import { cheer, CHEER_CSS } from './cheer.js';
 import { fillParty, PARTY_SIZE } from './party.js';
-import { activeKey } from './encounter.js';
+import { activeKey, isLost } from './encounter.js';
 import { plays } from './now.js';
 import { takeButton, foldable, foldBox } from './watch.js';
 import { aimButtons, bookOf, foeCard } from './aim.js';
@@ -120,7 +120,8 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const cur = sheet(), away = cur && cur.id === 'q' ? cur.arg : '', queue = asked.queue.filter(q => q.key !== away), top1 = queue[0] || null;
   const stops = asked.queue.filter(q => q.stop), waiting = !g.halt && stops.length > 0;
   /* top line: whose turn, pause or a raised hand, the menu */
-  const title = g.halt ? 'Paused' : B.over ? overWords(g, partyOver(g)).title : isDM && waiting ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : now.chip;
+  const dark = !!who && isLost(g.enc, who) && plays(g, who, me, { isDM, ...nowOpts }) !== 'me';   // MD-146: a foe nobody sees is not announced
+  const title = g.halt ? 'Paused' : B.over ? overWords(g, partyOver(g)).title : isDM && waiting ? 'Needs you' : who && !dark ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : now.chip;
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : g.own ? 'No scene yet' : 'The players wait') : now.chip;
   const hand = several(g, me, isDM) ? handEntry(g, me) : null, whose = hand ? `${hand.card.name}'s view. ` : '';   // MD-19: whose view it is, all the time
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${whose}${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },

@@ -183,7 +183,8 @@ export const game = {
       }
       case 'g/dreq': {   // PD-346: a character next to a door asks to open, close or unlock it, or to search for secret doors; the DM's device resolves it against the real map
         const key = d.key, tok = keyOk(key) && g.pos[key], act = d.act;
-        if (!tok || !g.map || key[0] !== 'c' || !['open', 'close', 'unlock', 'search'].includes(act) || !(a === dm || owns(g, a, key))) return g;
+        const beast = isMonsterKey(key) && a === dm && act === 'open' && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;   // MD-146: a monster on its turn
+        if (!tok || !g.map || !(key[0] === 'c' || beast) || !['open', 'close', 'unlock', 'search'].includes(act) || !(a === dm || owns(g, a, key))) return g;
         const x = act === 'search' ? tok.x : d.x, y = act === 'search' ? tok.y : d.y;
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (act !== 'search' && Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) > (tok.sz || 1))) return g;
         if (g.dreq.some(r => r.key === key && r.act === act && r.x === x && r.y === y)) return g;

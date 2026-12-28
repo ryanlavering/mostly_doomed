@@ -145,7 +145,8 @@ export function nowState(g, me, opts = {}) {
       return out;
     }
     if (key && isLost(e, key)) {   // PD-348.23
-      out.text = `${nm} is out of sight${isDM && who === 'me' ? '. Move it, then end its turn' : ''}`; if (isDM && who === 'me') act('end-turn', 'End turn');
+      out.text = who === 'me' ? `${nm} is out of sight${isDM ? '. Move it, then end its turn' : ''}` : 'The fight goes on';   // whose turn it is would tell that something moves in the dark (MD-146)
+      if (isDM && who === 'me') act('end-turn', 'End turn');
     } else if (who === 'me' && helpless(g, key)) {   // P19-1: the turn is lost, but not skipped: the save against it comes when it ends
       out.text = `${nm} is ${helpless(g, key)}: no actions and no movement this turn`; act('end-turn', 'End turn');
     } else if (who === 'me') {

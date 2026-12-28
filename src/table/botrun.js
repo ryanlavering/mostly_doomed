@@ -9,7 +9,7 @@ import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
 import { fromRider, spared, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
 import { modOf } from '../characters.js';
-import { plan, foesOf, others } from './bots.js';
+import { plan, foesOf, others, opensDoors } from './bots.js';
 import { landed as endOf } from '../map/path.js';
 import { whyNot, gap, clear, hampered, coverOf, distOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, saveHow, READY_WAIT, shieldAc, stanceOf, tollOn } from './stance.js';
@@ -25,6 +25,7 @@ import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js
 import { spellDie, spellsOn } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
+import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
@@ -76,7 +77,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
     const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save }));
-    return { key, ...(spellsOn(g, key).turned ? { flee: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
+    return { key, ...(spellsOn(g, key).turned ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -301,8 +302,14 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     else if (s.t === 'out') { if (!t.submit('g/out', { key })) t.submit('g/endturn', {}); }
     else if (s.t === 'dodge') { if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; t.submit('g/stance', { key, act: 'dodge', ...(s.bonus ? { bonus: true } : {}) }); }
     else if (s.t === 'dash' || s.t === 'disengage') { { if (!Object.hasOwn(rulesetOfTable(g).turn.MOVES, s.t)) continue; if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; if (!t.submit('g/act', { key, act: s.t, ...(s.bonus ? { bonus: true } : {}) }) && s.bonus) continue; } say(`${name(key)} ${rulesetOfTable(g).turn.MOVES[s.t].told}.`, false); }
+    else if (s.t === 'door') t.submit('g/dreq', { key, act: 'open', x: s.x, y: s.y });   // MD-146: the DM's device opens it on the real map
+    else if (s.t === 'on') {   // the door is open now: the rest of the turn is thought through again
+      const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0; if (!at.map || kindAt(at.map, s.x, s.y) !== 'O' || isOut(at, key) || !at.pos[key]) continue;
+      const base = meOf(at, key, pd); steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
+    }
     else if (s.t === 'attack') {
       if (!reaction && !s.off && !s.made && acted()) continue;   // one action a turn, whichever button asks
+      { const n = !reaction && (s.at || me.attacks.find(a => a.key === s.attack) || {}).acts; if (n && !payActs(t.view().game, key, n)) continue; }   // MD-141
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0], true, distOf(g)); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       { const no = gripWhy(t.view().game, key, s.target, s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)} with that: ${no}.`, true); continue; } }   // P26-1
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
@@ -320,8 +327,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const made = [...(s.made || []), at.key], next = reaction || s.off ? { n: 0 } : rulesetOfTable(g).turn.blows(me, made);   // MD-86: Multiattack, Extra Attack
       if (next.n && !own) steps.splice(i + 1, 0, { t: 'more', target: s.target, attack: at.key, made });
       if (s.made) t.submit('g/eact', { key, act: 'action', next: true, atk: at.key, more: next.n });
-      else if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...(next.n ? { atk: at.key, more: next.n } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
-      if (!reaction && !own && !s.off && T.strikesOn(((t.view().game.enc || {}).acts || {})[key])) steps.splice(i + 1, 0, { t: 'again', target: s.target, attack: at.key });   // MD-114: another Strike for another action
+      else if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...(next.n ? { atk: at.key, more: next.n } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}), ...(at.acts ? { acts: at.acts } : {}) });   // an opportunity attack costs the reaction, not the action
+      if (!reaction && !own && !s.off && !at.acts && T.strikesOn(((t.view().game.enc || {}).acts || {})[key])) steps.splice(i + 1, 0, { t: 'again', target: s.target, attack: at.key });   // MD-114: another Strike for another action
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target], distOf(g)) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg, two = '';
       const real = !pre && mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
@@ -515,7 +522,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
   if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board
-    setTimeout(() => { const g1 = t.view().game; if (turnId(g1) !== id) return; if (waits(t)) { state.done = ''; return; } if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? paceOf(g).start); return;
+    setTimeout(() => { const g1 = t.view().game; if (turnId(g1) !== id) return; if (waits(t)) { state.done = ''; return; } if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? 0); return;   // at once: a pause here would tell the players that something moves in the dark (MD-146)
   }
   const gen = state.undone; setTimeout(() => whenStill(t, () => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (turnId(g1) !== id || ((g1.undone || {}).id || '') !== (gen || '') || undoPending()) return; if (waits(t)) { state.done = ''; return; } if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } const p = playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); if (p) p.catch(e => { console.warn('bot turn', e); t.submit('g/endturn', {}); }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }), opts.delay ?? startWait(g));   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }

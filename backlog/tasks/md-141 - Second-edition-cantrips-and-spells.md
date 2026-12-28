@@ -30,4 +30,6 @@ Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people 
 
 **In this order, each landed by itself.** 1) The way through the sheet, slots, `acts`, and the spells with a save, with the bots' choice of them. 2) Attack rolls: `g/strike` for two actions, counting for the multiple attack penalty. 3) Bless and Fear. 4) Random wizards (`notRolled`), trial text, guide, a long game.
 **Piece 1, built.** `src/rulesets/pf2/spells.js` (slots, Electric Arc, Frostbite, Breathe Fire, Force Barrage, Acid Grip, Daze, Vitality Lash, Noise Blast), `acts` in g/cast, a choice of actions and of two targets in the cast form, `src/table/castplan.js` (what a bot casts), slots and spell names on the sheet. Thunderstrike waits: a template has one damage type. Tests: tests/pf2-spells.spec.mjs.
+
+**Piece 2, built.** Telekinetic Projectile and Divine Lance are rows of the sheet beside the weapons (`spellRows`, `cast` on the row), so attack, critical, damage and log are the ones every Strike uses; `acts: 2` in g/eact, and they count for the multiple attack penalty.
 <!-- SECTION:DESCRIPTION:END -->

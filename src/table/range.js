@@ -1,6 +1,6 @@
 /* What an attack can reach on the grid, in one place: bots, the Attack button and the attack itself all ask here (owner, 2026-12-21). Pure.
    An attack is {reach, ranged, thrown, range}: melee uses `reach`; ranged uses `range`; a thrown weapon uses either. `range` is the normal range and `long` the long one, which is allowed with disadvantage (PD-370). Walls and closed doors stop every attack. */
-import { line } from '../map/los.js';
+import { line } from '../map/los.js';   // for the cover on the way only
 import { kindAt } from '../map/grid.js';
 import { aimsOn } from '../map/scenetables.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -9,20 +9,19 @@ const FIVE = rulesetOfTable(null).distance;
 
 /** The distance rules of the table `g`, to pass on to what measures here. A table of rules this version does not know is still shown, and its queued free moves still run: counted 5e's way. */
 export const distOf = g => { const R = rulesetOfTable(g); return R.known ? R.distance : FIVE; };
-const BLOCK = new Set(['s', 'D', 'L']);
+const BLOCK = new Set(['s', 'D', 'L', 'u']);   // 'u': nobody has seen that square, so nobody shoots through it: there may be a wall (MD-146)
 const cells = t => { const n = t.sz || 1, o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([t.x + i, t.y + j]); return o; };
 /** Feet between two footprints (adjacent = 5), as the rules `D` count them (5e's when none are passed). */
 export const gap = (a, b, D = FIVE) => D.feet(Math.max(0, Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1)), Math.max(0, Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1)));
-/** Is there a line from some square of a to some square of b with no wall or closed door between? */
-/** Is there a straight line from a corner of one square to a corner of the other (a hair inside each) that enters no wall or closed door? One is enough (the grid rule; run 11). */
-const corners = (x, y) => [[x + .1, y + .1], [x + .9, y + .1], [x + .1, y + .9], [x + .9, y + .9]];
+/** Is there a straight line from a corner of one square to a corner of the other (a hair inside each), or from middle to middle, that enters no wall or closed door? One is enough (the grid rule; run 11). A line of squares is not enough: it steps past corners no arrow gets round (MD-146). */
+const corners = (x, y) => [[x + .1, y + .1], [x + .9, y + .1], [x + .1, y + .9], [x + .9, y + .9]], middle = (x, y) => [[x + .5, y + .5]];
 function cornerClear(map, ax, ay, bx, by) {
   const shut = (x, y) => BLOCK.has(kindAt(map, x, y));
-  for (const [px, py] of corners(ax, ay)) for (const [qx, qy] of corners(bx, by)) {
+  for (const at of [middle, corners]) for (const [px, py] of at(ax, ay)) for (const [qx, qy] of at(bx, by)) {
     const n = Math.ceil(Math.max(Math.abs(qx - px), Math.abs(qy - py)) * 16) || 1; let ok = true, lx = ax, ly = ay;
     for (let i = 1; i <= n && ok; i++) {
       const x = Math.floor(px + (qx - px) * i / n), y = Math.floor(py + (qy - py) * i / n); if (x === lx && y === ly) continue;
-      if (shut(x, y) || (x !== lx && y !== ly && shut(x, ly) && shut(lx, y))) ok = false;   // never between two walls that touch at a corner
+      if ((shut(x, y) && !(x === bx && y === by)) || (x !== lx && y !== ly && shut(x, ly) && shut(lx, y))) ok = false;   // never between two walls that touch at a corner
       lx = x; ly = y;
     }
     if (ok) return true;
@@ -30,8 +29,7 @@ function cornerClear(map, ax, ay, bx, by) {
   return false;
 }
 export const clear = (map, a, b, D = FIVE) => gap(a, b, D) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
-const open = (map, a, b) => centreClear(map, a, b) || cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
-const centreClear = (map, a, b) => { const free = l => l.slice(1, -1).every(([x, y]) => !BLOCK.has(kindAt(map, x, y))); return cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => free(line(ax, ay, bx, by)) || free(line(bx, by, ax, ay)))); };
+const open = (map, a, b) => cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
 /** The farthest an attack goes, in feet. */
 export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(at.reach || 5, at.range || 20) : at.reach || 5;
 /** The farthest it goes at all, long range included. */

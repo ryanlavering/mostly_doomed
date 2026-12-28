@@ -207,7 +207,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       }
       const T = rulesetOfTable(g).turn, cur = e.acts[d.key] || T.unspent(), by = cur.byHand || [];
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...T.giveBack(cur, d.act), byHand: by.filter((_, i) => i !== by.lastIndexOf(d.act))}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
-      const next = T.take(cur, d.act, d.act === 'action' && typeof d.atk === 'string' && !!d.atk); if (!next) return g;
+      let next = T.take(cur, d.act, d.act === 'action' && typeof d.atk === 'string' && !!d.atk); if (!next) return g;
+      if (d.acts !== undefined) { if (!Number.isInteger(d.acts) || d.acts < 2 || d.acts > 3 || d.act !== 'action') return g; for (let i = 1; i < d.acts; i++) if (!(next = T.take(next, 'action'))) return g; }   // MD-141: an attack that takes more than one
       const go = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 && Number.isInteger(d.more) && d.more > 0 && d.more <= 7 ? {more: d.more, made: [d.atk]} : {};   // MD-86: Multiattack, Extra Attack: this many more
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
       if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // PD-413: what a person did with the action is told like a bot's

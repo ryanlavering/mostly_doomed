@@ -9,6 +9,7 @@ import { edges, edgeText, helpless, tollOn, valsOf } from './stance.js';
 import { tacticsFor, gripWhy } from './conds.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { PAUSED } from './pause.js';
+import { affords } from './mend.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
@@ -27,7 +28,7 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
     foes = here ? [...new Set([...foesOf(g, key).filter(k => !lying.includes(k)), ...lying])].map(k => ({ k, d: gap(here, g.pos[k], distOf(g)), ...(lying.includes(k) ? { down: true } : {}) })).sort((a, b) => !!a.down - !!b.down || a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
   const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, only = want.only || (!off && u.action && u.more > 0 ? rulesetOfTable(g).turn.blows(me, u.made || []).keys : null);   // MD-86: what may follow the attacks already made
-  const atks = (me.attacks || []).filter(a => (!only || only.includes(a.key)) && (a.damageKey || a.form || (isMonsterKey(key) && a.dmg)) && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
+  const atks = (me.attacks || []).filter(a => (!only || only.includes(a.key)) && (a.damageKey || a.form || (isMonsterKey(key) && a.dmg)) && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key)) && (!a.acts || (!off && affords(g, key, a.acts)))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
   const hv = handsFor(key, pd), ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), out = { attacks: atks, foes };
   if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '') && !atks.some(a => a.spell)) return { ...out, attacks: [], why: 'Nothing in your hands: draw a weapon first (Weapons, below).' };   // PD-365: only weapons in hand attack
   if (!atks.length) return { ...out, why: 'This character has no attack on the sheet.' };

@@ -22,6 +22,7 @@ export function attacksOf(ch, ref) {
   const rows = sheetRolls(ch, ref), items = new Map((ch.items || []).map(i => [i.id, i]));
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
+    if (r.cast) return { key: r.key, label: r.label, bonus: r.bonus, ranged: true, reach: 5, range: r.cast.range, long: 0, thrown: false, spell: true, type: r.cast.type, how: { magic: true }, acts: r.cast.acts, damageKey: r.key.replace(/^satk:/, 'sdmg:') };   // MD-141: rules with spells of their own say it on the row
     if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r); return { key: r.key, label: r.label, bonus: r.bonus, ...spellReach(sp), ...(sp && sp.level > 0 ? { slot: sp.level } : {}), spell: true, ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') }; }
     return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(r.agile || rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });

@@ -1,7 +1,7 @@
 /* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
-   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'door', x, y} (open it), {t:'on', x, y} (it is open: think again from here), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
@@ -105,7 +105,7 @@ function turnPlan(g, me, opts) {
   }
   const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
   const free = (me.attacks || []).filter(a => !a.slot);   // a bot does not spend spell slots on attacks
-  let atks = sortA(free.length ? free : me.attacks || []);
+  let atks = sortA((free.length ? free : me.attacks || []).filter(a => !a.acts));   // MD-141: a spell that rolls to hit is weighed with the others (castplan.js)
   const dud = (k, at) => !!(opts.immune && at.type && opts.immune(k, at.type)), some = atks.filter(at => foes.some(k => !dud(k, at))); if (some.length) atks = some;   // what a foe was seen to shrug off is not tried on it again (run 10)
   let atk = atks[0] || null;   // the preferred attack first
   // PD-365: only what is in hand attacks. A free change of weapon once a turn (a draw or a stow); dropping is free.
@@ -195,12 +195,12 @@ function turnPlan(g, me, opts) {
     if (gap(here, state.pos[woundedAlly.k], distOf(g)) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
   }
   // 2b'. MD-141: a spell, where it does more than the weapon: from here, or after one walk. With an action left and a foe at their side whoever fights by spells steps away.
-  const mine = (me.spells || []).filter(s => s.acts && (!s.level || s.slots.length)); if (mine.length) {
+  const mine = (me.spells || []).filter(s => s.acts && (!s.level || s.slots.length)).map(s => s.kind === 'attack' ? {...s, bonus: ((me.attacks || []).find(a => a.key === s.key) || {}).bonus || 0} : s); if (mine.length) {
     const left = [3, 2, 1].find(n => affords(g, key, n)) || 0, look = acts => bestCast(state, key, mine, {acts, hp: opts.hp, focus: aimed, immune: opts.immune}), foe = near(), blade = Math.max(...atks.map(a => a.bonus || 0)), arm = atk && foe && foe.d <= rangeOf(atk) + (left > 2 ? speed : 0) ? strikeWorth(blade) : 0;
     let c = look(left), walked = false; const was = [here, state, steps.length];
     if (!c && !arm && left > 2 && foe && speed > 0) { const far = Math.max(...mine.map(s => s.range)), p = approach(state, key, foe.k, far, speed, diag); if (p && p.ft <= speed && move(p, speed)) { walked = true; c = look(left - 1); } if (!c) { [here, state] = was; steps.length = was[2]; } }
     if (c && c.worth > arm) {
-      const {worth: _w, ...cast} = c; steps.push({t: 'cast', ...cast});
+      const {worth: _w, ...cast} = c; steps.push(c.spell.kind === 'attack' ? {t: 'attack', target: c.on[0], attack: c.spell.key} : {t: 'cast', ...cast});
       if (!walked && left - c.acts > 0) { if (role !== 'support' && foe && foe.d <= 5 && speed > 0) { const w = away(state, key, foesOf(state, key), speed, diag); if (w) move(w, speed); } else if (option()) strike(); }
       return [...steps, {t: 'endturn'}];
     }
@@ -225,7 +225,7 @@ function turnPlan(g, me, opts) {
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const beside = near(), walk = aimed && atk && approach(state, key, aimed, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag), told = !!walk && (!beside || beside.d > 5 || walk.ft <= speed);   // MD-59: to the one they were told to go for; not past somebody at their side when it is too far for this turn
-  const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed], distOf(g))} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
+  let gate = null; const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed], distOf(g))} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
   const spot = !side && atk && atk.ranged && !me.formed && !g.pos[key].big && speed > 0 && beside && beside.d > 5 && !steps.some(s => s.t === 'move') ? post(state, key, foesOf(state, key), c => { const o = option(c), at = o && atks.find(a => a.key === o.attack); return at && at.ranged && (!told || o.target === aimed) ? o : null; }, speed, diag) : null;   // MD-112
   if (side) move(side, speed);
   else if (spot) move(spot, speed);
@@ -234,6 +234,9 @@ function turnPlan(g, me, opts) {
     if (p) {
       if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? landed(g.map, here, cut[cut.length - 1], others(state, key)) : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
       move(p, speed);
+    } else if ((key[0] === 'c' || me.doors) && speed > 0 && !option() && (gate = doorWay(state, key, foesOf(state, key), speed, diag))) {   // MD-146
+      if (gate.path.length) move({path: gate.path, ft: speed}, speed);
+      return [...steps, ...(cheb(here, gate.door) <= (here.sz || 1) * 5 ? [{t: 'door', ...gate.door}, {t: 'on', ...gate.door}] : []), {t: 'endturn'}];
     } else if (isMonsterKey(key) && speed > 0 && !option()) {
       const o = noWay(state, key, foesOf(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
       if (o && o.path) { if (o.path.ft > speed) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } move(o.path, speed); }
@@ -245,6 +248,20 @@ function turnPlan(g, me, opts) {
   const struck = (!dashed || rulesetOfTable(g).turn.dashStrikes) && strike(), guard = beset() && fast('dodge'); if (guard) steps.push({t: 'dodge', ...guard});
   if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
+}
+
+/** MD-146 (owner): not every monster can open a door: it takes hands and a little wit. `info`: pd.monsterInfo's. */
+const HANDS = new Set(['humanoid', 'giant', 'fiend', 'fey', 'celestial', 'undead']), PAWS = /hound|dog|nightmare|pegasus|unicorn|couatl|wisp|warhorse/i, HANDY = /minotaur|centaur|doppelganger|medusa|lamia|drider|mephit|azer|efreeti|djinni|salamander/i;
+export const opensDoors = info => !!info && ((info.mods || {}).int ?? -5) >= -3 && (HANDS.has(info.kind) ? !PAWS.test(info.name || '') : HANDY.test(info.name || ''));
+/** MD-146: nobody can be got at, but there is a shut door on the way to them (not a locked one): {path: the squares up to it, door: {x, y}}, or null. */
+export function doorWay(g, key, foes, speed, diag) {
+  const me = g.pos[key], sz = me.sz || 1; if (me.big || !g.map.cells.includes('D')) return null;
+  const free = {...g, map: {...g.map, cells: g.map.cells.map(c => c === 'D' ? 'O' : c)}};
+  for (const {k} of foes.map(k => ({k, d: gap(me, g.pos[k], distOf(g))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))) {
+    const p = approach(free, key, k, 5, speed, diag), path = []; if (!p) continue;
+    for (const c of p.path) { for (let y = c.y; y < c.y + sz; y++) for (let x = c.x; x < c.x + sz; x++) if (g.map.cells[y * g.map.w + x] === 'D') return {path, door: {x, y}}; path.push(c); }
+  }
+  return null;
 }
 
 /** MD-77: a monster with no way to its nearest foe. Another foe it can get to; else, when only its own side is in the way (standing, not a body: that stays), up close behind them; else out of the foes' line of sight.

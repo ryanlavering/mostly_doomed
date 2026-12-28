@@ -56,7 +56,7 @@ function attackBox({ t, g, act, $, off, ready }) {
   const hold = { onpointerdown: ev => { ev.target.dataset.hold = Date.now(); }, onblur: ev => { delete ev.target.dataset.hold; } };   // a redraw would shut the open list
   const choose = (what, label, list, cur) => list.length < 2 ? $('b', {}, list[0][1]) : $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; mem.pick = { ...mem.pick, [what]: ev.target.value }; t.emit('state'); const el = document.querySelector(`#tabledrawer [data-attack] select[aria-label="${label}"]`); if (el) el.focus({ preventScroll: true }); } }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
   const a = p.attack, plus = (a.bonus || 0) + (ready ? 0 : p.less || 0), hit = `${plus >= 0 ? '+' : ''}${plus} to hit`, wall = p.cover && rulesetOfTable(g).check.coverAc(p.cover.ac);
-  return $('div', { class: 'nowattack', 'data-attack': '' }, $('div', { class: 'arow' }, choose('attack', 'Attack with', p.attacks.map(x => [x.key, `${short(x.label)}${x.slot ? ` (level ${x.slot} slot)` : ''}`]), a.key), $('span', {}, 'on'), $('b', {}, nameOf(g, p.target))),
+  return $('div', { class: 'nowattack', 'data-attack': '' }, $('div', { class: 'arow' }, choose('attack', 'Attack with', p.attacks.map(x => [x.key, `${short(x.label)}${x.slot ? ` (level ${x.slot} slot)` : x.acts ? ` (${x.acts} actions)` : ''}`]), a.key), $('span', {}, 'on'), $('b', {}, nameOf(g, p.target))),
     $('small', { class: p.why ? 'warn' : 'muted' }, p.why || `${hit}${off ? ', bonus action' : ready ? ', reaction' : ''}${p.edge ? `, ${p.edge}` : ''}${wall ? `, target has ${p.cover.by} (+${wall} AC)` : ''}`));
 }
 
@@ -88,7 +88,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   /* PD-462: the target is the foe tapped on the map; with none, the nearest in reach */
   const aim = opts.aim || null, tapped = aim && aim.peek && act && g.pos[aim.peek] && (aim.peek[0] === 'm') !== (act[0] === 'm') ? aim.peek : '';
   if (tapped) mem.pick = { ...mem.pick, target: tapped }; else delete mem.pick.target;
-  const note = (n, own) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
+  const note = (n, own, ev) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n, false, ev); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
   const pal = mine ? legalActions(g, act, pd0, mem.pick).map(a => { const off = offWhy(g, typeOf(a), isDM); return off ? { ...a, ok: false, why: off } : a; }) : null;
   /* PD-425: a player's own action is told to the DM first, when the DM wants that; `go` gets the table as it is when the answer comes */
   const ask = (type, what, go) => askFirst(t, { type, key: act, text: `${nameOf(g, act)}: ${what}` }, go);
@@ -170,7 +170,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (p && p.attacks.length && p.foes.length) weapons = attackBox({ t, g, act, $, off });
     const name = p && p.target ? nameOf(g, p.target) : '', atk = now.actions.find(a => a.id === 'attack');
     if (p && !p.why && !off) { next = again || used.strikes > 0;
-      const a = p.attack; now.text = `${short(a.label)} on ${name}, ${(a.bonus || 0) + p.less >= 0 ? '+' : ''}${(a.bonus || 0) + p.less} to hit${p.lessWhy ? ` (${p.lessWhy})` : ''}${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${rulesetOfTable(g).check.coverAc(p.cover.ac)} AC for ${p.cover.by}` : ''}`;
+      const a = p.attack; now.text = `${short(a.label)} on ${name}, ${(a.bonus || 0) + p.less >= 0 ? '+' : ''}${(a.bonus || 0) + p.less} to hit${a.acts ? `, ${a.acts} actions` : ''}${p.lessWhy ? ` (${p.lessWhy})` : ''}${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${rulesetOfTable(g).check.coverAc(p.cover.ac)} AC for ${p.cover.by}` : ''}`;
       if (again) now.text = `${used.more === 1 ? 'One more attack' : `${used.more} more attacks`}. ${now.text}`;
       if (atk) atk.label = `Attack ${p.target[0] === 'c' ? name.split(' ')[0] : name}`;   // the line above has the whole name: the button has room for a first name
     } else if (p && p.why && !off) {

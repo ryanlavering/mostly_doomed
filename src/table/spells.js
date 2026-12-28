@@ -22,7 +22,7 @@ const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save);
 export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
 export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that hurts one kind of creature only
-  const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon'].includes(s.kind)) return [];
+  const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon', 'attack'].includes(s.kind)) return [];
   const heal = friendly(s), dead = k => s.kind === 'boon' ? out(g, k) : g.dying && g.dying[k] && g.dying[k].st === 'dead';
   return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k) && (!s.only || (s.among ? s.among.includes(k) : kindOf(pd, k) === s.only))).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
@@ -31,7 +31,7 @@ export function spellWhy(g, key, s, pd = null) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return s.acts ? rulesetOfTable(g).turn.SAYS.spent || t : t;
   if (s.acts && g.enc && !payActs(g, key, s.acts)) return `Takes ${s.acts} actions.`;
   if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
-  if (!['heal', 'save', 'sure', 'boon'].includes(s.kind) || spellTargets(g, key, s, pd).length) return '';
+  if (!(['heal', 'save', 'sure', 'boon'].includes(s.kind) || (s.kind === 'attack' && s.acts)) || spellTargets(g, key, s, pd).length) return '';
   if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return `It hurts only the ${s.only}.`;
   const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k], distOf(g)) <= s.range);
   return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;

@@ -151,13 +151,13 @@ export function reopenMap(t, local, { label, mood }) { putRawLocal(t, JSON.strin
 export function resolveDoors(t, g, rng = Math.random) {
   if (!g.dreq || !g.dreq.length || isEditing(t)) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return 0;
-  const nameOf = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
+  const nameOf = k => k[0] === 'm' ? k.slice(2) : ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
   let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
   for (const r of g.dreq) {
     const tag = lsKey(t) + '|' + r.id; if (done.has(tag)) continue; done.add(tag);   // request ids start over at every table: keyed by room, or a second table's first doors and searches went unanswered
     const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg;
     if (!tok) msg = `${who} is not on the board.`;
-    else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} opens the door.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
+    else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} ${r.key[0] === 'm' ? 'gets the door open' : 'opens the door'}.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
     else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else {
       const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, die = r.die || 0, roll = r.n || d20(), total = roll + mod + die, dc = dcAt(m, r.x, r.y), ok = total >= dc; if (ok) { setKind(m, r.x, r.y, 'D'); n++; } else if (lockStep()) { m.lockDcs = { ...(m.lockDcs || {}), [r.x + ',' + r.y]: Math.min(30, dc + lockStep()) }; saveLocal(t, m); }
@@ -322,12 +322,13 @@ const dexOf = key => { try { return ((host().monsterInfo(key.slice(2).replace(/\
 const audible = g => Object.entries(g.pos).filter(([k]) => k[0] === 'c' && !isOut(g, k)).map(([key, p]) => { const h = stanceOf(g, key).hide; return { key, x: p.x, y: p.y, sz: p.sz || 1, ...(h !== undefined ? { stealth: h } : {}) }; });
 /** One hidden monster's move, on this device only. true: it walked into view and is on its way onto the board. */
 function creepOne(t, g, m, key) {
+  let hint = ''; const said = v => { if (hint && !playerViewOn(t)) st.hint = hint; return v; };   // not to somebody who looks through the party's eyes
   const p = (m.staged || {})[key]; if (!p || !p.auto) return false; const secret = new Set(m.secret || []), heard = notices(m, { x: p.x, y: p.y, sz: p.sz || 1 }, audible(g), passiveOf(key), secret), name = key.slice(2);
-  if (!heard.length) { st.hint = `${name} (hidden) does not notice the party and stays where it is.`; return false; }
+  if (!heard.length) { hint = `${name} (hidden) does not notice the party and stays where it is.`; return said(false); }
   const others = [...Object.values(g.pos), ...captives(g), ...Object.entries(m.staged).filter(([k]) => k !== key).map(([, o]) => o)], sees = partySees(m, g);
   const to = approach(m, { x: p.x, y: p.y, ...sidesOf(p) }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false), D: distOf(g) });
-  if (!to) { st.hint = `${name} (hidden) hears the party but finds no way closer.`; return false; }
-  const end = landed(m, p, to, others); m.staged = { ...m.staged, [key]: end }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
+  if (!to) { hint = `${name} (hidden) hears the party but finds no way closer.`; return said(false); }
+  const end = landed(m, p, to, others); m.staged = { ...m.staged, [key]: end }; hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`; said();
   if (to.seen && isLost(g.enc, key) && seen(g.map, end)) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: end.x, y: end.y, ...sidesOf(end), reach: p.reach || 5, fog: true, ft: to.ft, ...sightFor(g, m, key) }); return true; }
   saveLocal(t, m); return false;   // one the table has never seen comes onto the board by revealDue, and joins the order from there
 }

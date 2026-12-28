@@ -159,13 +159,13 @@ test('@quick MD-70: one hides first and the last one in sight falls after it: th
   expect(red(g, 'g/place', { key: 'm:Orc 1', x: 5, y: 3 }).enc.unseen).toBeUndefined();   // it shows itself again: the fight goes on
 });
 
-test('@quick MD-73: five rounds in which nobody does a thing, or fifteen of walking about, are a standoff; a blow, or a round taken back, starts the count again', () => {
+test('@quick MD-73: four rounds in which nobody does a thing, or eight of walking about, are a standoff; a blow, or a round taken back, starts the count again', () => {
   const at = (round, k, id = k, n = 1) => ({ enc: { phase: 'combat', n, round }, events: [{ id: 'x', k: 'hit' }, ...(k ? [{ id, k }] : []), { id: 't' + round, k: 'talk' }] });
   const run = list => list.reduce((m, g) => standoff(m, g), null), due = list => !!run(list).due, rounds = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
-  expect(due(rounds(5, r => at(r)))).toBe(false); expect(due(rounds(6, r => at(r)))).toBe(true);
-  expect(due([...rounds(5, r => at(r)), at(6, 'miss')])).toBe(false);
-  expect(due(rounds(15, r => at(r, 'move', 'm' + r)))).toBe(false); expect(due(rounds(16, r => at(r, 'move', 'm' + r)))).toBe(true); expect(due(rounds(40, r => at(r, 'miss', 'm' + r)))).toBe(false);
-  expect(due([...rounds(5, r => at(r)), at(2), at(6)])).toBe(false); expect(due([...rounds(5, r => at(r)), at(6, '', '', 2)])).toBe(false); expect(standoff(null, { enc: { phase: 'free' } })).toBe(null);
+  expect(due(rounds(4, r => at(r)))).toBe(false); expect(due(rounds(5, r => at(r)))).toBe(true);
+  expect(due([...rounds(4, r => at(r)), at(5, 'miss')])).toBe(false);
+  expect(due(rounds(8, r => at(r, 'move', 'm' + r)))).toBe(false); expect(due(rounds(9, r => at(r, 'move', 'm' + r)))).toBe(true); expect(due(rounds(40, r => at(r, 'miss', 'm' + r)))).toBe(false);
+  expect(due([...rounds(4, r => at(r)), at(2), at(5)])).toBe(false); expect(due([...rounds(4, r => at(r)), at(5, '', '', 2)])).toBe(false); expect(standoff(null, { enc: { phase: 'free' } })).toBe(null);
   const g = red(table(), 'g/down', { key: 'm:Orc 2' }); expect(quitters(g)).toEqual(['m:Orc 1']);
 });
 
