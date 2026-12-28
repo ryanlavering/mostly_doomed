@@ -1,6 +1,7 @@
 /* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about after a fight, or five where they met nobody, brought nothing new, the party walks to a way out,
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
+import { rulesetOfTable } from '../rulesets/table.js';
 import { guestly } from './owners.js';
 import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
 import { decides, manual, playsItself, waits, askOnward, askDeus, toldOnward } from './decide.js';
@@ -86,7 +87,7 @@ export const quietHere = (g, hidden) => !!g.enc && g.enc.phase === 'free' && !g.
 function restHere(t, g) {
   const at = ranTo(t); if (!at || !g.map || !g.enc) return; if (at !== hereNow(t, g)) { setRan(t, ''); return; }
   if (g.rest || manual(t) || waits(t) || undoPending() || !quietHere(g, hiddenLeft(t))) return;
-  const r = restFor(g, host()); setRan(t, ''); t.submit('g/elog', { text: `It is quiet here. ${r.why || 'The party takes a short rest.'}` }); t.submit('g/rest', { kind: r.kind });
+  const r = restFor(g, host()); setRan(t, ''); t.submit('g/elog', { text: `It is quiet here. ${r.why || `The party takes ${rulesetOfTable(g).rest.WORDS.short[1]}.`}` }); t.submit('g/rest', { kind: r.kind });
 }
 /** Which side to leave by, when nobody said: any of the sides worth it that can be walked to, by chance. The nearest one was nearly always straight ahead, and the world grew in a line (owner, 2026-12-24). */
 export function pickSide(want, open, rng = Math.random) { const l = (want || []).filter(d => open.includes(d)); return l.length ? [l[Math.floor(rng() * l.length)]] : want; }
@@ -111,7 +112,7 @@ function walk(t, g, now, rngFor, to = '') {
     if (veiled() && now - mem.veil < FADE_MS) return;
   }
   const { arrive, exit, dir } = mem.plan; if (exit && dir) markEdge(t, exit, dir); left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
-  if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After a ${r.kind} rest` : '';
+  if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After ${rulesetOfTable(t.view().game).rest.WORDS[r.kind][1]}` : '';
 }
 /** Every tick on the device that runs the table. `solo`: a Just me table. */
 export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {

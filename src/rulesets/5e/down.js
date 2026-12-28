@@ -26,7 +26,7 @@ export const stable = x => ({ ...x, st: 'stable', due: false });
 /** Whether a save is to be rolled at the start of this creature's turn. */
 export const savesNow = x => !!x && x.st === 'dying';
 /** A Wisdom (Medicine) check that makes somebody dying stable. */
-export const tends = total => total >= 10;
+export const TEND_DC = 10, tends = total => total >= TEND_DC;
 /** '1 success, 2 failures'. */
 export const tallyWords = ({ s, f }) => `${s} success${s === 1 ? '' : 'es'}, ${f} failure${f === 1 ? '' : 's'}`;
 /** What the roll is called, what it comes to on the badge, and what a blow while down is told as. */

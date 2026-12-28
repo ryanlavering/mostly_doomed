@@ -29,7 +29,14 @@ Still unread: Paizo's separate Compatibility License.
 4. **New game** (MD-127, done) offers the rules, marked as an early trial; About shows the statements of NOTICE.md (`pf2/notice.js`); the turn screen counts three actions. What the controls say comes from the rules (`turn.SAYS`, `turn.left`), and what the rules lack (Dodge, Help, Hide, Ready, Disengage, a bonus action) is not offered. Random heroes are of all four classes since MD-141.
 5. **What a fight still lacked** (MD-131, done): dying 2 after a critical, wounded, Stand and Step as actions, Raise a Shield, Reactive Strike for fighters and the seven creatures that have it in full, conditions with values, area saves with four degrees.
 6. **Spells and class features**, healing first. a) Heal (MD-140, done): `pf2/heal.js`, `src/table/mend.js`. b) cantrips and the spells of rank 1 and 2 for clerics and wizards (MD-141): those with a save, those that roll to hit and Force Barrage are done (`pf2/spells.js`, `src/table/castplan.js` for the bots); so are Fear (`conditions.leaves`) and Bless (a +1 within 15 ft of its caster, `auraPlus` in `src/table/boons.js`; it does not grow by sustaining it); random heroes may be wizards. c) Sneak Attack (MD-152, done): 1d6 on every hit against an off-guard foe (`check.sneakDice`, `check.sneaks`); who is flanked is off-guard (`check.flanks`). A foe that has not acted yet is not off-guard to a rogue here.
-7. **Resting and treasure**: ten-minute rests with Treat Wounds, a night, prices.
+7. **Resting and treasure**. a) Rests (MD-153, done): `pf2/rest.js`, `src/table/care.js`: an hour in which the best healer trained in Medicine treats everybody's wounds once, and a night with the treating done twice; a night gives back Constitution times level. b) Traders and prices: open.
+
+## Known to be simplified in step 7
+
+- An hour's rest fits one treatment for each of up to six patients; a bigger party gets the same. No treating for the whole hour to double it, no higher DC for experts.
+- Whoever is trained in Medicine has the tools for it.
+- Treatment that goes wrong never takes the last hit point.
+- A second night within 24 hours works as well as the first, and comfort does not count.
 
 ## Known to be simplified in step 6
 
@@ -59,7 +66,7 @@ Still unread: Paizo's separate Compatibility License.
 - A third Stride is not possible, and what is left of a Stride can be walked after a Strike.
 - Reach of 10 ft counts a double diagonal as 15 ft, so it does not reach there; the rules make an exception.
 - Off-guard and the like are +2 or -2 at most, whatever their number.
-- Resting, XP and darkness are still 5e's.
+- Darkness is still 5e's.
 
 ## Known to be simplified in step 2
 

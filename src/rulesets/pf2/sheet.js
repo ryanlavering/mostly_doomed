@@ -74,7 +74,10 @@ export const PF2_SHEET = {
   initiative: ch => ({ label: 'Initiative (Perception)', ability: 'wis', bonus: modOf(ch, 'wis') + rankBonus(ch, perceptionRank(ch)) }),
   speed: speedOf, rows, quickScores, pools, slots, spells, noAlignment: true,
   /** The class's own skills first; as many more as the class gives, and one for each point of Intelligence. */
-  skillRules: (rules, int) => ({ ...rules, pick: rules.pick + Math.max(0, int) }), ownSkills: cls => (CLASSES[cls] || { own: [] }).own,
+  skillRules: (rules, int) => ({ ...rules, pick: rules.pick + Math.max(0, int) }), ownSkills: cls => [...(CLASSES[cls] || { own: [] }).own, ...(cls === 'Cleric' ? ['medicine'] : [])],   // a quick cleric can treat wounds (MD-153)
+  /** A night gives back the Constitution modifier (at least 1) for each level, not everything. */
+  nightHp: ch => Math.max(1, modOf(ch, 'con')) * levelOf(ch),
+  rests: { long: ['Night\'s rest', 'A night: spell slots, the healing font, and hit points: your Constitution modifier (at least 1) for each level.'], short: ['An hour\'s rest', 'An hour: time for somebody trained in Medicine to treat wounds. Nothing on the sheet comes back by itself.'] },
   kit: ch => (KITS[lc(ch.class)] || []).map(([name, type, equipped], i) => ({ id: 'kit' + (i + 1), name, type, uses: null, equipped })),
   classes: CLASSES,
   extraSkills: 2, extraSaves: 0, species: Object.keys(ANCESTRIES), backgrounds: Object.keys(BACKGROUNDS),

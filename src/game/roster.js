@@ -48,7 +48,7 @@ export function markDead(g) {
 /** The game is over: the dead are marked, the living have a long rest (hit points, spell slots and uses come back), so nobody starts the next one at 0 HP. */
 export function settle(g) {
   markDead(g); const pd = host();
-  for (const { c } of partyOf(g)) { const ch = sheetOf(c.card.cid); if (ch && living(g, ch)) pd.charOps.rest(ch.id, 'long'); }
+  for (const { c } of partyOf(g)) { const ch = sheetOf(c.card.cid); if (ch && living(g, ch)) { pd.charOps.rest(ch.id, 'long'); const now = sheetOf(ch.id), miss = now.hp ? now.hp.max - (now.hp.cur ?? now.hp.max) : 0; if (miss > 0) pd.charOps.hp(ch.id, 'heal', miss); } }   // a night is not all in every rule set (MD-153); between games there are many
   pd.save();
 }
 

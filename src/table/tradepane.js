@@ -1,4 +1,5 @@
 /* MD-32: the sheet of a trader: whose purse, what there is to buy, what they would take, rooms for the night. The op goes first; only when the table took it do coins and things change hands on the sheet kept here. */
+import { rulesetOfTable } from '../rulesets/table.js';
 import { host } from './host.js';
 import { tradeWhy, priceAt, bedsAt } from './trade.js';
 import { openFeats, capFirst } from './feats.js';
@@ -39,7 +40,7 @@ export function tradeSheet({ t, g, me, isDM, $, id }) {
   const pick = who.length > 1 ? $('select', { 'aria-label': 'Whose purse', 'data-keep': 'trader:' + id, onchange: ev => { mem.key = ev.target.value; mem.note = ''; t.emit('state'); } }, ...who.map(k => $('option', Object.assign({ value: k }, k === key ? { selected: '' } : {}), nameOf(g, k)))) : $('strong', {}, nameOf(g, key));
   const tabs = f.trade === 'inn' ? null : $('div', { class: 'ttabs', role: 'group', 'aria-label': 'Buy or sell' }, ...[['buy', 'Buy'], ['sell', 'Sell']].map(([k, w]) => $('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { mem.tab = k; mem.note = ''; t.emit('state'); } }, w)));
   return [lead, $('div', { class: 'tpurse' }, pick, $('span', { 'data-purse': '' }, purse.text)), f.off ? p(`${f.off}% off for friends.`) : null, $('p', { class: 'tnote', 'aria-live': 'polite' }, mem.note || '\u00a0'),
-    beds ? row('Rooms for the night', [`${coinWords(beds)} for everybody · a long rest`, short(beds)].filter(Boolean).join(' · '), 'Stay', { act: 'bed', cp: beds }, short(beds)) : null, tabs,
+    beds ? row('Rooms for the night', [`${coinWords(beds)} for everybody · ${rulesetOfTable(g).rest.WORDS.long[1]}`, short(beds)].filter(Boolean).join(' · '), 'Stay', { act: 'bed', cp: beds }, short(beds)) : null, tabs,
     ...(tab === 'buy' ? buy : sell.length ? sell : [p('Nothing to sell. What is in use is not listed.')])].filter(Boolean);
 }
 export const TRADE_CSS = `

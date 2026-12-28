@@ -34,7 +34,7 @@ export function legalActions(g, key, pd, want = {}) {
   const more = u.action && u.more > 0;   // MD-86
   add('action', 'attack', more || u.strikes ? 'Attack again' : 'Attack', { why: more ? (held ? `You are ${held}: no actions.` : a.why || '') : act(a.why), weight: a.why ? 0 : 100, data: { spent: !!u.action && !more, hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
   for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc' && !isDead(l)) add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
-  for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: 'Medicine against DC 10: no more death saves' } });
+  for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: `Medicine against DC ${rulesetOfTable(g).down.TEND_DC}: no more ${rulesetOfTable(g).down.saveName}s` } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });

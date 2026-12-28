@@ -5,6 +5,8 @@ import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld 
 import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
+import { restName } from './restpane.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { featsOn } from './feats.js';
@@ -55,7 +57,7 @@ async function rollEverything(t, seed) {
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
 export function restFor(g, pd) {
-  for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes a long rest.` }; }
+  for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes ${rulesetOfTable(g).rest.WORDS.long[1]}.` }; }
   return { kind: 'short' };
 }
 /** MD-5: the way on, picked on the scene card: '' is a journey, anywhere. The place is then one that makes sense past that way, or the one they know there. */
@@ -114,7 +116,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     ways.length ? $('div', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Way on'), $('select', Object.assign({ 'aria-label': 'Way on', 'data-keep': 'scene-way', onchange: ev => { takeWay(t, ev.target.value); t.emit('state'); } }, off),
       $('option', { value: '' }, 'A journey, anywhere'), ...ways.map(w => $('option', Object.assign({ value: w.dir }, way && way.dir === w.dir ? { selected: '' } : {}), `${word(w.dir)}: ${w.to ? w.to + ', been there' : 'unknown'}`)))) : null,
     ...ROWS.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
-    next && !gotAway(g) ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
+    next && !gotAway(g) ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ` ${restName(g, 'long', true)} first`) : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
     ...(isSolo(t, t.view()) ? deusRows({ t, g, $ }) : []),   // MD-51
     decideBox({ t, $ }), viewBox({ t, g, $ }),   // PD-466, MD-56

@@ -10,7 +10,7 @@ export const blowAtZero = () => ({ n: 0, dead: false });
 export const massive = () => false;
 export const stable = x => ({ ...x, st: 'stable', due: false });
 export const savesNow = () => false;
-export const tends = () => false;
+export const TEND_DC = 0, tends = () => false;
 export const tallyWords = () => '';
 export const saveName = '', saveMark = () => '', hurtWords = () => '';
 /** No such thing as being wounded, and a critical hit makes no fall worse. */

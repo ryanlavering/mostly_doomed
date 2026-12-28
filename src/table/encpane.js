@@ -36,7 +36,7 @@ import { marksOn } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { mendTargets } from './mend.js';
 import { usePower } from './powerpane.js';
-import { takeRest } from './restpane.js';
+import { takeRest, restName } from './restpane.js';
 import { takeXp } from './xppane.js';
 import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
 import { nowState, sceneChecklist } from './now.js';
@@ -355,7 +355,7 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
   const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : !guestHit(g, f) && ((isDM && !selfTaken(g, pd, f)) || mineKey(g, me, f.key)))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
   const name = k => nameOf(g, k);
   return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx', 'data-split': '' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid, 'data-qk': 'fx:' + f.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
-    $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),
+    $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${restName(g, f.rk)}`),
     $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow', 'data-qk': 'fx:' + f.id, ...(f.kind === 'xp' ? { 'data-nonstop': '' } : {}) }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => {
       if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing

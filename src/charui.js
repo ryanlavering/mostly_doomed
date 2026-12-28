@@ -2,7 +2,7 @@
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { gi } from './art/icons.js';
 import { flatHpOf, castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport, rulesOf } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { effectsOf } from './effects.js';
@@ -174,7 +174,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     rest(id, kind) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const long = kind === 'long', bits = [], patch = {};
       if (hasSlots(c) && (long || casterKind(c) === 'pact') && slotsUsed(c).some(n => n)) { patch.slots = { ...(c.slots || {}), used: {} }; bits.push(casterKind(c) === 'pact' ? 'pact slots' : 'spell slots'); }
-      if (long && c.hp && (c.hp.cur ?? c.hp.max) < c.hp.max) { patch.hp = { max: c.hp.max, cur: c.hp.max }; bits.push('HP'); }
+      if (long && c.hp && (c.hp.cur ?? c.hp.max) < c.hp.max) { const S = SHEETS[rulesOf(c)], n = S && S.nightHp ? S.nightHp(c) : Infinity, cur = Math.min(c.hp.max, (c.hp.cur ?? c.hp.max) + n); patch.hp = { max: c.hp.max, cur }; bits.push(n < Infinity ? `${cur - (c.hp.cur ?? c.hp.max)} HP` : 'HP'); }
       if (long && (c.hdUsed || 0) > 0) { const give = Math.max(1, Math.floor(levelOf(c) / 2)); patch.hdUsed = Math.max(0, c.hdUsed - give); bits.push(`${c.hdUsed - patch.hdUsed} hit dice`); }
       const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
       if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
@@ -185,7 +185,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const exLv = long && Number.isInteger(c.exhaustion) ? c.exhaustion : (long && cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0);
       if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
       if (exLv) { this.setExhaustion(id, exLv - 1); bits.push('1 exhaustion level'); }
-      const text = `${long ? 'Long' : 'Short'} rest: ${bits.length ? bits.join(', ') + ' back' : 'nothing to restore'}`; this.event(id, 'rest', text, { kind, restored: bits });
+      const text = `${((SHEETS[rulesOf(c)] || {}).rests || {})[kind]?.[0] || (long ? 'Long rest' : 'Short rest')}: ${bits.length ? bits.join(', ') + ' back' : 'nothing to restore'}`; this.event(id, 'rest', text, { kind, restored: bits });
       return { ok: true, text, restored: bits };
     },
     /** Spend a hit die on a short rest: `roll` is the die result; heals roll + Con modifier (at least 1), never past max. */
@@ -473,11 +473,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
       const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
       const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); if (r.restored && r.restored.length) offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); else showNote(r.text + '.'); };   // round 14: a rest that restored nothing has nothing to undo
-      const openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. A long rest also lowers exhaustion by one level.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
-        const row = el('div', 'ch-acts'); row.append(btn(long ? 'Take a long rest' : 'Take a short rest', 'pri', () => apply(kind)));
+      const RW = (SHEETS[rulesOf(c)] || {}).rests || {}, openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', RW[kind] ? RW[kind][1] : long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. A long rest also lowers exhaustion by one level.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
+        const row = el('div', 'ch-acts'); row.append(btn(RW[kind] ? 'Rest' : long ? 'Take a long rest' : 'Take a short rest', 'pri', () => apply(kind)));
         if (!long && c.hp && c.hitDie && hitDiceLeft(c) > 0) row.append(btn(`Spend a hit die (${hitDiceLeft(c)} left)`, '', () => { rollDie(c.id, c.hitDie, 'Short rest hit die', v => { ops.spendHitDie(c.id, v); go('sheet', c.id); }); }));
         row.append(btn('Cancel', '', close)); rbox.append(row); };
-      const sb = btn('Short rest', '', () => openRest('short')), lb = btn('Long rest', '', () => openRest('long')); sb.id = 'chshort'; lb.id = 'chlong'; rr.append(sb, lb); wrap.append(rr, rbox);
+      const sb = btn(RW.short ? RW.short[0] : 'Short rest', '', () => openRest('short')), lb = btn(RW.long ? RW.long[0] : 'Long rest', '', () => openRest('long')); sb.id = 'chshort'; lb.id = 'chlong'; rr.append(sb, lb); wrap.append(rr, rbox);
     }
     const own = game ? [] : getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }

@@ -2,6 +2,10 @@
 // Pure, no imports (src/rulesets/table.js hands it to the game). What a rest gives back on a sheet is the sheet's.
 
 export const KINDS = ['long', 'short'];
+/** What the two are called: on a button, and in a sentence. */
+export const WORDS = { long: ['Long', 'a long rest'], short: ['Short', 'a short rest'] };
+/** Nobody treats wounds with a check here (the second edition: pf2/rest.js). */
+export const treats = () => 0, TREAT_DC = 0, treatDice = () => null, botTreats = () => false;
 /** Why somebody cannot rest, or '': `x` = their dying state (down.js), if any. A stable one can. */
 export const barred = x => x && x.st !== 'stable' ? x.st : '';
 /** A long rest brings the unconscious round. */

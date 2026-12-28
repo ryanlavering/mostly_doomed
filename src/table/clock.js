@@ -47,4 +47,4 @@ export function runClock(g, n, op) {
   else if (op.k === 'g/qgo' && n.pos !== g.pos) c = {...c, t: c.t + Math.round(6 / Math.max(1, Object.keys(n.pos).filter(k => !isMonsterKey(k) && !isOut(n, k)).length))};
   return c === g.clock ? n : {...n, clock: c};
 }
-const told = n => { const w = TIMES.find(x => x.id === timeOf(n.clock)).words; return tell(n, `The long rest ends ${w}.`, {k: 'rest', w: `The long rest ends ${w}`}); };
+const told = n => { const name = 'The ' + rulesetOfTable(n).rest.WORDS.long[1].replace(/^an? /, ''), w = TIMES.find(x => x.id === timeOf(n.clock)).words; return tell(n, `${name} ends ${w}.`, {k: 'rest', w: `${name} ends ${w}`}); };

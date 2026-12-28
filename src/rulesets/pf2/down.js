@@ -26,7 +26,7 @@ export const massive = (from, took, max) => from > 0 && took >= 2 * max;
 export const stable = x => ({ ...x, f: 0, st: 'stable', due: false });
 export const savesNow = x => !!x && x.st === 'dying';
 /** First aid: a Medicine check against 15. */
-export const tends = total => total >= 15;
+export const TEND_DC = 15, tends = total => total >= TEND_DC;
 export const tallyWords = ({ f }) => f >= DEAD ? 'dead' : f ? `dying ${f}` : 'no longer dying';
 export const saveName = 'recovery check';
 export const saveMark = x => tallyWords(x);
