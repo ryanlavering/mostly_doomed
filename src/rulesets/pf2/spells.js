@@ -1,0 +1,32 @@
+// The second edition's spells for levels 1 to 4 (docs/design/second-edition.md, step 6; numbers: Player Core, see NOTICE.md): those answered with a basic save, and Force Barrage, which never misses. What rolls to hit, and what only helps or frightens, is not here yet.
+// Simpler than the book: everybody of a class has the same spells, and any of them goes out of any slot of its rank or higher.
+import { modOf, levelOf } from '../../sheetmath.js';
+
+const KEY = { wizard: 'int', cleric: 'wis' }, SAVE = { con: 'Fortitude', dex: 'Reflex', wis: 'Will' }, SLOTS = [[2], [3], [3, 2], [3, 3]];
+const clsOf = ch => String((ch && ch.class) || '').trim().toLowerCase(), levelIn = ch => Math.max(1, Math.min(levelOf(ch), 4));
+/** Slots for each rank, 1 to 9. */
+export const slots = ch => { const own = KEY[clsOf(ch)] ? SLOTS[levelIn(ch) - 1] : []; return Array.from({ length: 9 }, (_, i) => own[i] || 0); };
+/* n d sides of damage at its own rank (a cantrip: at rank 1), `up` dice more for each rank above it. `only`: the one kind of creature it hurts. `many`: how many creatures at most. */
+const S = (cls, name, level, n, sides, type, save, range, more = {}) => ({ cls, name, level, n, sides, type, save, range, up: 1, ...more });
+const LIST = [
+  S('wizard', 'Electric Arc', 0, 2, 4, 'electricity', 'dex', 30, { many: 2 }),
+  S('wizard', 'Frostbite', 0, 2, 4, 'cold', 'con', 60),
+  S('wizard', 'Breathe Fire', 1, 2, 6, 'fire', 'dex', 0, { up: 2, shape: 'cone', size: 15 }),
+  S('wizard', 'Force Barrage', 1, 1, 4, 'force', '', 120, { up: 0, darts: 3 }),
+  S('wizard', 'Acid Grip', 2, 2, 8, 'acid', 'dex', 120, { up: 0 }),
+  S('cleric', 'Daze', 0, 1, 6, 'mental', 'wis', 60, { up: 0 }),
+  S('cleric', 'Vitality Lash', 0, 2, 6, 'vitality', 'con', 30, { only: 'undead' }),
+  S('cleric', 'Noise Blast', 2, 2, 10, 'sonic', 'con', 30, { shape: 'sphere', size: 10 }),
+];
+/** What can be cast, in the shape src/spellcast.js describes, plus `acts` (actions it takes) or `ways` ([{acts, dmg}], a choice of them). `left`: the slots left for each rank. */
+export function spells(ch, left) {
+  const cls = clsOf(ch), rank = Math.ceil(levelIn(ch) / 2), dc = 10 + modOf(ch, KEY[cls]) + levelOf(ch) + 2;
+  return LIST.filter(s => s.cls === cls && s.level <= rank).map(s => {
+    const n = s.n + (s.level ? 0 : (rank - 1) * s.up);
+    return { id: 'pf2:' + s.name.toLowerCase().replace(/ /g, '-'), name: s.name, level: s.level, time: 'action', range: s.range, conc: false, ends: '', text: '', unit: 'rank', acts: s.darts ? 1 : 2, type: s.type,
+      slots: s.level ? left.map((k, i) => k > 0 && i + 1 >= s.level ? i + 1 : 0).filter(Boolean) : [], ...(s.level && s.up ? { per: { n: s.up, sides: s.sides } } : {}),
+      ...(s.darts ? { kind: 'sure', dmg: `1d${s.sides}+1`, ways: Array.from({ length: s.darts }, (_, i) => ({ acts: i + 1, dmg: `${i + 1}d${s.sides}+${i + 1}` })) }
+        : { kind: s.shape ? 'area' : 'save', dmg: `${n}d${s.sides}`, half: true, save: s.save, saveName: SAVE[s.save], dc }),
+      ...(s.shape ? { shape: s.shape, size: s.size } : {}), ...(s.many ? { many: s.many } : {}), ...(s.only ? { only: s.only } : {}) };
+  });
+}

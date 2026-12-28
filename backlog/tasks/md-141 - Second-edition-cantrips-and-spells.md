@@ -1,7 +1,7 @@
 ---
 id: MD-141
 title: 'Second edition: cantrips and spells of rank 1 and 2'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28T07:50:00Z'
 labels:
@@ -14,7 +14,7 @@ ordinal: 141000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people and bots. Then random heroes may be wizards. Not started; what follows is the plan.
+Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people and bots. Then random heroes may be wizards. The first of the four pieces is built (see the end); what follows is the plan.
 
 **How.** `SHEETS.pf2.spells(ch)` gives entries in the shape `spellsOf` (src/spellcast.js) already gives, plus `acts`; `src/spellcast.js` asks the sheet first. `slotMax` (src/characters.js) asks the sheet too, so slots, a night's rest and the pips work as they are. `pd.castNow` spends through `ops().castSpell` (castFromList needs a pack record, which these spells do not have). `g/cast` takes `acts` and pays with `payActs`; without it nothing changes, so the 5e golden hashes stay. The kinds `save`, `sure` and `area` go through g/tpl with `half: true`: castrun.js knows the four degrees. Two targets (Electric Arc) = one template each with the same damage. A wizard has no spell list to pick from yet: everybody of a class has the same spells.
 
@@ -29,4 +29,5 @@ Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people 
 - Cleric, rank 1: Bless (15 ft around, +1 to attack rolls), Fear (30 ft, Will: frightened 1 on a success, 2, 3). Rank 2: Noise Blast (30 ft, 10 ft burst, 2d10 sonic, Fortitude, +1d10).
 
 **In this order, each landed by itself.** 1) The way through the sheet, slots, `acts`, and the spells with a save, with the bots' choice of them. 2) Attack rolls: `g/strike` for two actions, counting for the multiple attack penalty. 3) Bless and Fear. 4) Random wizards (`notRolled`), trial text, guide, a long game.
+**Piece 1, built.** `src/rulesets/pf2/spells.js` (slots, Electric Arc, Frostbite, Breathe Fire, Force Barrage, Acid Grip, Daze, Vitality Lash, Noise Blast), `acts` in g/cast, a choice of actions and of two targets in the cast form, `src/table/castplan.js` (what a bot casts), slots and spell names on the sheet. Thunderstrike waits: a template has one damage type. Tests: tests/pf2-spells.spec.mjs.
 <!-- SECTION:DESCRIPTION:END -->

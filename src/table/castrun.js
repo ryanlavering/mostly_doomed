@@ -4,9 +4,9 @@
 import { allySave, isAlly } from './npc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { saveHow, saveCover, tollOn } from './stance.js';
-import { botKey, entryOf, rollDice } from './botrun.js';
+import { botKey, entryOf, rollDice, shrugged } from './botrun.js';
 import { changeHp } from './hppane.js';
-import { takes, savedAs } from './burst.js';
+import { takes, savedAs, areaFor } from './burst.js';
 import { soakOf, boostSave } from './powers.js';
 import { spellDie } from './boons.js';
 import { crNum } from '../map/scene.js';
@@ -26,6 +26,8 @@ export const rollFailed = x => x.hits.some(k => x.saves[k] === undefined && fail
 
 /** Lay the template of a cast: the damage is rolled here, once, on the caster's device. */
 export function castTemplate(t, d, rng = Math.random) { t.submit('g/tpl', { ...d, auto: true, ...(d.dmg ? { n: rollDice(d.dmg, rng) } : {}) }); }
+/** One roll of damage `n` for each of `on` (MD-141: Electric Arc hits two): a card of its own for everybody, so each saves for themselves. */
+export function castAt(t, d, on, n) { for (const k of on) { const p = t.view().game.pos[k]; if (p) t.submit('g/tpl', { ...areaFor(p, { r: 0 }), ...d, on: k, auto: true, n }); } }
 /** MD-88: a person's own spell: laid down first, then its damage dice are thrown. Taken back, or the mat gone, the card keeps offering the roll; the spell is never lost. Rolled for you: as castTemplate. */
 export function castOwn(t, d) {
   if (!d.dmg || !throwsOwn(t, t.view().game, d.by) || !throwable(sidesOfRoll(d.dmg))) return castTemplate(t, d);
@@ -59,7 +61,7 @@ async function plainSave(g, pd, x, k, t) {
 export function applyHit(t, g, x, k, all, pd) {
   if (x.mend) { if (all) changeHp(t, g, k, 'heal', all, pd, true, null, true); t.submit('g/elog', { text: `${x.spell} reaches ${nameOf(g, k)} too.`, ev: false }); return `${nameOf(g, k)} is healed`; }   // MD-140: how much is not said (healRule)
   const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k]) : undefined, why = '';
-  if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+  if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { if (r.why === 'immune') shrugged(k, x.type); n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);

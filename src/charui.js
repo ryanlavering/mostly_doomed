@@ -453,10 +453,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     }
     {   // owner 2026-12-12: spell slots (tap a pip to spend it, tap a spent one to give it back) and Rest (short or long, with an Undo bar)
       const box = el('div', 'ch-slots'), max = slotMax(c), used = slotsUsed(c); box.id = 'chslots';
-      max.forEach((n, i) => { if (!n) return; const row = el('div', 'ch-slotrow'); row.append(el('span', 'ch-slotl', `Level ${i + 1}`));
+      max.forEach((n, i) => { if (!n) return; const row = el('div', 'ch-slotrow'); row.append(el('span', 'ch-slotl', `${ownSpells(c) ? 'Rank' : 'Level'} ${i + 1}`));
         for (let k = 0; k < n; k++) { const spent = k >= n - used[i], b = el('button', 'ch-pip' + (spent ? ' spent' : '')); b.type = 'button'; b.dataset.lv = i + 1; b.setAttribute('aria-pressed', !spent); b.setAttribute('aria-label', `Level ${i + 1} slot ${k + 1} of ${n}: ${spent ? 'spent, tap to give back' : 'available, tap to spend'}`);
           b.onclick = () => { if (ops.setSlotsUsed(c.id, i + 1, used[i] + (spent ? -1 : 1)).ok) go('sheet', c.id); }; row.append(b); }
         row.append(el('small', 'ch-slotn', `${n - used[i]} / ${n}`)); box.append(row); });
+      if (box.childNodes.length && ownSpells(c)) { const h = el('div', 'ch-hint', ownSpells(c)(c, slotsLeft(c)).map(s => `${s.name} (${s.level ? 'rank ' + s.level : 'cantrip'})`).join(', ')); h.id = 'chownspells'; box.append(h); }
       if (box.childNodes.length) { box.prepend(el('div', 'ch-lbl', casterKind(c) === 'pact' ? 'Pact slots (back on a short rest)' : 'Spell slots')); wrap.append(box); }
       {   // slice 8: class resources (Rage, Ki, Second Wind...): pips to spend, back on the rest their recharge names
         const pools = poolsOf(c); if (pools.length) {
@@ -624,7 +625,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   }
   /* ---- stage 6: the Items subtab ---- */
   /* v5.0 spell list (S2, docs/design/spell-list.md): spells grouped by level with counters, the pack text unfolded one at a time, and a prepare box. Read-only apart from preparing. */
-  function hasSpellTab(c) { return listedSpells(c).length > 0 || !!spellLimits(c) || slotMax(c).some(n => n); }
+  const ownSpells = c => (SHEETS[c.system] || {}).spells || null;   // MD-141: rules with a list of their own: nothing to pick or prepare, the sheet names them
+  function hasSpellTab(c) { return !ownSpells(c) && ( listedSpells(c).length > 0 || !!spellLimits(c) || slotMax(c).some(n => n)); }
   const ORD = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
   function spellsPanel(c, wrap) {
     const sr = packRef && packRef.spell ? packRef.spell : null, lim = spellLimits(c), cab = castingAbility(c), ents = listedSpells(c), listed = new Set(ents.map(e => e.name.toLowerCase()));

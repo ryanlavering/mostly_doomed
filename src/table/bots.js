@@ -1,7 +1,7 @@
 /* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
-   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
@@ -11,6 +11,7 @@ import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
+import { bestCast, strikeWorth } from './castplan.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
@@ -192,6 +193,17 @@ function turnPlan(g, me, opts) {
   if (me.potion && woundedAlly && !hurt) {
     if (gap(here, state.pos[woundedAlly.k], distOf(g)) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p) move(p, speed); }
     if (gap(here, state.pos[woundedAlly.k], distOf(g)) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
+  }
+  // 2b'. MD-141: a spell, where it does more than the weapon: from here, or after one walk. With an action left and a foe at their side whoever fights by spells steps away.
+  const mine = (me.spells || []).filter(s => s.acts && (!s.level || s.slots.length)); if (mine.length) {
+    const left = [3, 2, 1].find(n => affords(g, key, n)) || 0, look = acts => bestCast(state, key, mine, {acts, hp: opts.hp, focus: aimed, immune: opts.immune}), foe = near(), blade = Math.max(...atks.map(a => a.bonus || 0)), arm = atk && foe && foe.d <= rangeOf(atk) + (left > 2 ? speed : 0) ? strikeWorth(blade) : 0;
+    let c = look(left), walked = false; const was = [here, state, steps.length];
+    if (!c && !arm && left > 2 && foe && speed > 0) { const far = Math.max(...mine.map(s => s.range)), p = approach(state, key, foe.k, far, speed, diag); if (p && p.ft <= speed && move(p, speed)) { walked = true; c = look(left - 1); } if (!c) { [here, state] = was; steps.length = was[2]; } }
+    if (c && c.worth > arm) {
+      const {worth: _w, ...cast} = c; steps.push({t: 'cast', ...cast});
+      if (!walked && left - c.acts > 0) { if (role !== 'support' && foe && foe.d <= 5 && speed > 0) { const w = away(state, key, foesOf(state, key), speed, diag); if (w) move(w, speed); } else if (option()) strike(); }
+      return [...steps, {t: 'endturn'}];
+    }
   }
   const n0 = near();
   if (hands.length && !freeUsed && !held.length) {   // 2c. Empty hands: draw before anything else (the free interaction)

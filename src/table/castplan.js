@@ -1,0 +1,34 @@
+/* MD-141: which spell a bot casts, and on whom, under rules that count actions (their spells say `acts` or `ways`, src/spellcast.js). Pure: no dice, no DOM. */
+import { spellTargets, diceAt, originOk, manyAt } from './spells.js';
+import { targets } from '../map/template.js';
+import { clear, distOf } from './range.js';
+import { foesOf } from './bots.js';
+
+const average = dice => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice || ''); return m ? m[1] * (+m[2] + 1) / 2 + +(m[3] || 0) : 0; };
+/** What two Strikes with this attack bonus are worth against a middling foe, the second one 5 worse. */
+export const strikeWorth = bonus => { const p = b => Math.max(.05, Math.min(.95, (b + 5) / 20)); return 6 * (p(bonus || 0) + p((bonus || 0) - 5)); };
+/** The areas worth looking at: a cone from the corner of one's own square in eight directions, a burst round every corner of a foe that is in reach and in sight. */
+function areas(g, key, s) {
+  const p = g.pos[key], n = p.sz || 1, D = distOf(g);
+  if (!s.range) return Array.from({ length: 8 }, (_, i) => { const dir = i * 45, r = dir * Math.PI / 180; return { shape: s.shape, x: p.x + (Math.cos(r) >= -1e-9 ? n : 0), y: p.y + (Math.sin(r) >= -1e-9 ? n : 0), dir, size: s.size }; });
+  const out = new Map();
+  for (const k of foesOf(g, key)) { const f = g.pos[k], z = f.sz || 1; if (clear(g.map, p, f, D)) for (const x of [f.x, f.x + z]) for (const y of [f.y, f.y + z]) if (originOk(p, s, x, y)) out.set(x + ',' + y, { shape: s.shape, x, y, dir: 0, size: s.size }); }
+  return [...out.values()];
+}
+/** The best cast from where `key` stands with `acts` actions left: {spell, at, acts, dmg, on: [foes], area?}, and its `worth`; null when nothing reaches. A slot has to be worth it; no friend is caught in an area. */
+export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false } = {}) {
+  let best = null; const foes = foesOf(g, key), try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };
+  for (const s of spells || []) {
+    if (s.level > 0 && !s.slots.length) continue;
+    const at = s.level ? s.slots[0] : 0, price = at ? 2 + at : 0;
+    for (const w of s.ways || [{ acts: s.acts, dmg: s.dmg }]) {
+      if (!(w.acts <= acts)) continue;
+      const dmg = diceAt(w.dmg, s, at), each = average(dmg) * (s.save ? .75 : 1), base = { spell: s, at, acts: w.acts, dmg }, worth = n => n * each - price - (w.acts - 2);   // an action more is worth about a point
+      if (s.kind === 'area') { for (const a of areas(g, key, s)) { const hit = targets(a, g.pos).filter(k => (g.dying || {})[k]?.st !== 'dead' && !(k[0] === 'm' && !foes.includes(k))), on = hit.filter(k => foes.includes(k) && !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ ...base, area: a, on, worth: worth(on.length) }); } continue; }
+      if (!['save', 'sure'].includes(s.kind)) continue;
+      const on = spellTargets(g, key, s).filter(x => !immune(x.k, s.type)).sort((a, b) => (b.k === focus) - (a.k === focus) || (hp[a.k] ?? 1) - (hp[b.k] ?? 1) || a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, manyAt(s, at)).map(x => x.k);
+      if (on.length) try1({ ...base, on, worth: worth(on.length) });
+    }
+  }
+  return best && best.worth > 0 ? best : null;
+}

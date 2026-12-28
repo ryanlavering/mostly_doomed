@@ -21,13 +21,15 @@ import { dmCall } from './allow.js';
 import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
-import { powerWhy, soakOf, boost, boostSave, formOn } from './powers.js';
+import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
 import { spellDie, spellsOn } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
+import { spellTargets, kindOf as kindSeen } from './spells.js';
+import { castTemplate, castAt } from './castrun.js';
 import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { shopAbout } from './shopbots.js';
@@ -50,6 +52,7 @@ const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 export const idleWords = (g, key) => spellsOn(g, key).turned ? 'is turned and cowers' : foesOf(g, key).length ? 'cannot get at anybody' : 'waits';
 export const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
+export const shrugged = (k, type) => shrugs.add(kindOf(k) + '|' + type);
 const shrugs = new Set(), kindOf = k => isMonsterKey(k) ? baseName(k.slice(2)) : k;   // kinds of foe seen to be immune to a damage type: everyone at the table has read the line
 const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|rogue/i;
 
@@ -86,8 +89,9 @@ export function meOf(g, key, pd) {
   // MD-52: the form a druid would take: one that hits at least as well as the druid does, or any when the druid is half down
   const beast = powers.some(p => p.kind === 'shape' && p.left > 0) ? (pd.formsOf(cid) || [])[0] : null, better = beast && (hpCur <= hpMax / 2 || beast.atk[0].toHit >= Math.max(0, ...at.filter(a => !a.slot).map(a => a.bonus || 0)));
   const boon = hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
+  const spells = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.acts).map(s => s.only ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && kindSeen(pd, k) === s.only) } : s);   // MD-141
   const extra = rulesetOfTable(g).turn.extraAttacks(cls, (ch && ch.level) || card.level);   // MD-86
-  return { key, potion, word, twin, ...(extra ? { extra } : {}), ...(boon ? { boon } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, twin, ...(extra ? { extra } : {}), ...(boon ? { boon } : {}), ...(spells.length ? { spells } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } for (const k of Object.keys(g.boons || {})) if (formOn(g, k)) f[k] = formOn(g, k).hp / formOn(g, k).max; return f; };
@@ -386,6 +390,11 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const now = t.view().game, on = s.on.filter(k => now.pos[k] && !isOut(now, k)); if (acted() || !on.length) continue;
       const r = pd.castNow(key.slice(2), s.spell.id); if (!r || !r.ok) continue;
       t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level }); t.submit('g/boon', { key, name: s.spell.boon, on });
+    } else if (s.t === 'cast') {   // MD-141
+      const now = t.view().game, on = s.area ? null : spellTargets(now, key, s.spell).map(x => x.k).filter(k => s.on.includes(k)); if (acted() || (on && !on.length) || !payActs(now, key, s.acts)) continue;
+      const r = pd.castNow(key.slice(2), s.spell.id, s.at || undefined); if (!r || !r.ok) continue;
+      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 ? { on: on[0] } : {}) });
+      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, dmg: s.dmg, type: s.spell.type, half: !!s.spell.half }; if (on) castAt(t, d, on, rollDice(s.dmg, rng)); else castTemplate(t, { ...s.area, ...d }, rng);
     } else if (s.t === 'flurry') {   // MD-50: Flurry of Blows, two strikes with the fist
       const now = t.view().game, p = (pd.powersOf ? pd.powersOf(key.slice(2)) : []).find(x => x.kind === 'flurry'), a = pickAttack(now, key, pd, s.target ? { target: s.target } : {}, true); if (!p || a.why || !a.attack || powerWhy(now, key, p) || !(pd.usePower(key.slice(2), p.id, 1) || {}).ok) continue;
       t.submit('g/power', { key, kind: 'flurry', name: p.name }); steps.splice(i + 1, 0, { t: 'attack', target: a.target, attack: a.attack.key, off: true }, { t: 'fist', target: a.target, attack: a.attack.key });

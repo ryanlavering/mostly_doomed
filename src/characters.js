@@ -247,10 +247,10 @@ const PACT = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2
 const SPECIES_SPEED = { human: 30, elf: 30, 'high elf': 30, 'wood elf': 35, dwarf: 25, 'hill dwarf': 25, 'mountain dwarf': 25, halfling: 25, 'lightfoot halfling': 25, 'stout halfling': 25, gnome: 25, 'half-elf': 30, 'half-orc': 30, tiefling: 30, dragonborn: 30 };
 export const speedOf = ch => (ch && isInt(ch.speed, 0, 120)) ? ch.speed : ch && sheetOf(ch).speed ? sheetOf(ch).speed(ch) : (SPECIES_SPEED[String((ch && ch.species) || '').trim().toLowerCase()] ?? 30);
 export const casterKind = ch => CASTER_KIND[String((ch && ch.class) || '').trim().toLowerCase()] || null;
-/** Slots per spell level 1..9 (array of 9): what the class table gives, then anything typed in Edit (`slots.max`) on top. Only the 5e sheet has slots. */
+/** Slots per spell level 1..9 (array of 9): what the class table gives, then anything typed in Edit (`slots.max`) on top. A sheet of other rules says its own (`slots`), or has none. */
 export function slotMax(ch) {
-  const out = Array(9).fill(0); if (!ch || (ch.system && ch.system !== '5e')) return out;
-  const k = casterKind(ch), L = Math.max(1, Math.min(20, levelOf(ch)));
+  const own = ch && sheetOf(ch).slots, out = own ? own(ch) : Array(9).fill(0); if (!ch || (!own && ch.system && ch.system !== '5e')) return out;
+  const k = own ? '' : casterKind(ch), L = Math.max(1, Math.min(20, levelOf(ch)));
   if (k === 'full') SLOTS_FULL[L - 1].forEach((n, i) => { out[i] = n; });
   else if (k === 'half') SLOTS_HALF[L - 1].forEach((n, i) => { out[i] = n; });
   else if (k === 'pact') { const [n, lv] = PACT[L - 1]; out[lv - 1] = n; }

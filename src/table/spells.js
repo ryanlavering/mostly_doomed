@@ -4,9 +4,13 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { gap, clear, distOf } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
+import { payActs } from './powers.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
+/** What a spell calls the level of its slot. */
+export const unitOf = s => s.unit || 'level';
+export const kindOf = (pd, k) => ((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).kind;
 export const ONE_SPELL = 'After a bonus action spell, only a cantrip can use your action.';
 /** Why the turn has no room for this spell, or ''. SRD: with a spell cast as a bonus action, the only other spell that turn is a cantrip with the action. */
 export function turnWhy(u, s) {
@@ -17,16 +21,18 @@ const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save);
 /** How many a spell for several reaches, cast with a slot of level `at`: one more for each level above its own. */
 export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
-export function spellTargets(g, key, s) {
+export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that hurts one kind of creature only
   const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon'].includes(s.kind)) return [];
   const heal = friendly(s), dead = k => s.kind === 'boon' ? out(g, k) : g.dying && g.dying[k] && g.dying[k].st === 'dead';
-  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k)).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k) && (!s.only || (s.among ? s.among.includes(k) : kindOf(pd, k) === s.only))).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
 /** Why it cannot be cast now, or ''. */
-export function spellWhy(g, key, s) {
-  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return t;
-  if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No level ${s.level} slot left.`;
-  if (!['heal', 'save', 'sure', 'boon'].includes(s.kind) || spellTargets(g, key, s).length) return '';
+export function spellWhy(g, key, s, pd = null) {
+  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return s.acts ? rulesetOfTable(g).turn.SAYS.spent || t : t;
+  if (s.acts && g.enc && !payActs(g, key, s.acts)) return `Takes ${s.acts} actions.`;
+  if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
+  if (!['heal', 'save', 'sure', 'boon'].includes(s.kind) || spellTargets(g, key, s, pd).length) return '';
+  if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return `It hurts only the ${s.only}.`;
   const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k], distOf(g)) <= s.range);
   return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;
 }
@@ -39,7 +45,7 @@ export function diceAt(expr, s, at) {
 export function originOk(p, s, x, y) {
   const n = p.sz || 1, dx = Math.max(p.x - x, 0, x - (p.x + n)), dy = Math.max(p.y - y, 0, y - (p.y + n)); return Math.max(dx, dy) * 5 <= s.range;
 }
-export const costText = s => `${s.level ? (s.innate ? 'once per long rest' : `level ${s.level}`) : 'cantrip'}${s.time === 'bonus' ? ', bonus action' : ''}${s.conc ? ', concentration' : ''}`;
+export const costText = s => `${s.level ? (s.innate ? 'once per long rest' : `${unitOf(s)} ${s.level}`) : 'cantrip'}${s.ways ? `, ${s.ways[0].acts} to ${s.ways.at(-1).acts} actions` : s.acts ? `, ${s.acts} actions` : ''}${s.time === 'bonus' ? ', bonus action' : ''}${s.conc ? ', concentration' : ''}`;
 
 export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
   const d = isObj(op.d) ? op.d : {}, e = g.enc, key = typeof d.key === 'string' ? d.key : '';
@@ -48,11 +54,12 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
       const name = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '', s = {time: d.time === 'bonus' ? 'bonus' : 'action', level: Number.isInteger(d.level) && d.level >= 0 && d.level <= 9 ? d.level : -1};
       if (!name || s.level < 0 || !e || e.phase !== 'combat' || e.defeat || !g.pos[key] || out(g, key) || h.active(g) !== key || !(op.a === h.dm || h.owns(g, op.a, key))) return g;
       const u = e.acts[key] || {action: false, bonus: false}; if (turnWhy(u, s)) return g;
-      const on = typeof d.on === 'string' && g.pos[d.on] ? d.on : '', heal = Number.isInteger(d.heal) && d.heal >= 0 && d.heal < 1000 && on, slot = s.level && !d.innate ? ` (level ${s.level} slot)` : '';
+      const paid = d.acts === undefined ? null : Number.isInteger(d.acts) && d.acts >= 1 && d.acts <= 3 && payActs(g, key, d.acts); if (d.acts !== undefined && !paid) return g;   // MD-141: as many actions as it takes
+      const on = typeof d.on === 'string' && g.pos[d.on] ? d.on : '', heal = Number.isInteger(d.heal) && d.heal >= 0 && d.heal < 1000 && on, slot = s.level && !d.innate ? ` (${paid ? 'rank' : 'level'} ${s.level} slot)` : '';
       const text = `${nameOf(g, key)} casts ${name}${on ? ` on ${on === key ? 'themselves' : nameOf(g, on)}` : ''}${slot}${heal ? `: ${d.heal} HP healed` : ''}.`;
       // PD-459: a heal that is told with the cast is a healing line, anything else a spell line
       const ev = heal ? {k: 'heal', a: key, t: on, n: d.heal, x: `${name}${slot}`} : {k: 'spell', a: key, ...(on && on !== key ? {t: on} : {}), w: name, x: slot.replace(/^ \(|\)$/g, '')};
-      return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
+      return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: paid || {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
     }
     case 'g/tplhit': {   // PD-465: one creature has had its share of an area that resolves itself; marked before it is applied, so it lands once. The last one takes the template away
       const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.auto || op.a !== h.dm || !x.hits.includes(key) || (x.done || []).includes(key) || (x.save && x.saves[key] === undefined) || (x.dmg && x.n === undefined && !(x.save && !x.half && x.saves[key] === true))) return g;   // MD-88: saved against a spell without half damage: nothing, whatever is rolled

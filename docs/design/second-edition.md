@@ -28,12 +28,15 @@ Still unread: Paizo's separate Compatibility License.
 3. **Monsters** (MD-122, done): `pf2/bestiary.js` (53 creatures, levels -1 to 5, written by `scripts/packs/pf2-monsters.py`), `pf2/threat.js` (the size of a fight by the party's level), `pf2/reward.js` (XP not split). A table looks up the monsters of its own rules (`src/rulesets/monsters.js`).
 4. **New game** (MD-127, done) offers the rules, marked as an early trial; About shows the statements of NOTICE.md (`pf2/notice.js`); the turn screen counts three actions. What the controls say comes from the rules (`turn.SAYS`, `turn.left`), and what the rules lack (Dodge, Help, Hide, Ready, Disengage, a bonus action) is not offered. Random heroes are not wizards before step 6.
 5. **What a fight still lacked** (MD-131, done): dying 2 after a critical, wounded, Stand and Step as actions, Raise a Shield, Reactive Strike for fighters and the seven creatures that have it in full, conditions with values, area saves with four degrees.
-6. **Spells and class features**, healing first. a) Heal (MD-140, done): `pf2/heal.js`, `src/table/mend.js`. b) cantrips and the spells of rank 1 and 2 for clerics and wizards, then random wizards. c) sneak attack.
+6. **Spells and class features**, healing first. a) Heal (MD-140, done): `pf2/heal.js`, `src/table/mend.js`. b) cantrips and the spells of rank 1 and 2 for clerics and wizards (MD-141): those with a save and Force Barrage are done (`pf2/spells.js`, `src/table/castplan.js` for the bots); then those that roll to hit, Bless and Fear, and random wizards. c) sneak attack.
 7. **Resting and treasure**: ten-minute rests with Treat Wounds, a night, prices.
 
 ## Known to be simplified in step 6
 
-- Heal comes from the healing font only (four a day, of the highest rank); a cleric's ordinary slots are not here yet.
+- Heal comes from the healing font only (four a day, of the highest rank), not from a cleric's ordinary slots.
+- Everybody of a class has the same spells, and any of them goes out of any slot of its rank or higher: nothing is prepared. In return a wizard has no curriculum slot and no drained bonded item.
+- Only the damage of a spell counts: no lasting acid (Acid Grip), no stun (Daze), no deafness (Noise Blast), no enfeeblement or weakness on a critical failure.
+- Force Barrage sends all its darts at one target. Thunderstrike is left out: a spell on the table has one kind of damage.
 - A Heal does not call for a Reactive Strike, and needs no free hand.
 - Bots do not use Heal against the undead, and use the three-action one only with no foe within 30 ft.
 
@@ -60,7 +63,7 @@ Still unread: Paizo's separate Compatibility License.
 
 ## Known to be simplified in step 2
 
-- No feats, spells, class features, skill increases or background skill. A cleric (warpriest) has its weapon and Heal, a wizard only its weapon until step 6 is done, so a wizard is weak until then. A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
+- No feats, class features, skill increases or background skill; a few spells (above). A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
 - Levels stop at 4: at 5 attributes and weapon training change.
 - Only the cleric starts with a shield. Reloading takes no action. Dice that grow in two hands, volley, sweep, forceful and the like are left out.
 - The ranks and numbers were compared with the records of github.com/foundryvtt/pf2e on 2026-12-26: all the same.

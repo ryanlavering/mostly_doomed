@@ -1,5 +1,5 @@
 // PD-413: what a character can cast right now, for the table's action palette. Pure: read from the sheet and the spell's own text; main.js wires it to window.__pd.spellsOf.
-import { listedSpells, sheetRolls, slotsLeft, upcastOf, castingAbility } from './characters.js';
+import { SHEETS, rulesOf, listedSpells, sheetRolls, slotsLeft, upcastOf, castingAbility } from './characters.js';
 import { modOf } from './sheetmath.js';
 import { spellAreaOf } from './hooks.js';
 
@@ -10,8 +10,10 @@ const ONE = new Set(['acid splash', 'poison spray', 'sacred flame', 'vicious moc
 const BOON = { bless: { boon: 'bless', many: 3, does: '+1d4 to attack rolls and saves' }, bane: { boon: 'bane', many: 3, save: 'cha', does: '−1d4 to attack rolls and saves' }, guidance: { boon: 'guidance', many: 1, does: '+1d4 to one ability check' } };
 /** Every spell with a casting time of one action or bonus action that is ready to cast: [{id, name, level, time: 'action'|'bonus', range (feet; 0 = yourself), conc, ends, kind, ...}].
     kind: 'attack' (key: the attack row), 'heal' (dice), 'area' (shape, size, save, dc, dmg, type, half), 'save' (one target: save, dc, dmg, type, half), 'sure' (one target, no roll to hit: Magic Missile), 'boon' (boon, many, does, save and dc for Bane), 'other' (the DM says what it does; text).
-    slots: the slot levels it can be cast with now; left: uses of an innate spell; per: {n, sides, plus}, what each higher slot level adds to the dice. */
+    slots: the slot levels it can be cast with now; left: uses of an innate spell; per: {n, sides, plus}, what each higher slot level adds to the dice.
+    Rules that count actions (MD-141) add: acts, or ways: [{acts, dmg}]; many (targets of a 'save'); only (the one kind of creature it hurts); saveName; unit ('rank' for 'level'). */
 export function spellsOf(ch, ref, pools = []) {
+  const own = ch && (SHEETS[rulesOf(ch)] || {}).spells; if (own) return own(ch, slotsLeft(ch));   // MD-141: rules with a spell list of their own
   if (!ch || !ref || !ref.spell) return [];
   const rows = sheetRolls(ch, ref), row = (k, id) => rows.find(r => r.key === k + id), left = slotsLeft(ch), ends = Object.keys(ch.active || {}).filter(k => k.startsWith('conc:')).map(k => k.slice(5))[0] || '', out = [];
   for (const e of listedSpells(ch)) {
