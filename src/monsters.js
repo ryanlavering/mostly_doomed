@@ -94,6 +94,7 @@ export function recordOf(form, { taken = [], base = null } = {}) {
   if (hpDice) m.hpDice = hpDice; if (form.random === false) m.random = false; if (String(form.traits || '').trim()) m.traits = String(form.traits).trim();
   if (base && base.ac !== ac) delete m.acNote;
   for (const k of ['resist', 'immune', 'vulnerable']) { const kept = ((base || {})[k] || []).filter(x => !DAMAGE.includes(x)), v = [...DAMAGE.filter(x => (form[k] || []).includes(x)), ...kept]; if (v.length) m[k] = v; else delete m[k]; }
+  if (base && base.saves) m.saves = Object.fromEntries(Object.entries(base.saves).map(([k, v]) => [k, v + mod(abilities[k]) - mod((base.abilities || {})[k] ?? 10)]));   // MD-148: still trained in them
   const p = normalizePack(ownPack([m])); if (p.error || !p.pack.monsters) return { errors: { name: 'This monster could not be read back.' } };   // the same reading a file gets
   return { errors, monster: p.pack.monsters[0] };
 }

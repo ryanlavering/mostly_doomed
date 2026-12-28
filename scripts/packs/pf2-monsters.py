@@ -37,7 +37,11 @@ def record(j):
          'passive': 10 + s['perception']['mod'], 'sight': 60 if any(x['type'] == 'darkvision' for x in s['perception']['senses']) else 0, 'attacks': [x for x in map(strike, [i for i in j['items'] if i['type'] == 'melee']) if x]}
     if j['name'] in BAND: m['band'] = BAND[j['name']]
     immune = [x['type'] for x in a.get('immunities', []) if x['type'] in HARM]
+    mindless = 'mindless' in traits   # nothing that works on the mind works on it
+    if mindless: immune.append('mental')
     if immune: m['immune'] = immune
+    ignores = [x['type'] for x in a.get('immunities', []) if x['type'] in ('paralyzed', 'unconscious')] + (['frightened', 'fleeing', 'fascinated', 'confused'] if mindless else [])
+    if ignores: m['ignores'] = ignores
     # [type, how much, ...what it does not stop]
     for key, src in (('soak', 'resistances'), ('weak', 'weaknesses')):
         if a.get(src): m[key] = [[x['type'], x['value'], *(x.get('exceptions') or [])] for x in a[src]]

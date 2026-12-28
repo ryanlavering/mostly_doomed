@@ -383,7 +383,7 @@ export function millTick(t, g, { rng = Math.random } = {}) {
   const m = st.local, up = Object.entries(g.pos).filter(([k]) => k[0] === 'c' && !isOut(g, k)); if (!m || !up.length) return 0;
   const c = countMoves(st.mill, scrollKeyOf(m), Object.fromEntries(up.map(([k, p]) => [k, p.x + ',' + p.y]))), ways = st.mill && st.mill.map === c.map ? st.mill.ways : {}; st.mill = { ...c, ways };
   if (!c.round || houseRule(g, 'mill') === 'off' || !Object.entries(m.staged || {}).some(([k, p]) => k[0] === 'm' && p.auto && !p.post)) return 0;
-  const sees = partySees(m, g), shown = (x, y, sz = 1) => !allDark(g.map, x, y, sz), r = millRound(m, m.staged, ways, { taken: [...Object.values(g.pos), ...captives(g), ...(m.loot || []).filter(l => l.kind === 'npc')], secret: new Set(m.secret || []), inSight: (x, y, sz) => shown(x, y, sz) && (!sees || sees(x, y, sz)), speedOf: key => monsterSpeed(key) || 30, rng });
+  const sees = partySees(m, g), shown = (x, y, sz = 1) => !allDark(g.map, x, y, sz), r = millRound(m, m.staged, ways, { taken: [...Object.values(g.pos), ...captives(g), ...(m.loot || []).filter(l => l.kind === 'npc')], secret: new Set(m.secret || []), inSight: (x, y, sz) => shown(x, y, sz) && (!sees || sees(x, y, sz)), speedOf: monsterSpeed, rng });
   st.mill.ways = r.ways; if (r.n) { m.staged = r.staged; saveLocal(t, m); } return r.n;
 }
 /** Called from the poll: the DM publishes the projection when it changes. */
@@ -460,10 +460,10 @@ function dimCells(g, eyes = partyOn(g)) {
   if (!g.map || !g.map.sight) return new Set(); const sig = g.map.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + seesOn(g.map) + lightSig(g, g.map);
   if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g, eyes) : outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
 }
-const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
+const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).pace ?? 30; } catch { return 30; } };   // MD-148: a flier flies
 /** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
 const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === g.carry[key]).indexOf(key) === 1;
-function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
+function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' ? monsterSpeed(key) : 30)) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   const T = rulesetOfTable(g).turn, e = g.enc, ft = used.ft + standCost(g, key);
   if (e && e.phase === 'combat' && activeKey(g) === key && !walkPays(g, key, used)) return { used: ft, max: ft };   // MD-127: where walking takes an action, none left means no step

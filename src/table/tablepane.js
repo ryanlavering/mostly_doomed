@@ -197,7 +197,7 @@ function renderGame({ table: t, view, $ }) {
     const mineKey = k => inHand(g, me, k);
     const hasRoll = typeof (pd() || {}).rollSave === 'function';
     const rollOne = async (e, k) => { try { const r0 = await rollSaveFor(g, pd(), e, k, t); if (r0 && r0.cancelled) return; const r = boostSave(t, k, r0, e.dc);
-      if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ...savedAs(t.view().game, r, e.dc) }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
+      if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ...savedAs(t.view().game, r, e.dc, e) }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
     const dm = g.dm || view.host, self = e => !!e.auto && !castHeld(g, e, dm);   // PD-465: an area that resolves itself has a card only while somebody is waited for
     B.needs.push(...g.tpl.filter(e => !e.auto || (!manual(t) && castCard(g, e, me, isDM, dm))).map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},
       // PD-463: play waits while this person has a save to roll or damage to roll or apply

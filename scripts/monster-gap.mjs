@@ -34,7 +34,7 @@ export function sweep() {
     for (const a of m.attacks || []) { const v = riderVerdict(a); if (v) put('hit', a.name, v); }
     for (const [n] of t.reactions || []) put('reaction', plain(n), 'N');
     if (t.legendary) put('legendary', 'Legendary actions', 'N');
-    if (t.unfazed) put('immunity', 'Condition immunities', 'N');
+    if (t.unfazed) put('immunity', 'Condition immunities', m.ignores ? 'P' : 'N');
     if (t.saves) { const info = monsterInfo(m), off = [...t.saves.matchAll(/(Str|Dex|Con|Int|Wis|Cha)\s*\+?(\d+)/g)].some(x => saveModOf(info, x[1].toLowerCase()) !== +x[2]); put('saves', 'Trained saves', off ? 'N' : 'P'); }
   }
   return { M, rows, unknown: [...unknown] };

@@ -29,7 +29,7 @@ function table(ch, name, xs, up, { hp = 50 } = {}) {
 }
 
 test('@quick which attacks may follow, from the stat blocks', () => {
-  expect(PACK_SRD51.monsters.filter(m => m.multi).length).toBe(132);
+  expect(PACK_SRD51.monsters.filter(m => m.multi).length).toBe(137);
   expect(after(who('Brown Bear'), 'Bite')).toEqual([1, 'Claws']); expect(after(who('Brown Bear'), 'Claws')).toEqual([1, 'Bite']); expect(after(who('Brown Bear'), 'Claws', 'Bite')).toEqual([0, '']);
   expect(after(who('Troll'), 'Claw')).toEqual([2, 'Bite,Claw']); expect(after(who('Troll'), 'Claw', 'Claw')).toEqual([1, 'Bite']);
   expect(after(who('Bandit Captain'), 'Dagger')).toEqual([2, 'Scimitar,Dagger']); expect(after(who('Bandit Captain'), 'Dagger', 'Dagger')).toEqual([0, '']); expect(after(who('Bandit Captain'), 'Scimitar')).toEqual([2, 'Scimitar,Dagger']);

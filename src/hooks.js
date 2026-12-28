@@ -16,6 +16,8 @@ export function speedsOf(text) {
   for (const part of s.split(',')) { const m = /^\s*(?:(burrow|climb|fly|swim|walk)\s+)?(\d+)\s*ft/i.exec(part); if (m) out[(m[1] || 'walk').toLowerCase()] = +m[2]; }
   return out;
 }
+/** MD-148: how far it gets in a turn: flying where that is faster than walking; what neither walks nor flies swims, burrows or climbs. */
+export function paceOf(text) { const s = speedsOf(text); return Math.max(s.walk || 0, s.fly || 0) || Math.max(s.swim || 0, s.burrow || 0, s.climb || 0); }
 /** The character's weapon attacks for a map: [{key, label, bonus, ranged, reach, damageKey, flat?}]. Reach is 5, or 10 with a reach weapon; `flat` is the damage of an attack without damage dice. */
 export function attacksOf(ch, ref) {
   if (!ch) return [];
@@ -58,7 +60,7 @@ const weaponNamed = (ref, n) => { if (!ref || !ref.weapon) return null; const w 
 export function monsterInfo(m, ref) {
   if (!m) return null;
   const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = m.mods ? m.mods[a] || 0 : Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
-  return { name: m.name, kind: String(m.type || '').toLowerCase().replace(/\s*\(.*$/, '').trim(), cr: m.cr, ...(m.tactics ? { tactics: m.tactics } : {}), ...(m.multi ? { multi: m.multi } : {}), size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, ...(m.saves ? { saves: m.saves } : {}), ...(Number.isInteger(m.sight) ? { sight: m.sight } : {}), passive: Number.isInteger(m.passive) ? m.passive : 10 + mods.wis, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? a.range || rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? a.long || longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5, ...(a.plus ? { plus: a.plus } : {}), ...(a.rider ? { rider: a.rider } : {}), ...(a.save ? { save: a.save } : {}) })) };
+  return { name: m.name, kind: String(m.type || '').toLowerCase().replace(/\s*\(.*$/, '').trim(), cr: m.cr, ...(m.tactics ? { tactics: m.tactics } : {}), ...(m.multi ? { multi: m.multi } : {}), size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), pace: paceOf(m.speed), ...(Array.isArray(m.ignores) ? { ignores: m.ignores } : {}), ac: m.ac, mods, ...(m.saves ? { saves: m.saves } : {}), ...(Number.isInteger(m.sight) ? { sight: m.sight } : {}), passive: Number.isInteger(m.passive) ? m.passive : 10 + mods.wis, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? a.range || rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? a.long || longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5, ...(a.plus ? { plus: a.plus } : {}), ...(a.rider ? { rider: a.rider } : {}), ...(a.save ? { save: a.save } : {}) })) };
 }
 /** The modifier a target adds to a saving throw: a character's sheet number, or a monster's ability modifier. */
 export function saveModOf(target, ability) {

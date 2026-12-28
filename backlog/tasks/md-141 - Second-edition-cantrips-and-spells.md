@@ -1,7 +1,7 @@
 ---
 id: MD-141
 title: 'Second edition: cantrips and spells of rank 1 and 2'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28T07:50:00Z'
 labels:
@@ -35,5 +35,5 @@ Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people 
 
 **Piece 3, built.** Fear for both classes: what it leaves follows the degree of the save (`conditions.leaves` of the rules; fleeing lasts the creature's own turn). Bless for clerics: a +1 to attack rolls for whoever stands within 15 ft of the caster when they attack (`auraPlus`), for the fight; making the area larger by sustaining it is left out. Bots: Bless in the first three rounds with two friends near, Fear on a fresh foe with 20 hit points or more.
 
-**Piece 4, built.** Random heroes may be wizards: four of them are one of each class (`classesFor` gives a class these rules lack one of the same role).
+**Piece 4, built.** Random heroes may be wizards: four of them are one of each class (`classesFor` gives a class these rules lack one of the same role). Long games on 2026-12-28, three parties with a wizard and a cleric at top speed for seven minutes: 38 places and 28 fights won by one party, the other two wiped out; every spell but Daze, Breathe Fire and Acid Grip was seen cast; no stall, no page error.
 <!-- SECTION:DESCRIPTION:END -->

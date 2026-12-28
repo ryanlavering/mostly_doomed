@@ -447,12 +447,13 @@ export const game = {
         const {[d.key]: _, ...rolls} = e.rolls || {}; if (d.key[0] !== 'm' && Number.isInteger(d.n) && d.n >= 0 && d.n <= 99) rolls[d.key] = d.n;   // marked by hand: no number, and an old one goes
         const {[d.key]: _d, ...degs} = e.degs || {}; if (d.deg === (d.ok ? 2 : -1) && rulesetOfTable(g).check.outcome(99, 1).deg) degs[d.key] = d.deg;   // MD-76: a critical save, where the rules know one
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.degs || Object.keys(degs).length ? {degs} : {}), ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
-        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, e, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
+        const kept = a === dm && d.spared === true && d.key[0] === 'm' ? {...e, spared: true} : e;   // MD-148: the condition does not take to this monster; said only once it would have
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
         // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news
         const evs = e.auto || (e.dmg && (e.half || e.hits.some(k => !e2.saves[k]))) ? false :   // PD-465: one that resolves itself tells each creature as it gets its share
            e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, d: (e2.rolls || {})[k], ...(e2.saves[k] ? {} : {w: 'failed'}), x: e.spell || 'Spell area'}));
-        return failedBoon(afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, e, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);
+        return failedBoon(afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

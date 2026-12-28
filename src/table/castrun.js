@@ -97,7 +97,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r0 => {
         const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
         const r = boostSave(t, k, r0, x.dc);
-        if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(t.view().game, r, x.dc) }); else no();
+        if (r && r.ok && typeof r.pass === 'boolean') { const s = savedAs(t.view().game, r, x.dc, x); if (s.spared && (!s.ok || x.leaves)) shrugged(k, x.leaves || x.cond || 'prone'); t.submit('g/tplsave', { id: x.id, key: k, ...s }); } else no();
       }).catch(no).finally(() => busy.delete(tag));
     }
   }

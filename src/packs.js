@@ -45,6 +45,8 @@ function cleanMonster(m) {
   const cr = str(m.cr, 8); if (/^(\d+|\d+\/\d+)$/.test(cr)) o.cr = cr;
   if (isInt(m.xp, 0, 10_000_000)) o.xp = m.xp;
   if (isInt(m.passive, 0, 40)) o.passive = m.passive;
+  if (m.saves && typeof m.saves === 'object') { const s = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.saves[k], -5, 40)) s[k] = m.saves[k]; if (Object.keys(s).length) o.saves = s; }   // MD-148: the whole bonus of a trained save
+  if (Array.isArray(m.ignores)) { const v = m.ignores.map(x => str(x, 24).toLowerCase()).filter(Boolean).slice(0, 20); if (v.length) o.ignores = v; }   // MD-148: conditions that do not take
   for (const k of ['resist', 'immune', 'vulnerable']) if (Array.isArray(m[k])) { const v = m[k].map(x => str(x, 48).toLowerCase()).filter(Boolean).slice(0, 13); if (v.length) o[k] = v; }   // damage types, some with a condition: "piercing (nonmagical, not silvered)" (PD-368)
   if (m.abilities && typeof m.abilities === 'object') { const a = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.abilities[k], 0, 40)) a[k] = m.abilities[k]; if (Object.keys(a).length) o.abilities = a; }
   if (m.tactics && typeof m.tactics === 'object') {   // PD-420: Pack Tactics, Martial Advantage, a charge

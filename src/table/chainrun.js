@@ -64,7 +64,7 @@ export async function applyLine(t, id, n) {
       if (r && r.cancelled) return false;
       const now = (t.view().game.tpl || []).find(y => y.id === areaId); if (!now || now.saves[k] !== undefined) return false;
       if (!r || !r.ok || typeof r.pass !== 'boolean') return no();
-      r = boostSave(t, k, r, x.dc); done = t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(g, r, x.dc) });
+      r = boostSave(t, k, r, x.dc); done = t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(g, r, x.dc, x) });
     }
     closeZero(t);
   } else if (l.kind === 'conc') {

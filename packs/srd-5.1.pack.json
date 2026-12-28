@@ -61,7 +61,12 @@
      "Tentacle",
      "Tentacle"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 6,
+    "int": 8,
+    "wis": 6
+   }
   },
   {
    "name": "Acolyte",
@@ -156,7 +161,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 10,
+    "wis": 6,
+    "cha": 8
+   }
   },
   {
    "name": "Adult Blue Dragon",
@@ -220,7 +231,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 11,
+    "wis": 7,
+    "cha": 9
+   }
   },
   {
    "name": "Adult Brass Dragon",
@@ -278,7 +295,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 10,
+    "wis": 6,
+    "cha": 8
+   }
   },
   {
    "name": "Adult Bronze Dragon",
@@ -336,7 +359,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 11,
+    "wis": 7,
+    "cha": 9
+   }
   },
   {
    "name": "Adult Copper Dragon",
@@ -394,7 +423,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 10,
+    "wis": 7,
+    "cha": 8
+   }
   },
   {
    "name": "Adult Gold Dragon",
@@ -452,7 +487,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 8,
+    "con": 13,
+    "wis": 8,
+    "cha": 13
+   }
   },
   {
    "name": "Adult Green Dragon",
@@ -516,6 +557,15 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 10,
+    "wis": 7,
+    "cha": 8
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -580,7 +630,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 13,
+    "wis": 7,
+    "cha": 11
+   }
   },
   {
    "name": "Adult Silver Dragon",
@@ -638,7 +694,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 12,
+    "wis": 6,
+    "cha": 10
+   }
   },
   {
    "name": "Adult White Dragon",
@@ -702,7 +764,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 11,
+    "wis": 6,
+    "cha": 6
+   }
   },
   {
    "name": "Air Elemental",
@@ -749,6 +817,16 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -814,7 +892,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 9,
+    "con": 14,
+    "wis": 9,
+    "cha": 11
+   }
   },
   {
    "name": "Ancient Blue Dragon",
@@ -879,7 +963,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 15,
+    "wis": 10,
+    "cha": 12
+   }
   },
   {
    "name": "Ancient Brass Dragon",
@@ -938,7 +1028,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 13,
+    "wis": 8,
+    "cha": 10
+   }
   },
   {
    "name": "Ancient Bronze Dragon",
@@ -997,7 +1093,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 15,
+    "wis": 10,
+    "cha": 12
+   }
   },
   {
    "name": "Ancient Copper Dragon",
@@ -1056,7 +1158,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 8,
+    "con": 14,
+    "wis": 10,
+    "cha": 11
+   }
   },
   {
    "name": "Ancient Gold Dragon",
@@ -1115,7 +1223,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 9,
+    "con": 16,
+    "wis": 10,
+    "cha": 16
+   }
   },
   {
    "name": "Ancient Green Dragon",
@@ -1180,6 +1294,15 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "dex": 8,
+    "con": 14,
+    "wis": 10,
+    "cha": 11
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -1245,7 +1368,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 16,
+    "wis": 9,
+    "cha": 13
+   }
   },
   {
    "name": "Ancient Silver Dragon",
@@ -1304,7 +1433,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 16,
+    "wis": 9,
+    "cha": 13
+   }
   },
   {
    "name": "Ancient White Dragon",
@@ -1369,7 +1504,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 14,
+    "wis": 7,
+    "cha": 8
+   }
   },
   {
    "name": "Androsphinx",
@@ -1413,6 +1554,16 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 11,
+    "int": 9,
+    "wis": 10
+   },
+   "ignores": [
+    "charmed",
+    "frightened"
    ]
   },
   {
@@ -1455,6 +1606,16 @@
      "*m",
      "*m"
     ]
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -1574,7 +1735,11 @@
      "range": 20,
      "long": 60
     }
-   ]
+   ],
+   "saves": {
+    "int": 9,
+    "wis": 6
+   }
   },
   {
    "name": "Assassin",
@@ -1640,7 +1805,11 @@
      "Shortsword",
      "Shortsword"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "int": 4
+   }
   },
   {
    "name": "Awakened Shrub",
@@ -1785,6 +1954,12 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "saves": {
+    "con": 4
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -1926,6 +2101,15 @@
      "Longsword",
      "Whip"
     ]
+   ],
+   "saves": {
+    "str": 14,
+    "con": 12,
+    "wis": 9,
+    "cha": 12
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -2018,7 +2202,12 @@
      "Dagger",
      "Dagger"
     ]
-   ]
+   ],
+   "saves": {
+    "str": 4,
+    "dex": 5,
+    "wis": 2
+   }
   },
   {
    "name": "Barbed Devil",
@@ -2087,6 +2276,15 @@
      "Hurl Flame",
      "Hurl Flame"
     ]
+   ],
+   "saves": {
+    "str": 6,
+    "con": 7,
+    "wis": 5,
+    "cha": 5
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -2221,6 +2419,14 @@
      "Beard",
      "Glaive"
     ]
+   ],
+   "saves": {
+    "str": 5,
+    "con": 4,
+    "wis": 2
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -2395,7 +2601,13 @@
    ],
    "immune": [
     "acid"
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 3,
+    "wis": 2,
+    "cha": 3
+   }
   },
   {
    "name": "Black Pudding",
@@ -2439,6 +2651,14 @@
     "cold",
     "lightning",
     "slashing"
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "exhaustion",
+    "frightened",
+    "prone"
    ]
   },
   {
@@ -2545,7 +2765,13 @@
    ],
    "immune": [
     "lightning"
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 4,
+    "wis": 2,
+    "cha": 4
+   }
   },
   {
    "name": "Boar",
@@ -2657,6 +2883,14 @@
      "Claw",
      "Sting"
     ]
+   ],
+   "saves": {
+    "int": 5,
+    "wis": 6,
+    "cha": 7
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -2692,7 +2926,13 @@
    ],
    "immune": [
     "fire"
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 3,
+    "wis": 2,
+    "cha": 3
+   }
   },
   {
    "name": "Bronze Dragon Wyrmling",
@@ -2727,7 +2967,13 @@
      "damage": "1d10+3",
      "type": "piercing"
     }
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 4,
+    "wis": 2,
+    "cha": 4
+   }
   },
   {
    "name": "Brown Bear",
@@ -3025,6 +3271,14 @@
      "Chain",
      "Chain"
     ]
+   ],
+   "saves": {
+    "con": 7,
+    "wis": 4,
+    "cha": 5
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -3121,6 +3375,9 @@
      "Pincer",
      "Pincer"
     ]
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -3172,6 +3429,14 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -3267,7 +3532,12 @@
      "Morningstar",
      "Morningstar"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 10,
+    "wis": 7,
+    "cha": 7
+   }
   },
   {
    "name": "Cockatrice",
@@ -3408,7 +3678,13 @@
    ],
    "immune": [
     "acid"
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 3,
+    "wis": 2,
+    "cha": 3
+   }
   },
   {
    "name": "Couatl",
@@ -3463,7 +3739,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
-   ]
+   ],
+   "saves": {
+    "con": 5,
+    "wis": 7,
+    "cha": 6
+   }
   },
   {
    "name": "Crab",
@@ -3755,6 +4036,15 @@
      "*m",
      "*m"
     ]
+   ],
+   "saves": {
+    "wis": 9,
+    "cha": 9
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened"
    ]
   },
   {
@@ -3839,7 +4129,12 @@
      "Scimitar",
      "Scimitar"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "wis": 7,
+    "cha": 9
+   }
   },
   {
    "name": "Doppelganger",
@@ -3876,6 +4171,9 @@
      "*m",
      "*m"
     ]
+   ],
+   "ignores": [
+    "charmed"
    ]
   },
   {
@@ -3975,7 +4273,12 @@
      "Bite",
      "Tail"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 11,
+    "wis": 7
+   }
   },
   {
    "name": "Dretch",
@@ -4028,6 +4331,9 @@
      "Bite",
      "Claws"
     ]
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -4248,6 +4554,9 @@
    ],
    "vulnerable": [
     "fire"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -4329,6 +4638,13 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "unconscious"
    ]
   },
   {
@@ -4388,7 +4704,12 @@
      "Hurl Flame",
      "Hurl Flame"
     ]
-   ]
+   ],
+   "saves": {
+    "int": 7,
+    "wis": 6,
+    "cha": 7
+   }
   },
   {
    "name": "Elephant",
@@ -4599,6 +4920,15 @@
      "*",
      "*"
     ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 8,
+    "wis": 6,
+    "cha": 8
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -4747,6 +5077,16 @@
      "Touch",
      "Touch"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -4798,7 +5138,12 @@
      "Greatsword",
      "Greatsword"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 10,
+    "cha": 5
+   }
   },
   {
    "name": "Flesh Golem",
@@ -4842,6 +5187,14 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -4915,6 +5268,18 @@
    "immune": [
     "poison",
     "psychic"
+   ],
+   "saves": {
+    "dex": 4
+   },
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -4988,7 +5353,12 @@
      "Greataxe",
      "Greataxe"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 8,
+    "wis": 3,
+    "cha": 4
+   }
   },
   {
    "name": "Gargoyle",
@@ -5041,6 +5411,11 @@
      "Bite",
      "Claws"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -5072,6 +5447,14 @@
      "damage": "3d6",
      "type": "acid"
     }
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "exhaustion",
+    "frightened",
+    "prone"
    ]
   },
   {
@@ -5121,6 +5504,11 @@
    ],
    "immune": [
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "poisoned"
    ]
   },
   {
@@ -5166,6 +5554,17 @@
     "cold",
     "necrotic",
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained"
    ]
   },
   {
@@ -5212,6 +5611,11 @@
    ],
    "immune": [
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "poisoned"
    ]
   },
   {
@@ -6367,6 +6771,9 @@
       "dc": 10
      }
     }
+   ],
+   "ignores": [
+    "prone"
    ]
   },
   {
@@ -6427,6 +6834,15 @@
      "Fist",
      "Fist"
     ]
+   ],
+   "saves": {
+    "str": 9,
+    "con": 9,
+    "wis": 7,
+    "cha": 7
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -6485,7 +6901,12 @@
      "*r",
      "*r"
     ]
-   ]
+   ],
+   "saves": {
+    "str": 7,
+    "dex": 5,
+    "con": 6
+   }
   },
   {
    "name": "Gnoll",
@@ -6700,7 +7121,13 @@
    ],
    "immune": [
     "fire"
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 5,
+    "wis": 2,
+    "cha": 5
+   }
   },
   {
    "name": "Gorgon",
@@ -6748,7 +7175,10 @@
      "dc": 16,
      "prone": true
     }
-   }
+   },
+   "ignores": [
+    "petrified"
+   ]
   },
   {
    "name": "Gray Ooze",
@@ -6791,6 +7221,14 @@
     "acid",
     "cold",
     "fire"
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "exhaustion",
+    "frightened",
+    "prone"
    ]
   },
   {
@@ -6832,6 +7270,15 @@
    ],
    "immune": [
     "poison"
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 3,
+    "wis": 2,
+    "cha": 3
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -6995,6 +7442,9 @@
       }
      ]
     }
+   ],
+   "ignores": [
+    "blinded"
    ]
   },
   {
@@ -7074,6 +7524,17 @@
    ],
    "immune": [
     "poison"
+   ],
+   "saves": {
+    "dex": 8,
+    "con": 7,
+    "int": 7,
+    "wis": 8,
+    "cha": 8
+   },
+   "ignores": [
+    "charmed",
+    "poisoned"
    ]
   },
   {
@@ -7120,6 +7581,10 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "frightened"
    ]
   },
   {
@@ -7355,6 +7820,14 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "str": 7,
+    "con": 8,
+    "wis": 4
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -7532,6 +8005,10 @@
       "dc": 10
      }
     }
+   ],
+   "ignores": [
+    "charmed",
+    "poisoned"
    ]
   },
   {
@@ -7604,6 +8081,15 @@
      "Fork|Hurl Flame",
      "Tail|Hurl Flame"
     ]
+   ],
+   "saves": {
+    "str": 10,
+    "dex": 7,
+    "wis": 7,
+    "cha": 7
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -7794,6 +8280,15 @@
      "Claws",
      "Tail"
     ]
+   ],
+   "saves": {
+    "dex": 7,
+    "con": 9,
+    "wis": 7,
+    "cha": 9
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -7839,6 +8334,9 @@
    "vulnerable": [
     "bludgeoning",
     "fire"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -7888,6 +8386,9 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -7933,6 +8434,16 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -7987,6 +8498,14 @@
      "*m",
      "*m"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -8100,7 +8619,11 @@
      "*m",
      "*m"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 4,
+    "wis": 2
+   }
   },
   {
    "name": "Kobold",
@@ -8202,6 +8725,17 @@
      "Tentacle",
      "Tentacle"
     ]
+   ],
+   "saves": {
+    "str": 17,
+    "dex": 7,
+    "con": 14,
+    "int": 13,
+    "wis": 11
+   },
+   "ignores": [
+    "frightened",
+    "paralyzed"
    ]
   },
   {
@@ -8285,6 +8819,11 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "poisoned"
    ]
   },
   {
@@ -8333,6 +8872,18 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "saves": {
+    "con": 10,
+    "int": 12,
+    "wis": 9
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -8515,7 +9066,11 @@
      "range": 20,
      "long": 60
     }
-   ]
+   ],
+   "saves": {
+    "int": 6,
+    "wis": 4
+   }
   },
   {
    "name": "Magma Mephit",
@@ -8558,6 +9113,9 @@
    ],
    "vulnerable": [
     "cold"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -8771,6 +9329,15 @@
      "Longsword",
      "Tail"
     ]
+   ],
+   "saves": {
+    "str": 9,
+    "con": 10,
+    "wis": 8,
+    "cha": 10
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -9016,6 +9583,9 @@
    ],
    "immune": [
     "acid"
+   ],
+   "ignores": [
+    "prone"
    ]
   },
   {
@@ -9122,7 +9692,11 @@
      "dc": 14,
      "prone": true
     }
-   }
+   },
+   "ignores": [
+    "exhaustion",
+    "poisoned"
+   ]
   },
   {
    "name": "Mule",
@@ -9208,6 +9782,16 @@
    ],
    "vulnerable": [
     "fire"
+   ],
+   "saves": {
+    "wis": 2
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -9261,6 +9845,19 @@
    ],
    "vulnerable": [
     "fire"
+   ],
+   "saves": {
+    "con": 8,
+    "int": 5,
+    "wis": 9,
+    "cha": 8
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -9319,6 +9916,15 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "con": 11,
+    "int": 9,
+    "wis": 6,
+    "cha": 7
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -9358,6 +9964,9 @@
     "bludgeoning (nonmagical, not silvered)",
     "piercing (nonmagical, not silvered)",
     "slashing (nonmagical, not silvered)"
+   ],
+   "ignores": [
+    "charmed"
    ]
   },
   {
@@ -9475,6 +10084,14 @@
    "immune": [
     "lightning",
     "slashing"
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "exhaustion",
+    "frightened",
+    "prone"
    ]
   },
   {
@@ -9582,6 +10199,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "saves": {
+    "wis": 0
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -9633,7 +10256,13 @@
      "Glaive",
      "Glaive"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 6,
+    "wis": 4,
+    "cha": 5
+   }
   },
   {
    "name": "Orc",
@@ -9733,7 +10362,10 @@
      "Tentacle",
      "Tentacle"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 7
+   }
   },
   {
    "name": "Owl",
@@ -9887,7 +10519,12 @@
      "damage": "2d6+4",
      "type": "bludgeoning"
     }
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "wis": 4,
+    "cha": 3
+   }
   },
   {
    "name": "Phase Spider",
@@ -10012,6 +10649,14 @@
      "Mace",
      "Tail"
     ]
+   ],
+   "saves": {
+    "dex": 8,
+    "con": 13,
+    "wis": 10
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -10062,6 +10707,16 @@
      "*m",
      "*m"
     ]
+   ],
+   "saves": {
+    "con": 12,
+    "wis": 11,
+    "cha": 12
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened"
    ]
   },
   {
@@ -10345,7 +11000,11 @@
      "Bite",
      "Tail Stinger"
     ]
-   ]
+   ],
+   "saves": {
+    "con": 11,
+    "wis": 4
+   }
   },
   {
    "name": "Quasit",
@@ -10395,6 +11054,9 @@
    ],
    "immune": [
     "poison"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -10573,7 +11235,13 @@
    ],
    "immune": [
     "fire"
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 5,
+    "wis": 2,
+    "cha": 4
+   }
   },
   {
    "name": "Reef Shark",
@@ -10773,7 +11441,13 @@
      "Beak",
      "Talons"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 3
+   }
   },
   {
    "name": "Roper",
@@ -10830,6 +11504,26 @@
    "immune": [
     "poison",
     "psychic"
+   ],
+   "attacks": [
+    {
+     "name": "Smother",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "reach": 5,
+     "damage": "2d6+3",
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 13). Until this grapple ends, the target is restrained, and the rug can’t smother another target."
+    }
+   ],
+   "ignores": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -11270,6 +11964,16 @@
    ],
    "vulnerable": [
     "radiant"
+   ],
+   "ignores": [
+    "exhaustion",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained"
    ]
   },
   {
@@ -11315,6 +12019,11 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "blinded",
+    "deafened",
+    "exhaustion"
    ]
   },
   {
@@ -11356,6 +12065,13 @@
      "Fist",
      "Fist"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -11378,7 +12094,12 @@
    "initMod": -5,
    "cr": "0",
    "xp": 10,
-   "passive": 6
+   "passive": 6,
+   "ignores": [
+    "blinded",
+    "deafened",
+    "frightened"
+   ]
   },
   {
    "name": "Silver Dragon Wyrmling",
@@ -11413,7 +12134,13 @@
    ],
    "immune": [
     "cold"
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 5,
+    "wis": 2,
+    "cha": 4
+   }
   },
   {
    "name": "Skeleton",
@@ -11460,6 +12187,10 @@
    ],
    "vulnerable": [
     "bludgeoning"
+   ],
+   "ignores": [
+    "exhaustion",
+    "poisoned"
    ]
   },
   {
@@ -11534,6 +12265,17 @@
      "Greatsword",
      "Greatsword"
     ]
+   ],
+   "saves": {
+    "int": 14,
+    "wis": 14,
+    "cha": 17
+   },
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "poisoned"
    ]
   },
   {
@@ -11584,6 +12326,17 @@
    "immune": [
     "necrotic",
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -11667,6 +12420,16 @@
    ],
    "immune": [
     "poison"
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 5,
+    "wis": 5,
+    "cha": 6
+   },
+   "ignores": [
+    "charmed",
+    "poisoned"
    ]
   },
   {
@@ -11800,6 +12563,9 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -11886,7 +12652,12 @@
      "Greatclub",
      "Greatclub"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 8,
+    "wis": 4
+   }
   },
   {
    "name": "Stone Golem",
@@ -11931,6 +12702,14 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
    ]
   },
   {
@@ -11986,7 +12765,13 @@
      "Greatsword",
      "Greatsword"
     ]
-   ]
+   ],
+   "saves": {
+    "str": 14,
+    "con": 10,
+    "wis": 9,
+    "cha": 9
+   }
   },
   {
    "name": "Succubus/Incubus",
@@ -12064,6 +12849,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12102,6 +12897,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12146,6 +12951,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12183,6 +12998,16 @@
      "type": "piercing",
      "rider": "Or 7 (2d6) piercing damage if the swarm has half of its hit points or fewer."
     }
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12220,6 +13045,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12257,6 +13092,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "ignores": [
+    "charmed",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "prone",
+    "restrained",
+    "stunned"
    ]
   },
   {
@@ -12336,6 +13181,17 @@
      "Horns",
      "Tail"
     ]
+   ],
+   "saves": {
+    "int": 5,
+    "wis": 9,
+    "cha": 9
+   },
+   "ignores": [
+    "charmed",
+    "frightened",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -12718,6 +13574,11 @@
      "Hooves",
      "Horn"
     ]
+   ],
+   "ignores": [
+    "charmed",
+    "paralyzed",
+    "poisoned"
    ]
   },
   {
@@ -12771,7 +13632,18 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
-   ]
+   ],
+   "multi": [
+    [
+     "Unarmed Strike (Vampire Form Only)",
+     "Unarmed Strike (Vampire Form Only)|Bite (Bat or Vampire Form Only)"
+    ]
+   ],
+   "saves": {
+    "dex": 9,
+    "wis": 7,
+    "cha": 9
+   }
   },
   {
    "name": "Vampire Spawn",
@@ -12830,7 +13702,11 @@
      "Claws",
      "Claws|Bite"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "wis": 3
+   }
   },
   {
    "name": "Veteran",
@@ -12924,6 +13800,11 @@
      "Rotting Touch",
      "Rotting Touch"
     ]
+   ],
+   "ignores": [
+    "blinded",
+    "deafened",
+    "frightened"
    ]
   },
   {
@@ -12980,6 +13861,14 @@
      "Beak",
      "Talons"
     ]
+   ],
+   "saves": {
+    "dex": 5,
+    "wis": 4,
+    "cha": 2
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -13092,6 +13981,10 @@
    ],
    "vulnerable": [
     "bludgeoning"
+   ],
+   "ignores": [
+    "exhaustion",
+    "poisoned"
    ]
   },
   {
@@ -13139,6 +14032,16 @@
      "Slam",
      "Slam"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -13294,7 +14197,13 @@
      "dc": 13,
      "prone": true
     }
-   }
+   },
+   "multi": [
+    [
+     "Maul (Humanoid or Hybrid Form Only)",
+     "Maul (Humanoid or Hybrid Form Only)|Tusks (Boar or Hybrid Form Only)"
+    ]
+   ]
   },
   {
    "name": "Wererat",
@@ -13351,6 +14260,16 @@
     "bludgeoning (nonmagical, not silvered)",
     "piercing (nonmagical, not silvered)",
     "slashing (nonmagical, not silvered)"
+   ],
+   "multi": [
+    [
+     "Shortsword (Humanoid or Hybrid Form Only",
+     "Shortsword (Humanoid or Hybrid Form Only|Bite (Rat or Hybrid Form Only)"
+    ],
+    [
+     "Hand Crossbow (Humanoid or Hybrid Form O",
+     "Hand Crossbow (Humanoid or Hybrid Form O"
+    ]
    ]
   },
   {
@@ -13424,7 +14343,21 @@
      "dc": 14,
      "prone": true
     }
-   }
+   },
+   "multi": [
+    [
+     "Scimitar (Humanoid or Hybrid Form Only)",
+     "Scimitar (Humanoid or Hybrid Form Only)"
+    ],
+    [
+     "Longbow (Humanoid or Hybrid Form Only)",
+     "Longbow (Humanoid or Hybrid Form Only)"
+    ],
+    [
+     "Claw (Tiger or Hybrid Form Only)",
+     "Claw (Tiger or Hybrid Form Only)"
+    ]
+   ]
   },
   {
    "name": "Werewolf",
@@ -13482,6 +14415,12 @@
     "bludgeoning (nonmagical, not silvered)",
     "piercing (nonmagical, not silvered)",
     "slashing (nonmagical, not silvered)"
+   ],
+   "multi": [
+    [
+     "Bite (Wolf or Hybrid Form Only)",
+     "Claws (Hybrid Form Only)|Spear (Humanoid Form Only)"
+    ]
    ]
   },
   {
@@ -13523,7 +14462,13 @@
    ],
    "immune": [
     "cold"
-   ]
+   ],
+   "saves": {
+    "dex": 2,
+    "con": 4,
+    "wis": 2,
+    "cha": 2
+   }
   },
   {
    "name": "Wight",
@@ -13596,6 +14541,10 @@
      "Longbow",
      "Longbow"
     ]
+   ],
+   "ignores": [
+    "exhaustion",
+    "poisoned"
    ]
   },
   {
@@ -13641,6 +14590,15 @@
      "damage": "2d8",
      "type": "lightning"
     }
+   ],
+   "ignores": [
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
    ]
   },
   {
@@ -13811,6 +14769,16 @@
    "immune": [
     "necrotic",
     "poison"
+   ],
+   "ignores": [
+    "charmed",
+    "exhaustion",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained"
    ]
   },
   {
@@ -13980,7 +14948,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 5,
+    "con": 6,
+    "wis": 3,
+    "cha": 5
+   }
   },
   {
    "name": "Young Blue Dragon",
@@ -14036,7 +15010,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 8,
+    "wis": 5,
+    "cha": 7
+   }
   },
   {
    "name": "Young Brass Dragon",
@@ -14086,7 +15066,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 6,
+    "wis": 3,
+    "cha": 5
+   }
   },
   {
    "name": "Young Bronze Dragon",
@@ -14136,7 +15122,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 7,
+    "wis": 4,
+    "cha": 6
+   }
   },
   {
    "name": "Young Copper Dragon",
@@ -14186,7 +15178,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 6,
+    "wis": 4,
+    "cha": 5
+   }
   },
   {
    "name": "Young Gold Dragon",
@@ -14236,7 +15234,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 6,
+    "con": 9,
+    "wis": 5,
+    "cha": 9
+   }
   },
   {
    "name": "Young Green Dragon",
@@ -14292,6 +15296,15 @@
      "Claw",
      "Claw"
     ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 6,
+    "wis": 4,
+    "cha": 5
+   },
+   "ignores": [
+    "poisoned"
    ]
   },
   {
@@ -14348,7 +15361,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 8
+   }
   },
   {
    "name": "Young Silver Dragon",
@@ -14398,7 +15417,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 8
+   }
   },
   {
    "name": "Young White Dragon",
@@ -14454,7 +15479,13 @@
      "Claw",
      "Claw"
     ]
-   ]
+   ],
+   "saves": {
+    "dex": 3,
+    "con": 7,
+    "wis": 3,
+    "cha": 4
+   }
   },
   {
    "name": "Zombie",
@@ -14488,6 +15519,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "saves": {
+    "wis": 0
+   },
+   "ignores": [
+    "poisoned"
    ]
   }
  ],

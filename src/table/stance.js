@@ -185,6 +185,7 @@ function leave(g, k, e, ok, was, deg) {
 }
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
 export function afterSave(g, k, e, ok, was, deg) {
+  if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || 'prone'; return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
   const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond);
   if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, (rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again}) || [])[1]);
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)

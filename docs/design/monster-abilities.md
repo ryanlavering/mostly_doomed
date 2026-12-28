@@ -1,26 +1,26 @@
-# Monster special abilities: what the game plays (draft, 2026-12-28)
+# Monster special abilities: what the game plays (2026-12-28)
 
 Owner, 2026-12-28: "Party fought an ochre jelly and it didn't split. Is that supported?" Then: "Add a backlog card. I'd like a general sweep of stat blocks to find out what our gap from handling all monster special abilities lies."
 
-State: the sweep is done on `origin/work` at 91af43e5; nothing is built and no card is filed yet. `node scripts/monster-gap.mjs --list` counts again. Its verdicts per trait name were set by hand from reading the code and are not reviewed; hits, saves, death bursts and Multiattack are checked against the real code and data.
+State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the sweep), MD-148 (wrong numbers, built), MD-149 (Split), MD-150 (area actions). `node scripts/monster-gap.mjs --list` counts again. Its verdicts per trait name were set by hand from reading the code and are not reviewed; hits, saves, death bursts and Multiattack are checked against the real code and data.
 
 ## The numbers (318 SRD monsters)
 | Part of the stat block | Entries | Played | Partly | Missing in a fight | Missing elsewhere | Nothing to do |
 |---|---|---|---|---|---|---|
 | Traits | 492 | 46 | 6 | 202 | 189 | 49 |
-| Multiattack | 142 | 132 | 0 | 10 | 0 | 0 |
-| Actions that are not attacks | 214 | 0 | 0 | 185 | 29 | 0 |
-| What a hit brings besides damage | 133 | 76 | 0 | 35 | 0 | 22 |
+| Multiattack | 142 | 137 | 0 | 5 | 0 | 0 |
+| Actions that are not attacks | 213 | 0 | 0 | 184 | 29 | 0 |
+| What a hit brings besides damage | 134 | 77 | 0 | 35 | 0 | 22 |
 | Reactions | 12 | 0 | 0 | 12 | 0 | 0 |
 | Legendary actions (monsters) | 30 | 0 | 0 | 30 | 0 | 0 |
-| Trained saves (monsters) | 92 | 0 | 0 | 92 | 0 | 0 |
-| Condition immunities (monsters) | 88 | 0 | 0 | 88 | 0 | 0 |
+| Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
+| Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 96 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 89 of 206.
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 115 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 104 of 206 (96 and 89 before MD-148).
 
 Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save.
 
-## Wrong numbers, not missing abilities: fix first
+## Wrong numbers, not missing abilities (put right by MD-148; this is what was found)
 1. **Trained saves are ignored** for all 92 monsters that have them; over the 315 saves listed they are 4.3 too low on average. Lich Constitution: book +10, game +3. `saveModOf` (src/hooks.js) reads `m.saves`, but the 5e pack has none and `cleanMonster` (src/packs.js) would drop it. The numbers are in src/monster-text.js.
 2. **Condition immunities are not in the pack** and I found no check for them where conditions are set (`setCond`, src/table/stance.js). They are in monster-text.js as `unfazed`. Not tried in a running game.
 3. **Fliers and swimmers go at walking speed.** 95 of 102 fliers are slower on foot; 17 get 10 ft or less (Bat 5, Giant Eagle 10, Stirge 10). Those with no walking speed (Ghost, Specter, Wraith, Will-o'-Wisp, Air Elemental, Flying Sword, Swarm of Bats) fall back to 30. `monsterInfo` has `speeds`; botrun.js `meOf` and mappane.js `speedOf` use `speed`.
@@ -44,4 +44,4 @@ Rule: Medium or larger, at least 10 HP, subjected to lightning or slashing: two 
 - Tests: size limit, 10 HP limit, no free square, splitting again.
 
 ## Left to do
-File the cards (Split; the sweep; the five wrong numbers), have the owner choose the order, review the hand-set verdicts, and update the guide's "What the game leaves to you", which names only Undead Fortitude.
+Review the hand-set verdicts.
