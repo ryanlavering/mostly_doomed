@@ -16,7 +16,7 @@ export const TRAITS = Object.fromEntries([
   ...V('E', `Keen Smell;Keen Hearing and Smell;Keen Sight;Keen Hearing;Keen Hearing and Sight;Keen Sight and Smell;Keen Senses;False Appearance;Spider Climb;Web Walker;Amorphous;Ice Walk;Earth Glide;Stone Camouflage;Snow Camouflage;Underwater Camouflage;Devil’s Sight;Echolocation;Blind Senses;Illumination;Ignited Illumination;Variable Illumination;Water Breathing;Hold Breath;Amphibious;Limited Amphibiousness;Standing Leap;Running Leap;Web Sense;Iron Scent;Wakeful;Rejuvenation;Siege Monster;Stake to the Heart;Tail Spike Regrowth;Ethereal Sight`),
   ...V('F', `Magic Weapons;Angelic Weapons;Hellish Weapons;Heated Weapons;Brute;Immutable Form;Inscrutable;Elemental Demise;Telepathic Bond;Limited Telepathy;Probing Telepathy;Shark Telepathy;Divine Awareness;Vampire Weaknesses;Forbiddance;Sense Magic;Shielded Mind;Speak with Beasts and Plants;Faultless Tracker;Hellish Rejuvenation;Labyrinthine Recall;Beast of Burden;Confer Fire Resistance;Mimicry;Ephemeral;Treasure Sense`),
 ]);
-/** Actions that are not attacks in the pack: all missing; these few change no fight. */
+/** Actions that are not attacks in the pack: played when the pack holds them as `areas` (MD-150), else missing; these few change no fight. */
 export const QUIET = new Set('Change Shape;Etherealness;Illusory Appearance;Read Thoughts;Heart Sight;Nightmare Haunting;Ethereal Stride;Create Specter;Swarm of Beetles;Swarm of Centipedes;Swarm of Spiders;Swarm of Wasps;Spider Climb;Web Sense;Web Walker'.split(';'));
 const plain = s => s.replace(/\s*\(.*$/, ''), norm = s => plain(s).toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, ''), cr = m => { const [a, b] = String(m.cr ?? 0).split('/'); return b ? a / b : +a; };
 /** What a hit brings besides damage: played ('P'), left to the DM ('N'), or only another way to hold the weapon ('F'). */
@@ -30,7 +30,7 @@ export function sweep() {
   for (const m of M) {
     const t = TEXT[m.name], hits = new Set((m.attacks || []).map(a => norm(a.name))), put = (part, name, v) => rows.push({ m: m.name, cr: cr(m), part, name, v });
     for (const [n0] of t.traits || []) { const n = plain(n0); if (!TRAITS[n]) unknown.add(n); put('trait', n, /^Death (Burst|Throes)$/.test(n) && !deathOf(m.name) ? 'N' : TRAITS[n] || '?'); }
-    for (const [n0] of t.actions || []) { const n = plain(n0); if (norm(n) === 'multiattack') put('multiattack', n, m.multi ? 'P' : 'N'); else if (!hits.has(norm(n))) put('action', n, QUIET.has(n) ? 'E' : 'N'); }
+    for (const [n0] of t.actions || []) { const n = plain(n0); if (norm(n) === 'multiattack') put('multiattack', n, m.multi ? 'P' : 'N'); else if (!hits.has(norm(n))) put('action', n, (m.areas || []).some(a => norm(a.name) === norm(n)) ? 'P' : n === 'Breath Weapons' && m.areas ? 'F' : QUIET.has(n) ? 'E' : 'N'); }
     for (const a of m.attacks || []) { const v = riderVerdict(a); if (v) put('hit', a.name, v); }
     for (const [n] of t.reactions || []) put('reaction', plain(n), plain(n) === 'Split' ? 'P' : 'N');
     if (t.legendary) put('legendary', 'Legendary actions', 'N');

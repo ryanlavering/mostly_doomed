@@ -167,7 +167,21 @@
     "con": 10,
     "wis": 6,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 60,
+     "w": 5,
+     "save": "dex",
+     "dc": 18,
+     "damage": "12d8",
+     "type": "acid",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Adult Blue Dragon",
@@ -237,7 +251,21 @@
     "con": 11,
     "wis": 7,
     "cha": 9
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 90,
+     "w": 5,
+     "save": "dex",
+     "dc": 19,
+     "damage": "12d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Adult Brass Dragon",
@@ -301,7 +329,22 @@
     "con": 10,
     "wis": 6,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "line",
+     "size": 60,
+     "w": 5,
+     "save": "dex",
+     "dc": 18,
+     "damage": "13d6",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Adult Bronze Dragon",
@@ -365,7 +408,22 @@
     "con": 11,
     "wis": 7,
     "cha": 9
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 90,
+     "w": 5,
+     "save": "dex",
+     "dc": 19,
+     "damage": "12d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Adult Copper Dragon",
@@ -429,7 +487,22 @@
     "con": 10,
     "wis": 7,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 60,
+     "w": 5,
+     "save": "dex",
+     "dc": 18,
+     "damage": "12d8",
+     "type": "acid",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Adult Gold Dragon",
@@ -493,7 +566,21 @@
     "con": 13,
     "wis": 8,
     "cha": 13
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "dex",
+     "dc": 21,
+     "damage": "12d10",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Adult Green Dragon",
@@ -566,6 +653,19 @@
    },
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Poison Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "con",
+     "dc": 18,
+     "damage": "16d6",
+     "type": "poison",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -636,7 +736,20 @@
     "con": 13,
     "wis": 7,
     "cha": 11
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "dex",
+     "dc": 21,
+     "damage": "18d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Adult Silver Dragon",
@@ -700,7 +813,32 @@
     "con": 12,
     "wis": 6,
     "cha": 10
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "con",
+     "dc": 20,
+     "damage": "13d8",
+     "type": "cold",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    },
+    {
+     "name": "Paralyzing Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "con",
+     "dc": 20,
+     "cond": "paralyzed",
+     "again": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Adult White Dragon",
@@ -770,7 +908,20 @@
     "con": 11,
     "wis": 6,
     "cha": 6
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "con",
+     "dc": 19,
+     "damage": "12d8",
+     "type": "cold",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Air Elemental",
@@ -898,7 +1049,21 @@
     "con": 14,
     "wis": 9,
     "cha": 11
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 90,
+     "w": 10,
+     "save": "dex",
+     "dc": 22,
+     "damage": "15d8",
+     "type": "acid",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Ancient Blue Dragon",
@@ -969,7 +1134,21 @@
     "con": 15,
     "wis": 10,
     "cha": 12
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 120,
+     "w": 10,
+     "save": "dex",
+     "dc": 23,
+     "damage": "16d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Ancient Brass Dragon",
@@ -1034,7 +1213,22 @@
     "con": 13,
     "wis": 8,
     "cha": 10
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "line",
+     "size": 90,
+     "w": 10,
+     "save": "dex",
+     "dc": 21,
+     "damage": "16d6",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Ancient Bronze Dragon",
@@ -1099,7 +1293,22 @@
     "con": 15,
     "wis": 10,
     "cha": 12
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 120,
+     "w": 10,
+     "save": "dex",
+     "dc": 23,
+     "damage": "16d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Ancient Copper Dragon",
@@ -1164,7 +1373,22 @@
     "con": 14,
     "wis": 10,
     "cha": 11
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 90,
+     "w": 10,
+     "save": "dex",
+     "dc": 22,
+     "damage": "14d8",
+     "type": "acid",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Ancient Gold Dragon",
@@ -1229,7 +1453,21 @@
     "con": 16,
     "wis": 10,
     "cha": 16
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "dex",
+     "dc": 24,
+     "damage": "13d10",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Ancient Green Dragon",
@@ -1303,6 +1541,19 @@
    },
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Poison Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "con",
+     "dc": 22,
+     "damage": "22d6",
+     "type": "poison",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -1374,7 +1625,20 @@
     "con": 16,
     "wis": 9,
     "cha": 13
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "dex",
+     "dc": 24,
+     "damage": "26d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Ancient Silver Dragon",
@@ -1439,7 +1703,32 @@
     "con": 16,
     "wis": 9,
     "cha": 13
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "con",
+     "dc": 24,
+     "damage": "15d8",
+     "type": "cold",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    },
+    {
+     "name": "Paralyzing Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "con",
+     "dc": 24,
+     "cond": "paralyzed",
+     "again": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Ancient White Dragon",
@@ -1510,7 +1799,20 @@
     "con": 14,
     "wis": 7,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 90,
+     "save": "con",
+     "dc": 22,
+     "damage": "16d8",
+     "type": "cold",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Androsphinx",
@@ -1654,6 +1956,20 @@
       }
      ],
      "rider": "If the target is a Large or smaller creature, it is grappled (escape DC 13). Until this grapple ends, the ankheg can bite only the grappled creature and has advantage on attack rolls to do so."
+    }
+   ],
+   "areas": [
+    {
+     "name": "Acid Spray",
+     "shape": "line",
+     "size": 30,
+     "w": 5,
+     "save": "dex",
+     "dc": 13,
+     "damage": "3d6",
+     "type": "acid",
+     "half": true,
+     "back": 6
     }
    ]
   },
@@ -2607,7 +2923,21 @@
     "con": 3,
     "wis": 2,
     "cha": 3
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 15,
+     "w": 5,
+     "save": "dex",
+     "dc": 11,
+     "damage": "5d8",
+     "type": "acid",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Black Pudding",
@@ -2771,7 +3101,21 @@
     "con": 4,
     "wis": 2,
     "cha": 4
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 30,
+     "w": 5,
+     "save": "dex",
+     "dc": 12,
+     "damage": "4d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Boar",
@@ -2932,7 +3276,22 @@
     "con": 3,
     "wis": 2,
     "cha": 3
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "line",
+     "size": 20,
+     "w": 5,
+     "save": "dex",
+     "dc": 11,
+     "damage": "4d6",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Bronze Dragon Wyrmling",
@@ -2973,7 +3332,22 @@
     "con": 4,
     "wis": 2,
     "cha": 4
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 40,
+     "w": 5,
+     "save": "dex",
+     "dc": 12,
+     "damage": "3d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Brown Bear",
@@ -3332,6 +3706,19 @@
      "Horns",
      "Claws"
     ]
+   ],
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 15,
+     "damage": "7d8",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -3684,7 +4071,22 @@
     "con": 3,
     "wis": 2,
     "cha": 3
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 20,
+     "w": 5,
+     "save": "dex",
+     "dc": 11,
+     "damage": "4d8",
+     "type": "acid",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Couatl",
@@ -4278,7 +4680,20 @@
     "dex": 6,
     "con": 11,
     "wis": 7
-   }
+   },
+   "areas": [
+    {
+     "name": "Steam Breath",
+     "shape": "cone",
+     "size": 60,
+     "save": "con",
+     "dc": 18,
+     "damage": "15d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Dretch",
@@ -4557,6 +4972,18 @@
    ],
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Blinding Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 10,
+     "cond": "blinded",
+     "again": true,
+     "back": 6
+    }
    ]
   },
   {
@@ -7127,7 +7554,21 @@
     "con": 5,
     "wis": 2,
     "cha": 5
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 13,
+     "damage": "4d10",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Gorgon",
@@ -7279,6 +7720,19 @@
    },
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Poison Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "con",
+     "dc": 11,
+     "damage": "6d6",
+     "type": "poison",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -7644,6 +8098,19 @@
      "Longsword",
      "Shortsword"
     ]
+   ],
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 15,
+     "damage": "7d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -7763,7 +8230,20 @@
    ],
    "tactics": {
     "pack": true
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 12,
+     "damage": "6d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Hezrou",
@@ -8337,6 +8817,19 @@
    ],
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Frost Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 10,
+     "damage": "2d4",
+     "type": "cold",
+     "half": true,
+     "back": 6
+    }
    ]
   },
   {
@@ -8506,6 +8999,19 @@
     "paralyzed",
     "petrified",
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Poison Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "con",
+     "dc": 19,
+     "damage": "10d8",
+     "type": "poison",
+     "half": true,
+     "back": 6
+    }
    ]
   },
   {
@@ -9116,6 +9622,19 @@
    ],
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 11,
+     "damage": "2d6",
+     "type": "fire",
+     "half": true,
+     "back": 6
+    }
    ]
   },
   {
@@ -11241,7 +11760,20 @@
     "con": 5,
     "wis": 2,
     "cha": 4
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 13,
+     "damage": "7d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Reef Shark",
@@ -12140,7 +12672,32 @@
     "con": 5,
     "wis": 2,
     "cha": 4
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "con",
+     "dc": 13,
+     "damage": "4d8",
+     "type": "cold",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    },
+    {
+     "name": "Paralyzing Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "con",
+     "dc": 13,
+     "cond": "paralyzed",
+     "again": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Skeleton",
@@ -12566,6 +13123,19 @@
    ],
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Steam Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 10,
+     "damage": "1d8",
+     "type": "fire",
+     "half": true,
+     "back": 6
+    }
    ]
   },
   {
@@ -14468,7 +15038,20 @@
     "con": 4,
     "wis": 2,
     "cha": 2
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "con",
+     "dc": 12,
+     "damage": "5d8",
+     "type": "cold",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Wight",
@@ -14642,7 +15225,20 @@
    ],
    "tactics": {
     "pack": true
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 15,
+     "save": "dex",
+     "dc": 12,
+     "damage": "4d8",
+     "type": "cold",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Wolf",
@@ -14954,7 +15550,21 @@
     "con": 6,
     "wis": 3,
     "cha": 5
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 30,
+     "w": 5,
+     "save": "dex",
+     "dc": 14,
+     "damage": "11d8",
+     "type": "acid",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Young Blue Dragon",
@@ -15016,7 +15626,21 @@
     "con": 8,
     "wis": 5,
     "cha": 7
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 60,
+     "w": 5,
+     "save": "dex",
+     "dc": 16,
+     "damage": "10d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Young Brass Dragon",
@@ -15072,7 +15696,22 @@
     "con": 6,
     "wis": 3,
     "cha": 5
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "line",
+     "size": 40,
+     "w": 5,
+     "save": "dex",
+     "dc": 14,
+     "damage": "12d6",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Young Bronze Dragon",
@@ -15128,7 +15767,22 @@
     "con": 7,
     "wis": 4,
     "cha": 6
-   }
+   },
+   "areas": [
+    {
+     "name": "Lightning Breath",
+     "shape": "line",
+     "size": 60,
+     "w": 5,
+     "save": "dex",
+     "dc": 15,
+     "damage": "10d10",
+     "type": "lightning",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Young Copper Dragon",
@@ -15184,7 +15838,22 @@
     "con": 6,
     "wis": 4,
     "cha": 5
-   }
+   },
+   "areas": [
+    {
+     "name": "Acid Breath",
+     "shape": "line",
+     "size": 40,
+     "w": 5,
+     "save": "dex",
+     "dc": 14,
+     "damage": "9d8",
+     "type": "acid",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Young Gold Dragon",
@@ -15240,7 +15909,21 @@
     "con": 9,
     "wis": 5,
     "cha": 9
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "dex",
+     "dc": 17,
+     "damage": "10d10",
+     "type": "fire",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Young Green Dragon",
@@ -15305,6 +15988,19 @@
    },
    "ignores": [
     "poisoned"
+   ],
+   "areas": [
+    {
+     "name": "Poison Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "con",
+     "dc": 14,
+     "damage": "12d6",
+     "type": "poison",
+     "half": true,
+     "back": 5
+    }
    ]
   },
   {
@@ -15367,7 +16063,20 @@
     "con": 9,
     "wis": 4,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Fire Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "dex",
+     "dc": 17,
+     "damage": "16d6",
+     "type": "fire",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Young Silver Dragon",
@@ -15423,7 +16132,32 @@
     "con": 9,
     "wis": 4,
     "cha": 8
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "con",
+     "dc": 17,
+     "damage": "12d8",
+     "type": "cold",
+     "half": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    },
+    {
+     "name": "Paralyzing Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "con",
+     "dc": 17,
+     "cond": "paralyzed",
+     "again": true,
+     "back": 5,
+     "pool": "Breath Weapons"
+    }
+   ]
   },
   {
    "name": "Young White Dragon",
@@ -15485,7 +16219,20 @@
     "con": 7,
     "wis": 3,
     "cha": 4
-   }
+   },
+   "areas": [
+    {
+     "name": "Cold Breath",
+     "shape": "cone",
+     "size": 30,
+     "save": "con",
+     "dc": 15,
+     "damage": "10d8",
+     "type": "cold",
+     "half": true,
+     "back": 5
+    }
+   ]
   },
   {
    "name": "Zombie",

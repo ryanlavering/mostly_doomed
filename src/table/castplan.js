@@ -5,8 +5,9 @@ import { clear, distOf, gap } from './range.js';
 import { foesOf, alliesOf } from './bots.js';
 import { spellsOn } from './boons.js';
 import { valsOf } from './stance.js';
+import { marksOn } from './conds.js';
 
-const average = dice => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice || ''); return m ? m[1] * (+m[2] + 1) / 2 + +(m[3] || 0) : 0; };
+export const average = dice => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice || ''); return m ? m[1] * (+m[2] + 1) / 2 + +(m[3] || 0) : 0; };
 /** What two Strikes with this attack bonus are worth against a middling foe, the second one 5 worse. */
 export const strikeWorth = bonus => { const p = b => Math.max(.05, Math.min(.95, (b + 5) / 20)); return 6 * (p(bonus || 0) + p((bonus || 0) - 5)); };
 /** The areas worth looking at: a cone from the corner of one's own square in eight directions, a burst round every corner of a foe that is in reach and in sight. */
@@ -16,6 +17,17 @@ function areas(g, key, s) {
   const out = new Map();
   for (const k of foesOf(g, key)) { const f = g.pos[k], z = f.sz || 1; if (clear(g.map, p, f, D)) for (const x of [f.x, f.x + z]) for (const y of [f.y, f.y + z]) if (originOk(p, s, x, y)) out.set(x + ',' + y, { shape: s.shape, x, y, dir: 0, size: s.size }); }
   return [...out.values()];
+}
+const HARM = { paralyzed: 16, stunned: 16, blinded: 7, restrained: 6, frightened: 5, poisoned: 5 };
+/** MD-150: where a breath weapon does the most from where `key` stands: {spell, area, on, worth}, or null. Never over one of its own, over somebody lying there, or through a wall. `worth` is in points of damage; a condition that is there already is worth nothing. */
+export function bestArea(g, key, list, { immune = () => false } = {}) {
+  let best = null; const p = g.pos[key], n = p.sz || 1, foes = foesOf(g, key), D = distOf(g), deg = (x, y) => (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+  const dead = k => ((g.dying || {})[k] || {}).st === 'dead' || !!(g.enc && g.enc.down && g.enc.down[k]), at = [[0, 0], [n, 0], [0, n], [n, n]].map(([x, y]) => ({ x: p.x + x, y: p.y + y }));
+  for (const s of list) for (const o of at) for (const dir of new Set([0, 45, 90, 135, 180, 225, 270, 315, ...foes.map(k => deg(g.pos[k].x + (g.pos[k].sz || 1) / 2 - o.x, g.pos[k].y + (g.pos[k].sz || 1) / 2 - o.y))])) {
+    const area = { shape: s.shape, x: o.x, y: o.y, dir, size: s.size, ...(s.w ? { w: s.w } : {}) }, hit = targets(area, g.pos).filter(k => !dead(k)); if (!hit.length || !hit.every(k => foes.includes(k) && clear(g.map, p, g.pos[k], D))) continue;
+    const on = hit.filter(k => s.cond ? !valsOf(g, k)[s.cond] && !marksOn(g, k)[s.cond] : !immune(k, s.type)), worth = on.length * (s.cond ? HARM[s.cond] || 4 : average(s.dmg) * (s.half ? .8 : .6)); if (on.length && (!best || worth > best.worth + 1e-9)) best = { spell: s, area, on, worth };
+  }
+  return best;
 }
 /** The best cast from where `key` stands with `acts` actions left: {spell, at, acts, dmg, on: [foes], area?}, and its `worth`; null when nothing reaches. A slot has to be worth it; no friend is caught in an area. */
 export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false, tough = () => false } = {}) {

@@ -10,7 +10,7 @@ import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy, flanking } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
-import { bestCast, strikeWorth } from './castplan.js';
+import { bestCast, bestArea, average, strikeWorth } from './castplan.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
@@ -203,6 +203,14 @@ function turnPlan(g, me, opts) {
       if (!walked && left - c.acts > 0) { if (role !== 'support' && foe && foe.d <= 5 && speed > 0) { const w = away(state, key, foesOf(state, key), speed, diag); if (w) move(w, speed); } else if (option()) strike(); }
       return [...steps, {t: 'endturn'}];
     }
+  }
+  // 2d. MD-150: a breath weapon, from here or after a walk, where it does more than the blows would.
+  if (me.areas && me.areas.length && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) {
+    const look = () => bestArea(state, key, me.areas, {immune: opts.immune}), foe = near(), was = [here, state, steps.length], per = a => average(a.dmg) + (a.plus || []).reduce((n, x) => n + average(x.damage), 0), blows = typeof me.multi === 'number' ? me.multi : Array.isArray(me.multi) ? Math.max(...me.multi.map(w => w.length)) : 1;
+    const arm = foe && atks.some(a => foe.d <= rangeOf(a) + speed) ? Math.max(...atks.map(per)) * blows * .6 : 0; let c = look(), path = null;
+    if (foe && speed > 0) for (const ft of new Set([Math.max(...me.areas.map(s => s.size)), 10, 5])) {
+      const p = approach(state, key, foe.k, ft, speed, diag); if (!p || p.ft > speed) continue; if (move(p, speed)) { const x = look(); if (x && x.worth > (c ? c.worth : 0) + 2) { c = x; path = steps.at(-1); } } [here, state] = was; steps.length = was[2]; }
+    if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), {t: 'breath', spell: c.spell, area: c.area}, {t: 'endturn'}];
   }
   const n0 = near();
   if (hands.length && !freeUsed && !held.length) {   // 2c. Empty hands: draw before anything else (the free interaction)

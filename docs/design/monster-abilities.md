@@ -2,23 +2,23 @@
 
 Owner, 2026-12-28: "Party fought an ochre jelly and it didn't split. Is that supported?" Then: "Add a backlog card. I'd like a general sweep of stat blocks to find out what our gap from handling all monster special abilities lies."
 
-State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the sweep), MD-148 (wrong numbers, built), MD-149 (Split), MD-150 (area actions). `node scripts/monster-gap.mjs --list` counts again. Its verdicts per trait name were set by hand from reading the code and are not reviewed; hits, saves, death bursts and Multiattack are checked against the real code and data.
+State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the sweep), MD-148 (wrong numbers, built), MD-149 (Split), MD-150 (area actions, built). `node scripts/monster-gap.mjs --list` counts again. Its verdicts per trait name were set by hand from reading the code and are not reviewed; hits, saves, death bursts and Multiattack are checked against the real code and data.
 
 ## The numbers (318 SRD monsters)
 | Part of the stat block | Entries | Played | Partly | Missing in a fight | Missing elsewhere | Nothing to do |
 |---|---|---|---|---|---|---|
 | Traits | 492 | 46 | 6 | 202 | 189 | 49 |
 | Multiattack | 142 | 137 | 0 | 5 | 0 | 0 |
-| Actions that are not attacks | 213 | 0 | 0 | 184 | 29 | 0 |
+| Actions that are not attacks | 213 | 55 | 0 | 109 | 29 | 20 |
 | What a hit brings besides damage | 134 | 77 | 0 | 35 | 0 | 22 |
 | Reactions | 12 | 2 | 0 | 10 | 0 | 0 |
 | Legendary actions (monsters) | 30 | 0 | 0 | 30 | 0 | 0 |
 | Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
 | Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 116 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 105 of 206 (96 and 89 before MD-148).
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 134 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 114 of 206 (116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
 
-Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split.
+Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split, cone and line breath weapons with recharge.
 
 ## Wrong numbers, not missing abilities (put right by MD-148; this is what was found)
 1. **Trained saves are ignored** for all 92 monsters that have them; over the 315 saves listed they are 4.3 too low on average. Lich Constitution: book +10, game +3. `saveModOf` (src/hooks.js) reads `m.saves`, but the 5e pack has none and `cleanMonster` (src/packs.js) would drop it. The numbers are in src/monster-text.js.
@@ -28,7 +28,7 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 5. **No attack in the pack** for Rug of Smothering (Smother), Giant Fly, Frog, Sea Horse, Shrieker: `meOf` gives them a made-up Strike (+3, 1d6).
 
 ## Missing families, a suggested order
-1. Area actions with a save and Recharge: breath weapons, mephits, screeches, spores. One mechanism, the most monsters.
+1. Area actions with a save and Recharge. Built with MD-150 for cones and lines (51 monsters). Left: breaths that only put to sleep, push, slow or weaken; areas round the monster (screeches, spores, Frightful Presence); n/Day.
 2. When hurt or at 0 HP: Undead Fortitude, Relentless, Regeneration, Heated Body. Small, and seen at low levels.
 3. Save helpers: Magic Resistance (24), Brave, Dark Devotion, Fey Ancestry, Legendary Resistance (23).
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Rampage, Reckless, Blood Frenzy, Sneak Attack, Flyby.

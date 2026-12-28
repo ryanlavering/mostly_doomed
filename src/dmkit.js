@@ -38,6 +38,7 @@ export function cleanRow(r) {
   if (COVER.some(c => c.pct === +r.cover)) out.cover = +r.cover;
   if (r.dead) out.dead = true;
   if (isInt(r.small, 1, 5)) out.small = r.small; if (r.part === true) out.part = true;   // MD-149: an ooze that was split
+  if (r.used && typeof r.used === 'object') { const u = Object.fromEntries(Object.entries(r.used).slice(0, 4).filter(([k, v]) => k.length <= 40 && typeof v === 'string' && /^\d+\|\d+$/.test(v))); if (Object.keys(u).length) out.used = u; }   // MD-150: a breath weapon that has not come back yet
   if (typeof r.cid === 'string' && r.cid) out.cid = r.cid.slice(0, 40);
   if (r.pk && typeof r.pk.p === 'string' && typeof r.pk.n === 'string') out.pk = { p: r.pk.p.slice(0, 40), n: r.pk.n.slice(0, 60) };   // where a monster came from (pack id, name): its attacks can be rolled from the row
   return out;

@@ -57,9 +57,9 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
       const u = e.acts[key] || {action: false, bonus: false}; if (turnWhy(u, s)) return g;
       const paid = d.acts === undefined ? null : Number.isInteger(d.acts) && d.acts >= 1 && d.acts <= 3 && payActs(g, key, d.acts); if (d.acts !== undefined && !paid) return g;   // MD-141: as many actions as it takes
       const on = typeof d.on === 'string' && g.pos[d.on] ? d.on : '', heal = Number.isInteger(d.heal) && d.heal >= 0 && d.heal < 1000 && on, slot = s.level && !d.innate ? ` (${paid ? 'rank' : 'level'} ${s.level} slot)` : '';
-      const text = `${nameOf(g, key)} casts ${name}${on ? ` on ${on === key ? 'themselves' : nameOf(g, on)}` : ''}${slot}${heal ? `: ${d.heal} HP healed` : ''}.`;
+      const breath = d.breath === true && key[0] === 'm', text = breath ? `${nameOf(g, key)} uses ${name}.` : `${nameOf(g, key)} casts ${name}${on ? ` on ${on === key ? 'themselves' : nameOf(g, on)}` : ''}${slot}${heal ? `: ${d.heal} HP healed` : ''}.`;
       // PD-459: a heal that is told with the cast is a healing line, anything else a spell line
-      const ev = heal ? {k: 'heal', a: key, t: on, n: d.heal, x: `${name}${slot}`} : {k: 'spell', a: key, ...(on && on !== key ? {t: on} : {}), w: name, x: slot.replace(/^ \(|\)$/g, '')};
+      const ev = breath ? {k: 'power', a: key, w: `uses ${name}`} : heal ? {k: 'heal', a: key, t: on, n: d.heal, x: `${name}${slot}`} : {k: 'spell', a: key, ...(on && on !== key ? {t: on} : {}), w: name, x: slot.replace(/^ \(|\)$/g, '')};
       return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: paid || {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
     }
     case 'g/tplhit': {   // PD-465: one creature has had its share of an area that resolves itself; marked before it is applied, so it lands once. The last one takes the template away
@@ -79,6 +79,7 @@ export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
   if (d.mend === true && o.dmg) o.mend = true;   // MD-140: a living foe inside a Heal for everybody
   if (typeof d.burst === 'string' && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
+  if (a === 'dm' && d.on === undefined && typeof d.by === 'string' && d.by[0] === 'm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // MD-150: a breath that blinds or paralyses
   if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.leaves === 'frightened' && Object.keys(rulesetOfTable(g).conditions.leaves(d.leaves, false)).length) o.leaves = d.leaves; if (o.on && d.prone === true) o.prone = true; if (o.on && ['bane', 'turned'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
   if (o.on && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }

@@ -16,7 +16,9 @@ import { capital } from './tries.js';
 import { offerLamp, lightUp } from './lamppane.js';
 import { handKey } from './hand.js';
 import { lockBonus } from './locks.js';
+import { aimSpell } from '../map/mappane.js';
 import { castForm } from './spellpane.js';
+import { regain, areasOf, useArea } from './breath.js';
 import { powerForm, usePower, needsWhom } from './powerpane.js';
 import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
@@ -186,6 +188,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
       }
     } else if (used.action && !again && !off) now.text = tapped ? `${nameOf(g, tapped)}${aim.foeSays(tapped) ? `: ${aim.foeSays(tapped)}` : ''}.` : feetLeft ? 'You can still move.' : 'That is all for this turn.';
     else if (off) now.text = p.why || `Off-hand attack on ${name}, bonus action`;
+    if (monMine && !used.action) { regain(g, act, pd0); const at = now.actions.findIndex(a => a.id === 'attack') + 1; now.actions.splice(at, 0, ...areasOf(act, pd0).map((s, i) => ({ id: 'breath' + i, label: s.name, reason: 'Point it on the map', area: s }))); }   // MD-150
     if (monMine) { if (weapons) now.actions.splice(now.actions.findIndex(a => a.id === 'end-turn'), 0, { id: 'more', label: 'More…' }); if (isDM && used.action && tapped) now.actions.unshift({ id: 'foecard', label: 'HP and more' }); }
     else if (isDM && used.action && tapped && tapped[0] === 'm') now.actions.unshift({ id: 'foecard', label: 'HP and more' });
   }
@@ -196,6 +199,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   { const free = !call && !g.halt && e && e.phase === 'free' && !e.defeat, key = free ? handKey(g, me) : null, L = key && offerLamp(g, key);   // MD-102: a person lights their own
     if (L && L.needed) now.actions.unshift({ id: 'lamp', label: L.kind === 'light' ? 'Cast Light' : `Light ${L.name}`, reason: 'It is dark here', key, kind: L.kind }); run.lamp = a => lightUp(t, a.key, a.kind); }
   run.foecard = () => openFoe(tapped);
+  for (const a of now.actions) if (a.area) run[a.id] = () => aimSpell(t, { ...a.area, key: act, go: () => { undoPoint(t, 'spell', a.area.name, act); return useArea(t, act, a.area, pd0); } });
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
   if (!now.actions.some(a => a.id === 'more') && (now.stage === 'explore' || now.stage === 'after')) now.actions.push({ id: 'more', label: 'More…', reason: 'Doors, loot and everyone\'s turn' });
   const main = now.actions.some(a => (a.id === 'attack' && !a.disabled) || a.id === 'moveto');   // PD-462: the one to press stands out

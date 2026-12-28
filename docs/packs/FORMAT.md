@@ -52,3 +52,5 @@ Pack records are mended with `scripts/packs/add-missing-monsters.py` (add record
 ## Attack details (PD-420)
 
 An attack may also carry `reach` (feet, when it is not 5), `range` and `long` (feet), `plus` (`[{damage, type}]`, extra damage), `rider` (the rest of the text, up to 400 characters) and `save` (`{ability, dc, damage, type, half}`). For the SRD pack they come from `scripts/packs/add-attack-details.py`, which prints the attacks it could not match. All are optional.
+
+A monster may carry `areas`, its area actions with a save (MD-150): `[{name, shape: "cone" or "line", size, w, save, dc, damage, type, half, cond, again, back, pool}]`. `size` and `w` (a line's width) are in feet; `half` means half damage on a success; `cond` is a condition a failed save brings, and `again` a new save each turn; `back` is the lowest d6 roll that recharges it; areas with the same `pool` share one use. For the SRD pack they come from `scripts/packs/add-areas.mjs`.
