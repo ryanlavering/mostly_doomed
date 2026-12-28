@@ -21,7 +21,7 @@ test('@quick MD-143: no colour emoji is left in the game but on the tokens, wher
 for (const [w, h] of [[390, 780], [320, 640]]) test(`${w}: the log, the party row, the map's buttons and the menu show drawn icons that fit`, async ({ app, page }) => {
   await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 4; i++) await randomIntoParty(page);
   await page.evaluate(() => { const t = window.__pdTable, [a, b] = Object.values(t.view().game.cards).map(x => 'c:' + x.card.cid); t.submit('g/elog', { text: 'Vex rolls.', ev: { k: 'hit', a, t: b, n: 3 } }); t.emit('state'); });
-  const box = page.locator('#tabledrawer'), sized = async l => { const b = await l.boundingBox(); expect(b.width).toBeGreaterThan(11); expect(Math.abs(b.width - b.height)).toBeLessThan(1.5); };
+  const box = page.locator('#tabledrawer'), sized = l => expect.poll(async () => { const b = await l.boundingBox(); return !!b && b.width > 11 && Math.abs(b.width - b.height) < 1.5; }).toBe(true);   // polled: a redraw may take the node away between two looks
   await expect(box.locator('[data-partyrow] .mnm svg')).toHaveCount(4); await sized(box.locator('[data-partyrow] .mnm svg').first());
   await expect(box.locator('.tlog .ev .ic svg').first()).toBeVisible(); await sized(box.locator('.tlog .ev .ic svg').first()); await page.screenshot({ path: `test-results/shots/icons-home-${w}.png` });
   await openSheet(page, 'menu'); for (const l of await box.locator('.menulist .mi .ic svg').all()) await sized(l); expect(await box.locator('.menulist .mi').count()).toBe(await box.locator('.menulist .mi .ic svg').count());
