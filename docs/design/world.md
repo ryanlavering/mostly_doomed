@@ -44,6 +44,12 @@ Owner, 2026-12-27: "I notice my parties ending up in endless mines. I want more 
 - `beyond()`: up out of a cave or mine on the ground is a keep on the hill (floor 1), no longer one more mine; the keep goes on along the hill and has towers. Up from the deep is a crypt, a cave or a cellar. Keeps are more frequent in open country.
 - Measured with 400 rolled journeys of 25 new places: share of places more than five below in a row 40% before, 6% now; longest stay 26 before, 10 now; all places below ground 70% before, 44% now.
 
+## Go deep, go to the surface; what it is worth (MD-138, MD-139)
+
+- Orders between fights: "Go to the surface" and "Go deep". `g.orders.head` holds through fights and from place to place, until taken back or reached (the surface; the lowest floor). It replaces the party's own pull to the surface, comes before a shop errand, and nobody is asked where to go next. `upward()` and `downward()` pick the side; of the places that make sense past a way, those that fit the order come first.
+- A way the party sees and cannot walk to is remembered (`shut`), or it would come back for it for ever.
+- Every floor away from the ground, down or up: 15% more monsters' budget, 30% more treasure, and items as for a party one level higher. At the lowest floor (4 down) 1.6 and 2.2 times. House rule `depth`.
+
 ## The world map
 
 Opens from a button on the map and from the menu, for everybody. Floors as tabs (Ground, Above, Below) only when there is more than one. Each place is a small picture of its map as far as seen, with its name; a line for each way taken; a stub with "?" for one seen and not taken; the party's place is marked. Drag and pinch; a tap on a place shows it large. "Here" brings the party's place back into view. 44 px targets, 320 px wide without a sideways scroll.

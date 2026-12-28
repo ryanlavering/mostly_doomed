@@ -3,7 +3,7 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { nearestPlace, belowNow, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, isSurface, downward, belowNow, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -78,9 +78,20 @@ export function shopTrip(t, id) { const w = loadWorld(t); if (!w.key) return; w.
 export function wantedSides(t, shop = null, rng = Math.random) {   // shop: errand()'s answer (MD-108)
   const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null;
   if (shop) return [shop.path[0]];
-  const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), up = upChance(w.below | 0), rise = up && rng() < up && upward(w, n.id, known); if (rise) return rise;
+  const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir)), head = headOf(t.view().game);   // MD-138: an order for where to go comes before the party's own wish for daylight
+  const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return rise;
   const path = toUnknown(w, n.id, known); if (!path) return [];
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
+}
+const headOf = g => (g && g.orders && g.orders.head) || '';
+/** MD-138: how deep the party is: {top: on the surface, end: nothing is deeper}, or null on a map that is not one of the world's. */
+export function depthNow(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && { top: isSurface(n.place), end: n.at[2] <= BOTTOM }; }
+/** Floors below or above the ground, 0 on a map from elsewhere (MD-139). */
+export function floorsOff(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n ? Math.abs(n.at[2]) : 0; }
+/** The ways here that the party sees and cannot walk to (`open`: those it can): remembered, or it would come back for them for ever. */
+export function noteShut(t, open) {
+  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l); if (!n) return; const shut = knownWays(n, unseenOf(w, n.id, l, n.id)).map(e => e.dir).filter(d => !n.taken.includes(d) && !open.includes(d));
+  if (JSON.stringify(shut) === JSON.stringify(n.shut || [])) return; w.nodes[n.id] = { ...n, shut }; keep(t, w);
 }
 /** The ways out the party knows of here, for the question which way to go: [{dir, to: the kind of place, when they have been that way}]. */
 export function waysFrom(t) {

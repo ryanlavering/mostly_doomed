@@ -47,6 +47,13 @@ test('@quick a pin: only between fights, the search starts again; walked to in s
   const dark = makeMap(24, 9); for (let y = 0; y < 9; y++) for (let x = 15; x < 24; x++) setKind(dark, x, y, 'u'); expect(pinPlan(table([], dark), ['c:d'], () => ({ speed: 30 }), { x: 22, y: 7 }).goal).toEqual({ x: 14, y: 7 });
   const fight = table([['Orc 1', 12, 4]]); expect(order(fight, { k: 'pin', x: 2, y: 2 })).toBe(fight); expect(red(g, 'g/leave', {}).orders).toBe(null);
 });
+test('@quick MD-138: to the surface, or deep: it holds through fights and from place to place, until taken back, there, or all are down', () => {
+  const g = table(), up = order(g, { k: 'head', to: 'up' }); expect(orderWords(up)).toBe('To the surface'); expect(log(up)).toContain('Order: go to the surface.'); expect(order(up, { k: 'head', to: 'up' })).toBe(up); expect(order(g, { k: 'head', to: 'sideways' })).toBe(g); expect(order(g, { k: 'head', to: 'up' }, 'ann')).toBe(g);
+  expect(orderWords(order(up, { k: 'head', to: 'down' }))).toBe('Go deep'); expect(order(up, { k: 'off' }).orders).toBe(null); const way = order(up, { k: 'way', dir: 'n' }); expect(orderWords(way)).toBe('Leave north'); expect(orderWords(order(way, { k: 'off', what: 'go' }))).toBe('To the surface');
+  const next = red(red(order(way, { k: 'pin', x: 9, y: 4 }), 'g/leave', {}), 'g/map', { enc: encode(makeMap(20, 9)), label: 'U' }); expect(next.orders).toMatchObject({ head: 'up', at: 'U' }); expect(next.orders.go).toBe(undefined);
+  const there = order(red(next, 'g/enc', {}), { k: 'there' }); expect(there.orders).toBe(null); expect(log(there)).toContain('The party is on the surface.'); expect(order(g, { k: 'there' })).toBe(g);
+  let f = red(up, 'g/place', { key: 'm:Orc 1', x: 12, y: 4 }); f = red(f, 'g/init', { rolls: [...[...'abcd'].map((c, i) => ({ key: 'c:' + c, total: 30 - i })), { key: 'm:Orc 1', total: 5 }] }); expect(f.enc.phase).toBe('combat'); expect(f.orders.head).toBe('up'); f = order(f, { k: 'foe', key: 'm:Orc 1' }); expect(orderWords(f)).toBe('Target Orc 1'); expect(orderWords(order(f, { k: 'off', what: 'foe' }))).toBe('To the surface');
+});
 
 async function hall(app, page, w = 390, mode = 'auto') {
   await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });

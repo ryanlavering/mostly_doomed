@@ -1,5 +1,6 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
+import { isSurface } from '../map/world.js';
 import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld } from './journey.js';
 import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
@@ -81,6 +82,7 @@ export const notThrice = (places, kinds) => { const o = kinds.length > 1 && kind
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
   if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long'); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+  const head = g.orders && g.orders.head; if (head && by && by.places) { const l = by.places.filter(p => isSurface(p) === (head === 'up')); if (l.length) by.places = l; }   // MD-138
   const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
   if (stop && by && by.places) by.places = may;
   const kinds = [...(load(t).kinds || []), here].filter(Boolean).slice(-2); if (by && by.places && !stop && !near.length) by.places = notThrice(by.places, kinds);

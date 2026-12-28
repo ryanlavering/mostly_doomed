@@ -1,4 +1,7 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { houseRule } from './allow.js';
+import { floorsOff } from './journey.js';
+import { riskAt, gainAt } from '../map/world.js';
 import { guestly } from './owners.js';
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
@@ -83,7 +86,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   // scene: the rolls of the scene tables (PD-450)
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
   const here = Object.values(g.cards).filter(c => !c.away && !isGone(g, 'c:' + c.card.cid));   // the living: nobody is sure to come for the dead (MD-80)
-  const tough = moved ? toughBelow() : toughNow(), levels = here.map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
+  const off = houseRule(g, 'depth') === 'on' ? floorsOff(t) : 0, tough = (moved ? toughBelow() : toughNow()) * riskAt(off), levels = here.map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const mid = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
   const gone = moved ? [] : unpopulate(t, g);   // Populate again starts over instead of piling on
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
@@ -109,7 +112,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow(), ...(boss.length ? { more: true } : {}) }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   const strongest = () => { const b = picks.map((m, i) => ({ m, i })).filter(o => spots[o.i]).sort((a, c) => xpOf(c.m.cr) - xpOf(a.m.cr))[0], n = picks.slice(0, b.i).filter((_, i) => spots[i]).length; return hidden[n].key; };

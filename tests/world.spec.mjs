@@ -1,8 +1,10 @@
 // MD-5: the places of a game as one world that makes sense.
 import { test, expect } from './helpers/app.mjs';
-import { emptyWorld, addPlace, past, beyond, walked, farSpot, landFor, isSurface, belowNow, upChance, upward, waysOf, openWay, nodeAt, toUnknown, publicPlace, cleanPlace, stepFrom, floorOf, LANDS } from '../src/map/world.js';
+import { emptyWorld, addPlace, past, beyond, walked, farSpot, landFor, isSurface, belowNow, upChance, upward, downward, riskAt, gainAt, waysOf, openWay, nodeAt, toUnknown, publicPlace, cleanPlace, stepFrom, floorOf, LANDS } from '../src/map/world.js';
 import { OPPOSITE, wayDir, arriveBy } from '../src/map/entries.js';
 import { generate, reach, LAYOUTS, PLACES } from '../src/map/gen.js';
+import { prizeOf } from '../src/map/treasure.js';
+import { TOUGH } from '../src/map/scene.js';
 import { sampleExport, SAMPLES } from '../src/map/samples.js';
 import { decode, encode, makeMap, setKind, kindAt } from '../src/map/grid.js';
 
@@ -37,6 +39,18 @@ test('@quick after five encounters below, the party makes for the surface', () =
   const shaft = { ...w, nodes: { ...w.nodes, p3: node('p3', 'mine', [1, 0, -1], ['w', 's', 'up'], ['w']) } }; expect(upward(shaft, 'p3')).toEqual(['up']); expect(upward(shaft, 'p3', n => n.ways.filter(x => x.dir !== 'up'))).toEqual(['w']);   // a shaft here, once it has been seen
   const lost = { v: 1, n: 1, here: 'p3', nodes: { p3: node('p3', 'mine', [1, 0, -1], ['s', 'down'], []) } }; expect(upward(lost, 'p3')).toEqual(['s']);   // no way up known: at least not deeper
   expect(upward({ ...lost, nodes: { p3: node('p3', 'mine', [1, 0, -1], ['down'], []) } }, 'p3')).toBe(null); expect(upward({ ...lost, nodes: { p3: node('p3', 'mine', [0, 0, 0], ['e', 'down'], []) } }, 'p3')).toEqual(['e']);   // out of the hillside
+});
+
+test('@quick MD-138: the order to go deep leads to a way down, a few places back when there is none here', () => {
+  const node = (id, place, at, dirs, taken) => ({ id, place, land: 'forest', at, name: id, ways: dirs.map(dir => ({ x: 0, y: 0, name: dir, dir })), taken });
+  const w = { v: 1, n: 2, here: 'p2', nodes: { p1: node('p1', 'cave', [0, 0, -1], ['e', 'down'], ['e']), p2: node('p2', 'crypt', [1, 0, -1], ['w', 'up', 's'], ['w']) } };
+  expect(downward(w, 'p1')).toEqual(['down']); expect(downward(w, 'p2')).toEqual(['w']); const deep = { ...w, nodes: { ...w.nodes, p1: node('p1', 'cave', [0, 0, -1], ['e'], ['e']) } }; expect(downward(deep, 'p2')).toEqual(['s']);
+  expect(downward({ ...deep, nodes: { p2: node('p2', 'crypt', [1, 0, -1], ['up'], []) } }, 'p2')).toBe(null);
+});
+
+test('@quick MD-139: each floor away from the ground is more dangerous, and richer still', () => {
+  expect([0, 1, -1, -4].map(riskAt).map(x => +x.toFixed(2))).toEqual([1, 1.15, 1.15, 1.6]); for (const z of [-4, -2, 1, 2]) expect(gainAt(z)).toBeGreaterThan(riskAt(z)); expect(gainAt(0)).toBe(1);
+  const o = { levels: [1], tough: TOUGH.hard }; expect(prizeOf('coins', { ...o, tough: TOUGH.hard * gainAt(-4) })).toBe('a pouch of 90 gp'); expect(prizeOf('coins', o)).toBe('a pouch of 40 gp'); expect(prizeOf('dagger', { ...o, deep: 4 })).toBe('a +1 dagger'); expect(prizeOf('potion', { ...o, deep: 4 })).toBe('a potion of greater healing'); expect(prizeOf('dagger', o)).toBe('a silvered dagger');
 });
 
 /** One journey: `steps` ways taken at random. Every new place gets up to four ways of its own, as maps with more ways will have. */

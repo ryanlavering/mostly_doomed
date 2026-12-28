@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty, until, justMe } from './helpers/table.mjs';
 import { movedIn } from '../src/table/journey.js';
-import { beyond, stepFrom } from '../src/map/world.js';
+import { beyond, isSurface, stepFrom } from '../src/map/world.js';
 import { wayOut, pickSide } from '../src/table/onward.js';
 import { makeMap } from '../src/map/grid.js';
 import { game } from '../src/table/pd-game.js';
@@ -95,9 +95,25 @@ test('MD-136: the world counts the encounters below ground, and after five the s
     const up = { ...n, id: 'p2', place: 'forest', at: [n.at[0], n.at[1], n.at[2] + 1], ways: [{ x: 1, y: 1, name: 'Hole', dir: 'down' }], taken: ['down'] }; w.nodes.p2 = up; w.n = 2;
     n.taken = ['up', 'down']; const deep = { ...n, id: 'p3', at: [n.at[0], n.at[1], n.at[2] - 1], ways: [], taken: ['up'] }; w.nodes.p3 = deep; w.n = 3;
     out.up = sides(5, 0); out.unlucky = sides(5, 0.99); out.sure = sides(9, 0.99); out.early = sides(4, 0); out.shop = J.wantedSides(t, { path: ['down'] }, () => 0);
+    { const view = t.view.bind(t), as = head => { t.view = () => { const v = view(); return { ...v, game: { ...v.game, orders: { head, deaf: {}, at: '' } } }; }; }; as('up'); out.told = sides(0, 0.99); as('down'); n.taken = ['up']; delete w.nodes.p3; out.deep = sides(9, 0); n.shut = ['down']; out.shut = sides(9, 0); delete n.shut; n.taken = ['up', 'down']; w.nodes.p3 = deep; t.view = view; }   // MD-138
     localStorage.setItem(key, JSON.stringify({ ...w, below: 4 })); const id = J.joinPlace(t, rec('cave'), 'cave', { from: 'p3', dir: 'e' }); out.five = J.loadWorld(t).below; J.joinPlace(t, rec('ruined-keep'), 'ruined-keep', { from: id, dir: 'e' }); out.out = J.loadWorld(t).below;
     localStorage.setItem(key, JSON.stringify({ ...w, below: 7 })); const copy = J.exportWorld(t); localStorage.removeItem(key); J.importWorld(t, copy); out.handed = J.loadWorld(t).below; localStorage.setItem(key, was); return out; });
-  expect(r).toMatchObject({ up: ['up'], sure: ['up'], shop: ['down'], five: 5, out: 0, handed: 7 }); expect(r.unlucky).toEqual(r.early);
+  expect(r).toMatchObject({ up: ['up'], sure: ['up'], shop: ['down'], five: 5, out: 0, handed: 7, told: ['up'], deep: ['down'] }); expect(r.shut).not.toEqual(['down']); expect(r.unlucky).toEqual(r.early);
+});
+test('MD-139: the same prize is worth more on a deep floor, unless the house rule is off', async ({ app, page }) => {
+  await table(app, page); await go(page, { place: 'crypt' });
+  const r = await page.evaluate(async () => { const E = await import('/src/table/encpane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable, key = 'md.table.world.' + t.meta.roomId, list = id => T.tableOf(id).list, scene = { ...T.rollAll(), prize: 1 + list('prize').findIndex(x => x.id === 'coins'), trouble: 1 + list('trouble').findIndex(x => x.id === 'nest'), place: 1 + list('place').findIndex(x => x.id === 'crypt') }, out = {};
+    const at = z => { const w = JSON.parse(localStorage.getItem(key)); w.nodes[w.here].at[2] = z; localStorage.setItem(key, JSON.stringify(w)); return (/Reward: a pouch of (\d+) gp/.exec(E.populate(t, t.view().game, window.__pd, Math.random, scene)) || [])[1]; };
+    t.submit('g/allowset', { boss: 'off', story: 'off' }); out.ground = at(0); out.deep = at(-4); out.high = at(2); t.submit('g/allowset', { depth: 'off' }); out.off = at(-4); return out; });
+  expect(r).toEqual({ ground: '40', deep: '90', high: '65', off: '40' });
+});
+for (const mode of ['auto', 'big']) test(`MD-138: told to go to the surface, the party sets out without a question (${mode}) and keeps at it until it is there`, async ({ app, page }) => {
+  test.setTimeout(120000); await table(app, page); await go(page, { place: 'mine' }); await page.evaluate(async mode => { const t = window.__pdTable; for (const c of Object.values(t.view().game.cards)) t.submit('g/autoplay', { cid: c.card.cid, on: true });
+    localStorage.setItem('md.table.decide.' + t.meta.roomId, mode); { const M = await import('/src/map/mappane.js'), g = t.view().game; M.leaveHidden(t); for (const k of Object.keys(g.pos)) if (k[0] === 'm') t.submit('g/unplace', { key: k }); t.submit('g/enc', { stop: true }); t.submit('g/enc', {}); } t.submit('g/mode', { pace: 'ludicrous' }); window.__told = ''; window.__asked = 0; t.on('state', () => { window.__told += (t.view().game.elog || []).map(x => x.text || x).join('|'); if (document.querySelector('[data-decide="onward"]')) window.__asked++; }); window.__from = t.view().game.map; t.submit('g/pause', { on: false }); t.emit('state'); }, mode);
+  const sel = page.locator('#tabledrawer [data-orderchip] select'); await expect(sel.locator('option', { hasText: 'Go to the surface' })).toHaveCount(1); await expect(sel.locator('option', { hasText: 'Go deep' })).toHaveCount(1); await sel.selectOption('head:up'); await expect(page.locator('#tabledrawer [data-orderchip]')).toContainText('To the surface');
+  await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.map && g.map !== window.__from && !!g.enc && g.map.label !== window.__from.label; }), { timeout: 80000 }).toBe(true);
+  expect(await page.evaluate(() => window.__told)).toContain('making for the surface'); expect(await page.evaluate(() => window.__asked)).toBe(0);
+  const w = await world(page), here = w.nodes[w.here]; if (isSurface(here.place)) { await expect.poll(() => page.evaluate(() => window.__told)).toContain('The party is on the surface.'); await expect.poll(() => page.evaluate(() => ((window.__pdTable.view().game.orders || {}).head) || '')).toBe(''); } else expect(await page.evaluate(() => window.__pdTable.view().game.orders.head)).toBe('up');
 });
 test('Full auto rests between two places without a card; a mine does not climb for ever', async ({ app, page }) => {
   await table(app, page); await page.evaluate(() => { for (const c of Object.values(window.__pdTable.view().game.cards)) window.__pdTable.submit('g/autoplay', { cid: c.card.cid, on: true }); }); await go(page, { place: 'tavern' });

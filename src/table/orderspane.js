@@ -1,7 +1,7 @@
 /* MD-59: giving the party an order: the ⚑ chip on the map, and what a tap on a foe, a square or a way out offers. Only on the device that runs the bots; the rules are orders.js's. */
 import { listeners, mayTarget, orderWords, whoIsDeaf, guestMay } from './orders.js';
 import { nearestWay } from './fleebot.js';
-import { waysFrom } from './journey.js';
+import { waysFrom, depthNow } from './journey.js';
 import { isSolo } from './party.js';
 import { nameOf } from './flight.js';
 import { host } from './host.js';
@@ -18,7 +18,7 @@ const heeding = (g, pd) => whoIsDeaf(g, k => pd && pd.heed ? pd.heed(k.slice(2))
 export function order(t, g, d) {
   const pd = host(), v = t.view();
   if (visitor(t, g)) return t.submit('g/order', { ...d, who: (v.members.find(x => x.me) || {}).name });
-  return t.submit('g/order', { ...d, ...(d.k === 'off' || d.k === 'way' ? {} : { deaf: heeding(g, pd) }) });
+  return t.submit('g/order', { ...d, ...(['off', 'way', 'head'].includes(d.k) ? {} : { deaf: heeding(g, pd) }) });
 }
 /** Every tick on the table's device: a guest's call is weighed here. */
 export function tickCalls(t, g) {
@@ -39,7 +39,10 @@ export function choicesNow(t, g) {
     const at = !run && (call ? o.will !== 'flee' && {} : nearestWay(g, entries(t), outside(g))); if (at) l.push({ v: 'flee', label: 'Flee', d: { k: 'flee', ...at } });
     if (!run) for (const k of g.enc.order) if (o.foe !== k && mayTarget(g, k)) l.push({ v: k, label: nameOf(g, k), d: { k: 'foe', key: k }, group: 'Target' });
   } else if (call) l.push({ v: 'explore', label: 'Explore: tap a square on the map', d: null });   // no way out of the scene for a guest
-  else if (isSolo(t, t.view())) for (const w of waysOut(t, g)) if (!(o.go && o.go.dir === w.dir)) l.push({ v: 'way:' + w.dir, label: leave(w.dir) + (w.to ? ` (${w.to})` : ''), d: { k: 'way', dir: w.dir, ...spotOf(t, g, w.dir) }, group: 'Go on' });
+  else if (isSolo(t, t.view())) {
+    const at = depthNow(t); if (at && !at.top && o.head !== 'up') l.push({ v: 'head:up', label: 'Go to the surface', d: { k: 'head', to: 'up' } }); if (at && !at.end && o.head !== 'down') l.push({ v: 'head:down', label: g.allow && g.allow.depth === 'off' ? 'Go deep' : 'Go deep: more danger, better loot', d: { k: 'head', to: 'down' } });   // MD-138
+    for (const w of waysOut(t, g)) if (!(o.go && o.go.dir === w.dir)) l.push({ v: 'way:' + w.dir, label: leave(w.dir) + (w.to ? ` (${w.to})` : ''), d: { k: 'way', dir: w.dir, ...spotOf(t, g, w.dir) }, group: 'Go on' });
+  }
   return l;
 }
 /** The chip: made once, like the view chip, so that an open list lives through the bots' moves. */

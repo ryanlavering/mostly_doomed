@@ -14,8 +14,9 @@ const POTION = [[1, 'healing'], [5, 'greater healing'], [11, 'superior healing']
 const BLADE = [[1, 'a silvered dagger'], [5, 'a +1 dagger'], [11, 'a +2 dagger'], [17, 'a +3 dagger']], SHIELD = [[1, 'a +1 shield'], [11, 'a +2 shield'], [17, 'a +3 shield']];
 const SCROLL = [[1, 'Shield'], [3, 'Misty Step'], [5, 'Fireball'], [7, 'Greater Invisibility'], [9, 'Hold Monster'], [11, 'Heal'], [13, 'Teleport']];
 /** The prize `id` of the scene card in words. `less`: a small one, for a place cleared before or a thing in the room. */
-export function prizeOf(id, { levels = [1], tough = TOUGH.hard, less = false, more = false } = {}) {   // more: what a boss guards (MD-60)
-  const k = richness(levels, tough) * (more ? 1.5 : 1), level = Math.floor(mean(levels)), later = level + (more ? 4 : 0), gp = n => `a pouch of ${round(n * k)} gp`, potion = upTo(level, POTION);
+export function prizeOf(id, { levels = [1], tough = TOUGH.hard, less = false, more = false, deep = 0 } = {}) {   // deep: floors away from the ground (MD-139): as good as for a party of that many levels more
+    // more: what a boss guards (MD-60)
+  const k = richness(levels, tough) * (more ? 1.5 : 1), level = Math.floor(mean(levels)), later = level + deep + (more ? 4 : 0), gp = n => `a pouch of ${round(n * k)} gp`, potion = upTo(level + deep, POTION);
   switch (id) {
     case 'coins': return gp(less ? 20 : 40);
     case 'potion': return less ? gp(15) : `${more ? '2 potions' : 'a potion'} of ${potion}`;

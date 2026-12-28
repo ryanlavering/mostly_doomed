@@ -1,7 +1,7 @@
 ---
 id: MD-138
 title: 'Orders: go deep, go to the surface'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-27T20:50:00Z'
 labels:
@@ -17,7 +17,7 @@ ordinal: 138000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Owner, 2026-12-27: "Orders should include "go deep" and "go to surface" options."
 
-Design notes (not started):
+Design notes (followed):
 
 - Two more entries in the Orders list between fights, under "Go on": "Go to the surface" and "Go deep". Unlike "leave north" they hold over many places, until taken back, reached, or replaced; the chip shows them all the time.
 - To the surface: `upward()` in world.js at every step (MD-136), without the dice. Done, and said in the log, when the party stands on the surface. Not offered there.
@@ -28,3 +28,5 @@ Design notes (not started):
 - With no way up or down known: they explore as now, and the chip says "looking for a way down".
 - Only for whoever runs the table alone, as the other ways out.
 <!-- SECTION:DESCRIPTION:END -->
+
+Done 2026-12-27. `g.orders.head`; tests in table-orders, table-journey and world specs (MD-138). Found on the way: a way up that is seen but cannot be walked to would have drawn the party back for ever; such ways are remembered now.

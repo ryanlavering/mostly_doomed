@@ -97,6 +97,14 @@ export function upward(w, id, known = n => n.ways) {
   const near = nearestPlace(w, id, x => isSurface(w.nodes[x].place) || out(w.nodes[x]).length > 0); if (near && near.path.length <= BACK) return near.path.length ? [near.path[0]] : out(here);
   const level = free(here).filter(d => d !== 'down' && !past(w, id, d).node); return level.length ? level : null;
 }
+/** MD-138, the order to go deep: a way down nobody has taken, else the first step to the nearest place that has one, else any new way that does not go up. null: no such way is known. */
+export function downward(w, id, known = n => n.ways) {
+  if (!w.nodes[id]) return null; const free = n => known(n).map(x => x.dir).filter(d => !n.taken.includes(d));
+  const near = nearestPlace(w, id, x => free(w.nodes[x]).includes('down')); if (near && near.path.length <= BACK) return near.path.length ? [near.path[0]] : ['down'];
+  const level = free(w.nodes[id]).filter(d => d !== 'up' && !past(w, id, d).node); return level.length ? level : null;
+}
+/** MD-139 (owner, 2026-12-27): "Increased depth or height should have some additional risk/reward component." `n` = floors below or above the ground. Per floor the monsters get 15 parts in 100 more, a prize 30 more: who dares, gains. */
+export const riskAt = n => 1 + 0.15 * Math.abs(n), gainAt = n => 1 + 0.3 * Math.abs(n);
 const isUnder = n => !!n && !isSurface(n.place);
 
 /* ---- the map's own side ---- */
