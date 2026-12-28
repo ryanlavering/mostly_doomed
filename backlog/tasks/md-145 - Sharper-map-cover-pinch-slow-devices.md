@@ -1,7 +1,7 @@
 ---
 id: MD-145
 title: 'The sharper map: cover in its own colours, two fingers, slow devices; larger exit marks'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28T12:00:00Z'
 labels:

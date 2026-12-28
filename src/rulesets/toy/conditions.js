@@ -20,3 +20,4 @@ export const dyingEdges = () => ({ adv: [], dis: [] });
 export const edges = me => ({ adv: [], dis: me.conds.includes('shaken') ? [`${me.name} is shaken`] : [] });
 /** No condition has a value here. */
 export const VALUED = [], toll = () => 0, turnStart = () => null;
+export const leaves = () => ({});

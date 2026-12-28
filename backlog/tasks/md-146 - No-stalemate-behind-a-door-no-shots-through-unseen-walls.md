@@ -1,7 +1,7 @@
 ---
 id: MD-146
 title: 'No stalemate behind a shut door, no shots through unseen walls, unseen foes move without a pause'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28T20:00:00Z'
 labels:

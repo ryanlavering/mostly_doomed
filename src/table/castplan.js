@@ -1,8 +1,10 @@
 /* MD-141: which spell a bot casts, and on whom, under rules that count actions (their spells say `acts` or `ways`, src/spellcast.js). Pure: no dice, no DOM. */
 import { spellTargets, diceAt, originOk, manyAt } from './spells.js';
 import { targets } from '../map/template.js';
-import { clear, distOf } from './range.js';
-import { foesOf } from './bots.js';
+import { clear, distOf, gap } from './range.js';
+import { foesOf, alliesOf } from './bots.js';
+import { spellsOn } from './boons.js';
+import { valsOf } from './stance.js';
 
 const average = dice => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice || ''); return m ? m[1] * (+m[2] + 1) / 2 + +(m[3] || 0) : 0; };
 /** What two Strikes with this attack bonus are worth against a middling foe, the second one 5 worse. */
@@ -16,7 +18,7 @@ function areas(g, key, s) {
   return [...out.values()];
 }
 /** The best cast from where `key` stands with `acts` actions left: {spell, at, acts, dmg, on: [foes], area?}, and its `worth`; null when nothing reaches. A slot has to be worth it; no friend is caught in an area. */
-export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false } = {}) {
+export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false, tough = () => false } = {}) {
   let best = null; const foes = foesOf(g, key), try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };
   for (const s of spells || []) {
     if (s.level > 0 && !s.slots.length) continue;
@@ -24,6 +26,9 @@ export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune
     for (const w of s.ways || [{ acts: s.acts, dmg: s.dmg }]) {
       if (!(w.acts <= acts)) continue;
       const dmg = diceAt(w.dmg, s, at), each = average(dmg) * (s.kind === 'attack' ? Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * 1.15 : s.save ? .75 : 1), base = { spell: s, at, acts: w.acts, dmg }, worth = n => n * each - price - (w.acts - 2);   // an action more is worth about a point
+      const early = !!g.enc && g.enc.round <= 3, pals = alliesOf(g, key).filter(k => !((g.npcs || {})[k] && g.npcs[k].mode !== 'fight'));
+      if (s.kind === 'boon') { const near = pals.filter(k => gap(g.pos[key], g.pos[k], distOf(g)) <= 15).length; if (s.boon === 'blessing' && early && near > 1 && !spellsOn(g, key).blessing) try1({ ...base, on: [key], worth: 3.5 * near - price }); continue; }   // two Strikes a round for each friend, one in ten or so turned into a hit or a critical, over three or four rounds
+      if (s.leaves) { const k = early && spellTargets(g, key, s).map(x => x.k).find(k => tough(k) && (hp[k] ?? 1) > .6 && !valsOf(g, k).frightened); if (k) try1({ ...base, on: [k], worth: 1.5 + 2.5 * Math.min(4, pals.length) - price }); continue; }   // a tough foe, still fresh: for a round each friend's two Strikes gain about 1.6 on the die, and it hits less
       if (s.kind === 'area') { for (const a of areas(g, key, s)) { const hit = targets(a, g.pos).filter(k => (g.dying || {})[k]?.st !== 'dead' && !(k[0] === 'm' && !foes.includes(k))), on = hit.filter(k => foes.includes(k) && !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ ...base, area: a, on, worth: worth(on.length) }); } continue; }
       if (!['save', 'sure', 'attack'].includes(s.kind)) continue;
       const on = spellTargets(g, key, s).filter(x => !immune(x.k, s.type)).sort((a, b) => (b.k === focus) - (a.k === focus) || (hp[a.k] ?? 1) - (hp[b.k] ?? 1) || a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, manyAt(s, at)).map(x => x.k);

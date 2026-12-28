@@ -15,8 +15,8 @@ export const fromRider = () => ({});
 export const onlyOne = () => false;
 export const spared = () => false;
 export const holds = () => true;
-/** Frightened gets one less at the end of the creature's own turn; null = over. */
-export const nextTurn = (c, own, name) => { if (name !== 'frightened') return c; if (own) return { ...c, on: true }; if (!c.on) return c; const { on: _, ...rest } = c, n = (c.n || 1) - 1; return n > 0 ? { ...rest, n } : null; };
+/** Frightened gets one less at the end of the creature's own turn, and fleeing from a spell is over then; null = over. */
+export const nextTurn = (c, own, name) => { if (name !== 'frightened' && !(name === 'fleeing' && c.src)) return c; if (own) return { ...c, on: true }; if (!c.on) return c; const { on: _, ...rest } = c, n = (c.n || 1) - 1; return n > 0 ? { ...rest, n } : null; };
 /** What the values take off a number, never two of them together, only the worst. vals = {name: value}; what = 'hit' (`far`: with Dexterity), 'ac', or 'save' with its ability. */
 export function toll(vals, what, ab = '') {
   const v = n => vals[n] || 0, dex = what === 'ac' || ab === 'dex' || ab === 'far';
@@ -24,6 +24,8 @@ export function toll(vals, what, ab = '') {
 }
 /** The turn begins: how many actions slowed and stunned take from it, and what is left of being stunned. */
 export const turnStart = vals => { const st = vals.stunned || 0, n = Math.min(3, Math.max(st, vals.slowed || 0)); return n ? { n, stunned: Math.max(0, st - 3) } : null; };
+/** What a spell that `leaves` a condition does by how the save went (`deg` 2 or -1: a critical one): {name: value}. */
+export const leaves = (name, ok, deg) => name !== 'frightened' ? {} : ok ? (deg === 2 ? {} : { frightened: 1 }) : deg === -1 ? { frightened: 3, fleeing: 1 } : { frightened: 2 };
 export const helpless = conds => conds.find(c => LOST.includes(c)) || '';
 export const failsSave = () => false;
 export const speedLost = conds => conds.some(c => HELD.includes(c)) ? 1000 : 0;

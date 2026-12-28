@@ -22,7 +22,7 @@ import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
-import { spellDie, spellsOn } from './boons.js';
+import { spellDie, spellsOn, auraPlus } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
 import { kindAt } from '../map/grid.js';
@@ -50,7 +50,7 @@ export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+
 export const critDice = rulesetOfTable(null).check.critDice;
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 /** Why a monster's turn passed without a deed (MD-78). */
-export const idleWords = (g, key) => spellsOn(g, key).turned ? 'is turned and cowers' : foesOf(g, key).length ? 'cannot get at anybody' : 'waits';
+export const idleWords = (g, key) => condsIn(g, key).includes('fleeing') ? 'cowers in fear' : spellsOn(g, key).turned ? 'is turned and cowers' : foesOf(g, key).length ? 'cannot get at anybody' : 'waits';
 export const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
 export const shrugged = (k, type) => shrugs.add(kindOf(k) + '|' + type);
@@ -77,7 +77,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
     const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save }));
-    return { key, ...(spellsOn(g, key).turned ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
+    return { key, ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -273,7 +273,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   const flee = !forced && fleeing(g, key) && !lingers(g, key);
   if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
   { const kind = forced || flee ? '' : strikesLight(g, key, pd); if (kind && lightUp(t, key, kind)) { if (acted()) { t.submit('g/endturn', {}); return; } g = t.view().game; me = { ...meOf(g, key, pd), speed: me.speed }; } }
-  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), tough: k => ((((pd.bag.init || {}).rows || []).find(r => 'm:' + r.name === k) || {}).hp || {}).max >= 20, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng) }, rng); t.submit('g/endturn', {}); return;
   }
@@ -317,7 +317,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, R.crowds ? foesOf(g, key).map(k => g.pos[k]) : [], distOf(g)) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
-      let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis) - tollOn(g, key, 'hit', at.ranged ? 'far' : ''), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
+      let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis) - tollOn(g, key, 'hit', at.ranged ? 'far' : '') + auraPlus(g, key), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
       if (aim) {
         pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod + less < 0 ? '' : '+'}${aim.mod + less} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
@@ -344,7 +344,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
       const hit = R.hits(total, ac + cov.ac, nat20, nat1); nat20 = hit && R.critHit(total, ac + cov.ac, nat20);
       if (hit && g.pos[s.target] && R.closeCrit(gap(pos, g.pos[s.target], distOf(g)), s.target[0] === 'c' && g.dying && g.dying[s.target], () => condsIn(g, s.target))) nat20 = true;   // a hit from next to somebody helpless is a critical hit (SRD)
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : auraPlus(g, key) ? ' (Bless +1)' : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
         if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say, pd);
@@ -400,8 +400,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     } else if (s.t === 'cast') {   // MD-141
       const now = t.view().game, on = s.area ? null : spellTargets(now, key, s.spell).map(x => x.k).filter(k => s.on.includes(k)); if (acted() || (on && !on.length) || !payActs(now, key, s.acts)) continue;
       const r = pd.castNow(key.slice(2), s.spell.id, s.at || undefined); if (!r || !r.ok) continue;
-      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 ? { on: on[0] } : {}) });
-      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, dmg: s.dmg, type: s.spell.type, half: !!s.spell.half }; if (on) castAt(t, d, on, rollDice(s.dmg, rng)); else castTemplate(t, { ...s.area, ...d }, rng);
+      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 && s.spell.kind !== 'boon' ? { on: on[0] } : {}) });
+      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, ...(s.dmg ? { dmg: s.dmg, type: s.spell.type, half: !!s.spell.half } : {}), ...(s.spell.leaves ? { leaves: s.spell.leaves } : {}) };
+      if (s.spell.kind === 'boon') t.submit('g/boon', { key, name: s.spell.boon, on }); else if (on) castAt(t, d, on, s.dmg ? rollDice(s.dmg, rng) : undefined); else castTemplate(t, { ...s.area, ...d }, rng);
     } else if (s.t === 'flurry') {   // MD-50: Flurry of Blows, two strikes with the fist
       const now = t.view().game, p = (pd.powersOf ? pd.powersOf(key.slice(2)) : []).find(x => x.kind === 'flurry'), a = pickAttack(now, key, pd, s.target ? { target: s.target } : {}, true); if (!p || a.why || !a.attack || powerWhy(now, key, p) || !(pd.usePower(key.slice(2), p.id, 1) || {}).ok) continue;
       t.submit('g/power', { key, kind: 'flurry', name: p.name }); steps.splice(i + 1, 0, { t: 'attack', target: a.target, attack: a.attack.key, off: true }, { t: 'fist', target: a.target, attack: a.attack.key });

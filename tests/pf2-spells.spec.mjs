@@ -12,6 +12,7 @@ import { playTurn } from '../src/table/botrun.js';
 import { applyHit } from '../src/table/castrun.js';
 import { spellTargets, spellWhy, costText, diceAt } from '../src/table/spells.js';
 import { bestCast } from '../src/table/castplan.js';
+import { auraPlus } from '../src/table/boons.js';
 
 const hero = (id, cls, level = 1, o = {}) => ({ ...newCharacter(id.toUpperCase(), 'pf2'), id, class: cls, species: 'Human', level, stats: { str: 10, dex: 14, con: 12, int: 18, wis: 18, cha: 10 }, hp: { cur: 40, max: 40 }, items: [], ...o });
 const by = l => Object.fromEntries(l.map(s => [s.name, s])), ORC = 'm:Orc Scrapper 1', ORC2 = 'm:Orc Scrapper 2', ZOM = 'm:Zombie Shambler 1';
@@ -35,7 +36,7 @@ test('@quick MD-141: slots by level, for those who cast; nobody else has any', (
 });
 test('@quick MD-141: the numbers of each spell: a cantrip grows with the rank, a spell with its slot', () => {
   const w1 = by(spellsOf(hero('w', 'Wizard', 1))), w3 = by(spellsOf(hero('w', 'Wizard', 3))), c3 = by(spellsOf(hero('w', 'Cleric', 3)));
-  expect(Object.keys(w1)).toEqual(['Electric Arc', 'Frostbite', 'Telekinetic Projectile', 'Breathe Fire', 'Force Barrage']); expect(Object.keys(w3)).toContain('Acid Grip');
+  expect(Object.keys(w1)).toEqual(['Electric Arc', 'Frostbite', 'Telekinetic Projectile', 'Breathe Fire', 'Force Barrage', 'Fear']); expect(Object.keys(w3)).toContain('Acid Grip');
   expect(w1['Electric Arc']).toMatchObject({ kind: 'save', acts: 2, dmg: '2d4', save: 'dex', dc: 17, half: true, many: 2, range: 30, slots: [] }); expect(w3['Electric Arc']).toMatchObject({ dmg: '3d4', dc: 19 });
   expect(w1['Breathe Fire']).toMatchObject({ kind: 'area', shape: 'cone', size: 15, range: 0, slots: [1] }); expect(diceAt('2d6', w3['Breathe Fire'], 2)).toBe('4d6'); expect(w3['Breathe Fire'].slots).toEqual([1, 2]);
   expect(w1['Force Barrage'].ways.map(w => w.dmg)).toEqual(['1d4+1', '2d4+2', '3d4+3']); expect(diceAt('3d4+3', w3['Force Barrage'], 2), 'no more darts before rank 3').toBe('3d4+3');
@@ -88,6 +89,23 @@ test('@quick MD-141: a bot wizard throws at one foe near by and steps away from 
   const make = (at, foe) => { const T = table([hero('w', 'Wizard', 1, { slots: { used: { 1: 2 } } })], { [ORC]: foe }, { w: at }); T.pd.attacksOf = id => attacksOf(T.find(id), {}); T.pd.rollAttack = (id, k) => ({ ok: true, total: /^sdmg/.test(k) ? 7 : 25 }); return T; };
   const T = make({ x: 2, y: 2 }, { x: 6, y: 2 }); await T.turn(); expect(T.ops.filter(([k]) => k === 'g/eact')).toMatchObject([[, { atk: 'satk:pf2:telekinetic-projectile', acts: 2 }]].map(([, d]) => ['g/eact', d])); expect(T.pd.bag.init.rows[0].hp.cur).toBe(43); expect(T.cast()).toEqual([]);
   const near = make({ x: 5, y: 5 }, { x: 6, y: 5 }); await near.turn(); expect(near.kinds().filter(k => k === 'g/strike').length).toBe(1); const p = near.t.g.pos['c:w']; expect(Math.max(Math.abs(p.x - 6), Math.abs(p.y - 5))).toBeGreaterThan(1);
+});
+test('@quick MD-141: Fear leaves as much as the save says, wears off, and a corrected save takes it back', () => {
+  const T = table([hero('w', 'Wizard')], { [ORC]: { x: 5, y: 2 } }), marks = () => (T.t.g.enc.stance[ORC] || {}).conds || {}, lay = (ok, deg) => { T.t.submit('g/tpl', { shape: 'sphere', x: 5, y: 2, size: 5, by: 'c:w', spell: 'Fear', save: 'wis', dc: 17, on: ORC, leaves: 'frightened', auto: true }); const id = T.t.g.tpl.at(-1).id; T.t.submit('g/tplsave', { id, key: ORC, ok, ...(deg ? { deg } : {}) }); return id; };
+  lay(true, 2); expect(marks()).toEqual({}); lay(true); expect(marks()).toMatchObject({ frightened: { n: 1 } }); const id = lay(false, -1); expect(marks()).toMatchObject({ frightened: { n: 3 }, fleeing: { src: 'Fear' } });
+  lay(true); expect(marks().frightened.n, 'the worse one stays').toBe(3); T.t.submit('g/endturn', {}); T.t.submit('g/endturn', {}); expect(marks().fleeing).toBeUndefined(); expect(marks().frightened.n).toBe(2);
+  const F = table([hero('w', 'Wizard')], { [ORC]: { x: 5, y: 2 } }, {}, '5e'); F.t.submit('g/tpl', { shape: 'sphere', x: 5, y: 2, size: 5, by: 'c:w', spell: 'Fear', save: 'wis', dc: 17, on: ORC, leaves: 'frightened' }); expect(F.t.g.tpl.at(-1).leaves).toBeUndefined(); expect(id).toBeTruthy();
+});
+test('@quick MD-141: Bless is +1 to hit for its caster and the friends within 15 ft of them, wherever they stand, and ends when the caster falls', () => {
+  const T = table([hero('w', 'Cleric'), hero('a', 'Fighter')], { [ORC]: { x: 3, y: 2 } }, { a: { x: 4, y: 3 } }), up = k => auraPlus(T.t.g, k); expect(up('c:a')).toBe(0);
+  T.t.submit('g/boon', { key: 'c:w', name: 'blessing', on: ['c:w'] }); expect([up('c:w'), up('c:a'), up(ORC)]).toEqual([1, 1, 0]); expect(T.t.g.elog.at(-1)).toContain('blesses everybody near'); expect(spellWhy(T.t.g, 'c:w', by(T.pd.spellsOf('w')).Bless, T.pd)).toBe('It is still on.');
+  expect(pickAttack(T.t.g, 'c:w', T.pd)).toMatchObject({ less: 1, lessWhy: '+1: Bless' }); T.t.submit('g/place', { key: 'c:a', x: 12, y: 3 }); expect(up('c:a')).toBe(0); T.t.submit('g/down', { key: 'c:w' }); T.t.submit('g/place', { key: 'c:a', x: 4, y: 3 }); expect(up('c:a')).toBe(0);
+});
+test('@quick MD-141: a bot cleric blesses with two friends near, once; a wizard with four friends frightens a tough, fresh foe and not a weak one', async () => {
+  const pals = [hero('w', 'Cleric'), hero('a', 'Fighter'), hero('b', 'Fighter')], T = table(pals, { [ORC]: { x: 14, y: 3 } }, { a: { x: 3, y: 3 }, b: { x: 3, y: 1 } }); await T.turn(); expect(T.cast()).toMatchObject([{ name: 'Bless', acts: 2, level: 1 }]); expect(auraPlus(T.t.g, 'c:a')).toBe(1);
+  expect((bestCast(T.t.g, 'c:w', T.pd.spellsOf('w')) || { spell: {} }).spell.name).not.toBe('Bless');
+  const W = table([hero('w', 'Wizard'), hero('a', 'Fighter'), hero('b', 'Fighter'), hero('c', 'Rogue')], { [ORC]: { x: 7, y: 2 } }), few = bestCast(W.t.g, 'c:w', W.pd.spellsOf('w'), { tough: () => true }).spell.name; expect(few, 'three friends: the sure darts do a little more').toBe('Force Barrage');
+  W.t.submit('g/seat', { bot: true, card: { cid: 'd', name: 'D', rules: 'pf2', cls: 'Fighter', level: 1, hp: { cur: 9, max: 9 }, ac: 15, speed: 25, conds: [] } }); W.t.submit('g/place', { key: 'c:d', x: 3, y: 12 }); const pick = tough => bestCast(W.t.g, 'c:w', W.pd.spellsOf('w'), { tough: () => tough }).spell.name; expect(pick(true)).toBe('Fear'); expect(pick(false)).not.toBe('Fear'); await W.turn(); expect(W.t.g.tpl[0]).toMatchObject({ spell: 'Fear', leaves: 'frightened', save: 'wis', on: ORC }); expect(W.t.g.tpl[0].dmg).toBeUndefined();
 });
 for (const width of [390, 320]) test(`MD-141: a person casts out of More: two targets, a choice of actions, the slot is spent, ${width} px`, async ({ page, app }) => {
   test.setTimeout(60000); page.setDefaultTimeout(8000); await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);

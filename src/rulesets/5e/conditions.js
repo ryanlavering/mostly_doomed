@@ -67,3 +67,4 @@ export function edges(me, it, near) {
 }
 /** No condition has a value here. */
 export const VALUED = [], toll = () => 0, turnStart = () => null;
+export const leaves = () => ({});

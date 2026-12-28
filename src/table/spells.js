@@ -4,7 +4,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { gap, clear, distOf } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
-import { payActs } from './powers.js';
+import { payActs, boonsOf } from './powers.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
@@ -30,6 +30,7 @@ export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that h
 export function spellWhy(g, key, s, pd = null) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return s.acts ? rulesetOfTable(g).turn.SAYS.spent || t : t;
   if (s.acts && g.enc && !payActs(g, key, s.acts)) return `Takes ${s.acts} actions.`;
+  if (s.boon === 'blessing' && (boonsOf(g, key).spells || {}).blessing) return 'It is still on.';
   if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
   if (!(['heal', 'save', 'sure', 'boon'].includes(s.kind) || (s.kind === 'attack' && s.acts)) || spellTargets(g, key, s, pd).length) return '';
   if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return `It hurts only the ${s.only}.`;
@@ -78,6 +79,6 @@ export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
   if (d.mend === true && o.dmg) o.mend = true;   // MD-140: a living foe inside a Heal for everybody
   if (typeof d.burst === 'string' && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; if (o.on && ['bane', 'turned'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.leaves === 'frightened' && Object.keys(rulesetOfTable(g).conditions.leaves(d.leaves, false)).length) o.leaves = d.leaves; if (o.on && d.prone === true) o.prone = true; if (o.on && ['bane', 'turned'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
   if (o.on && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }

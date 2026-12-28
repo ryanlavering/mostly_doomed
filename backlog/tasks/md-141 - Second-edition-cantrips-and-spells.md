@@ -32,4 +32,6 @@ Step 6b of docs/design/second-edition.md, for the cleric and the wizard, people 
 **Piece 1, built.** `src/rulesets/pf2/spells.js` (slots, Electric Arc, Frostbite, Breathe Fire, Force Barrage, Acid Grip, Daze, Vitality Lash, Noise Blast), `acts` in g/cast, a choice of actions and of two targets in the cast form, `src/table/castplan.js` (what a bot casts), slots and spell names on the sheet. Thunderstrike waits: a template has one damage type. Tests: tests/pf2-spells.spec.mjs.
 
 **Piece 2, built.** Telekinetic Projectile and Divine Lance are rows of the sheet beside the weapons (`spellRows`, `cast` on the row), so attack, critical, damage and log are the ones every Strike uses; `acts: 2` in g/eact, and they count for the multiple attack penalty.
+
+**Piece 3, built.** Fear for both classes: what it leaves follows the degree of the save (`conditions.leaves` of the rules; fleeing lasts the creature's own turn). Bless for clerics: a +1 to attack rolls for whoever stands within 15 ft of the caster when they attack (`auraPlus`), for the fight; making the area larger by sustaining it is left out. Bots: Bless in the first three rounds with two friends near, Fear on a fresh foe with 20 hit points or more.
 <!-- SECTION:DESCRIPTION:END -->

@@ -176,9 +176,16 @@ export function spotted(g) {
   return g;
 }
 
+/** MD-141: what a spell leaves by how the save went (the rules' conditions.leaves). A worse one already there stays; a corrected result takes back what this spell did. */
+function leave(g, k, e, ok, was, deg) {
+  const C = rulesetOfTable(g).conditions; if (out(g, k) || !g.enc || g.enc.phase !== 'combat') return g;
+  if (was !== undefined) for (const [n, c] of Object.entries(marksOn(g, k))) if (c.src === e.spell && c.by === e.by) g = setCond(g, k, n, null);
+  for (const [name, n] of Object.entries(C.leaves(e.leaves, ok, deg))) { const had = marksOn(g, k)[name], m = C.clean({name, n, by: e.by, src: e.spell}); if (m && !(had && (had.n || 1) >= n)) g = setCond(g, k, m[0], m[1]); }
+  return g;
+}
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
-export function afterSave(g, k, e, ok, was) {
-  const {spell, prone, cond} = e; if (e.ends) g = saveLaid(g, k, cond);
+export function afterSave(g, k, e, ok, was, deg) {
+  const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond);
   if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, (rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again}) || [])[1]);
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;

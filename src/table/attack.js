@@ -10,6 +10,7 @@ import { tacticsFor, gripWhy } from './conds.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { PAUSED } from './pause.js';
 import { affords } from './mend.js';
+import { auraPlus } from './boons.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
@@ -46,8 +47,8 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
 
 /** What comes off this attack, and why, in words: a further Strike, conditions with a value. */
 function lessOf(g, key, u, a) {
-  const s = u.action ? 0 : rulesetOfTable(g).turn.strikePenalty(u.strikes, a.agile), far = a.ranged ? 'far' : '', n = tollOn(g, key, 'hit', far), V = n ? valsOf(g, key) : {}, C = rulesetOfTable(g).conditions;
-  return { less: s - n, lessWhy: [s && `${s}: Strike ${u.strikes + 1} this turn`, n && `-${n}: ${Object.keys(V).filter(k => C.toll({ [k]: V[k] }, 'hit', far) === n).map(k => `${k} ${V[k]}`)[0]}`].filter(Boolean).join('; ') };
+  const s = u.action ? 0 : rulesetOfTable(g).turn.strikePenalty(u.strikes, a.agile), far = a.ranged ? 'far' : '', n = tollOn(g, key, 'hit', far), up = auraPlus(g, key), V = n ? valsOf(g, key) : {}, C = rulesetOfTable(g).conditions;
+  return { less: s - n + up, lessWhy: [s && `${s}: Strike ${u.strikes + 1} this turn`, n && `-${n}: ${Object.keys(V).filter(k => C.toll({ [k]: V[k] }, 'hit', far) === n).map(k => `${k} ${V[k]}`)[0]}`, up && `+${up}: Bless`].filter(Boolean).join('; ') };
 }
 
 let last = { id: '', at: 0 };

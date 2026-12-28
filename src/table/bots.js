@@ -196,7 +196,7 @@ function turnPlan(g, me, opts) {
   }
   // 2b'. MD-141: a spell, where it does more than the weapon: from here, or after one walk. With an action left and a foe at their side whoever fights by spells steps away.
   const mine = (me.spells || []).filter(s => s.acts && (!s.level || s.slots.length)).map(s => s.kind === 'attack' ? {...s, bonus: ((me.attacks || []).find(a => a.key === s.key) || {}).bonus || 0} : s); if (mine.length) {
-    const left = [3, 2, 1].find(n => affords(g, key, n)) || 0, look = acts => bestCast(state, key, mine, {acts, hp: opts.hp, focus: aimed, immune: opts.immune}), foe = near(), blade = Math.max(...atks.map(a => a.bonus || 0)), arm = atk && foe && foe.d <= rangeOf(atk) + (left > 2 ? speed : 0) ? strikeWorth(blade) : 0;
+    const left = [3, 2, 1].find(n => affords(g, key, n)) || 0, look = acts => bestCast(state, key, mine, {acts, hp: opts.hp, focus: aimed, immune: opts.immune, tough: opts.tough}), foe = near(), blade = Math.max(...atks.map(a => a.bonus || 0)), arm = atk && foe && foe.d <= rangeOf(atk) + (left > 2 ? speed : 0) ? strikeWorth(blade) : 0;
     let c = look(left), walked = false; const was = [here, state, steps.length];
     if (!c && !arm && left > 2 && foe && speed > 0) { const far = Math.max(...mine.map(s => s.range)), p = approach(state, key, foe.k, far, speed, diag); if (p && p.ft <= speed && move(p, speed)) { walked = true; c = look(left - 1); } if (!c) { [here, state] = was; steps.length = was[2]; } }
     if (c && c.worth > arm) {
