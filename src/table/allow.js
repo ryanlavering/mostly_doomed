@@ -29,7 +29,7 @@ export const HOUSE = {
   mile: {name: 'Levels for scenes survived', opts: {on: '5 scenes, then 1 more each level', off: 'no, XP only'}},
   esc: {name: 'The number to escape a grapple', opts: {hide: 'only I see it', show: 'players see it'}},
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
-  flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
+  flank: {name: 'Flanking (5e): two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
   lore: {name: 'What players read about a monster', opts: {words: 'a description, no numbers', all: 'its whole stat block', none: 'nothing'}},   // MD-123
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
   mill: {name: 'Monsters nobody sees, while the party explores', opts: {on: 'wander about, unless they guard something', off: 'stay where they are'}},   // MD-89

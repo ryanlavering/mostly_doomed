@@ -15,6 +15,11 @@ export const critHit = (total, ac, nat20) => !!nat20;
 export const twice = true, edgeBonus = () => 0;
 /** Shooting with a foe next to you is hindered. */
 export const crowds = true;
+/** Two on opposite sides of a foe: an optional rule here (the house rule `flank`). */
+export const flanks = false;
+/** MD-152: a rogue's Sneak Attack. The dice of a hit with this weapon (`fine`: finesse, `far`: ranged), '' for everybody else; and when they count: once a turn, with advantage, or with a friend beside the foe and no disadvantage. */
+export const sneakDice = (cls, level, { fine, far } = {}) => /^rogue$/i.test(String(cls || '').trim()) && (fine || far) ? Math.ceil(Math.max(1, Math.min(20, level || 1)) / 2) + 'd6' : '';
+export const sneaks = ({ adv, dis, pal, used }) => !used && !dis && !!(adv || pal);
 /** Cover as the map gives it: 2 for half, 5 for three-quarters. */
 export const coverAc = ac => ac;
 /** A hit from within 5 ft on somebody who lies dying, is paralyzed or is unconscious is a critical hit. `conds()` is asked only from that near. */

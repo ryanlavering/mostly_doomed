@@ -51,7 +51,7 @@ test('@quick MD-140: three actions reach all: friends and living foes are healed
 test('@quick MD-140: a bot heals a badly hurt friend from where it stands, walks up when it must, and strikes with what is left', async () => {
   const near = table([hero('b', 'Cleric'), low('a', 'Fighter', 5)], { [ORC]: { x: 3, y: 3 } }, { a: { x: 4, y: 2 } }), u = await near.turn(); expect(near.find('a').hp.cur).toBe(18); expect(u).toMatchObject({ used: 3, strikes: 1 }); expect(near.left()).toBe(3);
   const far = table([hero('b', 'Cleric'), low('a', 'Fighter', 5)], { [ORC]: { x: 12, y: 2 } }, { a: { x: 11, y: 2 } }); expect(await far.turn()).toMatchObject({ used: 3, strikes: 0 }); expect(far.find('a').hp.cur).toBe(18); expect(far.t.g.pos['c:b'].x).toBeGreaterThan(2);
-  const fine = table([hero('b', 'Cleric'), low('a', 'Fighter', 30)], { [ORC]: { x: 3, y: 3 } }); expect(await fine.turn()).toMatchObject({ used: 3, strikes: 3 }); expect(fine.left()).toBe(4);
+  const fine = table([hero('b', 'Cleric'), low('a', 'Fighter', 30)], { [ORC]: { x: 3, y: 3 } }); expect(await fine.turn()).toMatchObject({ used: 3, strikes: 2 }); expect(fine.left()).toBe(4);   // MD-152: one action to stand opposite its friend
   const self = table([low('b', 'Cleric', 6), hero('a', 'Fighter')], { [ORC]: { x: 3, y: 3 } }); await self.turn(); expect(self.find('b').hp.cur).toBe(19);
 });
 test('@quick MD-140: with three hurt and no foe near a bot heals all at once; with a foe near it does not', async () => {

@@ -4,6 +4,7 @@ import { sheetRolls, saveBonus, castingAbility, DEFAULT_RULES } from './characte
 import { modOf, profOf } from './sheetmath.js';
 import { handsOf, weaponRec } from './weapons.js';
 import { magicOf, bonusOf } from './magicitems.js';
+import { rulesetOfTable } from './rulesets/table.js';
 
 const bigWeapon = w => /\breach\b/i.test((w && w.properties) || '');
 /** Feet a creature's speed text gives for walking: "30 ft., swim 40 ft." -> 30; "fly 60 ft." only -> 0. */
@@ -18,6 +19,8 @@ export function speedsOf(text) {
 }
 /** MD-148: how far it gets in a turn: flying where that is faster than walking; what neither walks nor flies swims, burrows or climbs. */
 export function paceOf(text) { const s = speedsOf(text); return Math.max(s.walk || 0, s.fly || 0) || Math.max(s.swim || 0, s.burrow || 0, s.climb || 0); }
+/** MD-152: the dice of a Sneak Attack with this weapon; not when it is switched on on the sheet, whose damage roll has them already. */
+const slyOf = (ch, r, rec) => { const d = (ch.active || {})['offer:sneak'] ? '' : rulesetOfTable({ rules: ch.system }).check.sneakDice(ch.class, Number(ch.level) || 1, { fine: !!r.fine || /finesse/i.test((rec && rec.properties) || ''), far: r.tags.includes('ranged') }); return d ? { sneak: d } : {}; };
 /** The character's weapon attacks for a map: [{key, label, bonus, ranged, reach, damageKey, flat?}]. Reach is 5, or 10 with a reach weapon; `flat` is the damage of an attack without damage dice. */
 export function attacksOf(ch, ref) {
   if (!ch) return [];
@@ -26,7 +29,7 @@ export function attacksOf(ch, ref) {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
     if (r.cast) return { key: r.key, label: r.label, bonus: r.bonus, ranged: true, reach: 5, range: r.cast.range, long: 0, thrown: false, spell: true, type: r.cast.type, how: { magic: true }, acts: r.cast.acts, damageKey: r.key.replace(/^satk:/, 'sdmg:') };   // MD-141: rules with spells of their own say it on the row
     if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r); return { key: r.key, label: r.label, bonus: r.bonus, ...spellReach(sp), ...(sp && sp.level > 0 ? { slot: sp.level } : {}), spell: true, ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') }; }
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(r.agile || rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(r.agile || rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), ...slyOf(ch, r, rec), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
 /** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.

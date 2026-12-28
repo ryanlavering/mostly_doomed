@@ -17,6 +17,11 @@ export const twice = false;
 export const edgeBonus = (adv, dis) => (adv ? 2 : 0) - (dis ? 2 : 0);
 /** Shooting with a foe next to you is no harder. */
 export const crowds = false;
+/** A foe between two of them is off-guard, always. */
+export const flanks = true;
+/** MD-152: a rogue's precision against whoever is off-guard, on every such hit: agile and finesse weapons, and ranged ones. */
+export const sneakDice = (cls, level, { fine, far } = {}) => /^rogue$/i.test(String(cls || '').trim()) && (fine || far) ? (level >= 5 ? '2d6' : '1d6') : '';
+export const sneaks = ({ adv }) => !!adv;
 export const hits = (total, ac, nat20, nat1) => degree(total, ac, nat20, nat1) >= 1;
 export const critHit = (total, ac, nat20) => degree(total, ac, nat20) === 2;
 export const closeCrit = () => false;

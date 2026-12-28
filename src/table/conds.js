@@ -37,9 +37,15 @@ export function opposite(a, b, q) {
   const near = (v, w) => Math.abs(v - w) < 1e-6, across = (o, d, lo) => { const p = o + d * t0, r = o + d * t1; return (near(p, lo) && near(r, lo + s)) || (near(p, lo + s) && near(r, lo)); };
   return across(ax, bx - ax, q.x) || across(ay, by - ay, q.y);
 }
-/** Who flanks `target` together with `key`, for a melee attack `at`: the friend's key or ''. Both stand next to it, on opposite sides, and the friend can fight. Off unless the house rule is on. */
+/** Does flanking count at this table: by its rules, or by the house rule? */
+export const flanking = g => rulesetOfTable(g).check.flanks || houseRule(g, 'flank') === 'adv';
+/** Is somebody of `key`'s side, able to fight, next to `target`? */
+export function palBeside(g, key, target, able = () => true) {
+  const q = g.pos[target], foe = k => k[0] === 'm'; return !!q && Object.keys(g.pos).some(k => k !== key && k !== target && foe(k) === foe(key) && (k[0] !== 'n' || ((g.npcs || {})[k] || {}).mode === 'fight') && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5);
+}
+/** Who flanks `target` together with `key`, for a melee attack `at`: the friend's key or ''. Both stand next to it, on opposite sides, and the friend can fight. Off in 5e unless the house rule is on. */
 export function flankedBy(g, key, target, at, able = () => true) {
-  const p = g.pos[key], q = g.pos[target]; if (houseRule(g, 'flank') !== 'adv' || !p || !q || !at || at.ranged || gap(p, q, distOf(g)) > 5) return '';
+  const p = g.pos[key], q = g.pos[target]; if (!flanking(g) || !p || !q || !at || at.ranged || gap(p, q, distOf(g)) > 5) return '';
   const foe = k => k[0] === 'm', fights = k => k[0] !== 'n' || ((g.npcs || {})[k] || {}).mode === 'fight';
   return Object.keys(g.pos).find(k => k !== key && k !== target && foe(k) === foe(key) && fights(k) && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5 && opposite(p, g.pos[k], q)) || '';
 }

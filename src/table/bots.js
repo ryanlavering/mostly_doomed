@@ -7,8 +7,7 @@ import { spellsOn } from './boons.js';
 import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot, distOf, coverOf } from './range.js';
 import { wayOut, walks } from './flee.js';
-import { gripWhy, flankedBy } from './conds.js';
-import { houseRule } from './allow.js';
+import { gripWhy, flankedBy, flanking } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
 import { bestCast, strikeWorth } from './castplan.js';
@@ -40,9 +39,9 @@ export function approach(g, key, target, reach, budgetFt, diag) {
   best.sort((a, b) => a.ft - b.ft);
   return best[0] || squeezeTo(g.map, me, c => gap(c, t, distOf(g)) <= reach && clear(g.map, c, t, distOf(g)), oth, diag, 0, distOf(g));   // MD-87: no way at its full size
 }
-/** MD-14: with the house rule on, the shortest walk to where a friend and this one have a foe between them, or null: none, or it flanks already. It leaves nobody's side on the way, so no foe gets a free swing for it. */
+/** MD-14: where flanking counts, the shortest walk to where a friend and this one have a foe between them, or null: none, or it flanks already. It leaves nobody's side on the way, so no foe gets a free swing for it. */
 function flankWay(g, key, foes, at, budgetFt, diag) {
-  if (houseRule(g, 'flank') !== 'adv' || !at || at.ranged || g.pos[key].big || foes.some(k => flankedBy(g, key, k, at))) return null;
+  if (!flanking(g) || !at || at.ranged || g.pos[key].big || foes.some(k => flankedBy(g, key, k, at))) return null;
   const me = g.pos[key], sz = me.sz || 1, oth = others(g, key), beside = c => foes.filter(k => gap({ ...c, sz }, g.pos[k], distOf(g)) <= 5); let best = null;
   for (const f of foes) {
     const t = g.pos[f]; if (gap(me, t, distOf(g)) > budgetFt + 5) continue;

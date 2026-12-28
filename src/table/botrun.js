@@ -8,7 +8,7 @@ import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-
 import { rollCheck, rollEscape } from './exam.js';
 import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
-import { fromRider, spared, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
+import { fromRider, spared, tacticsFor, heldBy, marksOn, gripWhy, palBeside } from './conds.js';
 import { modOf } from '../characters.js';
 import { plan, foesOf, others, opensDoors } from './bots.js';
 import { landed as endOf } from '../map/path.js';
@@ -260,6 +260,7 @@ export function strikesLight(g, key, pd) {
   const L = rulesetOfTable(g).light.LAMPS, c = lampChoices(g, key, hasFor(g, key, pd)).filter(x => !x.why && (L[x.kind].spell || L[x.kind].hand)); return (c.find(x => L[x.kind].spell) || c[0] || { kind: '' }).kind;
 }
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
+const sneaked = new Map(), sneakTurn = (t, g) => `${(t.meta || {}).roomId || ''}|${g.combats | 0}|${tidOf(g)}`;   // MD-152: whose Sneak Attack was used, and on which turn
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
 export function playTurn(...args) { const it = turnSteps(...args), go = v => { const s = it.next(v); return s.done ? s.value : s.value.then(go); }; return go(); }
@@ -316,7 +317,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       const R = rulesetOfTable(g).check;
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, R.crowds ? foesOf(g, key).map(k => g.pos[k]) : [], distOf(g)) : '';   // long range, or shooting with a foe at your side (PD-370)
-      const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
+      const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', '), sly = !!at.sneak && R.sneaks({ adv, dis, pal: palBeside({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, k => !helpless(live, k)), used: sneaked.get(key) === sneakTurn(t, live) });   // Dodge, Help, Hide (PD-413)
       // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
       let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis) - tollOn(g, key, 'hit', at.ranged ? 'far' : '') + auraPlus(g, key), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
@@ -361,7 +362,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
         if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : at.dmg ? rollDice(nat20 ? R.critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? R.critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why === 'weak to it' ? `weak to ${at.type}: ${res.applied - dmg} more than ${dmg}` : res.why === 'resistant' && res.applied !== Math.floor(dmg / 2) ? `resistant to ${at.type}: ${dmg - res.applied} less than ${dmg}` : `${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg}`})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
-      let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
+      if (sly) sneaked.set(key, sneakTurn(t, t.view().game));   // MD-152: once a turn, where the rules say so
+      let extra = 0; const more = [...(at.plus || []), ...tac.plus, ...(sly ? [{ damage: at.sneak, type: at.type, why: 'Sneak Attack' }] : [])].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`, ...(cuts(tt, [at.type, ...(at.plus || []).map(p => p.type)]) ? { cut: true } : {}) });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });

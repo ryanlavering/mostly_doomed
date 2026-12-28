@@ -47,7 +47,7 @@ export function rows(ch, ref) {
   const add = (id, w, plus) => {
     const far = /ranged/i.test(w.category), fine = w.finesse && dex > str, ab = far ? 'dex' : fine ? 'dex' : 'str', m = modOf(ch, ab), rank = c ? c.arms[/martial/i.test(w.category) ? 'martial' : 'simple'] : 1, prof = rankBonus(ch, rank), tag = far ? 'ranged' : 'melee';
     const hurts = far ? (w.hurled ? str : 0) : fine && lc(ch.class) === 'rogue' ? dex : str, [n, sides] = w.damage.split('d').map(Number), item = plus ? [{ src: `+${plus} weapon`, value: plus }] : [];   // a rogue (thief) strikes as hard as they are quick
-    out.push({ key: 'atk:' + id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: m + prof + plus, terms: d20, parts: [{ src: ab === 'dex' ? 'Dexterity' : 'Strength', value: m }, { src: rank ? `${RANKS[rank]}, level ${levelOf(ch)}` : 'untrained', value: prof }, ...item], notes: [], ...(w.agile ? { agile: true } : {}) });
+    out.push({ key: 'atk:' + id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: m + prof + plus, terms: d20, parts: [{ src: ab === 'dex' ? 'Dexterity' : 'Strength', value: m }, { src: rank ? `${RANKS[rank]}, level ${levelOf(ch)}` : 'untrained', value: prof }, ...item], notes: [], ...(w.agile ? { agile: true } : {}), ...(w.agile || w.finesse ? { fine: true } : {}) });
     out.push({ key: 'dmg:' + id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage} ${w.damageType})`, tags: ['damage', tag], ability: hurts ? (far ? 'str' : ab === 'dex' && hurts === dex ? 'dex' : 'str') : null, bonus: hurts, terms: [{ count: n, sides }], parts: hurts ? [{ src: 'Attribute', value: hurts }] : [], notes: [], critAll: true, ...(w.deadly ? { critAdd: w.deadly } : {}) });
   };
   for (const h of handsOf(ch, R).held) if (h.kind === 'weapon') add(h.id, weaponRec(R, h.name) || h.rec, h.item.bonus || 0);
@@ -67,7 +67,7 @@ export function quickScores(cls, species, background) {
 }
 
 export const PF2_SHEET = {
-  name: 'Second edition rules', trial: 'An early trial. Three actions a turn, levels 1 to 4. Clerics heal; clerics and wizards have a few spells each. No feats or class features yet.',   // MD-127
+  name: 'Second edition rules', trial: 'An early trial. Three actions a turn, levels 1 to 4. Clerics heal; clerics and wizards have a few spells each, rogues their Sneak Attack. No feats yet, and few class features.',   // MD-127
   abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: SKILLS, saves: SAVES, saveNames: { con: 'Fortitude', dex: 'Reflex', wis: 'Will' }, xp: [0, 1000, 2000, 3000], maxLevel: 4, asiLevels: [],
   hitDice: [], hpAbility: 'con', hpPerLevel: ch => (classOf(ch) || { hp: 8 }).hp, hpOnce: ch => ancestryOf(ch).hp,
   rankNames: RANKS, rankBonus, saveRank, skillFloor: (ch, skill) => skill === 'perception' ? perceptionRank(ch) : 0,

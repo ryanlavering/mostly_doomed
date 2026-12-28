@@ -6,7 +6,7 @@ export const critDice = expr => String(expr || '');
 export const natural = () => ({ nat20: false, nat1: false });
 export function attackDie(adv, dis, die) { const r1 = die(), r2 = adv === dis ? r1 : die(); return { n: Math[adv ? 'max' : 'min'](r1, r2), r1, r2 }; }
 export const hits = total => total >= TARGET;
-export const critHit = () => false, twice = true, edgeBonus = () => 0, crowds = true, coverAc = ac => ac;
+export const critHit = () => false, twice = true, edgeBonus = () => 0, crowds = true, coverAc = ac => ac, flanks = false, sneakDice = () => '', sneaks = () => false;
 export const closeCrit = () => false;
 export const meets = (total, dc) => total >= dc;
 export function save(mod, dc, adv = false, rng = Math.random) {
