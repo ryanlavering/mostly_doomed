@@ -1,6 +1,6 @@
 // D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
 import { stockOf, BED } from './wares.js';
-import { shopping } from './shopping.js';
+import { shopping } from '../shopping.js';
 import { powersOf } from './powers.js';
 import { formsFor, attackWords } from './shape.js';
 import { nerveOf, heedOf } from './nerve.js';

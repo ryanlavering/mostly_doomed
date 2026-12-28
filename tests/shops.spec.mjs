@@ -12,7 +12,7 @@ import { makeMap } from '../src/map/grid.js';
 import { bedsAt } from '../src/table/trade.js';
 import { coinWords } from '../src/map/traders.js';
 import { offerFor, sellableOf, boughtItem } from '../src/selling.js';
-import { shopping } from '../src/rulesets/5e/shopping.js';
+import { shopping } from '../src/rulesets/shopping.js';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 
 const ref = makePacks({ ops: () => ({}) }).packRef(), shop = n => ref.shop(n, 40).find(w => w.name === n) || null;

@@ -41,7 +41,7 @@ export const UNKNOWN_TABLE = {
   conditions: { LIST: [], VALUED: [], toll: () => 0, turnStart: () => null, clean: () => null, leaves: () => ({}), fromRider: () => ({}), onlyOne: () => false, spared: () => false, holds: () => true, nextTurn: c => c, helpless: () => '', failsSave: () => false, speedLost: () => 0, standFt: () => 0, dyingEdges: () => ({ adv: [], dis: [] }), edges: () => ({ adv: [], dis: [] }) },
   distance: { feet: () => Infinity, alternates: () => false, squeeze: () => null, step: () => null },
   rest: { KINDS: [], WORDS: rest.WORDS, treats: () => 0, TREAT_DC: 0, treatDice: () => null, botTreats: () => false, barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },
-  reward: { MAX: 0, valid: () => false, share: () => 0, sharers: () => [], foeXp: foes => ({ total: 0, unknown: [...foes] }), scenes: () => 0 },
+  reward: { COIN: 1, MAX: 0, valid: () => false, share: () => 0, sharers: () => [], foeXp: foes => ({ total: 0, unknown: [...foes] }), scenes: () => 0 },
   light: LIT,
   threat: { budget: () => 0, worth: () => 0, crowd: () => 1, foe: () => false, leads: () => false, SPARE: 0, each: () => 0 },
 };

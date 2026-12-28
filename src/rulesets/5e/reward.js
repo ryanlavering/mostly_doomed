@@ -1,6 +1,8 @@
 // D&D 5e's `reward` (SRD 5.1): XP for the foes of a fight, split between the party; and the game's scenes-survived way to a level, on 5e's XP table.
 // Pure, no imports (src/rulesets/table.js hands it to the game). The XP a level needs is the sheet's (SHEETS in src/characters.js), a monster's XP its record's.
 
+/** What coins and treasure are worth here, against the prices of this rule set. */
+export const COIN = 1;
 /** The most one award can be. */
 export const MAX = 99999;
 export const valid = total => Number.isInteger(total) && total >= 0 && total <= MAX;

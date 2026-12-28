@@ -37,6 +37,7 @@ export const HOST_MEMBERS = {
   spent:           { group: 'characters', doc: 'Why only a long rest helps this character now (out of hit points, spell slots or the like), in words; an empty string when a short rest will do.' },
   bedPrice:        { group: 'rules',      doc: 'A night at an inn per head, in copper, by the rule set; 0 = no such thing.' },
   purseOf:         { group: 'characters', doc: 'What a character has in coins: {cp: all of it in copper, text: the coins in words}.' },
+  asCarried:       { group: 'characters', doc: 'A found thing as a sheet of that character\'s rules holds it: a healing potion heals what it does there.' },
   sellable:        { group: 'characters', doc: 'What a character could sell now and what a trader gives: [{id, name, cp}]; things in use are left out.' },
   shopping:        { group: 'rules',      doc: 'The next thing a bot buys from or sells to a trader ({trade, wares, off}, price(cp), torches to have, only what it would buy): {act, name, type, cp, item, wear}, or null when it is done there.' },
   payCoins:        { group: 'characters', doc: 'Take copper out of a purse, change made (below 0: put it in); false when it is short.' },

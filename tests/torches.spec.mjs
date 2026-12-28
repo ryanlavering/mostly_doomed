@@ -4,7 +4,7 @@ import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 import { fuelCounts, lampChoices } from '../src/table/lamps.js';
 import { countOf, lessOne } from '../src/table/lamppane.js';
 import { nearestPlace, emptyWorld } from '../src/map/world.js';
-import { shopping } from '../src/rulesets/5e/shopping.js';
+import { shopping } from '../src/rulesets/shopping.js';
 import { stockOf } from '../src/rulesets/5e/wares.js';
 import { boughtItem } from '../src/selling.js';
 import { makePacks } from '../src/packref.js';

@@ -1,5 +1,7 @@
 // The second edition's `reward`: XP by a foe's level against the party's, the whole of it to each one, 1000 to a level (PF2_SHEET). Pure, no imports (src/rulesets/table.js hands it to the game).
 
+/** What coins and treasure are worth against 5e's: things cost a tenth to a fifth here. Ours, set so that a level brings a party about what the book gives it in coin. */
+export const COIN = .2;
 export const MAX = 9999;
 export const valid = total => Number.isInteger(total) && total >= 0 && total <= MAX;
 export const share = (total, n) => n > 0 ? total : 0;

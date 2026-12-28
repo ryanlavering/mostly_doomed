@@ -45,7 +45,7 @@ export function tickLoot(t, g, me, isDM, pd) {
     if (!en || !mine.has(cid) || !((en.seat && isDM) || isMine(g, me, en))) continue;
     if (!t.submit('g/fxdone', { id: f.id })) continue;   // the op first, as for XP: a second poll adds nothing
     try {
-      const l = parseLoot(f.label); if (!l) continue;
+      const l = parseLoot(f.label); if (!l) continue; if (l.item && pd.asCarried) l.item = pd.asCarried(cid, l.item);   // MD-154
       const gear = !!l.item && GEAR.includes(l.item.type) && en.bot, to = gear ? whoFor(g, cid, l.item, mine, isDM, pd) : cid;
       const r = l.item ? pd.charOps.addItem(to, l.item) : pd.charOps.coin(cid, l.coin, l.n);
       if (r && r.ok && to !== cid) t.submit('g/elog', { text: `${en.card.name} hands ${l.item.name} to ${cardOf(g, to).card.name}.` });

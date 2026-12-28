@@ -200,7 +200,7 @@ const FITS = { w: s => s.wall, o: s => s.open, r: s => s.wet };
 
 /** The features of a map: [{id, x, y, name, text, dc, hides?}]. `m` = {w, h, cells, entries, secret}; `danger` 0 (easy) to 5 (doomed) moves the DC between 10 and 15; `levels` and `tough` size the prizes (treasure.js); `taken` = squares in use ([{x, y}]).
     hides = {text} and, for some, `loot` (a small prize) or `door` ('x,y', a secret door of this map). About one in three hides something: half of those a sentence, a third a prize, the rest a door. */
-export function featuresFor({ map: m, place, rng = Math.random, danger = 2, taken = [], levels = [1], tough }) {
+export function featuresFor({ map: m, place, rng = Math.random, danger = 2, taken = [], levels = [1], tough , coin}) {
   const rows = FEATURES[place]; if (!rows || !m.entries || !m.entries[0]) return [];
   const pick = l => l[Math.floor(rng() * l.length)], used = [...taken], out = [], left = [...rows], doors = [...(m.secret || [])];
   const floor = m.cells.filter(k => 'odhtw'.includes(k)).length, spots = spotsFor(m), want = Math.min(countFor(floor), rows.length);
@@ -210,7 +210,7 @@ export function featuresFor({ map: m, place, rng = Math.random, danger = 2, take
     const fit = free.filter(FITS[at]), spot = pick(fit.length ? fit : free), f = { id: 'f' + (out.length + 1), x: spot.x, y: spot.y, name, text, dc: Math.max(10, Math.min(15, 9 + Math.round(danger) + Math.floor(rng() * 3))) };
     if (rng() < 1 / 3) {
       const n = rng(), door = n >= 5 / 6 && doors.shift();
-      f.hides = { text: found, ...(n >= 1 / 2 && n < 5 / 6 ? { loot: anyPrize({ levels, tough, less: true }, rng) } : door ? { door } : {}) };
+      f.hides = { text: found, ...(n >= 1 / 2 && n < 5 / 6 ? { loot: anyPrize({ levels, tough, coin, less: true }, rng) } : door ? { door } : {}) };
     }
     out.push(f);
   }

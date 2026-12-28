@@ -1,7 +1,11 @@
 // The second edition's answers for cards and the sheet head: AC, Speed, Perception, the three saves and the Class DC.
 import { SHEETS, levelOf, levelUpReady, xpForNext, modOf, signed, saveBonus, skillBonus, skillLevel } from '../../characters.js';
-import { acOf, speedOf, rows, refFor, classDc } from './sheet.js';
+import { acOf, speedOf, rows, refFor, classDc, armsRank, wears } from './sheet.js';
 import { powers } from './heal.js';
+import { stockOf, BED, priced, shop, carried } from './wares.js';
+import { armor, slowBy } from './gear.js';
+import { handsOf } from '../../weapons.js';
+import { shopping } from '../shopping.js';
 import { poolsOf } from '../../resources.js';
 
 const identity = (level, species, cls) => ['Level ' + level, species, cls].filter(Boolean).join(' ');
@@ -15,7 +19,13 @@ const down = c => c.hp && (c.hp.cur ?? c.hp.max) <= 0 ? 'Down' : '';
 const dice = r => r.terms.map(t => `${t.count}d${t.sides}`).join('+') + (r.bonus ? signed(r.bonus) : '');
 const attacks = (c, ref) => { const l = rows(c, ref); return l.filter(r => r.kind === 'ATTACK').map(a => ({ name: a.label.replace(/ attack$/, ''), hit: { key: a.key, text: signed(a.bonus) }, dmg: (d => d && { key: d.key, text: dice(d) })(l.find(r => r.key === a.key.replace('atk:', 'dmg:'))) })); };
 const card = (c, ref) => { const a = attacks(c, ref)[0]; return { identity: identity(levelOf(c), c.species, c.class), facts: facts(c), down: down(c), attack: a ? `${a.name} ${a.hit.text}, ${a.dmg.text}` : '', pips: null, conditions: [...(c.conditions || [])], progress: progress(c), tags: levelUpReady(c) ? [{ text: 'Level up', due: true, act: 'levelup' }] : [], note: '' }; };
+/** What found gear is judged by (src/gear.js): a shield counts half of what it gives when raised, armor they are not trained in or that takes more than 5 ft is no gain. */
+const gear = {
+  ac: c => { const a = acOf(c), w = (c.items || []).find(i => i.type === 'armor' && i.equipped), rec = w && armor(w.name); return { ac: a.ac + (handsOf(c, refFor({})).held.some(h => h.item.type === 'shield') ? 1 : 0), warnings: rec && !wears(c, rec) ? ['not trained'] : [], speed: slowBy(rec, modOf(c, 'str')) > 5 }; },
+  trained: (c, rec) => armsRank(c, rec) > 0, sneaks: rec => !!(rec.agile || rec.finesse),
+};
 export default {
+  shopping, stock: stockOf, bed: BED, priced, shop, carried, gear,
   known: true, dead: () => false, facts, card, ref: refFor, powers: c => powers(c, poolsOf(c)),
   /** What the table's card holds: {ac, speed}, and Medicine for whoever is trained in it (MD-153). */
   defense: c => ({ ac: acOf(c).ac, speed: speed(c), ...(skillLevel(c, 'medicine') ? { med: Math.max(1, skillBonus(c, 'medicine')) } : {}) }),

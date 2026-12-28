@@ -30,10 +30,14 @@ export const saveRank = (ch, ab) => { const c = classOf(ch); return !c ? 1 : Mat
 export const perceptionRank = ch => { const c = classOf(ch); return c ? c.per : 1; };
 export const classDc = ch => { const c = classOf(ch); return 10 + (c ? modOf(ch, c.key) : 0) + rankBonus(ch, 1); };
 
+/** How well they handle a weapon, and whether they are trained in an armor. */
+export const armsRank = (ch, w) => { const c = classOf(ch); return c ? c.arms[/martial/i.test(w.category) ? 'martial' : 'simple'] : 1; };
+export const wears = (ch, a) => { const c = classOf(ch); return !c || c.wear.includes(a.category); };
+
 const wornArmor = ch => { const it = ((ch && ch.items) || []).find(i => i.type === 'armor' && i.equipped && armor(i.name)); return it ? { it, rec: armor(it.name) } : null; };
 /** {ac, parts: [[words, number]]} */
 export function acOf(ch) {
-  const w = wornArmor(ch), c = classOf(ch), dex = modOf(ch, 'dex'), d = w ? Math.min(dex, w.rec.cap) : dex, r = rankBonus(ch, !w || !c || c.wear.includes(w.rec.category) ? 1 : 0), plus = (w && w.it.bonus) || 0;
+  const w = wornArmor(ch), c = classOf(ch), dex = modOf(ch, 'dex'), d = w ? Math.min(dex, w.rec.cap) : dex, r = rankBonus(ch, !w || wears(ch, w.rec) ? 1 : 0), plus = (w && w.it.bonus) || 0;
   const parts = [['base', 10], ['Dexterity', d], ['trained', r], ...(w ? [[w.it.name, w.rec.ac + plus]] : [])].filter(p => p[1]), ac = parts.reduce((n, p) => n + p[1], 0);
   return { ac: Number.isInteger(ch.ac) ? ch.ac : ac, typed: Number.isInteger(ch.ac), parts };
 }
@@ -45,7 +49,7 @@ export const refFor = ref => ({ ...(ref || {}), weapon });
 export function rows(ch, ref) {
   const out = [], c = classOf(ch), str = modOf(ch, 'str'), dex = modOf(ch, 'dex'), d20 = [{ count: 1, sides: 20, ...(ch.design ? { design: ch.design } : {}) }], R = refFor(ref);
   const add = (id, w, plus) => {
-    const far = /ranged/i.test(w.category), fine = w.finesse && dex > str, ab = far ? 'dex' : fine ? 'dex' : 'str', m = modOf(ch, ab), rank = c ? c.arms[/martial/i.test(w.category) ? 'martial' : 'simple'] : 1, prof = rankBonus(ch, rank), tag = far ? 'ranged' : 'melee';
+    const far = /ranged/i.test(w.category), fine = w.finesse && dex > str, ab = far ? 'dex' : fine ? 'dex' : 'str', m = modOf(ch, ab), rank = armsRank(ch, w), prof = rankBonus(ch, rank), tag = far ? 'ranged' : 'melee';
     const hurts = far ? (w.hurled ? str : 0) : fine && lc(ch.class) === 'rogue' ? dex : str, [n, sides] = w.damage.split('d').map(Number), item = plus ? [{ src: `+${plus} weapon`, value: plus }] : [];   // a rogue (thief) strikes as hard as they are quick
     out.push({ key: 'atk:' + id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: m + prof + plus, terms: d20, parts: [{ src: ab === 'dex' ? 'Dexterity' : 'Strength', value: m }, { src: rank ? `${RANKS[rank]}, level ${levelOf(ch)}` : 'untrained', value: prof }, ...item], notes: [], ...(w.agile ? { agile: true } : {}), ...(w.agile || w.finesse ? { fine: true } : {}) });
     out.push({ key: 'dmg:' + id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage} ${w.damageType})`, tags: ['damage', tag], ability: hurts ? (far ? 'str' : ab === 'dex' && hurts === dex ? 'dex' : 'str') : null, bonus: hurts, terms: [{ count: n, sides }], parts: hurts ? [{ src: 'Attribute', value: hurts }] : [], notes: [], critAll: true, ...(w.deadly ? { critAdd: w.deadly } : {}) });

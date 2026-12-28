@@ -10,7 +10,9 @@
 //   nerve(c)             optional: how a bot leans when the party votes to stand (above 0) or flee (below)
 //   settle(c)            optional: what a bot decides where the sheet leaves a choice open: {patch, words} or null
 //   stock(kind, level, rng, shop)   optional: what a trader keeps, [{name, type, cp, q}] (5e/wares.js); bed = a night at an inn in copper
-//   shopping(c, trader, h)   optional: the next deal a bot makes there, or null (5e/shopping.js)
+//   shopping(c, trader, h)   optional: the next deal a bot makes there, or null (shopping.js)
+//   priced(name), shop(q, max), carried(item)   optional: a price list of its own; an item as this set's sheets hold it (pf2/wares.js)
+//   gear                 optional: how a found weapon or armor is judged where 5e's ways do not hold, {ac, trained, sneaks} (src/gear.js)
 //   ref(packRef), defense(c)   optional: the pack with this set's own weapons in it; {ac, speed} for the table's card, by its own armor rules
 //   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}
 // progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
