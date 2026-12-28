@@ -17,7 +17,7 @@ import { orderChip, mayOrder } from './orderspane.js';
 import { seeThrough } from './seethrough.js';
 import { tallyChip, scoreSheet, SCORE_CSS } from './scorepane.js';
 import { playerViewOn } from '../map/layers.js';
-import { emojiOn, setEmoji } from '../map/emoji.js';
+import { tokenLook, setTokenLook, nextLook, LOOKS } from '../map/tokenpic.js';
 import { tickSound, soundLevel, nextLevel } from './sound.js';
 import { cheer, CHEER_CSS } from './cheer.js';
 import { fillParty, PARTY_SIZE } from './party.js';
@@ -204,7 +204,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
     ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
     $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, `${soundLevel() === 'off' ? '🔇' : '🔊'} Sound: ${soundLevel()}`),   // MD-92
-    $('button', { type: 'button', class: 'mout', 'data-emoji': emojiOn() ? 'on' : 'off', title: 'Pictures or letters on the tokens', onclick: () => { setEmoji(!emojiOn()); t.emit('state'); redraw(); } }, `${emojiOn() ? '🧝' : '🔤'} Tokens: ${emojiOn() ? 'emoji' : 'letters'}`),   // MD-109
+    $('button', { type: 'button', class: 'mout', 'data-tokens': tokenLook(), title: 'What stands on the tokens: pictures, small pictures, emoji or letters', onclick: () => { setTokenLook(nextLook(tokenLook())); t.emit('state'); redraw(); } }, `${{ letters: '🔤', emoji: '🧝' }[tokenLook()] || '🖼️'} Tokens: ${LOOKS.find(([k]) => k === tokenLook())[1]}`),   // MD-109, MD-142
     ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, '📖 The Book')] : []),   // MD-123
     ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, '❓ How to play')] : []),   // MD-124
     $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight

@@ -43,7 +43,8 @@ import { tokenBar } from '../table/hppane.js';
 import * as mo from './motion.js';
 import { badgeFor, drawBadge, roundBadge } from './classbadge.js';
 import { noteUnder } from './motiondraw.js';
-import { emojiFor, drawEmoji, drawTag, numberOf, emojiOn, partyFaces, FOE_DISC } from './emoji.js';
+import { drawTag, numberOf, FOE_DISC } from './emoji.js';
+import { tokenLook, partyPics, picFor, drawPic, isPic } from './tokenpic.js';
 import { unveiling } from './unveil.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
@@ -598,6 +599,7 @@ export function doneEdit(t) {
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(settle))); setTimeout(settle, 120); setTimeout(settle, 450);
 }
 /** Edit mode's board: the map can be slid anywhere under the finger, so it has room on every side. */
+const MOST_DOTS = 5e6;
 const PAD = () => Math.max(innerWidth, innerHeight);
 function editScroller(cv, m, redo) {
   const P = PAD(), d = document.createElement('div'); d.className = 'mapscroll';
@@ -607,9 +609,9 @@ function editScroller(cv, m, redo) {
     if (!d.isConnected) return; const a = d.getBoundingClientRect(); if (!a.width || !a.height) return;
     if (st.scroll && st.wide && Math.abs(st.wide - a.width) > 1) st.scroll = null; st.wide = a.width;   // another width (the window, a turned phone): fitted again
     if (st.anchor) { const see = 80, mid = (v, len, room) => len <= room ? Math.max(0, Math.min(room - len, v)) : Math.max(see - len, Math.min(room - see, v));   // where it was; a map that fits moves just far enough to be whole beside the toolbar (PD-460), a larger one is nudged only when it would be out of reach
-      st.scroll = { l: P - mid(st.anchor.x - a.left, cv.width, a.width), t: P - mid(st.anchor.y - a.top, cv.height, a.height) }; st.anchor = null; }
+      st.scroll = { l: P - mid(st.anchor.x - a.left, m.w * st.cell, a.width), t: P - mid(st.anchor.y - a.top, m.h * st.cell, a.height) }; st.anchor = null; }
     else if (!st.scroll) { const c = Math.max(least(), Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
-      st.scroll = { l: P - Math.max(0, (a.width - cv.width) / 2), t: P - Math.max(0, (a.height - cv.height) / 2) }; }
+      st.scroll = { l: P - Math.max(0, (a.width - m.w * st.cell) / 2), t: P - Math.max(0, (a.height - m.h * st.cell) / 2) }; }
     d.scrollLeft = st.scroll.l; d.scrollTop = st.scroll.t;
   };
   queueMicrotask(set); requestAnimationFrame(set);
@@ -649,8 +651,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
   if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'It stays on this device until you tap Done; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
   if (newBoard(m) && E) st.scroll = null; const C = st.cell, cv = st.cv || (st.cv = $('canvas', { 'aria-label': 'Map', 'data-map': '1' }));
-  if (cv.width !== m.w * C || cv.height !== m.h * C) { cv.width = m.w * C; cv.height = m.h * C; } cv.dataset.w = m.w; cv.dataset.h = m.h; if ((st.autoFit || st.zooming > Date.now()) && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
-  cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px`;
+  /* MD-142: as sharp as the screen, up to twice; a large map less, for the phone's memory. Everything below still counts in the W by H of the page */
+  const W = m.w * C, H = m.h * C, Q = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST_DOTS / (W * H)))), qw = Math.round(W * Q), qh = Math.round(H * Q);
+  if (cv.width !== qw || cv.height !== qh) { cv.width = qw; cv.height = qh; } cv.dataset.w = m.w; cv.dataset.h = m.h; if ((st.autoFit || st.zooming > Date.now()) && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
+  cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${Q === 1 ? '' : `;width:${W}px;height:${H}px`}`;
   if (st.wired) st.wired.abort(); const { signal } = (st.wired = new AbortController());
   /* MD-107: one character's view: the light and the sight of that one only; monsters it does not see are not there, companions it does not see are faint */
   const one = preview && preview.eyes && g.cards[preview.eyes] && g.pos[keyOf(g.cards[preview.eyes])] ? keyOf(g.cards[preview.eyes]) : '', oneSees = one && (g.map.sight || isDark(g)) ? seenFrom(g, g.map, [{ key: one, ...g.pos[one] }]) : null;
@@ -666,15 +670,16 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (key[0] === 'c') { const c = cards.find(x => x.card.cid === key.slice(2)); if (c) l.push(...(c.card.conds || [])); }
     const r = key[0] === 'c' ? rows.find(x => rowCid(cards, x) === key.slice(2)) : rows.find(x => x.name === key.slice(2)); if (r) l.push(...(r.conds || [])); for (const n of namesOn(g, key)) { const c = n[0].toUpperCase() + n.slice(1); if (!l.some(x => String(x).toLowerCase() === n)) l.push(c); } return haloConds(l); };
   const haloData = () => { const per = new Map(), all = []; for (const [key] of tokens) { const l = condsFor(key); if (l.length) { per.set(key, l); all.push(...l); } } return { per, cmap: colorMap(all) }; };
+  const again = () => cv.isConnected && st.lastDraw && st.lastDraw();   // MD-142: the pictures have come
   const draw = () => {
-    const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    const x = cv.getContext('2d'); x.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); x.clearRect(0, 0, W, H);
     mo.note(t, view.game); const here = mo.onTheWay(view.game), eyesNow = one ? partyOn(here).filter(p => p.key === one) : undefined, gone = L.sight ? dimCells(here, eyesNow) : new Set();   // MD-106: sight and light go with the tokens as they are drawn
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
-    else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
+    else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, W, H); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
     const kit = kitOf(m.mood), shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = shownAt(i, j); drawTile(x, k, i, j, C, shownAt, !!m.bg, kit);   // a picture shows through floor
+      const k = shownAt(i, j); x.imageSmoothingEnabled = false; drawTile(x, k, i, j, C, shownAt, !!m.bg, kit); x.imageSmoothingEnabled = true;   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = E ? '#000a' : '#0007'; x.fillRect(i * C, j * C, C, C); }
@@ -682,23 +687,23 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     }
     let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw, eyesNow); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
-    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
-    if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
+    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, W, H);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
+    if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, W, H);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; drawFeat(x, f, C); } x.globalAlpha = 1; for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
-    if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, cv.width, cv.height); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
+    if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, W, H); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
     const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
     /* MD-104: cover stands in front of whoever is in it (of a big one, before its feet); what tells about the token comes on top of both */
-    const faces = emojiOn() ? partyFaces(Object.values(g.cards).map(c => c.card)) : {}, face = key => emojiFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name);   // MD-109
-    cv.dataset.faces = emojiOn() ? 'emoji' : 'letters';
+    const look = tokenLook(), faces = partyPics(Object.values(g.cards).map(c => c.card), look), face = key => picFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name, again);   // MD-109, MD-142
+    cv.dataset.faces = look;
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
     for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit), i * C, low * C]); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
-      const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r), em = tk && tk.img ? '' : face(key);
+      const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip(); if (at.lean) { x.translate(cx, cy); x.rotate(at.lean); x.translate(-cx, -cy); }
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
@@ -708,18 +713,18 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = L.bars && HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, badge ? roundBadge(ar[i].from) : ar[i].from, badge ? roundBadge(ar[i].to) : ar[i].to); x.stroke(); }); x.lineWidth = 1; }
-      if (em) { x.save(); x.translate(cx, cy); x.rotate(at.lean || 0); drawEmoji(x, em, 0, 0, r); x.restore(); }   // owner, 2026-12-26: in front of the ring
-      over.push(() => { if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); if (em) drawTag(x, key[0] === 'm' ? numberOf(keyName(g, key)) : r < 28 ? '' : lettersFor(keyName(g, key), tk && tk.initial), cx, cy, r); });   // MD-59
+      if (em) { x.save(); x.translate(cx, cy); x.rotate(at.lean || 0); drawPic(x, em, 0, 0, r); x.restore(); }   // owner, 2026-12-26: in front of the ring
+      over.push(() => { if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); if (em) drawTag(x, key[0] === 'm' ? numberOf(keyName(g, key)) : r < 28 ? '' : lettersFor(keyName(g, key), tk && tk.initial), cx, cy, r, pic && key[0] === 'c'); });   // MD-59
       const hb = L.bars && mo.barOf(key, tokenBar(g, key, host(), eyes, isDM)); if (hb) { over.push(() => drawBar(x, hb, cx - r / 2, cy - r / 2, r)); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
-    x.globalAlpha = 1; for (const f of fronts.values()) x.drawImage(...f); for (const f of over) f();
+    x.globalAlpha = 1; x.imageSmoothingEnabled = false; for (const f of fronts.values()) x.drawImage(...f); x.imageSmoothingEnabled = true; for (const f of over) f();
     if (L.sight && !E && !isDM) { const late = news.see({ board: st.roomKey + scrollKeyOf(m) + one, known: knownOf(m), gone, walking: here !== view.game && Object.entries(here.pos).some(([k, p]) => k[0] === 'c' && p.fx !== undefined) }); veil = new Set([...(veil || []), ...late]); if (late.size) cv.dataset.veil = late.size; else delete cv.dataset.veil; }
     if (veil) for (const c of veil) { const [i, j] = c.split(',').map(Number); for (const c1 of ['#000', ...tintsOf(m)]) { x.fillStyle = c1; x.fillRect(i * C, j * C, C, C); if (c1 === '#000' && L.grid) { x.lineWidth = 1; x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); } } }   // MD-105: nothing shows there before the light does; it looks like any square nobody has seen
     cv.dataset.fronts = [...fronts.keys()].join(' ');
     if (!E) for (const q of [st.thing, st.peek && g.pos[st.peek]]) if (q) { const n = (q.sz || 1) * C; x.save(); x.setLineDash([5, 4]); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(q.x * C + 2, q.y * C + 2, n - 4, n - 4); x.restore(); }   // PD-462: what a tap aimed at
     cv.dataset.bars = bars.join('; '); if (moving.length) cv.dataset.moving = moving.join('; '); else delete cv.dataset.moving;
     mo.animate(cv, draw);
-    for (const [key, p] of L.hidden ? staged : []) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); const em = face(key); if (em) { drawEmoji(x, em, cx, cy, r); drawTag(x, numberOf(keyName(g, key)), cx, cy, r); } x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (!em) x.fillText(lettersFor(keyName(g, key)), cx, cy); }
+    for (const [key, p] of L.hidden ? staged : []) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); const em = face(key); if (em) { drawPic(x, em, cx, cy, r); drawTag(x, numberOf(keyName(g, key)), cx, cy, r); } x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (!em) x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
     for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p && drawn(k)) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
     const aim = aimTpl(); if (aim) {
@@ -766,13 +771,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const pts = new Map(); let two = null, tapE = null;
   const painter = () => !!E && !st.aim && isPaint(st.tool), pad = E ? PAD() : 0;   // pad: the room around the board in edit mode
   const pair = () => { const [p, q] = [...pts.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)) }; };
-  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; sc.scrollLeft = pad + two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = pad + two.fy * cv.height * k - (c.y - r.top); two.k = k; };
+  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; sc.scrollLeft = pad + two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = pad + two.fy * cv.height * k - (c.y - r.top); two.k = k; };
   for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false, signal });   // the browser would scroll or zoom the page instead
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.paintTs = Date.now(); cv.dataset.hold = st.paintTs;   // the drawer keeps still while a finger is down
     if (pts.size === 1) { if (!painter()) { tapE = e; st.touching = true; e.stopImmediatePropagation(); } return; }
     tapE = null; personMoved(); e.stopImmediatePropagation(); e.preventDefault(); if (pts.size > 2) return;
     if (st.painting) { st.painting = false; st.lastCell = null; dropShape(); if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); redo(); }
-    const c = pair(), r = cv.getBoundingClientRect(); st.touching = true; two = { d: c.d, k0: r.width / cv.width, k: r.width / cv.width, fx: (c.x - r.left) / r.width, fy: (c.y - r.top) / r.height }; }, { capture: true, signal });
+    const c = pair(), r = cv.getBoundingClientRect(); st.touching = true; two = { d: c.d, k0: r.width / W, k: r.width / W, fx: (c.x - r.left) / r.width, fy: (c.y - r.top) / r.height }; }, { capture: true, signal });
   cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; if (tapE && Math.hypot(e.clientX - tapE.clientX, e.clientY - tapE.clientY) > 10) tapE = null;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.dataset.hold = st.paintTs = Date.now(); if (two) { e.stopImmediatePropagation(); if (pts.size === 2 && cv.parentElement) zoomTo(cv.parentElement, pair()); } }, { capture: true, signal });
   const liftPt = e => { if (!pts.delete(e.pointerId)) return; const tap = tapE; tapE = null; if (two || tap || st.touching) e.stopImmediatePropagation(); if (pts.size) return;

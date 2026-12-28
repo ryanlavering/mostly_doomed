@@ -1,7 +1,7 @@
 ---
 id: MD-142
 title: 'Token pictures of our own in place of emoji'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-28T07:50:00Z'
 labels:
@@ -23,5 +23,7 @@ Preview with a size slider: https://claude.ai/artifact/WR4haRCAYDj5NaoKFwzsEm
 - game-icons.net (CC BY 3.0, credit each artist): for buttons, badges, conditions and the log.
 - Fluent Emoji (Microsoft, MIT): as now, but the same on every phone.
 
-To decide: which set for the tokens, and whether the icons in buttons and the log change too. Suggested: Dungeon Crawl for tokens, game-icons for the rest. Letters stay as a choice, and as what is shown when there is no picture.
+Owner, the same day: Dungeon Crawl first, then after seeing it on a token: "too complex for our token size. Try tiny dungeon set", "I like that balance". The buttons get game-icons: MD-143.
+
+Built: Menu > Tokens goes round simple pictures (Tiny, the first choice), detailed pictures (Dungeon Crawl; heroes are a body of the species in the clothes of the class), emoji, letters. Every monster of both rule sets has a picture in both sets; a few animals the Crawl set lacks come from the Tiny one; an unknown name keeps its letters. Who had switched the emoji off keeps the letters. On fine screens the map is drawn up to twice as sharp. A hero's initials stand at the foot of the picture, and the class badge is left out there (the skull of the dead stays). Tests: tests/map-pictures.spec.mjs.
 <!-- SECTION:DESCRIPTION:END -->

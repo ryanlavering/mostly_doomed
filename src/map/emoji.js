@@ -55,7 +55,7 @@ export function emojiFor(key, name, face = '', beast = '') {
 export const FOE_DISC = '#d3cbb8';
 /** The picture, large enough to reach over the ring; and top left the few letters that tell it from another like it: a monster's number, a character's initials. */
 export function drawEmoji(x, e, cx, cy, r) { drawGlyph(x, e, cx, cy, r * .74); }
-export function drawTag(x, text, cx, cy, r) {
-  if (!text || r < 18) return; const h = Math.max(9, r * .3), f = Math.round(h * .85); x.save(); x.font = `700 ${f}px system-ui`; const w = Math.max(h, x.measureText(text).width + h * .4), left = cx - r * .5, top = cy - r * .5;
+export function drawTag(x, text, cx, cy, r, foot = false) {
+  if (!text || r < 18) return; const h = Math.max(9, r * .3), f = Math.round(h * .85); x.save(); x.font = `700 ${f}px system-ui`; const w = Math.max(h, x.measureText(text).width + h * .4), left = cx - r * .5, top = foot ? cy + r * .34 - h : cy - r * .5;
   x.fillStyle = '#10131a'; x.strokeStyle = '#e8e2d0'; x.lineWidth = 1; x.beginPath(); x.rect(left, top, w, h); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, left + w / 2, top + h / 2 + 1); x.restore();
 }
