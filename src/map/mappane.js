@@ -1,7 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { lights } from './flare.js';
-import { drawTile, liftCover, kitOf } from './tiles.js';
+import { drawTile, liftCover, bandOf, kitOf } from './tiles.js';
 import { castOwn, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless, walkPays } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
@@ -716,7 +716,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const look = tokenLook(), faces = partyPics(Object.values(g.cards).map(c => c.card), look), face = key => picFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name, again);   // MD-109, MD-142
     cv.dataset.faces = look;
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
-    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit, cv.width / W, shownAt), i * C, low * C, C, C]); } }
+    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), band = bandOf(at.x, at.y, p.sz); for (const [i, j] of band.at) { const k = shownAt(i, j), c = i + ',' + j; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, {pic: [liftCover(cv, k, i, j, C, kit, cv.width / W, shownAt), i * C, j * C, C, C], bands: []}); fronts.get(c).bands.push(band); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class
@@ -733,7 +733,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       over.push(() => { if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); if (em) drawTag(x, key[0] === 'm' ? numberOf(keyName(g, key)) : r < 28 ? '' : lettersFor(keyName(g, key), tk && tk.initial), cx, cy, r, pic && key[0] === 'c'); });   // MD-59
       const hb = L.bars && mo.barOf(key, tokenBar(g, key, host(), eyes, isDM)); if (hb) { over.push(() => drawBar(x, hb, cx - r / 2, cy - r / 2, r)); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
-    x.globalAlpha = 1; x.imageSmoothingEnabled = false; for (const f of fronts.values()) x.drawImage(...f); x.imageSmoothingEnabled = true; for (const f of over) f();
+    x.globalAlpha = 1; x.imageSmoothingEnabled = false; for (const f of fronts.values()) { const q = cv.width / W, dot = n => Math.round(n * C * q) / q; x.save(); x.beginPath(); for (const b of f.bands) x.rect(dot(b.x), dot(b.y), dot(b.x + b.w) - dot(b.x), dot(b.y + b.h) - dot(b.y)); x.clip(); x.drawImage(...f.pic); x.restore(); } x.imageSmoothingEnabled = true; for (const f of over) f();
     if (L.sight && !E && !isDM) { const late = news.see({ board: st.roomKey + scrollKeyOf(m) + one, known: knownOf(m), gone, walking: here !== view.game && Object.entries(here.pos).some(([k, p]) => k[0] === 'c' && p.fx !== undefined) }); veil = new Set([...(veil || []), ...late]); if (late.size) cv.dataset.veil = late.size; else delete cv.dataset.veil; }
     if (veil) for (const c of veil) { const [i, j] = c.split(',').map(Number); for (const c1 of ['#000', ...tintsOf(m)]) { x.fillStyle = c1; x.fillRect(i * C, j * C, C, C); if (c1 === '#000' && L.grid) { x.lineWidth = 1; x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); } } }   // MD-105: nothing shows there before the light does; it looks like any square nobody has seen
     cv.dataset.fronts = [...fronts.keys()].join(' ');

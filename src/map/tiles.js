@@ -30,7 +30,7 @@ const rim = name => rims[name] ||= (() => { const on = new Set(PIECES[name].smal
 const FROM_PACK = { table: [['table', 'table'], ['shelf', 'shelf']], chair: [['stool', 'stool'], ['cabinet', 'cabinet']], crate: [['sack', 'sack'], ['shelf', 'shelf']], barrel: [['barrel', 'barrel'], ['cabinet', 'cabinet']], grave: [['stone', 'stone'], ['tomb', 'cross']] };
 /** Which sides of a square its table goes on to: bits left 1, right 2, up 4, down 8. */
 export const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-const LOW = 9 / 16;   // the pack's pieces are tall: only what is below this stands before a token, or it would hide who is there
+export const LOW = 9 / 16;   // cover can be tall: it hides only what is below this of a token, or nobody would see who is there
 const dots = {}, PLAIN = 8;   // a row of nothing but table top
 /* a picture as pieces [x, y, w, h, colour]; a joined table goes on over the edge: its ends are left out and its middle is repeated */
 const pieces = (name, join = 0, by = 0) => dots[name + join + '|' + by] ||= (() => { const g = PICS[name].split('/'), [l, r, u, d] = [1, 2, 4, 8].map(b => join & b), out = [];
@@ -101,11 +101,17 @@ export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
   let edges = 0; (EDGED[k] || []).forEach(([dx, dy], n) => { const o = kindAt(i + dx, j + dy); if (o !== undefined && o !== 'u' && o !== k) edges |= 1 << n; });
   x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), i * C, j * C);
 }
-/** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over them after. */
+/** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over the lower part of them after (`bandOf`). */
 export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => undefined) {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
   const c = document.createElement('canvas'), n = c.width = c.height = Math.round(C * q), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), 0, 0, n, n);
-  if (FROM_PACK[KITS[kit][lookOf(k, i, j, kindAt, kit) & 1]] || joinOf(k, i, j, kindAt, kit) || largeOf(k, i, j, kindAt, kit)) x.clearRect(0, 0, n, Math.round(n * LOW)); return c;
+  return c;
+}
+/** The part of a token at (x, y), `sz` squares wide, that cover hides, and the squares it lies on. It goes with the token and not with the square, so walking behind something is smooth (MD-176). */
+export function bandOf(x, y, sz = 1) {
+  const b = {x, y: y + sz - 1 + LOW, w: sz, h: 1 - LOW}, e = 1e-6, at = [];
+  for (let j = Math.floor(b.y + e); j < b.y + b.h - e; j++) for (let i = Math.floor(x + e); i < x + sz - e; i++) at.push([i, j]);
+  return {...b, at};
 }
 /** The same picture as a CSS background, for the paint palette; darker, so the word on it can be read. */
 const urls = {};

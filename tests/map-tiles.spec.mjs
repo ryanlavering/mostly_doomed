@@ -1,7 +1,7 @@
 // MD-103: each kind of square has a look of its own: water dark and flat, cover and walls standing on the floor; the edges tell nothing of a square nobody has seen.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, createMap, showBoard, editMap } from './helpers/table.mjs';
-import { artOf, coverArt, joinOf, largeOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { artOf, coverArt, joinOf, largeOf, bandOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
 import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -53,11 +53,16 @@ test('@quick MD-174: a block of two by two with nothing beside it is one large t
   expect(q(free, 't', 'room', 1, 1)).toBe(null); expect(q(free, 't', 'wild', 1, 1)).toBe(null); expect(q(free, 't', 'wood', 1, 1).pic).toMatch(/^tree/);
   for (const pic of ['fountain', 'fountain2', 'dry', 'angel', 'spiral', 'coffin', 'tree', 'tree2']) for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const l = largeArt({ pic, qx, qy }); expect(l.length, pic).toBeGreaterThan(5); for (const [x, y, w, h, c] of l) { expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true); expect(c).toMatch(/^#[0-9a-f]{6}$/); } }
 });
-test('MD-172: whoever stands at a table or a cabinet can still be seen: only its lower half is before them', async ({ app, page }) => {
-  await app.open(); const r = await page.evaluate(async () => { const T = await import('/src/map/tiles.js'), out = [];
-    for (const [k, kit] of [['h', 'room'], ['t', 'room'], ['t', 'store'], ['h', 'store']]) for (const kindAt of [() => 'o', () => k]) for (let i = 0; i < 6; i++) { const C = 48, cv = document.createElement('canvas'); cv.width = 8 * C; cv.height = 3 * C; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); T.drawTile(x, k, i, 1, C, kindAt, false, kit);
-      const d = T.liftCover(cv, k, i, 1, C, kit, 1, kindAt).getContext('2d').getImageData(0, 0, C, C).data, ink = (a, b) => { let n = 0; for (let y = a; y < b; y++) for (let q = 0; q < C; q++) if (d[(y * C + q) * 4 + 3]) n++; return n; }; out.push([ink(0, 24), ink(24, 48) > 60]); } return out; });
-  expect(r.every(([top, low]) => top === 0 && low)).toBe(true);
+test('MD-172, MD-176: cover hides only the lower part of whoever is in it, standing or walking, and never someone before it', async ({ app, page }) => {
+  const near = (b, y, h) => { expect(b.y).toBeCloseTo(y, 6); expect(b.h).toBeCloseTo(h, 6); };
+  near(bandOf(3, 5), 5.5625, .4375); expect(bandOf(3, 5).at).toEqual([[3, 5]]); near(bandOf(3, 5, 2), 6.5625, .4375); expect(bandOf(3, 5, 2).at).toEqual([[3, 6], [4, 6]]); expect(bandOf(3.5, 5).at).toEqual([[3, 5], [4, 5]]); expect(bandOf(3, 5.25).at).toEqual([[3, 5], [3, 6]]); expect(bandOf(3, 5.5).at).toEqual([[3, 6]]);
+  await app.open(); const r = await page.evaluate(async () => { const T = await import('/src/map/tiles.js'), C = 48, out = {};   // a token walks down through a large piece, a sixteenth of a square at a time
+    for (const [k, kit] of [['h', 'street'], ['t', 'ruin'], ['t', 'wood'], ['h', 'tomb'], ['t', 'tomb']]) { const at = (i, j) => i < 0 || j < 0 || i > 3 || j > 5 ? undefined : i > 0 && i < 3 && j > 0 && j < 3 ? k : 'o', hid = [], top = [];
+      for (let y = 0; y <= 3; y += 1 / 16) { const cv = document.createElement('canvas'); cv.width = 4 * C; cv.height = 6 * C; const x = cv.getContext('2d'), b = T.bandOf(1.5, y); for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) T.drawTile(x, at(i, j), i, j, C, at, false, kit);
+        const pics = b.at.filter(([i, j]) => at(i, j) === k).map(([i, j]) => [T.liftCover(cv, k, i, j, C, kit, 1, at), i * C, j * C]); x.clearRect(0, 0, cv.width, cv.height); x.beginPath(); x.rect(b.x * C, Math.round(b.y * C), C, Math.round(b.h * C)); x.clip(); for (const p of pics) x.drawImage(...p);
+        const d = x.getImageData(1.5 * C, y * C, C, C).data; let n = 0, up = 0; for (let q = 3; q < d.length; q += 4) if (d[q]) { n++; if ((q >> 2) / C < C / 2) up++; } hid.push(n / C / C); top.push(up); }
+      out[kit + k] = { hid, top }; } return out; });
+  for (const [id, { hid, top }] of Object.entries(r)) { expect(Math.max(...top), id).toBe(0); expect(Math.min(...hid.slice(16, 33)), id + ' behind it all the way').toBeGreaterThan(.1); expect(hid.at(-1), id + ' before it').toBe(0); for (let i = 1; i < hid.length; i++) expect(Math.abs(hid[i] - hid[i - 1]), id + ' no jump at ' + i / 16).toBeLessThan(.13); }
 });
 test('@quick walls stand out from the floor and from what nobody has seen, by torch, by darkvision and as remembered too', () => {   // owner, 2026-12-26
   const mix = (c, [o, a]) => c.map((v, i) => v * (1 - a) + rgb(o)[i] * a), light = c => c[0] * .3 + c[1] * .59 + c[2] * .11, gap = (a, b, l) => light(l.reduce(mix, rgb(a))) - light(l.reduce(mix, rgb(b)));
