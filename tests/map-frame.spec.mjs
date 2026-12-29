@@ -46,9 +46,9 @@ test('MD-84: a badge stays on its token while the map zooms, slides or is dragge
   /** The furthest the badge is from the middle of its token, in squares, over `ms`, while `act` moves the map; how far the token itself went on the screen, in px. */
   const watch = act => page.evaluate(async act => { const { showPops, showDice } = await import('/src/table/pops.js'), t = window.__pdTable, cv = document.querySelector('#tabledrawer canvas[data-map]'), at = () => { const r = cv.getBoundingClientRect(), C = r.width / +cv.dataset.w, p = t.view().game.pos[window.__k]; return { x: r.left + (p.x + .5) * C, y: r.top + (p.y + .5) * C, C }; };
     const g = t.view().game, ev = [...(g.events || [])]; showDice(t, { ...g, events: ev }, true); showDice(t, { ...g, events: [...ev, { id: 'zz' + act, k: 'roll', a: window.__k, n: 14 }] }, true);
-    for (let i = 0; i < 20 && !document.querySelector('.hpop'); i++) await new Promise(r => requestAnimationFrame(r)); const d = document.querySelector('.hpop'); if (!d) return null; const a = at(); let off = 0, went = 0;
+    for (let i = 0; i < 20 && !document.querySelector('.hpop'); i++) await new Promise(r => requestAnimationFrame(r)); const d = document.querySelector('.hpop'); if (!d) return null; d.style.animation = 'none'; d.style.margin = '0'; const a = at(); let off = 0, went = 0;
     if (act === 'zoom') t.submit('g/place', { key: 'm:Orc', x: 28, y: 28 }); else cv.parentElement.scrollBy({ left: 60, top: 40 });
-    for (const end = Date.now() + 900; Date.now() < end && d.isConnected;) { await new Promise(r => requestAnimationFrame(r)); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); const b = at(); off = Math.max(off, Math.hypot(parseFloat(d.style.left) - b.x, parseFloat(d.style.top) - b.y) / b.C); went = Math.max(went, Math.hypot(b.x - a.x, b.y - a.y)); }
+    for (const end = Date.now() + 900; Date.now() < end && d.isConnected;) { await new Promise(r => requestAnimationFrame(r)); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); const b = at(), q = d.getBoundingClientRect(); off = Math.max(off, Math.hypot(q.left + q.width / 2 - b.x, q.top + q.height / 2 - b.y) / b.C); went = Math.max(went, Math.hypot(b.x - a.x, b.y - a.y)); }
     return { off, went }; }, act);
   for (const act of ['drag', 'zoom']) { const r = await watch(act); expect(r, act).not.toBe(null); expect(r.went, `${act}: the token moved on the screen`).toBeGreaterThan(20); expect(r.off, act).toBeLessThan(.35); await expect(page.locator('.hpop')).toHaveCount(0, { timeout: 4000 }); }
   expect((await look(page)).cell).toBeLessThan(near.cell);
@@ -62,4 +62,30 @@ test('MD-145: on a slow device the view still ends where it was going, whatever 
     setInterval(() => window.__pdTable.emit('state'), 100); });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: window.__k, x: 17, y: 18 }); t.submit('g/place', { key: 'm:Orc', x: 20, y: 19 }); }); await page.waitForTimeout(4000);
   const end = await look(page); expect([end.cell, end.all, await page.evaluate(() => window.__slides > 0)]).toEqual([near.cell, true, true]);
+});
+
+const turns = (page, n = 2) => page.evaluate(n => { const t = window.__pdTable; for (let i = 0; i < n; i++) t.submit('g/endturn', {}); }, n);
+const spot = page => page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'), cv = d.querySelector('canvas'); return [Math.round(d.scrollLeft), Math.round(d.scrollTop), Math.round(cv.offsetWidth / +cv.dataset.w)]; });
+/** A finger drags the map: the browser scrolls it by itself and tells of the touch. */
+const drag = (page, x, y) => page.evaluate(([x, y]) => { const d = document.querySelector('#tabledrawer .mapscroll'), cv = d.querySelector('canvas'), T = (cx, cy) => new Touch({ identifier: 1, target: cv, clientX: cx, clientY: cy }), say = (k, cx, cy) => cv.dispatchEvent(new TouchEvent(k, { bubbles: true, touches: k === 'touchend' ? [] : [T(cx, cy)], changedTouches: [T(cx, cy)] }));
+  say('touchstart', 200, 200); say('touchmove', 200 - x, 200 - y); d.scrollLeft += x; d.scrollTop += y; say('touchend', 200 - x, 200 - y); }, [x, y]);
+test('MD-159: a map dragged by hand in a fight stays there turn after turn; Follow hands it back, and so does the end of the fight', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await settled(page, l => l.cell > 18 && l.all); const follow = page.locator('#tabledrawer [data-follow]'); await expect(follow).toBeHidden();
+  await drag(page, -140, -160); await page.waitForTimeout(500); const put = await spot(page); await expect(follow).toBeVisible(); expect((await follow.boundingBox()).height).toBeGreaterThanOrEqual(44); await page.screenshot({ path: 'test-results/shots/follow-390.png' });
+  await turns(page); await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc', x: 27, y: 27 })); await turns(page); await page.waitForTimeout(1200); expect(await spot(page)).toEqual(put);
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc', x: 16, y: 15 })); await follow.click(); await expect(follow).toBeHidden(); await settled(page, l => l.all && l.cell > 18);
+  await drag(page, -140, -160); await expect(follow).toBeVisible(); await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'm:Orc' })); await expect(follow).toBeHidden(); await settled(page, l => l.cell === 18);
+});
+test('MD-159: a map zoomed by hand neither zooms nor slides; Follow goes back to the fight', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await settled(page, l => l.cell > 18 && l.all);
+  for (let i = 0; i < 6; i++) await page.evaluate(() => document.querySelector('#tabledrawer .mapscroll').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 60, clientY: 200, cancelable: true }))); await page.waitForTimeout(500); const put = await spot(page);
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc', x: 27, y: 27 })); await turns(page, 3); await page.waitForTimeout(1200); expect(await spot(page)).toEqual(put);
+  await page.locator('#tabledrawer [data-follow]').click(); await settled(page, l => l.cell !== put[2]); await expect(page.locator('#tabledrawer [data-follow]')).toBeHidden();
+});
+test('MD-159: the badges are part of the map: a stretch of the map under two fingers takes them along at once, and they make it no larger', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await settled(page, l => l.cell > 18 && l.all);
+  const r = await page.evaluate(async () => { const { showDice } = await import('/src/table/pops.js'), t = window.__pdTable, d = document.querySelector('#tabledrawer .mapscroll'), cv = d.querySelector('canvas'), g = t.view().game; showDice(t, g, true); showDice(t, { ...g, events: [...(g.events || []), { id: 'zz', k: 'roll', a: 'm:Orc', n: 14 }] }, true);
+    await new Promise(r => setTimeout(r, 120)); const p = d.querySelector('.hpop'); p.style.animation = 'none'; p.style.margin = '0'; const was = [d.scrollWidth, d.scrollHeight], off = () => { const c = cv.getBoundingClientRect(), C = c.width / +cv.dataset.w, q = p.getBoundingClientRect(), o = g.pos['m:Orc']; return Math.hypot(q.left + q.width / 2 - c.left - (o.x + .5) * C, q.top + q.height / 2 - c.top - (o.y + .5) * C) / C; };
+    const a = off(); cv.style.width = cv.offsetWidth * 1.7 + 'px'; cv.style.height = cv.offsetHeight * 1.7 + 'px'; d.scrollLeft += 90; const b = off(); p.remove(); return { a, b, was, now: [cv.offsetWidth, cv.offsetHeight] }; });
+  expect(r.a).toBeLessThan(.05); expect(r.b).toBeLessThan(.05); expect(r.was[0]).toBeGreaterThan(0);
 });

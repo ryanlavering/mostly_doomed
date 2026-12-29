@@ -26,7 +26,7 @@ test('the bars follow the damage on both devices, and the badge is as big as its
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat');
   await expect(cv(page)).toHaveAttribute('data-bars', /c:thorn 70%/); await expect(cv(page)).toHaveAttribute('data-bars', /m:Orc 1 100%/);
   await expect(cv(b)).toHaveAttribute('data-bars', /m:Orc 1 3\/3/); await expect(cv(b)).toHaveAttribute('data-bars', /c:thorn 70%/);
-  await page.evaluate(() => { window.__size = {}; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('hpop')) window.__size[n.dataset.pop] = parseFloat(n.style.fontSize); }))).observe(document.body, { childList: true }); });
+  await page.evaluate(() => { window.__size = {}; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('hpop')) window.__size[n.dataset.pop] = parseFloat(getComputedStyle(n).fontSize); }))).observe(document.body, { childList: true, subtree: true }); });
   await showBoard(page);
   await page.evaluate(() => { const pd = window.__pd, r = pd.bag.init.rows; r.find(x => x.name === 'Orc 1').hp.cur = 6; r.find(x => x.name === 'Ogre 1').hp.cur = 10; pd.save(); window.__pdTable.emit('state'); });
   await expect(cv(page)).toHaveAttribute('data-bars', /m:Orc 1 40%/); await expect(cv(b)).toHaveAttribute('data-bars', /m:Orc 1 2\/3/); await expect(cv(b)).toHaveAttribute('data-bars', /m:Ogre 1 1\/3/);
