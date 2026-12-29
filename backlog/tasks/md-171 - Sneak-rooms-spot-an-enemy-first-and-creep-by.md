@@ -29,3 +29,16 @@ Built on the flee vote (`flight.js`, as `flight.big` of MD-170), not on free mov
 6. All out: the next place, with words of its own ("crept by", not "got away"), and nobody chasing them.
 Check: `carry`, `g/unstep`, snapshots (`cleanFlight`), orders (stand, flee), guests, pf2 and toy rule sets, texts at 320 px, guide.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Read 2026-12-29, nothing built yet. Where it hooks in:
+- `src/table/flight.js`: a new op beside `g/overwhelm` that sets `quiet: true` on the flight (as `big`). `runFlight` drops an open vote with nobody down unless `f.big`: `f.quiet` needs the same. Words in `decide`, `escaped` ("got away") and `g/flightway`.
+- `src/table/flightpane.js`: `tieId` and the `id` in `tickFlight` (`big` is in both), the question and the two buttons, the "got away" card. `src/table/fleebot.js`: `standChance`; `nearestWay` needs a variant that prefers another way than the one they came by.
+- `src/table/tablepane.js`: beside `tickHard`, before `tickFlight` and `tickBots`.
+- `src/table/encpane.js` `populate`: beside `hard`, `hardLaid`; a chest is fine there, and a mimic too.
+- Monsters that pass their turns: `botrun.js`, before a monster is played. Hearing: `notices` in `src/map/lurk.js`; Stealth against passive Perception is in `stance.js` ('hide').
+- The game has no surprise rule (flow step `surprise` is 'missing'), so "attack" needs one: simplest is that the unaware monsters pass their first turn.
+- A new house rule shows in `tests/table-house.spec.mjs` and the guide's table; a new op needs a literal `case` and a step in `flow.js`.
+<!-- SECTION:NOTES:END -->
