@@ -68,7 +68,7 @@ export function legalActions(g, key, pd, want = {}) {
     for (const [w, x] of Object.entries(g.dying || {})) if (w !== key && x.st !== 'dead' && g.pos[w] && !(g.carry || {})[w] && near(p, g.pos[w])) add('free', 'lift:' + w, `Carry ${nm(w)}`, { why: pd && pd.handsOf && !handsFor(g, key, pd).now ? 'Free a hand first.' : '', weight: run ? 98 : 25, data: { lift: w, hint: 'Takes a hand, and each step costs more' } });
     for (const w of Object.keys(g.carry || {})) if (g.carry[w] === key) add('free', 'drop:' + w, `Put ${nm(w)} down`, { weight: run ? 1 : 30, data: { lay: w } });
   }
-  for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
+  for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, l.chest ? 'Open the chest' : `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
   if (key[0] === 'c' && isDark(g)) {   // MD-102
     const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), burns = lampOf(g, key), blind = blindHere(g, key);
     if (!burns && ch) for (const c of lampChoices(g, key, hasFor(g, key, pd))) add('action', 'lamp:' + c.kind, c.kind === 'light' ? 'Cast Light' : c.kind === 'torch' ? 'Light a torch' : 'Light the belt lamp', { why: act(c.why), weight: blind ? 56 : 3, data: { lamp: c.kind, hint: blind ? 'You see nothing here but what is next to you' : 'Lights the place around you' } });

@@ -27,6 +27,7 @@ import { reduceResult } from './result.js';
 import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
+import { reduceChests } from './chests.js';
 import { reduceFeats } from './feats.js';
 import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
@@ -130,6 +131,8 @@ export const game = {
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
     if (bd !== undefined) return bd;
+    const ch = reduceChests(g, op, ctx, {dm: g.dm || ctx.host});   // MD-175
+    if (ch !== undefined) return ch;
     const dx = reduceDeus(g, op, {dm: g.dm || ctx.host}); if (dx !== undefined) return dx;   // MD-51
     const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host, owns});   // MD-24
     if (ft !== undefined) return ft;
@@ -223,7 +226,7 @@ export const game = {
         if (a !== dm || !g.map || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) return g;
         const id = String(d.id || a + ':' + op.s).slice(0, 30);
         if (g.loot.some(l => l.id === id)) return g;
-        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' && typeof d.about === 'string' && d.about.trim() ? {about: d.about.trim().slice(0, 160)} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
+        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'loot' && d.chest === true ? {chest: true} : {}), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' && typeof d.about === 'string' && d.about.trim() ? {about: d.about.trim().slice(0, 160)} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
       }
       case 'g/exam': {   // PD-348 F11: a character within reach of a captive or reward looks it over; the DM decides what check, if any, that takes
         const l = g.loot.find(q => q.id === d.id), key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
@@ -280,6 +283,7 @@ export const game = {
         const key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
         if (g.dying && g.dying[key]) return g;   // nor take or free anything
         if (a !== dm && !(tok && owns(g, a, key) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1))) return g;
+        if (l.chest) return l.opening ? g : {...g, loot: g.loot.map(q => q === l ? {...l, opening: key[0] === 'c' && tok ? key : 'dm'} : q)};   // MD-175: the DM's device answers with g/chest
         if (l.kind === 'npc' && isDead(l)) return g;   // nobody left to free
         if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';

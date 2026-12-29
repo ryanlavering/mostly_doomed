@@ -8,7 +8,7 @@ TD, CRAWL = sys.argv[1:3]; HERE = os.path.join(os.path.dirname(os.path.abspath(_
 R = lambda a, b: list(range(a, b + 1))
 # name: (tile, its rows from the top down); they stand on the lower edge of the square
 PICS = {
- 'table': (72, [0, 1, 2, 3, 4, 5, 9, 10, 12, 13, 14, 15]), 'stool': (73, R(5, 13)), 'shelf': (63, R(0, 15)), 'cabinet': (75, R(0, 15)),
+ 'table': (72, [0, 1, 2, 3, 4, 5, 9, 10, 12, 13, 14, 15]), 'stool': (73, R(5, 13)), 'shelf': (63, R(0, 15)), 'cabinet': (75, R(0, 15)), 'chest': (89, R(0, 15)),
  'sack': (66, [1, 2, 3, 4, 8, 9, 12, 13, 14, 15]), 'barrel': (82, [1, 2, 3, 4, 8, 9, 10, 13, 14, 15]),
  'stone': (65, [2, 3, 4, 6, 7, 8, 9, 10, 11, 14]), 'tomb': (65, [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14]), 'cross': (64, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 14, 14]),
 }

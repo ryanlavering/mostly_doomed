@@ -107,6 +107,8 @@ export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => un
   x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), 0, 0, n, n);
   return c;
 }
+/** A treasure chest on square (i, j) (MD-175). */
+export function drawChest(x, i, j, C) { const at = n => Math.round(n * C / 8); for (const [a, b, w, h, col] of pieces('chest')) { x.fillStyle = col; x.fillRect(i * C + at(a), j * C + at(b), Math.max(1, at(a + w) - at(a)), Math.max(1, at(b + h) - at(b))); } }
 /** The part of a token at (x, y), `sz` squares wide, that cover hides, and the squares it lies on. It goes with the token and not with the square, so walking behind something is smooth (MD-176). */
 export function bandOf(x, y, sz = 1) {
   const b = {x, y: y + sz - 1 + LOW, w: sz, h: 1 - LOW}, e = 1e-6, at = [];

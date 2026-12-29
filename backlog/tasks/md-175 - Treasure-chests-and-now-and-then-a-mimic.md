@@ -1,7 +1,7 @@
 ---
 id: MD-175
 title: 'Treasure chests, and now and then a mimic'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29T00:00:00Z'
 labels:
@@ -29,3 +29,14 @@ Now a reward is an orange diamond whose label ("a pouch of 40 gp") everybody rea
 5. Pictures: Tiny Dungeon 89 (closed), 91 (open, left behind), 92 (the mimic, already a token), through `scripts/art/build-cover.py`.
 Check: bots taking loot (`botrun.js` tickFree, `state.took`), undo of a take (`nowpane.js` undoPoint), fled and restored games, unpopulate, `reward2` of hard rooms, guests, the inspect text, the guide.
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Every reward laid out by Populate is "a chest" (`src/map/chests.js`, `src/table/chests.js`). What it holds and whether it is a mimic stand only in the DM device's map record (`chests`); `g/take` marks it as being opened, and that device always answers with `g/chest`.
+- Mimic: one chest in ten, one at most in a scene, not in a hard room or beside a boss, only where its worth is within one and a half times the party's budget (four of level 2, three of level 2; not level 1). House rule "Mimics". Second edition: its monsters have none, so never.
+- Opened: it goes first in nearly every fight (20 plus its modifier; the game has no surprise rule yet). Found out by a successful Examine: it rolls like anybody.
+- Its treasure lies where it died.
+- A DM who runs the table reads what a chest holds on its row; at a table that plays itself nobody is told.
+Tests: `tests/table-chests.spec.mjs`.
+<!-- SECTION:FINAL_SUMMARY:END -->

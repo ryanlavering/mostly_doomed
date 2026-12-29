@@ -51,7 +51,7 @@ export function examsFor(g, me, isDM) {
 export function renderExams({ table: t, g, me, isDM, pd, $ }) {
   const rows = [], roll = x => ownCheck(t, pd && pd.bag, x.key, x.skill, cap(x.skill), r => handCheck(t, { op: 'g/checkres', base: { id: x.id }, key: x.key, r, label: `the ${cap(x.skill)} check` }));
   for (const x of g.exams || []) {
-    const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
+    const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive ' : l.chest ? '' : 'the reward '}${l.label}` : 'it';
     if (isDM) {
       if (x.st === 'ask') {
         const first = l && l.kind === 'npc' && vitals(l).hp.cur < 1 ? 'medicine' : CHECK_SKILLS[0];   // somebody unconscious: Medicine (run 16, 024)
@@ -64,13 +64,13 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
         const inp = $('input', { type: 'text', 'aria-label': 'What they learn', 'data-keep': 'fact:' + x.id, placeholder: 'What do they learn?', maxlength: 120 });
         rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),
           $('div', { class: 'row' }, inp, $('button', { class: 'small', onclick: () => { if (!inp.value.trim()) { inp.focus(); return; } t.submit('g/know', { id: x.item, text: inp.value.trim(), more: true }); t.submit('g/exdone', { id: x.id }); } }, 'Tell them'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Nothing to tell'))));
-      } else rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `${who} failed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. ${l && l.known ? 'Nothing more is learned.' : `${l ? l.label : 'It'}'s condition stays unknown.`}`),
+      } else rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `${who} failed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. ${l && l.known ? 'Nothing more is learned.' : l && l.chest ? 'It looks like a chest.' : `${l ? l.label : 'It'}'s condition stays unknown.`}`),
         $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss')));
     } else if (mineKey(g, me, x.key)) {
       if (x.st === 'ask') rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `You look over ${what}. Waiting for the DM.`)));
       else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `The DM asks for a ${cap(x.skill)} check.`),
         $('button', { class: 'small', onclick: () => roll(x) }, `Roll ${cap(x.skill)}`)));
-      else rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, x.st === 'pass' ? `You rolled ${x.total}: you notice something. The DM will tell you.` : l && l.known ? `You rolled ${x.total}: you notice nothing more.` : `You rolled ${x.total}: you cannot tell its condition.`)));
+      else rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, x.st === 'pass' ? `You rolled ${x.total}: you notice something. The DM will tell you.` : l && l.known ? `You rolled ${x.total}: you notice nothing more.` : l && l.chest ? `You rolled ${x.total}: it looks like a chest.` : `You rolled ${x.total}: you cannot tell its condition.`)));
     }
   }
   for (const r of rows) { const st = r.dataset.exam; if (isDM ? st === 'roll' || st === 'fail' : st !== 'roll') r.dataset.nonstop = ''; }   // PD-463: only a look to rule on, or a check to roll, holds play up

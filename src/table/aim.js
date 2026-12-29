@@ -55,7 +55,7 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
       return [deals ? b('Trade', () => { aim.clear(); openSheet('trade', x.id); }, { class: 'primary' }) : null, x.told ? null : b(x.who ? 'Talk' : 'Look it over', () => { r.run(); aim.clear(); }, { ...(deals ? {} : { class: 'primary' }), ...off(r.why) }), go, let_go()]; }
     const l = (g.loot || []).find(x => x.id === q.loot); if (!l) return null;
     const act = lootDo(t, g, l, k, me, isDM), looking = (g.exams || []).some(x => x.item === l.id), dead = l.kind === 'npc' && l.ds && l.ds.st === 'dead';
-    return [dead ? null : b(l.kind === 'npc' ? 'Free' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),
+    return [dead ? null : b(l.kind === 'npc' ? 'Free' : l.chest ? 'Open it' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),
       looking ? null : b('Examine', () => { t.submit('g/exam', { id: l.id, key: k }); aim.clear(); }), let_go()];
   }
   if (aim.hidden && aim.sel) { const k = aim.sel;

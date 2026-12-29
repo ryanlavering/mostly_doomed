@@ -31,6 +31,7 @@ import { tickHardy } from './hardy.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
+import { boxed, bearable, MIMIC } from '../map/chests.js';
 import { speakUp } from './decide.js';
 import { prizeOf, anyPrize, KINDS } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
@@ -50,7 +51,7 @@ import { endEncounter, startEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, pickBoss, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { secretsOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
+import { secretsOf, chestOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
 import { deadTag, isGone } from './dead.js';
@@ -128,15 +129,16 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const by = [r, cap].filter(Boolean); for (const h of hidden) { if (laid ? laid.posts[h.i] : by.some(q => Math.max(Math.abs(q.x - h.x), Math.abs(q.y - h.y)) <= 3)) h.post = true; delete h.i; }   // MD-89: a guard stays by what it guards; the others mill about
   const people = {};
   if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
-  if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
+  const mim = houseRule(g, 'mimic') === 'on' && !hard && !boss.length && !tale.villain && rolled.find(m => m.name === MIMIC), bites = !!mim && bearable(T, mim, crNum(mim.cr), lv);   // MD-175
+  if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, ...boxed(r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [], bites, rng) }); setSight(true); return ''; }
   hardLaid(t, g, hard && hidden.length > 0);
   if (due && boss.length && spots[0]) bossLaid(t, g, hidden[0].key);
   if (tale.villain && hidden.length) villainLaid(t, boss.length && spots[0] ? hidden[0].key : strongest());
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   if (tale.carried && hidden.length) clueCarried(t, strongest());
   if (tale.feat && !loot.some(l => l.x === tale.feat.x && l.y === tale.feat.y)) { const at = feats.findIndex(f => f.x === tale.feat.x && f.y === tale.feat.y); if (at >= 0) feats.splice(at, 1); feats.push(tale.feat); }
-  hideInScene(t, { monsters: hidden, loot, feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
-  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
+  hideInScene(t, { monsters: hidden, ...boxed(loot, bites, rng), feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
 const state = { note: '', entering: null, leaving: '' };
@@ -285,7 +287,7 @@ export function renderEnc({ table: t, g, me, isDM, $, open = true }) {   // open
         isDM && out && !isDead(n) ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
   });
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow fight', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null,
-    l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null, l.about ? $('div', { class: 'muted' }, l.about) : null, isDM ? secretLine(t, l, $) : null),
+    l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null, l.about ? $('div', { class: 'muted' }, l.about) : null, isDM ? secretLine(t, l, $) : null, isDM && l.chest ? chestLine(t, l, $) : null),
     k ? $('div', { class: 'row' }, !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, l.known ? 'Look closer' : 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const bodyRows = openBodies(g).map(b => { const k = mineTok.find(x => searchWhy(g, b, x) !== null); if (!k) return null; const r = searchDo(t, g, b, k, isDM);   // PD-469
     return $('div', { class: 'prow fight', 'data-body': b.id }, $('div', { class: 'nm' }, `Body: ${b.key.slice(2)}`), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Search the body'))); }).filter(Boolean);
@@ -382,6 +384,7 @@ export function searchDo(t, g, b, k, isDM) {
   return { label: pay ? 'Search (action)' : 'Search', why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: search the body of ${b.key.slice(2)}` }, () => { undoPoint(t, 'loot', 'search', k); t.submit('g/search', { id: b.id, key: k }); }) };
 }
 /** What only the DM knows about a captive (MD-25); nothing at a table where they tell it by themselves, or it would be told twice. */
+function chestLine(t, l, $) { const c = speakUp(t) ? null : chestOf(t, l.id); return c ? $('div', { class: 'muted', 'data-secret': '' }, `Only you know: ${c.mimic ? 'it is a mimic, and holds' : 'it holds'} ${c.holds || 'nothing'}.`) : null; }
 function secretLine(t, l, $) { const s = speakUp(t) ? null : secretsOf(t, l); return s ? $('div', { class: 'muted', 'data-secret': '' }, `Only you know: wants ${s.wants}. Knows: “${s.text}”`) : null; }
 /** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
 export function lookDo(t, g, f, k, isDM) {
@@ -393,7 +396,7 @@ export function lootDo(t, g, l, k, me, isDM) {
   const e = g.enc, mineTok = Object.keys(g.pos).filter(x => x[0] === 'c' && (isDM || mineKey(g, me, x)));
   const fight = !!e && e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k;
   const spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : offWhy(g, 'object', isDM);
-  return { label: l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take', why, title: why || (fight ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: by, text: `${nameOf(g, by)}: ${l.kind === 'npc' ? 'free' : 'take'} ${l.label}` }, () => t.submit('g/take', { id: l.id, key: by })) };
+  return { label: l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : l.chest ? 'Open' : 'Take', why, title: why || (fight ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: by, text: `${nameOf(g, by)}: ${l.kind === 'npc' ? 'free' : l.chest ? 'open' : 'take'} ${l.label}` }, () => t.submit('g/take', { id: l.id, key: by })) };
 }
 /** Opening, shutting or picking the door at x,y as `k` who stands next to it: {act, why, run}, or null when there is no door there. */
 export function doorDo(t, g, k, x, y, isDM) {
