@@ -26,6 +26,7 @@ async function fight(app, page, { mode = 'throw', decide = 'big', mat = { mode: 
 const attackBtn = page => page.locator('#tabledrawer [data-now]').getByRole('button', { name: /^Attack( |$)/ });
 const mat = page => page.locator('#dicemat');
 const onMat = page => page.frameLocator('#dicemat iframe').locator('#total');   // the total, as the mat shows it
+const under = page => mat(page).locator('.dm-line');   // the line under it
 const throwBtn = page => mat(page).getByRole('button', { name: 'Throw', exact: true });
 const state = (page, key) => page.evaluate(k => { const g = window.__pdTable.view().game; return { acted: !!((g.enc.acts || {})[k] || {}).action, log: window.__pd.bag.log.length, asks: window.__asks || [], elog: g.elog || [], events: (g.events || []).map(e => e.k) }; }, key);
 const rolls = page => page.evaluate(() => window.__pd.bag.log.filter(e => e.items && e.items.length).map(e => ({ label: e.label, total: e.total, detail: e.detail })));
@@ -168,6 +169,7 @@ test('a saving throw asked of a person is thrown', async ({ app, page }) => {
   await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: /^Roll/ }).first().click();
   await expect(mat(page)).toContainText('DEX save');
   await throwBtn(page).click();
+  await expect(under(page)).toHaveText(/ saves against Fumes, rolled \d+\.$/);
   await page.waitForFunction(k => (window.__pdTable.view().game.tpl || []).every(x => x.saves[k] !== undefined), key, { timeout: 8000 });
   expect((await rolls(page)).at(-1).detail).toContain('17');
 });
@@ -179,7 +181,7 @@ test('a death save is thrown', async ({ app, page }) => {
   await expect(async () => { await page.evaluate(k => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== k) t.submit('g/endturn', {}); }, key); await expect(roll).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 40000 });   // round to their turn
   await roll.click();
   await expect(mat(page)).toContainText('death save');
-  await throwBtn(page).click();
+  await throwBtn(page).click(); await expect(under(page)).toHaveText(/: death save, 1 of 3, rolled 14\.$/);
   await page.waitForFunction(k => { const d = (window.__pdTable.view().game.dying || {})[k]; return d && (d.ok || d.succ || d.s); }, key, { timeout: 8000 });
 });
 
@@ -189,7 +191,7 @@ test('MD-88: the damage of a spell is thrown; put aside, the card keeps the roll
   const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [2, 3, 4] } });
   await cast(page, key); await expect(mat(page)).toContainText('Burning Hands'); await expect(mat(page)).toContainText('3d6 fire damage');
   await mat(page).getByRole('button', { name: /Map/ }).click(); await expect(mat(page)).toBeHidden(); expect(await spells(page)).toEqual([['Burning Hands', null]]);
-  await page.locator('#tabledrawer').getByRole('button', { name: 'Roll 3d6 fire' }).click(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  await page.locator('#tabledrawer').getByRole('button', { name: 'Roll 3d6 fire' }).click(); await throwBtn(page).click(); await expect(under(page)).toHaveText('Burning Hands, 9 fire damage.'); await expect(mat(page)).toBeHidden({ timeout: 8000 });
   await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pdTable.view().game.elog))).toContain('Burning Hands: 9 fire damage rolled (3d6)'); expect((await state(page, key)).asks).toEqual([[6, 6, 6], [6, 6, 6]]);
 });
 test('MD-88: with Rolled for you, and with more dice than the mat takes, a spell rolls at once', async ({ app, page }) => {
@@ -209,12 +211,12 @@ test('MD-88: a healing spell is thrown before the slot is spent; back keeps the 
     const box = castForm({ t, g: t.view().game, key, s, mem: { cast: { id: 's', on: key } }, pd, $, note() {}, done() {}, isDM: true }); [...box.querySelectorAll('button')].find(b => /^Cast/.test(b.textContent)).click(); }, key);
   const now = () => page.evaluate(c => [window.__cast || 0, window.__pd.charOps.find(c).hp.cur], cid);
   await go(); await expect(mat(page)).toContainText('Cure Wounds'); await mat(page).getByRole('button', { name: /Map/ }).click(); await expect(mat(page)).toBeHidden(); expect(await now()).toEqual([0, 1]);
-  await go(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 }); await expect.poll(now).toEqual([1, 6]); expect((await state(page, key)).asks).toEqual([[8], [8]]);
+  await go(); await throwBtn(page).click(); await expect(under(page)).toHaveText(/ heals themselves, plus 5\.$/); await expect(mat(page)).toBeHidden({ timeout: 8000 }); await expect.poll(now).toEqual([1, 6]); expect((await state(page, key)).asks).toEqual([[8], [8]]);
 });
 test('MD-88: a lock is picked with the d20 thrown', async ({ app, page }) => {
   const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } });
   await page.evaluate(async key => { const X = await import('/src/table/exam.js'), t = window.__pdTable, p = t.view().game.pos[key]; window.__sent = []; const real = t.submit.bind(t); t.submit = (k, d) => { if (k === 'g/dreq') window.__sent.push(d); return real(k, d); }; X.pickLock(t, key, { x: p.x + 1, y: p.y }, 3); }, key);
-  await expect(mat(page)).toContainText('picking the lock'); await expect(mat(page)).toContainText('d20+3'); await throwBtn(page).click(); await expect.poll(() => page.evaluate(() => window.__sent.map(d => [d.act, d.n, d.mod]))).toEqual([['unlock', 19, 3]]);
+  await expect(mat(page)).toContainText('picking the lock'); await expect(mat(page)).toContainText('d20+3'); await throwBtn(page).click(); await expect(under(page)).toHaveText(/: picking the lock, rolled 22\.$/); await expect.poll(() => page.evaluate(() => window.__sent.map(d => [d.act, d.n, d.mod]))).toEqual([['unlock', 19, 3]]);
 });
 test('MD-88: a row tapped on the sheet goes on the mat, over the sheet; back rolls nothing', async ({ app, page }) => {
   const { cid } = await fight(app, page, { mat: { mode: 'ok', faces: [18] } }); await page.evaluate(c => window.__pd.showSheet(c), cid);
@@ -298,12 +300,20 @@ test('@quick the mat tells a player a character\'s save DC, never a monster\'s; 
 test('MD-158: the total stays on the mat to be read, bonus and all, then fades; a tap goes on at once', async ({ app, page }) => {
   const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } }); await attackBtn(page).click(); await throwBtn(page).click();
   const sum = onMat(page); await expect(sum).toHaveText(/\d/); const seen = Date.now(), n = +(await sum.textContent()); await acted(page, key);
-  const made = (await rolls(page)).find(r => /d20/.test(r.detail)); expect(n).toBe(+made.total); expect(n).not.toBe(19);
-  expect(await mat(page).locator('.dm-panel').innerText()).not.toContain(String(n));   // the mat says it, not the panel as well
+  const made = (await rolls(page)).find(r => /d20/.test(r.detail)); expect(n).toBe(+made.total);
+  await expect(under(page)).toHaveText(new RegExp(`^\\S+'s \\S.* hits Goblin, rolled ${n} to hit\\.$`));   // what the total means (owner, 2026-12-28)
   await expect(mat(page)).toContainText('Now throw', { timeout: 6000 }); expect(Date.now() - seen).toBeGreaterThan(2000);   // the damage waits until the first number was read
-  await throwBtn(page).click(); await expect.poll(() => page.evaluate(() => (window.__totals || []).length)).toBe(2); const dmg = (await rolls(page)).at(-1); expect(+(await sum.textContent())).toBe(+dmg.total);
+  await throwBtn(page).click(); await expect.poll(() => page.evaluate(() => (window.__totals || []).length)).toBe(2); const dmg = (await rolls(page)).at(-1); await expect(under(page)).toHaveText(new RegExp(`^\\S.*'s \\S.* hits Goblin, rolled ${n} to hit, \\d+ damage\\.$`)); expect(+(await sum.textContent())).toBe(+dmg.total);
   const told = await page.evaluate(() => window.__totals); expect(told.map(x => x[1])).toEqual([String(n), String(dmg.total)]); if (n !== 19) expect(told[0][2]).toBe(`19 ${n > 19 ? '+' : '−'} ${Math.abs(n - 19)}`);
   await page.waitForTimeout(500); await expect(mat(page)).toBeVisible(); const at = Date.now(); await mat(page).getByRole('button', { name: 'Go on' }).click(); await expect(mat(page)).toBeHidden(); expect(Date.now() - at).toBeLessThan(1800);
+});
+test('MD-158: under the mat a miss is said', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [2] } }); await attackBtn(page).click(); await throwBtn(page).click();
+  await expect(under(page)).toHaveText(/^\S.*'s \S.* misses Goblin, rolled \d+ to hit\.$/); await acted(page, key); await expect(mat(page)).toBeHidden({ timeout: 8000 });
+});
+test('@quick MD-158: what a death save comes to', async () => {
+  const { deathMeans } = await import('../src/table/ownroll.js'), say = (n, x) => deathMeans({ dying: { 'c:a': x }, cards: { v: { card: { cid: 'a', name: 'Vex Marlowe' } } } }, 'c:a')(n);
+  const x = { s: 0, f: 1, st: 'dying', due: true }; expect([say(20, x), say(14, x), say(5, x), say(1, x), say(12, { ...x, s: 2 })]).toEqual(['back up with 1 HP, rolled 20', '1 of 3, rolled 14', '2 of 3 failed, rolled 5', 'dead, rolled 1', 'stable, rolled 12'].map(w => `Vex: death save, ${w}`));
 });
 test('MD-158: a leaning die thrown again is said, and its throw counts though it took longer than the wait', async ({ app, page }) => {
   test.setTimeout(90000); await fight(app, page, { mat: { mode: 'again', after: 15200 } }); await attackBtn(page).click(); await throwBtn(page).click();

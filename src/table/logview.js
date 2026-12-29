@@ -1,7 +1,7 @@
 /* PD-459: the log under the board (docs/design/table-panel-mobile.md section 2): one event, one line: icon, who, what, to whom, number. Newest on top and large.
    A view over g.events (events.js); the home screen places logBox() where it likes. A blow's line waits for the blow on the board (motion.js). */
 import { gi } from '../art/icons.js';
-import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, lineText, sideOf, dmNotes } from './events.js';
+import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, lineText, sideOf, dmNotes, logNamer } from './events.js';
 import { newsIn } from '../map/motion.js';
 import { openSheet } from './sheets.js';
 import { offerOf } from './undo.js';
@@ -12,8 +12,7 @@ const namer = g => k => {
   const c = Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)); if (c && c.card.name) names.set(k, c.card.name);
   return names.get(k) || '?';
 };
-/** On the one-line log a character goes by the first name, unless two share it; the full log and a screen reader say it all. */
-const short = g => { const full = namer(g), first = n => n.split(' ')[0]; return k => { const n = full(k); if (!k || k[0] !== 'c') return n; return Object.values(g.cards || {}).filter(x => x.card && first(x.card.name || '') === first(n)).length > 1 ? n : first(n); }; };
+/* On the one-line log a character goes by the first name (logNamer); the full log and a screen reader say it all. */
 
 const BLOWS = new Set(['hit', 'shot', 'crit', 'miss', 'burn', 'save', 'hurt', 'down', 'heal', 'dsave', 'up']);
 const wait = { room: null, due: new Map(), timer: null, top: '' };
@@ -32,7 +31,7 @@ function arrived(t, g) {
 }
 
 function lineEl($, g, e, { cls = '', tag = 'button', onclick } = {}) {
-  const name = namer(g), shown = tag === 'button' ? short(g) : name, roll = lineRoll(e), num = roll && !roll.say ? null : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
+  const name = namer(g), shown = tag === 'button' ? logNamer(g, name) : name, roll = lineRoll(e), num = roll && !roll.say ? null : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
   return $(tag, { class: `ev ${sideOf(e)} ${cls}`, 'data-ev': e.id, 'data-kind': e.k, ...(tag === 'button' ? { type: 'button', 'aria-label': lineText(e, name), onclick } : {}) },
     $('span', { class: 'ic', 'aria-hidden': 'true' }, gi((KINDS[e.k] || ['talk'])[0])), $('span', { class: 'tx' }, ...words, tag === 'button' && e.x ? $('small', { class: 'dx' }, e.x) : null), roll ? $('span', { class: 'evroll', title: roll.say || `rolled ${roll.n}`, 'data-roll': String(roll.n) }, String(roll.n)) : null, num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
 }

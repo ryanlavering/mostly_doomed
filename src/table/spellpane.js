@@ -6,6 +6,7 @@ import { spellsOn } from './boons.js';
 import { takes, areaFor } from './burst.js';
 import { applyHit, castTemplate, castOwn, castAt, throwDamage } from './castrun.js';
 import { ownRoll, after } from './ownroll.js';
+import { lineText, logNamer } from './events.js';
 import { sidesOfRoll } from './owndice.js';
 import { rollDice, healNow } from './botrun.js';
 import { resultOn } from './result.js';
@@ -35,7 +36,7 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const go = () => {
     if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note, extra: acts ? { acts } : {} }) !== null }); return; }
     askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' || (s.kind === 'boon' && !s.save) ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${several ? ` on ${ons.map(k => nameOf(g, k)).join(', ')}` : on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
-  const cast = g => several && s.kind === 'save' ? after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${dice} ${s.type} damage`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n)) : s.kind !== 'heal' ? castNow(g, 0) : after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${nameOf(g, on)} gets back ${dice}`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n));   // MD-88: thrown before anything is spent
+  const cast = g => several && s.kind === 'save' ? after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${dice} ${s.type} damage`, means: n => `${s.name}, ${n} ${s.type} damage`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n)) : s.kind !== 'heal' ? castNow(g, 0) : after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${nameOf(g, on)} gets back ${dice}`, means: n => lineText({ k: 'heal', a: key, t: on, n }, logNamer(g)), dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n));   // MD-88: thrown before anything is spent
   const castNow = (g, n) => {   // with the table as it is when the DM has allowed it
     const got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(acts ? { acts } : {}), ...(on && !several && s.boon !== 'blessing' ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);

@@ -96,6 +96,9 @@ export function lineRoll(e) {
 }
 /** The whole line as a sentence: what a screen reader says, and what the tests read. */
 export const lineText = (e, name) => { const n = lineNumber(e), r = lineRoll(e); return lineParts(e).map(p => typeof p === 'string' ? p : p.key ? name(p.key) : '').join('').replace(/\s+/g, ' ').trim() + (r && r.say ? `, ${r.say}` : '') + (n && n.say ? `, ${n.say}` : ''); };
+/** Names as the main screen's log writes them: a hero's first name, unless two share it. `full`: the whole name of a key. */
+const fullNamer = g => k => !k ? '' : k[0] !== 'c' ? k.slice(2) : ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || { card: {} }).card.name || '?');
+export const logNamer = (g, full = fullNamer(g)) => { const first = n => n.split(' ')[0]; return k => { const n = full(k); if (!k || k[0] !== 'c') return n; return Object.values(g.cards || {}).filter(x => x.card && first(x.card.name || '') === first(n)).length > 1 ? n : first(n); }; };
 /** Whose line it is, for the colour and the edge: 'us' (party, blue), 'them' (foes, red), 'dm' (gold) or ''. */
 export const sideOf = e => e.k === 'call' ? 'dm' : (e.a || e.t) ? (e.a || e.t)[0] === 'm' ? 'them' : 'us' : '';
 /** The lines of the main screen, newest first: a move is folded away once the same creature has done something else in that turn, and so is its own roll. */

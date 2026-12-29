@@ -73,9 +73,11 @@ function linger(id) {
   const h = held = { id, at: Date.now() }; h.over = new Promise(r => { h.end = () => { if (held !== h) return; held = null; clearTimeout(h.timer); fade(); r(); }; });
   h.timer = setTimeout(h.end, LINGER_MS); ui.go.disabled = false; ui.go.textContent = 'Go on';
 }
-/** What the dice of throw `id` came to, by the game's rules: Pretty Dice shows it large on the mat, and only there (owner, 2026-12-28). `sub`: how, as "12 + 5". Nothing when it is no longer shown. */
-export function showTotal(id, total, sub = '') {
-  if (!held || held.id !== id || !ui) return; post({ pd: 'total', id, total: String(total).slice(0, 16), sub: String(sub).slice(0, 60) });
+/** What the dice of throw `id` came to, by the game's rules: Pretty Dice shows it large on the mat, and only there (owner, 2026-12-28). `sub`: how, as "12 + 5".
+    `words`: what it meant, as a line of the log, under the mat: "Vex's greatsword hits Orc 1, rolled 17 to hit" (owner, 2026-12-28). May be said again when more is known. Nothing when it is no longer shown. */
+export function showTotal(id, total, sub = '', words = '') {
+  if (!held || held.id !== id || !ui) return; ui.line.textContent = `${words || `Rolled ${total}`}.`;
+  if (held.said === total + '|' + sub) return; held.said = total + '|' + sub; post({ pd: 'total', id, total: String(total).slice(0, 16), sub: String(sub).slice(0, 60) });
 }
 function fade() {
   if (cur || waiting) return; const r = ui.root; r.classList.add('dm-out');
