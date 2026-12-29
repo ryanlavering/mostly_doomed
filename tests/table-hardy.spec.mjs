@@ -53,7 +53,7 @@ test('@quick MD-155: players are not told how much a troll heals, unless the hou
   const T = table({ foe: 'Troll', hp: 40, max: 84, first: 'm' }); tickHardy(T.t, T.g, T.pd); const e = (T.g.events || []).filter(x => x.k === 'heal'); expect(e).toHaveLength(1); expect(JSON.stringify(e)).not.toMatch(/"n":|\b10\b/);
 });
 test('@quick MD-155: whoever strikes a salamander from close by takes fire; from afar nobody does', async () => {
-  const T = table({ foe: 'Salamander', hp: 90, max: 90 }); await T.swing(); expect(T.told(/fire from touching Salamander 1/)).toBe(1); expect(Object.values(T.g.fx || {}).flat().some(f => f.key === 'c:a' && f.dmg > 0), JSON.stringify(T.g.fx)).toBe(true);   // another player's: their phone takes it off
+  const T = table({ foe: 'Salamander', hp: 90, max: 90 }); await T.swing(); expect(T.told(/fire from touching Salamander 1/)).toBe(1); expect(Object.values(T.g.fx || {}).flat().some(f => f.key === 'c:a' && f.kind === 'damage' && f.n > 0), JSON.stringify(T.g.fx)).toBe(true);   // another player's: their phone takes it off
   const M = table({ foe: 'Salamander', hp: 90, max: 90, whose: 'dm' }); await M.swing(); expect(M.pd.bag.characters[0].hp.cur).toBeLessThan(30);
   const Q = table({ foe: 'Salamander', hp: 90, max: 90, ranged: true, at: 5 }); await Q.swing(); expect(Q.told(/touching/)).toBe(0); expect(Q.pd.bag.characters[0].hp.cur).toBe(30);
 });

@@ -7,7 +7,7 @@ State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the
 ## The numbers (318 SRD monsters)
 | Part of the stat block | Entries | Played | Partly | Missing in a fight | Missing elsewhere | Nothing to do |
 |---|---|---|---|---|---|---|
-| Traits | 492 | 46 | 6 | 202 | 189 | 49 |
+| Traits | 492 | 60 | 6 | 188 | 189 | 49 |
 | Multiattack | 142 | 137 | 0 | 5 | 0 | 0 |
 | Actions that are not attacks | 213 | 55 | 0 | 109 | 29 | 20 |
 | What a hit brings besides damage | 134 | 77 | 0 | 35 | 0 | 22 |
@@ -16,7 +16,7 @@ State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the
 | Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
 | Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 134 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 114 of 206 (116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 141 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 119 of 206 (134 and 114 before MD-155, 116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
 
 Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split, cone and line breath weapons with recharge.
 
