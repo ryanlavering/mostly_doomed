@@ -20,4 +20,5 @@ export function deviceBox({ t, $, isDM }) {
     $('button', { type: 'button', class: 'mi', 'data-todice': '', onclick: () => pushSheet('dice') }, ...giLabel('dice', 'How your dice are rolled')));   // MD-16
 }
 export const DEVICE_CSS = `
+#tabledrawer [data-sheet=settings] label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
 #tabledrawer .devbox .row{flex-wrap:nowrap;min-height:44px;align-items:center}#tabledrawer .home .devbox [data-mute]{flex:none;min-width:104px;min-height:44px}#tabledrawer .devbox [data-volume]{flex:1;min-width:0;height:44px;margin:0;touch-action:pan-y}#tabledrawer .devbox label>span{flex:1;min-width:0}#tabledrawer .devbox select{flex:none;min-height:44px;max-width:66%}#tabledrawer .devbox [data-menupause]{flex:none;width:24px;height:24px}`;
