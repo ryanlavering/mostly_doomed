@@ -47,7 +47,8 @@ test('a reload with the menu open does not leave the game paused', async ({ app,
 
 for (const width of [320, 390]) test(`Story, Help and Settings hold what hung under the menu, ${width} px`, async ({ app, page }) => {
   await table(app, page, { width, height: 700 }); const d = page.locator('#tabledrawer');
-  const fits = async name => { expect(await d.locator('.sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); expect(await d.locator('.sbody').evaluate(b => [...b.querySelectorAll('button, select, label')].filter(n => n.offsetParent && n.getBoundingClientRect().height < 40).map(n => n.textContent)), name).toEqual([]);   // in one go: a redraw may replace them between two looks await page.screenshot({ path: `test-results/shots/menu-${name}-${width}.png` }); };
+  // measured in one go: a redraw may replace a button between two looks
+  const fits = async name => { expect(await d.locator('.sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); expect(await d.locator('.sbody').evaluate(b => [...b.querySelectorAll('button, select, label')].filter(n => n.offsetParent && n.getBoundingClientRect().height < 40).map(n => n.textContent)), name).toEqual([]); await page.screenshot({ path: `test-results/shots/menu-${name}-${width}.png` }); };
   await openSheet(page, 'menu'); for (const b of await sheetBody(page, 'menu').locator('.mout').allTextContents()) expect(b).toMatch(/New game|Start screen/); await fits('menu');
   await d.locator('[data-go="story"]').click(); await expect(sheetBody(page, 'story').locator('button').first()).toHaveText('What happened'); await expect(sheetBody(page, 'story').locator('[data-tochain]')).toBeVisible(); await fits('story');
   await d.locator('.sback').click(); await d.locator('[data-go="help"]').click(); await expect(sheetBody(page, 'help').locator('[data-toguide]')).toBeVisible(); await fits('help');
