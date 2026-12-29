@@ -21,6 +21,7 @@ import { reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './n
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { runOrders, reduceOrders } from './orders.js';   // MD-59
+import { unaware } from './quiet.js';   // MD-171
 import { runFlight, reduceFlight, voteOpen, cleanFlight, cleanCarry } from './flight.js';   // MD-53
 import { reduceAllow, pending, counting, dmCall, CALL_OPS, healRule, houseRule } from './allow.js';
 import { reduceResult } from './result.js';
@@ -59,7 +60,7 @@ const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
 const flitsBy = (g, k) => isMonsterKey(k) && !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).flyby;   // MD-163: nobody strikes at an owl that flies off
-export const reactorsFor = (g, key) => flitsBy(g, key) ? [] : Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, ...(rulesetOfTable(g).turn.reactsWithin ? {any: true} : {}), hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !rulesetOfTable(g).turn.reacts({foe: isMonsterKey(k), name: k.slice(2), cls: (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card) || {}).cls}) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
+export const reactorsFor = (g, key) => flitsBy(g, key) ? [] : Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, ...(rulesetOfTable(g).turn.reactsWithin ? {any: true} : {}), hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || unaware(g, k) || !rulesetOfTable(g).turn.reacts({foe: isMonsterKey(k), name: k.slice(2), cls: (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card) || {}).cls}) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
 /** The same, for a warning before the walk: where only some can strike back, that a foe is one of them is not told beforehand. */
 export const warnedOf = (g, key) => { const l = reactorsFor(g, key); return rulesetOfTable(g).turn.reactsSecret ? l.filter(r => !isMonsterKey(r.key)) : l; };
 const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);

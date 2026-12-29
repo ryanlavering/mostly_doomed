@@ -43,6 +43,7 @@ export const HOUSE = {
   heart: {name: 'When the leader of the monsters falls', opts: {on: 'the others may lose heart and run', off: 'they fight on'}},   // MD-132
   boss: {name: 'A boss when the party is close to a new level', opts: {on: 'yes, once per level', off: 'no'}},   // MD-60
   hard: {name: 'Hard rooms: far more enemies, far better loot', opts: {on: 'now and then; the party may run at once', off: 'no'}},   // MD-170
+  sneak: {name: 'Sneak rooms: the party sees the enemies first', opts: {on: 'now and then; the party may creep by', off: 'no'}},   // MD-171
   mimic: {name: 'Mimics: a chest that bites', opts: {on: 'about one chest in ten, when the party can bear it', off: 'no'}},   // MD-175
   stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33

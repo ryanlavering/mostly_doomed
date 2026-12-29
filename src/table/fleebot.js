@@ -8,11 +8,12 @@ import { loadOf } from './npc.js';
 import { voters, atWay } from './flight.js';
 import { approach, trim, others, foesOf } from './bots.js';
 import { isMonsterKey, isOut } from './encounter.js';
+import { creeping } from './quiet.js';
 
 const PTS = 7;   // one point of nerve, in percent
 /** How likely it is to vote for standing, 5 to 95 percent: its own nerve, how many are up on each side as everybody can see, and how hurt it is. */
 export function standChance(g, key, nerve, frac = 1) {
-  const foes = Object.keys(g.pos).filter(k => isMonsterKey(k) && !isOut(g, k)).length, odds = Math.max(-3, Math.min(3, g.flight && g.flight.big && g.flight.st === 'ask' ? -2 : voters(g).length - foes));   // MD-170: in a hard room the few in sight are not all there are
+  const foes = Object.keys(g.pos).filter(k => isMonsterKey(k) && !isOut(g, k)).length, odds = Math.max(-3, Math.min(3, g.flight && g.flight.big && g.flight.st === 'ask' ? -2 : g.flight && g.flight.quiet && g.flight.st === 'ask' ? -1 : voters(g).length - foes));   // MD-170: in a hard room the few in sight are not all there are
   return Math.max(5, Math.min(95, Math.round(45 + PTS * nerve + 10 * odds + 40 * (frac - .5))));
 }
 /** {v, why}: d100 at or under the chance stands. */
@@ -57,6 +58,7 @@ export function fleePlan(g, me, { cap = k => 1 - loadOf(g, k) } = {}) {
     return atWay(st, key) ? { out: [...out, { t: 'out' }], end: 'out' } : { out, end: 'way' };
   };
   const close = foesOf(g, key).some(k => gap(g.pos[key], g.pos[k], distOf(g)) <= 5), walk = run(sp), last = o => o.at(-1) && o.at(-1).t === 'out' ? o : [...o, { t: 'endturn' }];
+  if (creeping(g)) return walk.end === 'shut' ? null : last(walk.out);   // MD-171: on tiptoe, no faster than a walk
   if (walk.end === 'shut' && !walk.out.some(s => s.t === 'lift')) return null;
   const spent = ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action;
   if (walk.end === 'out' || spent) return last([...first, ...(close && !spent ? [{ t: 'disengage' }] : []), ...walk.out]);

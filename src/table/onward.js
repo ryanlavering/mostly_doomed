@@ -78,8 +78,8 @@ function fled(t, g, now, rngFor, solo) {
   if (!mem.since) mem.since = now;
   if (g.halt || undoPending()) return;
   if (!through) { if (solo && askDeus(t, g)) return; if (!(solo && unasked(t, g)) || now - mem.since < (g.award ? STUCK_MS : READ_MS * waitK(g))) return; }
-  if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil('The party runs for it'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
-  const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
+  if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil(g.flight.quiet ? 'The party slips away' : 'The party runs for it'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
+  const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = g.flight.quiet ? 'Nobody noticed' : 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil(); else setRan(t, hereNow(t, t.view().game));
 }
 /* MD-115 (owner, 2026-12-26): "If the party escapes to a quiet room they may take a rest there. On flee." The place they ran to is kept until they have rested, fought or gone on. */

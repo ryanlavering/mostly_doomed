@@ -49,6 +49,7 @@ import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderFlight, tickFlight } from './flightpane.js';   // MD-53
 import { tickHard } from './hard.js';
+import { tickSneak, tickCreep } from './sneak.js';   // MD-171
 import { stripNote } from './nowpane.js';
 import { makeRoom } from './makeroom.js';
 import { LOG_CSS } from './logview.js';
@@ -437,8 +438,9 @@ function tick() {
   tickChecks(table, table.view().game);   // MD-52
   tickShape(table, table.view().game, me, dm === me, pd());   // MD-52: after the hits of the last tick have landed on the sheets
   tickBoons(table, table.view().game, me, dm === me, pd());   // MD-50
-  const asked = dm === me && tickHard(table, table.view().game);   // MD-170: before the first bot moves
+  let asked = dm === me && (tickHard(table, table.view().game) || tickSneak(table, table.view().game));   // MD-170: before the first bot moves
   tickFlight(table, table.view().game, me, dm === me);   // MD-53
+  if (dm === me && !waits(table) && tickCreep(table, table.view().game)) asked = true;   // MD-171: heard or not, before they go on
   tickHits(table, g, dm === me, pd());   // P17-1
   if (dm === me) tickCalls(table, table.view().game);   // MD-129: a guest's order is weighed before the bots act on it
   tickBots(table, asked ? table.view().game : g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: soloNow() || !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters

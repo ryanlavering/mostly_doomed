@@ -37,6 +37,8 @@ import * as bgm from './bg.js';
 import { isGone } from '../table/dead.js';
 import { fightBox, roomy, cellFor, framing } from './frame.js';
 import { fleeing } from '../table/flight.js';   // MD-53
+import { unaware } from '../table/quiet.js';   // MD-171
+import { walks } from '../table/flee.js';
 import { dragOf, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
@@ -330,10 +332,21 @@ const passiveOf = key => { try { const p = (host().monsterInfo(key.slice(2).repl
 const dexOf = key => { try { return ((host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).mods || {}).dex || 0; } catch { return 0; } };
 /** Characters a hidden monster could hear, with the Stealth of the ones who hide. */
 const audible = g => Object.entries(g.pos).filter(([k]) => k[0] === 'c' && !isOut(g, k)).map(([key, p]) => { const h = stanceOf(g, key).hide; return { key, x: p.x, y: p.y, sz: p.sz || 1, ...(h !== undefined ? { stealth: h } : {}) }; });
+/** MD-171: the sharpest passive Perception that could notice `key`: the foes on the board, and the hidden ones in earshot. */
+export function sharpest(t, g, key) {
+  const m = loadLocal(t) || {}, q = g.pos[key], secret = new Set(m.secret || []), hid = Object.entries(m.staged || {}).filter(([k, p]) => k[0] === 'm' && p.auto && !g.pos[k] && !(g.enc && g.enc.down[k]) && inEarshot(m, { x: p.x, y: p.y, sz: p.sz || 1 }, q, secret)).map(([k]) => k);
+  return Math.max(0, ...Object.keys(g.pos).filter(k => k[0] === 'm' && !isOut(g, k)).concat(hid).map(passiveOf));
+}
+/** MD-171: the ground from `froms` to a way out is shown to the party, a square to each side. A secret door stays secret, and monsters still show only when somebody sees them. */
+export function showWay(t, froms, to) {
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; const open = new Set();
+  for (const f of froms) for (let c = walks(m, f, [], 400).get(to.x + ',' + to.y); c; c = c.prev) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) open.add((c.x + dx) + ',' + (c.y + dy));
+  for (const s of m.secret || []) open.delete(s); m.unrevealed = (m.unrevealed || []).filter(c => !open.has(c)); m.losSeen = (m.losSeen || []).filter(c => !open.has(c)); saveLocal(t, m); st.localSig = '';
+}
 /** One hidden monster's move, on this device only. true: it walked into view and is on its way onto the board. */
 function creepOne(t, g, m, key) {
   let hint = ''; const said = v => { if (hint && !playerViewOn(t)) st.hint = hint; return v; };   // not to somebody who looks through the party's eyes
-  const p = (m.staged || {})[key]; if (!p || !p.auto) return false; const secret = new Set(m.secret || []), heard = notices(m, { x: p.x, y: p.y, sz: p.sz || 1 }, audible(g), passiveOf(key), secret), name = key.slice(2);
+  const p = (m.staged || {})[key]; if (!p || !p.auto || unaware(g, key)) return false; const secret = new Set(m.secret || []), heard = notices(m, { x: p.x, y: p.y, sz: p.sz || 1 }, audible(g), passiveOf(key), secret), name = key.slice(2);
   if (!heard.length) { hint = `${name} (hidden) does not notice the party and stays where it is.`; return said(false); }
   const others = [...Object.values(g.pos), ...captives(g), ...Object.entries(m.staged).filter(([k]) => k !== key).map(([, o]) => o)], sees = partySees(m, g);
   const to = approach(m, { x: p.x, y: p.y, ...sidesOf(p) }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false), D: distOf(g) });

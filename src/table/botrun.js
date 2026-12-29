@@ -27,6 +27,7 @@ import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
 import { spellDie, spellsOn, auraPlus } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
+import { unaware } from './quiet.js';   // MD-171
 import { fleePlan } from './fleebot.js';
 import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
@@ -276,6 +277,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   if (!forced && acted()) { t.submit('g/endturn', {}); return; }   // the action is spent: there is no second turn to play (run 13 friction 006)
   const isDM = t.view().me === (g.dm || t.view().host), say = (n, ev) => { say0(n, false, ev); if (!isDM && !(t.view().game.enc && t.submit('g/elog', { key, text: n, ...(ev !== undefined ? { ev } : {}) }))) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`, { k: 'talk', a: key, w: `is ${h} and can do nothing` }); t.submit('g/endturn', {}); return; } }   // PD-421
+  if (!forced && unaware(g, key)) { if (g.flight.st === 'stand') say(`${key.slice(2)} is caught off guard.`, { k: 'talk', a: key, w: 'is caught off guard' }); t.submit('g/endturn', {}); return; }   // MD-171
   const low = !forced && slowed(g, key) < 1000 && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up || (!forced && (low || stanceOf(g, key).prone) && rulesetOfTable(g).turn.standSpends())) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
   if (!forced && isMonsterKey(key)) regain(g, key, pd, rng);   // MD-150
   let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };

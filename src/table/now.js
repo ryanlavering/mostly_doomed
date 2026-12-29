@@ -93,7 +93,7 @@ export function nowState(g, me, opts = {}) {
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
   if (g.halt) { out.chip = 'Paused'; out.text = isDM ? 'You paused the game' : 'Paused by the DM'; if (isDM) act('resume', 'Resume'); return out; }   // PD-348.34
-  if (gotAway(g)) { out.chip = 'Fled'; out.text = 'The party got away.'; return out; }   // MD-53
+  if (gotAway(g)) { out.chip = g.flight.quiet ? 'Crept by' : 'Fled'; out.text = g.flight.quiet ? 'Nobody noticed the party.' : 'The party got away.'; return out; }   // MD-53
   const q = e && e.queue || [], myQ = q.filter(x => x.a === me && !putAway(g, me, x.key));
   // A fight run from the Log tab: no table encounter, and either no map or rows with initiative rolled. Rows Populate adds (total 0) are scenery, not a fight: they must never take Start encounter away (playtest run 1, F1).
   const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length && (!g.map || rows.some(r => r.total > 0)) ? (rows.find(r => r.active) || {name: ''}) : null;

@@ -5,6 +5,7 @@ import { isMonsterKey, isLost, isOut, activeKey, tidOf, visibleMonsters } from '
 import { gap, clear, distOf } from './range.js';
 import { condsIn, helpless } from './stance.js';
 import { marksOn } from './conds.js';
+import { unaware } from './quiet.js';   // MD-171: no dread and no gaze from one that has not noticed them
 import { areaFor } from './burst.js';
 
 const ofThem = (g, m) => rulesetOfTable(g).threat.auras(m.slice(2).replace(/\s+\d+$/, ''));
@@ -13,7 +14,7 @@ export function aurasDue(g) {
   const k = activeKey(g), out = []; if (!k || !g.map) return out; const at = `${g.combats | 0}|${tidOf(g)}`, spared = `${g.combats | 0}|spared`, foes = visibleMonsters(g).filter(m => !isOut(g, m) && !isLost(g.enc, m) && g.pos[m]);
   const party = Object.keys(g.pos).filter(o => !isMonsterKey(o) && !isOut(g, o) && g.enc.order.includes(o));
   for (const by of foes) {
-    const A = ofThem(g, by); if (!A || (A.own ? k !== by : isMonsterKey(k)) || (A.awake && helpless(g, by)) || (A.sight && condsIn(g, by).includes('blinded'))) continue;
+    const A = ofThem(g, by); if (!A || ((A.own || A.sight) && unaware(g, by)) || (A.own ? k !== by : isMonsterKey(k)) || (A.awake && helpless(g, by)) || (A.sight && condsIn(g, by).includes('blinded'))) continue;
     for (const key of A.own ? party : party.filter(o => o === k)) {
       const aura = `${A.name}|${by}`, was = ((g.enc.auras || {})[key] || {})[aura], has = condsIn(g, key); if (was === at || was === spared || gap(g.pos[key], g.pos[by], distOf(g)) > A.r) continue;
       if (A.sight && (has.includes('blinded') || !clear(g.map, g.pos[key], g.pos[by], distOf(g)))) continue;

@@ -8,6 +8,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
 import { standing as anyUp } from './tally.js';
 import { houseRule } from './allow.js';
+import { creeping } from './quiet.js';
 import { noteWalk } from '../map/walk.js';
 import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
 import { seen } from '../map/grid.js';
@@ -24,7 +25,7 @@ export const isOut = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.d
 export const isLost = (e, k) => !!(e && e.lost && e.lost[k]);
 const gone = (g, e, k) => !!e.down[k] || (!g.pos[k] && !isLost(e, k));
 /** The DM may end a fight in which nobody has seen a foe for a whole round. */
-export const quietFight = g => { const e = g.enc, u = e && e.phase === 'combat' && !e.defeat && e.unseen; return !!u && !visibleMonsters(g).length && (e.round > u.round + 1 || (e.round === u.round + 1 && e.turn >= u.turn)); };
+export const quietFight = g => { const e = g.enc, u = e && e.phase === 'combat' && !e.defeat && !creeping(g) && e.unseen; return !!u && !visibleMonsters(g).length && (e.round > u.round + 1 || (e.round === u.round + 1 && e.turn >= u.turn)); };
 /** MD-67: in Full auto nobody presses that button: after three rounds without a foe in sight the fight is called off by itself. */
 export const calmDue = g => quietFight(g) && g.enc.round >= g.enc.unseen.round + 3;
 export const QUEUE_MAX = 12;

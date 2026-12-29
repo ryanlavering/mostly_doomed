@@ -25,6 +25,7 @@ import { toughNow, toughBelow, toughMode } from './tough.js';
 import { hurtable } from './canhurt.js';
 import { folkFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
+import { sneakNow, sneakLaid } from './sneak.js';   // MD-171
 import { hardNow, hardLaid, hardShare, HARD_LEAST, HARD_MOST } from './hard.js';   // MD-170
 import { tickMorale } from './morale.js';
 import { tickHardy } from './hardy.js';
@@ -111,6 +112,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
   const due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
   const hard = !!scene && !moved && !boss.length && !tale.villain && hardNow(t, g, rng);   // MD-170
+  const sneak = !!scene && !moved && !boss.length && !tale.villain && !hard && sneakNow(t, g, rng);   // MD-171
   const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
   const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
@@ -129,9 +131,9 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const by = [r, cap].filter(Boolean); for (const h of hidden) { if (laid ? laid.posts[h.i] : by.some(q => Math.max(Math.abs(q.x - h.x), Math.abs(q.y - h.y)) <= 3)) h.post = true; delete h.i; }   // MD-89: a guard stays by what it guards; the others mill about
   const people = {};
   if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
-  const mim = houseRule(g, 'mimic') === 'on' && !hard && !boss.length && !tale.villain && rolled.find(m => m.name === MIMIC), bites = !!mim && bearable(T, mim, crNum(mim.cr), lv);   // MD-175
+  const mim = houseRule(g, 'mimic') === 'on' && !hard && !sneak && !boss.length && !tale.villain && rolled.find(m => m.name === MIMIC), bites = !!mim && bearable(T, mim, crNum(mim.cr), lv);   // MD-175
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, ...boxed(r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [], bites, rng) }); setSight(true); return ''; }
-  hardLaid(t, g, hard && hidden.length > 0);
+  hardLaid(t, g, hard && hidden.length > 0); sneakLaid(t, g, sneak && hidden.length > 0);
   if (due && boss.length && spots[0]) bossLaid(t, g, hidden[0].key);
   if (tale.villain && hidden.length) villainLaid(t, boss.length && spots[0] ? hidden[0].key : strongest());
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone

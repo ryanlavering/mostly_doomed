@@ -72,7 +72,7 @@ export function runTally(g, n, op) {
     }
   }
   if (g.enc && g.enc.phase === 'combat' && !(n.enc && (n.enc.phase === 'combat' || n.enc.defeat)) && op.k !== 'g/leave' && !g.enc.defeat && standing(n)) o = {...T(), won: T().won + 1};
-  if (n.flight && n.flight.st === 'gone' && !(g.flight && g.flight.st === 'gone')) o = {...T(), ran: T().ran + 1};
+  if (n.flight && n.flight.st === 'gone' && !n.flight.quiet && !(g.flight && g.flight.st === 'gone')) o = {...T(), ran: T().ran + 1};
   if (op.k === 'g/leave' && g.map && standing(g)) o = {...T(), maps: T().maps + 1};
   if (op.k === 'g/deus' && op.d && op.d.cid) o = {...T(), back: T().back + 1, lost: T().lost.filter(x => x.cid !== op.d.cid), ...((T().first || {})[op.d.cid] !== undefined ? {end: undefined} : {})};
   if (op.k === 'g/dsave' && !standing(g) && standing(n)) { const c = cardOf(n, op.d.key); o = {...T(), saved: {n: ((T().saved || {}).n || 0) + 1, cid: op.d.key.slice(2), nm: str(c && c.name) || 'Somebody'}}; }
