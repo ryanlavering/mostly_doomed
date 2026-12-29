@@ -72,8 +72,8 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
       if (Date.now() - still > 20000) return 'stuck: ' + JSON.stringify(s); await page.waitForTimeout(400); } })();
     console.log(name, '->', end); expect(end).toMatch(/^(won|defeat|fighting)$/);
     if (end === 'fighting') {   // take over with one tap, and give back
-      const b = page.locator('#tabledrawer [data-takeover]').first(), key = await b.getAttribute('data-takeover'), bot = () => page.evaluate(k => Object.values(window.__pdTable.view().game.cards).find(c => 'c:' + c.card.cid === k).bot === true, key);
-      await openSheet(page, 'turns'); await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true); await closeSheet(page);
+      await openSheet(page, 'turns'); const b = page.locator('#tabledrawer [data-takeover]').first(), key = await b.getAttribute('data-takeover'), bot = () => page.evaluate(k => Object.values(window.__pdTable.view().game.cards).find(c => 'c:' + c.card.cid === k).bot === true, key);
+      await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true); await closeSheet(page);
       // the fight ends: XP by itself, then the next adventure from the same drawer, on a new map
       // every monster that shows up flees at once; the card waits until none is left, hidden ones included: a warehouse of small rooms takes the party about two minutes to walk
       // Since the bots search quickly after a fight and move on by themselves, the card may be gone as soon as it is up: what counts is XP on a sheet, and then a new scene.

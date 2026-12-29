@@ -26,6 +26,7 @@ Owner, 2026-12-28: "On slower devices, characters moving around a new map scene 
 - The party page and the turns page are built only while they are open.
 - What a token sees is remembered for the same map and place (src/map/los.js), and a sheet's attacks and spells for the same sheet and packs (src/hostapi.js).
 - Measured in Chromium slowed down 6 times, two seeds, 8 s after a scene opens (scenes differ between runs): 10 and 27 frames before, 70 and 183 after; longest pause 3.8 and 2.9 s before, 0.9 and 0.7 s after. Not measured on a real phone.
+- Found on the way: the S on a secret door (the DM's map) stood a little to the side or not, by what was drawn before it. It is in the middle now.
 
-Tests: tests/table-lag.spec.mjs.
+Tests: tests/table-lag.spec.mjs, tests/map-layers.spec.mjs.
 <!-- SECTION:NOTES:END -->

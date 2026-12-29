@@ -1,6 +1,6 @@
 // PD-442: in a fight each token has a small HP bar. The DM sees everyone's; players see characters', and of a monster only its health band, in three blocks.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, showBoard } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, showBoard, openSheet } from './helpers/table.mjs';
 import { tokenBar } from '../src/table/hppane.js';
 
 test('@quick a player gets a monster\'s band, never its hit points; nothing outside a fight or on the fallen', () => {
@@ -36,6 +36,7 @@ test('the bars follow the damage on both devices, and the badge is as big as its
   for (const [p, n] of [[page, 'dm'], [b, 'player']]) { await showBoard(p); await p.screenshot({ path: `test-results/shots/bars-${n}.png` }); }
   await b.setViewportSize({ width: 390, height: 700 }); await b.waitForTimeout(500); await showBoard(b); await b.screenshot({ path: 'test-results/shots/bars-phone.png' });
   // PD-443: the fight list has the class icon, and a skull once dead
+  await openSheet(b, 'turns');   // built only while it is open (MD-160)
   const icon = b.locator('#tabledrawer .prow.fight .cicon svg'); await expect(icon).toHaveAttribute('data-gi', 'fighter');
   await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'c:thorn', dead: true })); await expect(icon).toHaveAttribute('data-gi', 'skull');
 });

@@ -690,14 +690,14 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     mo.note(t, view.game); const here = mo.onTheWay(view.game), eyesNow = one ? partyOn(here).filter(p => p.key === one) : undefined, gone = L.sight ? dimCells(here, eyesNow) : new Set();   // MD-106: sight and light go with the tokens as they are drawn
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
-    else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, W, H); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
+    else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, W, H); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText('Loading the map picture…', 12, 24); }
     const kit = kitOf(m.mood), shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
       const k = shownAt(i, j); x.imageSmoothingEnabled = false; drawTile(x, k, i, j, C, shownAt, !!m.bg, kit); x.imageSmoothingEnabled = true;   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = E ? '#000a' : '#0007'; x.fillRect(i * C, j * C, C, C); }
-      if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
+      if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('S', i * C + C * .5, j * C + C * .54); }
     }
     let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw, eyesNow); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
