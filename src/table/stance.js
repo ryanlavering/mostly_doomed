@@ -186,13 +186,19 @@ function leave(g, k, e, ok, was, deg) {
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
 export function afterSave(g, k, e, ok, was, deg) {
   if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || 'prone'; return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
-  const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond);
-  if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, (rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again}) || [])[1]);
+  const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond); if (e.aura && e.spares && ok) g = auraMet(g, e, 'spared');
+  const x = (g.tpl || []).find(y => y.id === e.id), roll = ((x && x.rolls) || {})[k], turns = e.then && !ok && was !== ok && (e.ends || (e.fast && Number.isInteger(roll) && roll <= e.dc - e.fast));   // MD-166: the second failure, or one bad enough
+  const begun = m => m && (e.aura && e.again && !e.then && g.enc && g.enc.order[g.enc.turn] === k ? {...m[1], on: true} : m[1]);   // frightened as its turn began: the end of this one is the first new save. A gaze waits for the next
+  if (turns) g = setCond(setCond(g, k, cond, null), k, e.then, {...(e.by ? {by: e.by} : {}), src: spell});
+  else if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, begun(rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again, brief: e.brief, then: e.then})));
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
   return say(put(g, k, {...cur, mocked: {}}), `${nameOf(g, k)} has disadvantage on their next attack.`, {k: 'cond', t: k, w: 'has disadvantage on the next attack'});
 }
+
+/** MD-166: how `e.on` stands with an aura: asked in this turn (`how` = its number), or 'spared' for the rest of the fight. */
+export const auraMet = (g, e, how) => g.enc && g.enc.phase === 'combat' ? {...g, enc: {...g.enc, auras: {...g.enc.auras, [e.on]: {...(g.enc.auras || {})[e.on], [e.aura]: `${g.combats | 0}|${how}`}}}} : g;
 
 export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g, key): reaction used, round, use(g, key): movement this turn}
   const d = isObj(op.d) ? op.d : {}, e = g.enc, key = typeof d.key === 'string' ? d.key : '';

@@ -7,18 +7,18 @@ State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the
 ## The numbers (318 SRD monsters)
 | Part of the stat block | Entries | Played | Partly | Missing in a fight | Missing elsewhere | Nothing to do |
 |---|---|---|---|---|---|---|
-| Traits | 492 | 127 | 11 | 116 | 189 | 49 |
+| Traits | 492 | 133 | 11 | 110 | 189 | 49 |
 | Multiattack | 142 | 137 | 0 | 5 | 0 | 0 |
-| Actions that are not attacks | 213 | 55 | 0 | 109 | 29 | 20 |
+| Actions that are not attacks | 213 | 76 | 0 | 88 | 29 | 20 |
 | What a hit brings besides damage | 134 | 77 | 0 | 35 | 0 | 22 |
 | Reactions | 12 | 2 | 0 | 10 | 0 | 0 |
 | Legendary actions (monsters) | 30 | 0 | 0 | 30 | 0 | 0 |
 | Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
 | Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 158 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 133 of 206 (147 and 123 before MD-163, 141 and 119 before MD-162, 134 and 114 before MD-155, 116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 162 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 135 of 206 (158 and 133 before MD-166, 147 and 123 before MD-163, 141 and 119 before MD-162, 134 and 114 before MD-155, 116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
 
-Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split, cone and line breath weapons with recharge, advantage on saves by trait, Legendary Resistance.
+Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split, cone and line breath weapons with recharge, advantage on saves by trait, Legendary Resistance, auras and gazes.
 
 ## Wrong numbers, not missing abilities (put right by MD-148; this is what was found)
 1. **Trained saves are ignored** for all 92 monsters that have them; over the 315 saves listed they are 4.3 too low on average. Lich Constitution: book +10, game +3. `saveModOf` (src/hooks.js) reads `m.saves`, but the 5e pack has none and `cleanMonster` (src/packs.js) would drop it. The numbers are in src/monster-text.js.
@@ -32,7 +32,7 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 2. When hurt or at 0 HP: Undead Fortitude, Relentless, Regeneration, Heated Body and the like. Built with MD-155 for 15 monsters (`hardy` in src/rulesets/5e/threat.js). Left: a troll that gets up again at 0 HP, what corrodes weapons, barbed hides, the second edition's own.
 3. Save helpers: Magic Resistance, Brave, Dark Devotion, Fey Ancestry, Legendary Resistance and the like. Built with MD-162 (`wards` in src/rulesets/5e/threat.js). Left: ghouls helped by a ghast near them, a rakshasa untouched by lesser spells, a hydra down to its last head.
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Blood Frenzy, Sneak Attack, Flyby. Built with MD-163 (`knacks` in src/rulesets/5e/threat.js). Left: Rampage, Reckless, hiding as a bonus action, an assassin's first turn and Evasion.
-5. Start-of-turn auras and gazes: Stench, Fire Aura, Petrifying Gaze, Frightful Presence (21).
+5. Start-of-turn auras and gazes: Stench, Fear Aura, Petrifying Gaze, Horrific Appearance, Frightful Presence. Built with MD-166 (`auras` in src/rulesets/5e/threat.js). Left: Fire Aura, Unnerving Mask, Gibbering, averting one's eyes.
 6. Monster spellcasting (12 Spellcasting, 24 Innate).
 7. Legendary actions (30), Parry (6), swallow and engulf, shape changing, invisibility.
 

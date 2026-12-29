@@ -6,13 +6,14 @@ export const LIST = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled',
 const LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'], HELD = ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious'], OUT = ['paralyzed', 'petrified', 'stunned', 'unconscious'];
 const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
-/** A mark as it comes in an op, checked; null when it is none. [name, {by, src, dc, ft, also, save, again}] */
+/** A mark as it comes in an op, checked; null when it is none. [name, {by, src, dc, ft, also, save, again, brief, then}] */
 export function clean(d) {
   const name = String(d.name || '').toLowerCase(); if (!LIST.includes(name)) return null; const c = {};
   if (typeof d.by === 'string' && /^[cmn]:.{1,38}$/.test(d.by)) c.by = d.by; if (typeof d.src === 'string' && d.src.trim()) c.src = d.src.trim().slice(0, 40);
   if (Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30) c.dc = d.dc; if (Number.isInteger(d.ft) && d.ft >= 5 && d.ft <= 60) c.ft = d.ft;
   const also = (Array.isArray(d.also) ? d.also : []).filter(x => LIST.includes(x) && x !== name && x !== 'prone').slice(0, 3); if (also.length) c.also = also;
   if (d.again === true && ABIL.includes(d.save) && c.dc) Object.assign(c, { save: d.save, again: true });
+  if (d.brief === true) c.brief = true; else if (c.again && LIST.includes(d.then) && d.then !== name && d.then !== 'prone') c.then = d.then;   // MD-166
   return [name, c];
 }
 /** What the words of an attack put on whoever it hits: {grapple: {dc, also, one}} at once, {cond, again} on a failed save. */
@@ -37,8 +38,8 @@ export function spared(text, who = {}) {
 export const onlyOne = rider => /\bgrappled\b[\s\S]*can't [^.]*\banother target/i.test(String(rider || ''));
 /** Does this mark still hold? Only a grapple by somebody can end by itself: `near(ft)` says the holder is up and within reach, `theirs()` lists the holder's marks. */
 export const holds = (name, c, near, theirs) => name !== 'grappled' || !c.by || (near(c.ft || 5) && !theirs().some(n => LOST.includes(n)));
-/** A save repeated at the end of each turn, as a turn begins (`own`: the creature's): begun with its turn, `due` when it is over. */
-export const nextTurn = (c, own) => { if (!c.again) return c; if (own) return { ...c, on: true }; if (!c.on) return c; const { on: _, ...rest } = c; return { ...rest, due: true }; };
+/** A save repeated at the end of each turn, as a turn begins (`own`: the creature's): begun with its turn, `due` when it is over. Null: it ends here (`brief`: until the start of its next turn). */
+export const nextTurn = (c, own) => { if (c.brief) return own ? null : c; if (!c.again) return c; if (own) return { ...c, on: true }; if (!c.on) return c; const { on: _, ...rest } = c; return { ...rest, due: true }; };
 
 /** The condition that leaves a creature without actions, or ''. `conds` = names in lower case. */
 export const helpless = conds => conds.find(c => LOST.includes(c)) || '';

@@ -43,7 +43,7 @@ export const UNKNOWN_TABLE = {
   rest: { KINDS: [], WORDS: rest.WORDS, treats: () => 0, TREAT_DC: 0, treatDice: () => null, botTreats: () => false, barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },
   reward: { COIN: 1, MAX: 0, valid: () => false, share: () => 0, sharers: () => [], foeXp: foes => ({ total: 0, unknown: [...foes] }), scenes: () => 0 },
   light: LIT,
-  threat: { budget: () => 0, worth: () => 0, crowd: () => 1, foe: () => false, leads: () => false, heads: () => false, MORALE: null, hardy: () => null, wards: () => null, knacks: () => null, SPARE: 0, each: () => 0 },
+  threat: { budget: () => 0, worth: () => 0, crowd: () => 1, foe: () => false, leads: () => false, heads: () => false, MORALE: null, hardy: () => null, wards: () => null, knacks: () => null, auras: () => null, SPARE: 0, each: () => 0 },
 };
 /** The rules of the table `g` (anything with `rules`); missing means 5e. */
 export function rulesetOfTable(g) {

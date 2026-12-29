@@ -33,6 +33,14 @@ export const wards = name => Object.hasOwn(WARDS, name) ? WARDS[name] : null;
 const FRENZY = { frenzy: true }, FLYBY = { flyby: true };
 const KNACKS = { Goblin: { quick: ['disengage'] }, Orc: { quick: ['dash'] }, Spy: { quick: ['dash', 'disengage'], sneak: '2d6' }, Assassin: { sneak: '4d6' }, Sahuagin: FRENZY, 'Giant Shark': FRENZY, 'Hunter Shark': FRENZY, Quipper: FRENZY, 'Swarm of Quippers': FRENZY, 'Flying Snake': FLYBY, Owl: FLYBY, 'Giant Owl': FLYBY };
 export const knacks = name => Object.hasOwn(KNACKS, name) ? KNACKS[name] : null;
+/** What a creature does to those who come near, without an action (SRD 5.1), by its name in the book, or null: a save (`save`, `dc`) for each foe within `r` feet at the start of that foe's turn, or with `own` of the creature's. A failed one leaves `cond`: until the start of its next turn (`brief`), with a new save each turn (`again`), or worse the second time (`then`; at once when missed by `fast`).
+    `sight` = they must see each other. `spares` = a passed save, and the end of the effect, are good for the rest of the fight. */
+const AURAS = { Ghast: { name: 'Stench', r: 5, save: 'con', dc: 10, cond: 'poisoned', brief: true, spares: true }, Hezrou: { name: 'Stench', r: 10, save: 'con', dc: 14, cond: 'poisoned', brief: true, spares: true }, 'Pit Fiend': { name: 'Fear Aura', r: 20, save: 'wis', dc: 21, cond: 'frightened', brief: true, spares: true, awake: true },
+  'Sea Hag': { name: 'Horrific Appearance', r: 30, save: 'wis', dc: 11, cond: 'frightened', again: true, spares: true, sight: true }, Basilisk: { name: 'Petrifying Gaze', r: 30, save: 'con', dc: 12, cond: 'restrained', again: true, then: 'petrified', sight: true, awake: true },
+  Medusa: { name: 'Petrifying Gaze', r: 30, save: 'con', dc: 14, cond: 'restrained', again: true, then: 'petrified', fast: 5, sight: true, awake: true },
+  ...Object.fromEntries([['Black', 16, 19], ['Blue', 17, 20], ['Green', 16, 19], ['Red', 19, 21], ['White', 14, 16], ['Brass', 16, 18], ['Bronze', 17, 20], ['Copper', 16, 19], ['Gold', 21, 24], ['Silver', 18, 21]].flatMap(([c, a, b]) => [[`Adult ${c} Dragon`, a], [`Ancient ${c} Dragon`, b]]).concat([['Tarrasque', 17]])
+    .map(([n, dc]) => [n, { name: 'Frightful Presence', r: 120, save: 'wis', dc, cond: 'frightened', again: true, spares: true, sight: true, awake: true, own: true }])) };
+export const auras = name => Object.hasOwn(AURAS, name) ? AURAS[name] : null;
 /** A boss keeps at least this much of the budget for its helpers. */
 export const SPARE = 50;
 /** What a fight of that worth brings each of n. */
