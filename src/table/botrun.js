@@ -28,6 +28,7 @@ import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js
 import { spellDie, spellsOn, auraPlus } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
+import { parryOf, legendDue } from './offturn.js';   // MD-181, MD-182
 import { fleePlan } from './fleebot.js';
 import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
@@ -271,7 +272,7 @@ const sneaked = new Map(), sneakTurn = (t, g) => `${(t.meta || {}).roomId || ''}
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
 export function playTurn(...args) { const it = turnSteps(...args), go = v => { const s = it.next(v); return s.done ? s.value : s.value.then(go); }; return go(); }
-function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0, mat = false, own = false, before = null, onBack = null } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip); own: this person's tap, so their dice may be theirs to throw (MD-16)
+function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0, mat = false, own = false, before = null, onBack = null, legend = false } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip); own: this person's tap, so their dice may be theirs to throw (MD-16)
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; if (!forced && throwing.has(key + '|' + tidOf(g))) return; }   // this turn is already being played, step by step (a second tap on Play)
   const acted = () => { const e = t.view().game.enc; return !!(e && e.phase === 'combat' && (e.acts[key] || {}).action); };   // asked of the table as it is now, not as it was at the tap
   if (!forced && acted()) { t.submit('g/endturn', {}); return; }   // the action is spent: there is no second turn to play (run 13 friction 006)
@@ -355,10 +356,12 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       else { const { n, r1, r2 } = R.attackDie(adv, dis, () => d20(rng)); if (adv !== dis && R.twice) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); ({ nat20, nat1 } = R.natural(n)); }
       const sd = spellDie(t.view().game, key, rng); total += sd + less;   // MD-50: Bless and Bane on whoever has no sheet
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
-      const hit = R.hits(total, ac + cov.ac, nat20, nat1); nat20 = hit && R.critHit(total, ac + cov.ac, nat20);
+      let hit = R.hits(total, ac + cov.ac, nat20, nat1), parried = false;
+      if (hit && !far) { const p = parryOf(t.view().game, s.target, key); if (p && !R.hits(total, ac + cov.ac + p, nat20, nat1) && t.submit('g/parry', { key: s.target, by: key })) { hit = false; parried = true; } }   // MD-181
+      nat20 = hit && R.critHit(total, ac + cov.ac, nat20);
       if (hit && g.pos[s.target] && R.closeCrit(gap(pos, g.pos[s.target], distOf(g)), s.target[0] === 'c' && g.dying && g.dying[s.target], () => condsIn(g, s.target))) nat20 = true;   // a hit from next to somebody helpless is a critical hit (SRD)
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : auraPlus(g, key) ? ' (Bless +1)' : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
-      const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (parried ? ' (parried)' : '') + (s.ready ? ' (readied)' : legend ? ' (legendary action)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : auraPlus(g, key) ? ' (Bless +1)' : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
+      const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready && !legend, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
         if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say, pd);
         if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say, pd); return true; };
@@ -546,8 +549,14 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (rd && (Date.now() - h.at < READY_WAIT || (decides(t) && !((e => e.bot || guestly(g, e))((entryOf(g, rd) || [0, { bot: true }])[1]))))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass; PD-466: your own character waits for you
       held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (waits(t)) { held.set(key, h); return; } if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 * waitK(g) : 0);
     } }
-  if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const id = turnId(g);
+  if (state.legAt !== id) {   // MD-182: a turn has just ended: a legendary monster may strike before the next one begins
+    const was = state.legWas, gone = (g.undone || {}).id || ''; state.legAt = id; state.legWas = { k, line: lineOf(g), gone };
+    const L = was && was.line === lineOf(g) && was.gone === gone && opts.autoMonsters && t.view().me === (g.dm || t.view().host) ? legendDue(g, was.k, m => meOf(g, m, pd).attacks, foesOf) : null;
+    if (L && t.submit('g/legend', { key: L.key, cost: L.cost })) { state.legHold = Date.now() + (opts.delay ?? paceOf(g).start); playTurn(t, t.view().game, L.key, pd, { ...opts, steps: [{ t: 'attack', target: L.target, attack: L.at.key, at: L.at }], reaction: true, legend: true }); return; }
+  }
+  if (Date.now() < (state.legHold || 0)) return;
+  if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
   if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board

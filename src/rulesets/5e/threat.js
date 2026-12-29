@@ -54,6 +54,12 @@ const SPELLS = { Acolyte: { dc: 12, hit: 4, list: [flame(1)] }, 'Cult Fanatic': 
   'Mummy Lord': { dc: 17, hit: 9, slots: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 2, 6: 1 }, list: [flame(2), GUIDING, HOLD, save('Harm', 6, 60, 'con', { dmg: '14d6', type: 'necrotic', half: true })] }, Djinni: { dc: 17, hit: 9, list: [will(WAVE)] }, Planetar: { dc: 20, list: [day(STRIKE, 3)] }, 'Pit Fiend': { dc: 21, list: [will(FIREBALL)] },
   Lich: { dc: 20, hit: 12, slots: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 3, 6: 1, 7: 1 }, list: [frost(4), MISSILE, WAVE, FIREBALL, BLIGHT, save('Disintegrate', 6, 60, 'dex', { dmg: '10d6+40', type: 'force' }), save('Finger of Death', 7, 60, 'con', { dmg: '7d8+30', type: 'necrotic', half: true })] } };
 export const spells = name => Object.hasOwn(SPELLS, name) ? SPELLS[name] : null;
+/** What a creature does when it is not its turn (SRD 5.1), by its name in the book, or null: `parry` = so much more armour against one melee attack, with its reaction, where that makes a hit a miss; `legend` = {n, at: [[attack, cost]]}: so many legendary actions between two of its turns, one at the end of another creature's turn.
+    Of the legendary actions only the attacks are here, the ones to be preferred first; the tarrasque's Chomp costs two and does less than two claws. */
+const LEGEND = (...at) => ({ legend: { n: 3, at } }), TAIL = LEGEND(['Tail', 1]);
+const OFFTURN = { 'Bandit Captain': { parry: 2 }, Noble: { parry: 2 }, Knight: { parry: 2 }, Gladiator: { parry: 3 }, Erinyes: { parry: 4 }, Marilith: { parry: 5 }, Aboleth: TAIL, Androsphinx: LEGEND(['Claw', 1]), Gynosphinx: LEGEND(['Claw', 1]), Kraken: LEGEND(['Tentacle', 1]), Lich: LEGEND(['Paralyzing Touch', 2]), 'Mummy Lord': LEGEND(['Rotting Fist', 1]), Tarrasque: LEGEND(['Claw', 1], ['Tail', 1]), Unicorn: LEGEND(['Hooves', 1]), Vampire: LEGEND(['Unarmed Strike', 1]),
+  ...Object.fromEntries(['Black', 'Blue', 'Green', 'Red', 'White', 'Brass', 'Bronze', 'Copper', 'Gold', 'Silver'].flatMap(c => [[`Adult ${c} Dragon`, TAIL], [`Ancient ${c} Dragon`, TAIL]])) };
+export const offturn = name => Object.hasOwn(OFFTURN, name) ? OFFTURN[name] : null;
 /** A boss keeps at least this much of the budget for its helpers. */
 export const SPARE = 50;
 /** What a fight of that worth brings each of n. */

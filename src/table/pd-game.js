@@ -15,6 +15,7 @@ import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps, landed } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
+import { reduceOffturn } from './offturn.js';
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './npc.js';
@@ -144,6 +145,7 @@ export const game = {
     if (rs !== undefined) return rs;
     const tr = reduceTries(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-413
     if (tr !== undefined) return tr;
+    const ot = reduceOffturn(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (ot !== undefined) return ot;   // MD-181, MD-182
     const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf, use: freshUse});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;
     const sc = reduceSpells(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // PD-413: casting

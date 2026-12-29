@@ -34,7 +34,7 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Blood Frenzy, Sneak Attack, Flyby. Built with MD-163 (`knacks` in src/rulesets/5e/threat.js). Left: Rampage, Reckless, hiding as a bonus action, an assassin's first turn and Evasion.
 5. Start-of-turn auras and gazes: Stench, Fear Aura, Petrifying Gaze, Horrific Appearance, Frightful Presence. Built with MD-166 (`auras` in src/rulesets/5e/threat.js). Left: Fire Aura, Unnerving Mask, Gibbering, averting one's eyes.
 6. Monster spellcasting (12 Spellcasting, 24 Innate). The 17 with a spell that counts in a fight cast it since MD-167 (`spells` in src/rulesets/5e/threat.js, src/table/foecast.js). Left: healing and shielding spells, bonus-action spells (Spiritual Weapon, Healing Word), Command, Sleep, Entangle, Spirit Guardians, Ice Storm, walls and the like, Counterspell and Shield as reactions.
-7. Legendary actions (30), Parry (6), swallow and engulf, shape changing, invisibility.
+7. Off-turn: Parry (6) built with MD-181, the attacks among the legendary actions (29 of 30) with MD-182 (`offturn` in src/rulesets/5e/threat.js, src/table/offturn.js). Left: wing attacks and the other legendary actions, a button for a DM playing by hand, Unnerving Mask, Rock Catching, swallow and engulf, shape changing, invisibility.
 
 ## Split (Ochre Jelly, Black Pudding), built with MD-149
 Rule: Medium or larger, at least 10 HP, subjected to lightning or slashing: two new ones, one size smaller, each with half the HP rounded down.

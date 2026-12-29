@@ -16,6 +16,7 @@ export const heads = (top, next) => top >= next + 2;
 export const hardy = () => null;
 export const wards = () => null;
 export const knacks = () => null;
+export const offturn = () => null;
 export const auras = () => null;
 export const spells = () => null;
 export const MORALE = { save: 'wis', dc: 15, half: 2 };
