@@ -101,3 +101,10 @@ test('MD-137: a button on the map lets the party show through it, and is solid a
   await page.locator('#tabledrawer [data-viewchip] select').focus(); await page.locator('#tabledrawer [data-viewchip] select').selectOption('party'); await expect.poll(() => page.evaluate(() => document.activeElement.tagName)).not.toBe('SELECT');   // a choice made: not solid for ever
   await put(false); await expect.poll(op).toBe(1);
 });
+test('MD-156: told to leave with the XP still open and one hero in hand, everybody goes, and the XP is given first', async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page); await page.evaluate(() => { const t = window.__pdTable, k = Object.keys(t.view().game.pos)[0]; localStorage.setItem('md.table.automon', '0'); window.__xp = 0; t.on('state', () => { if ((t.view().game.events || []).some(e => e.k === 'xp')) window.__xp = 1; });
+    t.submit('g/autoplay', { cid: k.slice(2), on: false }); t.submit('g/place', { key: 'm:Goblin 1', x: 15, y: 13 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: Object.keys(t.view().game.pos).map((key, i) => ({ key, total: 20 - i })) }); t.submit('g/down', { key: 'm:Goblin 1' }); });
+  await until(page, () => { const g = window.__pdTable.view().game; return !!g.award && g.enc && g.enc.phase === 'free' && Object.values(g.cards).filter(c => !c.bot).length === 1; });
+  await page.waitForTimeout(1500); expect(await page.evaluate(() => !!window.__pdTable.view().game.award), 'with a hero in hand the XP waits for its player').toBe(true); await chip(page).locator('select').selectOption('way:n');
+  await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.map || {}).label || 'Old hall'), { timeout: 25000 }).not.toBe('Old hall'); expect(await told(page)).toContain('The party moves on, to the north.'); expect(await page.evaluate(() => window.__xp)).toBe(1);
+});

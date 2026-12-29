@@ -171,3 +171,12 @@ test('the world goes to the next DM: every place, the last ones as they were lef
     J.importWorld(t, bad); const got = J.loadWorld(t), same = JSON.stringify(got.recs.p1) === JSON.stringify(out.recs.p1); J.importWorld(t, null); J.importWorld(t, { v: 1, key: '<b>' }); return { same, ids: Object.keys(got.nodes), recs: Object.keys(got.recs), here: got.here, key: got.key === out.key, kept: Object.keys(J.loadWorld(t).nodes).length, ways: JSON.stringify(got.nodes.p1.ways) === JSON.stringify(out.nodes.p1.ways) }; });
   expect(r).toEqual({ same: true, ids: ['p1', 'p2'], recs: ['p1'], here: 'p2', key: true, kept: 2, ways: true });
 });
+test('MD-156: two rooms with nothing new past either are not walked to and fro for ever: the party sets out for somewhere else', async ({ app, page }) => {
+  test.setTimeout(90000); await table(app, page); await page.evaluate(async () => {
+    const J = await import('/src/table/journey.js'), M = await import('/src/map/mappane.js'), { makeMap, encode } = await import('/src/map/grid.js'), t = window.__pdTable, room = (name, x) => ({ enc: encode(makeMap(8, 8)), unrevealed: [], secret: [], name, entries: [{ x, y: 4, name: 'Door', dir: x ? 'e' : 'w' }] }), seen = window.__seen = [];
+    t.submit('g/mode', { pace: 'ludicrous' }); t.submit('g/allowset', { feats: 'off' }); for (const c of Object.values(t.view().game.cards)) t.submit('g/autoplay', { cid: c.card.cid, on: true });
+    t.on('state', () => { const l = J.loadWorld(t).here; if (l && l !== seen.at(-1)) seen.push(l); });
+    const put = () => Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 3, y: 2 + i })), a = room('Room A', 7), b = room('Room B', 0);
+    const id = J.joinPlace(t, a, 'cellar'); M.loadMapRecord(t, a); await new Promise(r => setTimeout(r, 400)); put(); J.leavePlace(t, t.view().game); J.joinPlace(t, b, 'cellar', { from: id, dir: 'e' }); t.submit('g/leave', {}); M.loadMapRecord(t, b); await new Promise(r => setTimeout(r, 400)); put(); t.submit('g/enc', {}); localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); });
+  await expect.poll(() => page.evaluate(() => window.__seen), { timeout: 20000 }).toContain('p3'); expect(await page.evaluate(() => window.__seen)).toEqual(['p1', 'p2', 'p3']); expect(await page.evaluate(async () => (await import('/src/table/journey.js')).loadWorld(window.__pdTable).back)).toEqual([]);
+});

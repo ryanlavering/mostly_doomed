@@ -10,7 +10,7 @@ import { partyOver } from './over.js';
 import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
-import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow } from './journey.js';
+import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -21,6 +21,7 @@ import { closeVeil, tickVeil, underVeil, openVeil, veiled, FADE_MS } from './vei
 import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { gotAway } from './flight.js';   // MD-53
 
+const XP_MS = 4000;
 export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 600, STEPS = 60;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time: the whole way in one go, a walk in stretches stopped and started (MD-40)
 const KEY = t => 'md.table.onward.' + String((t.meta && t.meta.roomId) || 'x');
 const fresh = room => ({ room, since: 0, at: 0, plan: null, sent: 0, tries: {}, veil: 0 });
@@ -30,6 +31,8 @@ const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { 
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
 const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a walk stops when somebody takes a character in hand or wants to decide
 const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot && !guestly(g, c));   // a character you play yourself is not walked away; a guest's comes along (MD-129)
+/** MD-156: is the party on its way out, everybody with it? Then the walk of a hero somebody plays by hand needs no tap either. */
+export const leaving = t => mem.room === String((t.meta && t.meta.roomId) || 'x') && !!mem.plan && !!going(t);
 const TO = /^to:(\w+)\|/;   // likewise: the way somebody picked
 /** The known ways the party can walk to from where it stands. */
 function openWays(t, g) {
@@ -94,11 +97,11 @@ export function pickSide(want, open, rng = Math.random) { const l = (want || [])
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
     const head = !to && g.orders && g.orders.head, open = openWays(t, g).map(w => w.dir); noteShut(t, open);
-    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : pickSide(wantedSides(t, goal), open)) : null;
-    const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
+    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, want = to ? [to] : wantedSides(t, goal), side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), side) : null;
+    let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     const shop = goal && goal.path[0] === dir ? goal : null; if (shop && shop.path.length === 1) shopTrip(t, shop.id);   // MD-108
-    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
+    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}${far ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {
@@ -114,6 +117,9 @@ function walk(t, g, now, rngFor, to = '') {
   const { arrive, exit, dir } = mem.plan; if (exit && dir) markEdge(t, exit, dir); left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After ${rulesetOfTable(t.view().game).rest.WORDS[r.kind][1]}` : '';
 }
+/** The XP of the last fight is given first (tickAward does it once they are told to leave); where it cannot be worked out, the party does not wait for it for long. */
+let xp = { id: '', at: 0 };
+function holdsXp(g, now) { if (!g.award) return false; if (xp.id !== g.award.id) xp = { id: g.award.id, at: now }; return now - xp.at < XP_MS; }
 /** Every tick on the device that runs the table. `solo`: a Just me table. */
 export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
@@ -122,13 +128,13 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   through = false; restHere(t, g); if (!solo) return;
   const go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
   if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
-  if (go && !going(t).startsWith(`to:${go.dir}|`) && !g.award && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (decides(t) && askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
+  if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (decides(t) && askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
   const head = g.orders && g.orders.head; if (head) { const at = depthNow(t); if (at && (head === 'up' ? at.top : at.end)) { t.submit('g/order', { k: 'there' }); return; } }   // MD-138
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays
     if (g.halt || waits(t) || undoPending()) return;
-    const to = (on.match(TO) || [])[1] || ''; if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on.replace(TO, '')) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
+    const to = (on.match(TO) || [])[1] || ''; if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on.replace(TO, '')) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); return; }   // something new on the way out: that comes first
     return walk(t, g, now, rngFor, to);
   }
   if (!done(t, g, now) || waits(t)) return;

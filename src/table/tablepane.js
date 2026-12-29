@@ -17,7 +17,7 @@ import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.j
 import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
 import { tickStory, exportStory, importStory } from './story.js';   // MD-33
-import { tickOnward } from './onward.js';
+import { tickOnward, leaving } from './onward.js';
 import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
@@ -448,11 +448,11 @@ function tick() {
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   { const g = table.view().game;   // as it is now: what the bots queued a moment ago sets off at once
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('md.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
-    const byBot = x => Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key), crew = Object.values(g.cards).every(c => c.away || c.bot || guestly(g, c)), rel = last.rel || (last.rel = new Set());   // MD-40: a party of only bots has nobody to wait for: they set out together, one just behind the other
+    const out = leaving(table), byBot = x => Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key), crew = Object.values(g.cards).every(c => c.away || c.bot || guestly(g, c)), rel = last.rel || (last.rel = new Set());   // MD-40: a party of only bots has nobody to wait for: they set out together, one just behind the other
     const q0 = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || byBot(x))) || g.enc.queue[0];
     const theirs = q => isGuests(g, q.key) && (q.a === dm || !g.allow);   // MD-129: nobody has to tap for a guest's hero: the walk the table queued for it, or the guest's own where nobody asks
-    const go = crew ? g.enc.queue.filter(x => !x.hold && (byBot(x) || theirs(x))) : [q0].filter(q => byBot(q) || theirs(q) || (Object.values(g.cards).some(c => !c.away && 'c:' + c.card.cid === q.key) && g.allow && q.a === dm));
-    go.filter(q => !rel.has(q.id)).forEach((q, i) => { rel.add(q.id); setTimeout(() => { try { if (waits(table)) { rel.delete(q.id); return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} rel.delete(q.id); }, crew ? 40 + 90 * i * waitK(g) : 600 * waitK(g)); });
+    const go = crew || out ? g.enc.queue.filter(x => !x.hold && (byBot(x) || theirs(x) || (out && x.a === dm))) : [q0].filter(q => byBot(q) || theirs(q) || (Object.values(g.cards).some(c => !c.away && 'c:' + c.card.cid === q.key) && g.allow && q.a === dm));
+    go.filter(q => !rel.has(q.id)).forEach((q, i) => { rel.add(q.id); setTimeout(() => { try { if (waits(table)) { rel.delete(q.id); return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} rel.delete(q.id); }, crew || out ? 40 + 90 * i * waitK(g) : 600 * waitK(g)); });
   }
   }
   if (stand !== 'hold') sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
