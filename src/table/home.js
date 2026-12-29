@@ -55,6 +55,8 @@ const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'rol
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
+/** MD-179 (owner, 2026-12-29: the map jumped down a tile and slid back at every change of turn): the same, and the slot keeps the height of what is in it, for the next time. Safari lays a page out in two goes, and in the first a new party row has no height yet: for that moment the map had the row's 62 px too, and one scrolled to its end was moved by them. */
+const putHeld = (slot, ...nodes) => { put(slot, ...nodes); const n = slot.firstElementChild, h = n ? n.getBoundingClientRect().height + 'px' : ''; if (slot.style.minHeight !== h) slot.style.minHeight = h; };
 
 function build($) {
   const el = (tag, attrs, ...k) => $(tag, attrs, ...k);
@@ -201,7 +203,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   ui.mid.classList.toggle('folded', foldable({ now }));
   ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
-  put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (takeTile(t, g, me, isDM, key)) return; if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
+  putHeld(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (takeTile(t, g, me, isDM, key)) return; if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
   drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts, first });
   return ui.home;
 }

@@ -94,3 +94,8 @@ test('MD-159: the badges are part of the map: a stretch of the map under two fin
     const a = off(); cv.style.width = cv.offsetWidth * 1.7 + 'px'; cv.style.height = cv.offsetHeight * 1.7 + 'px'; d.scrollLeft += 90; const b = off(); p.remove(); return { a, b, was, now: [cv.offsetWidth, cv.offsetHeight] }; });
   expect(r.a).toBeLessThan(.05); expect(r.b).toBeLessThan(.05); expect(r.was[0]).toBeGreaterThan(0);
 });
+test('MD-179: the party row keeps its room while it is drawn anew, so the map never has it, not even for a moment', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await settled(page, l => l.cell > 18);
+  const r = await page.evaluate(() => { const q = s => document.querySelector('#tabledrawer ' + s), slot = q('.hrowslot'), row = slot.firstElementChild, map = q('.hmap'), was = map.clientHeight, tall = row.getBoundingClientRect().height; row.remove(); const gone = map.clientHeight; slot.append(row); return { was, gone, tall, held: parseFloat(slot.style.minHeight) }; });   // what Safari does by itself between the two goes of its layout
+  expect(r.tall).toBeGreaterThanOrEqual(62); expect(r.held).toBeCloseTo(r.tall, 1); expect(r.gone).toBe(r.was);
+});
