@@ -12,6 +12,8 @@ export const foe = () => true;
 export const leads = () => true;
 /** Two levels above the next one: it leads them. When it falls the others make a Will save (our own rule; 15 is an ordinary number for level 1). */
 export const heads = (top, next) => top >= next + 2;
+/** What a creature does when it is hurt: not done yet for these rules. */
+export const hardy = () => null;
 export const MORALE = { save: 'wis', dc: 15, half: 2 };
 export const SPARE = 10;
 /** Nobody splits it. */

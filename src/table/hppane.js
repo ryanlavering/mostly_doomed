@@ -2,6 +2,7 @@
    A sheet on this device goes through the sheet's own rules (concentration, Relentless Endurance, killed outright); a character on another device gets the usual one-tap prompt there. */
 import { undoPoint } from './undo.js';
 import { hurt, entryOf } from './botrun.js';
+import { tellStands } from './hardy.js';
 import { isMonsterKey } from './encounter.js';
 import { isAlly } from './npc.js';
 import { nameOf } from './now.js';
@@ -39,7 +40,7 @@ export function tokenBar(g, k, pd, me, isDM) {
 export const mayChange = (g, k, me, isDM) => isDM || inHand(g, me, k);
 /** Apply `n` damage or healing. `quiet`: part of a bigger step (PD-465), which has its own Undo point.
      Returns the line for the event list, or '' when nothing was done. With `tell`, damage that fells somebody is told through it before the fall itself, and nothing is returned. */
-export function changeHp(t, g, k, kind, n, pd, isDM, tell = null, quiet = false) {
+export function changeHp(t, g, k, kind, n, pd, isDM, tell = null, quiet = false, bane = undefined) {   // bane: hardy.js, left out for a number set by hand
   const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
   if (!quiet) undoPoint(t, 'hp', `${kind === 'heal' ? 'heal' : 'damage'} ${nameOf(g, k)}`, k);   // PD-464
   const who = nameOf(g, k), word = kind === 'heal' ? (isMonsterKey(k) && healRule(g) !== 'number' ? 'looks better' : `regains ${n} HP`) : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
@@ -52,7 +53,7 @@ export function changeHp(t, g, k, kind, n, pd, isDM, tell = null, quiet = false)
     else { const r = pd.charOps.hp(k.slice(2), 'heal', n); if (!(r && r.ok)) return ''; pd.save(); }
     return `${who} ${word}.`;
   }
-  const h = hurt(g, k, n, pd, t, isDM);
+  const h = hurt(g, k, n, pd, t, isDM, false, bane); if (h.stood) tellStands(t, k);
   const falls = h.down && isDM && (inOrder ? !g.enc.down[k] : k[0] === 'c' && !!g.pos[k] && !(g.dying && g.dying[k])), line = `${who} ${word}${h.note || (h.dead && isDM && !falls ? ', which kills outright' : '')}.`;
   if (falls && tell) tell(line);
   if (falls) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });

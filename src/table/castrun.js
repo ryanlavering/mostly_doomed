@@ -15,6 +15,7 @@ import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
 import { cuts, splitUp } from './split.js';
+import { marks } from './hardy.js';
 import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 import { inHand } from './hand.js';
@@ -65,7 +66,7 @@ export function applyHit(t, g, x, k, all, pd) {
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { if (r.why === 'immune') shrugged(k, x.type); n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
-  if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);
+  if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto, !!marks(g, k, [x.type]).bane);
   if (all && x.dmg && !(saved && !x.half) && cuts(k, [x.type])) splitUp(t, k, pd);   // MD-149
   if (x.destroy && !saved && x.save && k[0] === 'm' && crNum(((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).cr) <= x.destroy) { const r = ((pd.bag.init || {}).rows || []).find(y => y.name === k.slice(2)); changeHp(t, t.view().game, k, 'damage', Math.max(1, (r && r.hp && r.hp.cur) || 1), pd, true, null, true); t.submit('g/elog', { text: `${nameOf(g, k)} is destroyed.`, ev: false }); }   // Destroy Undead (MD-50)
   return words;
