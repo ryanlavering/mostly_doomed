@@ -1,6 +1,6 @@
 /* MD-103: what a square of the map looks like: chunky pixel art on an 8 by 8 grid, lit from the top left. The flat tile comes first and the depth is only hinted at (owner, 2026-12-25): water is dark with a faint ripple and one thin line at its far edge, cover and walls stand on the floor, so each kind has its own shape and not only its own colour.
    A tile is drawn once for each size and stamped from then on. It looks at its neighbours for the edges only; next to a square nobody has seen it draws no edge, which would tell what is there. */
-import { PAL, PICS } from './art/cover.js';
+import { PAL, PICS, LARGE } from './art/cover.js';
 /** The one colour of each kind, for a map too small for pictures (the world map). Kinds: grid.js. */
 export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#4f586b', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#6f6a5e', t: '#8d8778', w: '#1b3f5e', u: '#000' };
 const FLOOR = COLORS.o, SMALL = 12;   // below this many pixels a square has room for its big shapes only
@@ -18,7 +18,7 @@ const PIECES = {
   statue: { small: [[1, 4, 2, 2, G0], [2, 5, 1, 1, G1], [0, 6, 4, 1, G1], [0, 6, 1, 1, G0], [0, 7, 4, 1, G2]], big: [[2, 1, 2, 2, G0], [3, 2, 1, 1, G1], [1, 3, 4, 1, G0], [1, 4, 1, 1, G0], [2, 4, 2, 2, G1], [4, 4, 1, 1, G2], [0, 6, 6, 1, G0], [0, 7, 6, 1, G2]] },
 };
 /** The two things that give cover in each kind of place (`kit` of PLACES in scenetables.js; public, with the map's mood). */
-export const KITS = { wild: ['rock', 'bush'], cave: ['rock', 'spike'], street: ['crate', 'bush'], store: ['crate', 'barrel'], room: ['table', 'chair'], tomb: ['rock', 'grave'], ruin: ['statue', 'bush'], drain: ['rock', 'barrel'] };
+export const KITS = { wild: ['rock', 'bush'], cave: ['rock', 'spike'], street: ['crate', 'bush'], store: ['crate', 'barrel'], room: ['table', 'chair'], tomb: ['rock', 'grave'], ruin: ['statue', 'bush'], drain: ['rock', 'barrel'], wood: ['rock', 'bush'] };
 /** The kit of a map with this mood; one without was drawn by hand or is an old one. */
 export const kitOf = mood => mood && Object.hasOwn(KITS, mood.kit) ? mood.kit : 'wild';
 const shift = (l, a) => l.map(([x, ...r]) => [x + a, ...r]);
@@ -73,25 +73,39 @@ export function artOf(k, same, v = 0, bare = false, kit = 'wild', join = 0) {
 export const variantOf = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 5 & 3;
 const EDGED = { w: [[0, -1]], s: [[0, 1], [0, -1]] };
 
+/* MD-174 (owner, 2026-12-29): a block of two by two squares of cover with nothing else beside it is one large thing. Told by the squares that are shown alone: the map says nothing more, and before all four are seen it is ordinary cover. */
+const LARGE_OF = { street: { h: ['fountain', 'fountain2'] }, ruin: { h: ['dry'], t: ['angel'] }, tomb: { h: ['coffin'], t: ['spiral'] }, wood: { t: ['tree', 'tree2'] } };
+/** {pic, qx, qy}: the large thing on this square and which quarter of it, or null. */
+export function largeOf(k, i, j, kindAt, kit) {
+  const l = LARGE_OF[kit] && LARGE_OF[kit][k]; if (!l) return null;
+  for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i - qx, y = j - qy; let ok = true;
+    for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 2; a++) { const o = kindAt(x + a, y + b), on = a >= 0 && a < 2 && b >= 0 && b < 2; if (on ? o !== k : o === 'h' || o === 't') { ok = false; break; } }
+    if (ok) return { pic: l[variantOf(x, y) % l.length], qx, qy }; }
+  return null;
+}
+/** A quarter of a large thing, in eighths of a square like the rest. */
+export const largeArt = ({ pic, qx, qy }) => { const [pal, text] = LARGE[pic], rows = text.split('/'), out = [];
+  for (let y = 0; y < 16; y++) for (let x = 0, row = rows[qy * 16 + y]; x < 16;) { const c = row[qx * 16 + x]; let e = x + 1; while (e < 16 && row[qx * 16 + e] === c) e++; if (c !== '.') out.push([x / 2, y / 2, (e - x) / 2, .5, pal[c.charCodeAt(0) - 97]]); x = e; }
+  return out; };
 let stamps = new Map();
-function stamp(k, C, edges, v, bare, kit = 'wild', join = 0) {   // edges -1: only the cover, without the ground
-  const id = k + C + '|' + edges + '|' + v + bare + (k === 'h' || k === 't' ? kit + join : ''); let c = stamps.get(id); if (c) return c;
+function stamp(k, C, edges, v, bare, kit = 'wild', join = 0, large = null) {   // edges -1: only the cover, without the ground
+  const id = k + C + '|' + edges + '|' + v + bare + (k === 'h' || k === 't' ? kit + join : '') + (large ? large.pic + large.qx + large.qy : ''); let c = stamps.get(id); if (c) return c;
   if (stamps.size > 600) stamps = new Map();   // zooming goes through many sizes
   c = document.createElement('canvas'); c.width = c.height = C; const x = c.getContext('2d'), at = n => Math.round(n * C / 8), sides = EDGED[k] || [];
-  const art = edges < 0 ? coverArt(k, v, kit, join) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare, kit, join);
+  const art = large ? [...(edges < 0 || bare ? [] : [[0, 0, 8, 8, FLOOR]]), ...largeArt(large)] : edges < 0 ? coverArt(k, v, kit, join) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare, kit, join);
   for (const [a, b, w, h, col] of art) { if (C < SMALL && w * h < 3 && h > .5) continue; x.fillStyle = col; x.fillRect(at(a), at(b), Math.max(1, at(a + w) - at(a)), Math.max(1, at(b + h) - at(b))); }
   stamps.set(id, c); return c;
 }
 /** Draw square (i, j) of kind `k`; `kindAt(i, j)` = the kind shown there, undefined off the map. */
 export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
   let edges = 0; (EDGED[k] || []).forEach(([dx, dy], n) => { const o = kindAt(i + dx, j + dy); if (o !== undefined && o !== 'u' && o !== k) edges |= 1 << n; });
-  x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit)), i * C, j * C);
+  x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), i * C, j * C);
 }
 /** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over them after. */
 export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => undefined) {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
   const c = document.createElement('canvas'), n = c.width = c.height = Math.round(C * q), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit)), 0, 0, n, n);
-  if (FROM_PACK[KITS[kit][lookOf(k, i, j, kindAt, kit) & 1]] || joinOf(k, i, j, kindAt, kit)) x.clearRect(0, 0, n, Math.round(n * LOW)); return c;
+  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), 0, 0, n, n);
+  if (FROM_PACK[KITS[kit][lookOf(k, i, j, kindAt, kit) & 1]] || joinOf(k, i, j, kindAt, kit) || largeOf(k, i, j, kindAt, kit)) x.clearRect(0, 0, n, Math.round(n * LOW)); return c;
 }
 /** The same picture as a CSS background, for the paint palette; darker, so the word on it can be read. */
 const urls = {};

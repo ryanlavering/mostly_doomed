@@ -1,7 +1,7 @@
 ---
 id: MD-174
 title: 'Large pieces of 2 by 2 squares: fountains, statues, trees'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29T00:00:00Z'
 labels:
@@ -20,7 +20,9 @@ Owner, 2026-12-29: "We can consider adding some 2x2 larger tiles like fountains,
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-- Shown to the owner as a mock-up, waiting for a yes. Art: Dungeon Crawl (CC0), 32 dots, so 16 to a square like Tiny Dungeon: fountains, statues, broken columns, sarcophagi, trees.
-- To solve: the map keeps one kind for each square, so where a piece stands must be kept with the map (generator, saved maps, turned maps) and sent to players only once all its squares are seen; until then ordinary cover. The part in front of a token as in `liftCover`.
-- Suggested rules: fountains and sarcophagi half cover, statues and trees three quarters; one or two to a map, never in a way out.
+- The owner said yes to the mock-up (2026-12-29). Fountains in street markets, an angel or a dry fountain in ruined keeps, a sarcophagus or a spiral statue in crypts, two kinds of tree in forests. Art: Dungeon Crawl (CC0), written as dots by `scripts/art/build-cover.py`.
+- Nothing is stored: a block of two by two squares of cover with no other cover beside it is drawn as one large thing (`largeOf` in `src/map/tiles.js`), told by the squares shown alone. Before all four are seen it looks like ordinary cover. One painted by hand works too.
+- `large` in `src/map/gen.js` lays them, off the walls and with a clear square all round. Fountains and sarcophagi are half cover, statues and trees three quarters; one can still walk through, like any cover.
+- Forests have a kit of their own (`wood`); forests visited before keep the old one.
+- Tests: "MD-174" in `tests/map-tiles.spec.mjs` and `tests/map-gen.spec.mjs`.
 <!-- SECTION:NOTES:END -->

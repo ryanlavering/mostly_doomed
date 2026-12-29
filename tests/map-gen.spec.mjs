@@ -4,6 +4,8 @@ import { generate, generateTries, check, reach, PLACES, LAYOUTS, builderOf } fro
 import { sampleMap, sampleExport } from '../src/map/samples.js';
 import { decode, encode, KINDS } from '../src/map/grid.js';
 import { distances, startSpots } from '../src/map/scene.js';
+import { largeOf, KITS } from '../src/map/tiles.js';
+import { PLACES as TABLE } from '../src/map/scenetables.js';
 import { wayDir } from '../src/map/entries.js';
 
 const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30], [14, 12], [12, 17], [46, 34], [28, 40]], SEEDS = 240;
@@ -100,4 +102,12 @@ test('@quick MD-173: a street market has rows of green along its walls, and its 
     maps++; if (row) green++;
   }
   expect(green / maps).toBeGreaterThan(.8);
+});
+test('@quick MD-174: markets, crypts, ruined keeps and forests hold a large thing or two, never on the way in or out', () => {
+  for (const place of ['street-market', 'crypt', 'ruined-keep', 'forest']) { const kit = TABLE.find(p => p.id === place).kit; expect(KITS[kit]).toBeTruthy(); let maps = 0, some = 0;
+    for (const layout of LAYOUTS) for (const [w, h] of [[24, 18], [30, 22]]) for (let seed = 1; seed <= 6; seed++) {
+      const m = generate({ place, layout, w, h, seed }), at = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? undefined : m.cells[y * m.w + x], l = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const q = largeOf(at(x, y), x, y, at, kit); if (q && !q.qx && !q.qy) l.push([x, y]); }
+      maps++; if (l.length) some++; expect(l.length, `${place} ${layout} ${w} ${seed}`).toBeLessThanOrEqual(5); for (const e of m.entries) expect(at(e.x, e.y)).toBe('o');
+    }
+    expect(some / maps, place).toBeGreaterThan(.5); }
 });

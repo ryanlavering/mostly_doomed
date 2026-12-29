@@ -155,17 +155,24 @@ function patches(m, R, k, n, rad, keep) {
 }
 
 const LINES = [block(1, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h'), block(3, 1, 'h'), block(1, 3, 'h')];
+/** MD-174: up to `n` large things of two by two squares, with a clear square all round and off the walls; returns `keep` with the squares about them added, so that nothing is put beside them later. */
+function large(m, R, kinds, n, keep) {
+  const got = [], off = (x, y) => keep(x, y) || AROUND.some(([a, b]) => kindAt(m, x + a, y + b) !== 'o'), room = [];
+  each(m, (x, y) => { if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => inner(m, x + a, y + b) && kindAt(m, x + a, y + b) === 'o' && !off(x + a, y + b))) room.push([x, y]); });
+  while (got.length < n && room.length) { const [x, y] = room.splice(R.int(0, room.length - 1), 1)[0]; if (got.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) < 5)) continue; got.push([x, y]); fill(m, x, y, x + 1, y + 1, R.pick(kinds)); }
+  return (x, y) => keep(x, y) || got.some(([a, b]) => x >= a - 1 && x <= a + 2 && y >= b - 1 && y <= b + 2);
+}
 const FURNISH = {
   'warehouse': (m, R, n, keep) => { lay(m, R, [block(2, 2, 't'), block(3, 1, 't'), block(1, 3, 't'), block(2, 2, 'h')], n * 13, keep); lay(m, R, [block(1, 1, 'h')], n * 8, keep); },
   /* MD-172: tables and chairs stand in lines of three at most, with a clear square around each line (owner, 2026-12-29) */
   'tavern': (m, R, n, keep) => { lay(m, R, [block(3, 1, 'h')], 1, keep, true); lay(m, R, [block(1, 1, 't')], n * 2, keep, true); lay(m, R, LINES, n * 15, keep, true); },
   'sewer': (m, R, n, keep) => { patches(m, R, 'w', n * 4, 2, keep); patches(m, R, 'd', n * 2, 1, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h')], n * 4, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep); },
-  'crypt': (m, R, n, keep) => { lay(m, R, [block(1, 2, 'h'), block(2, 1, 'h')], n * 5, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 3, keep); patches(m, R, 'd', n, 1, keep); },
+  'crypt': (m, R, n, keep) => { keep = large(m, R, ['h', 't'], n, keep); lay(m, R, [block(1, 2, 'h'), block(2, 1, 'h')], n * 5, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 3, keep); patches(m, R, 'd', n, 1, keep); },
   'cellar': (m, R, n, keep) => { lay(m, R, [block(3, 1, 'h'), block(1, 3, 'h'), block(2, 1, 't'), block(1, 2, 't')], n * 8, keep); lay(m, R, [block(1, 1, 'h'), block(1, 1, 't')], n * 7, keep); patches(m, R, 'd', n, 1, keep); patches(m, R, 'w', 1, 1, keep); },   // barrel racks, crates, a puddle
   'upper-floor': (m, R, n, keep) => { lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 5, keep, true); lay(m, R, LINES, n * 11, keep, true); patches(m, R, 'd', n, 1, keep); },   // beds and tables, wardrobes, broken boards
   'ruined-keep': (m, R, n, keep) => {
     for (let i = 0; i < n * 5; i++) { const x = R.int(2, m.w - 3), y = R.int(2, m.h - 3); if (kindAt(m, x, y) === 's') setKind(m, x, y, 'd'); }   // breaches in the inner walls
-    patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), [[0, 0, 't'], [1, 1, 'h']]], n * 6, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep);
+    keep = large(m, R, ['h', 't'], n, keep); patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), [[0, 0, 't'], [1, 1, 'h']]], n * 6, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep);
   },
 };
 
@@ -275,10 +282,10 @@ function hedges(m, R, n, keep) {
 const OUTDOOR = {
   'street-market': (m, R, n, keep) => {
     for (let i = 0; i < n * 3; i++) { const w = R.int(3, 5), h = R.int(2, 4), x = R.int(4, m.w - w - 1), y = R.chance(0.5) ? 0 : m.h - h; for (let j = y; j < y + h; j++) for (let k = x; k < x + w; k++) if (!keep(k, j) && kindAt(m, k, j) === 'o') setKind(m, k, j, 's'); }   // house fronts
-    hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
+    keep = large(m, R, ['h'], n, keep); hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
     lay(m, R, [block(3, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h')], n * 13, off); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 7, off); patches(m, R, 'd', n, 1, keep);
   },
-  'forest': (m, R, n, keep) => { patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 's'), block(2, 2, 's'), [[0, 0, 's'], [1, 1, 's']]], n * 22, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 11, keep); lay(m, R, [block(3, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },
+  'forest': (m, R, n, keep) => { keep = large(m, R, ['t'], n + 1, keep); patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 's'), block(2, 2, 's'), [[0, 0, 's'], [1, 1, 's']]], n * 22, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 11, keep); lay(m, R, [block(3, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },
   'desert': (m, R, n, keep) => { patches(m, R, 'd', n * 5, 3, keep); lay(m, R, [block(2, 2, 's'), block(3, 2, 's'), [[0, 0, 's'], [1, 0, 's'], [1, 1, 's']]], n * 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), block(1, 1, 't')], n * 6, keep); },
   'swamp': (m, R, n, keep) => { patches(m, R, 'd', n * 6, 2, keep); patches(m, R, 'w', n * 6, 3, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't'), block(2, 1, 't')], n * 7, keep); lay(m, R, [block(2, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },
   'coast': (m, R, n, keep) => {

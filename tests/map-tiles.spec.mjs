@@ -1,7 +1,7 @@
 // MD-103: each kind of square has a look of its own: water dark and flat, cover and walls standing on the floor; the edges tell nothing of a square nobody has seen.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, createMap, showBoard, editMap } from './helpers/table.mjs';
-import { artOf, coverArt, joinOf, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { artOf, coverArt, joinOf, largeOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
 import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -45,6 +45,13 @@ test('@quick MD-173: in a street the green stands by the walls, joined to a hedg
   for (let x = 0; x < 8; x++) { expect(KITS.street[lookOf('h', x, 1, at, 'street') & 1]).toBe('bush'); expect(KITS.street[lookOf('t', x, 1, at, 'street') & 1]).toBe('bush'); expect(KITS.street[lookOf('h', x, 3, at, 'street') & 1]).toBe('crate'); expect(KITS.street[lookOf('h', x, 1, dim, 'street') & 1], 'a wall nobody has seen is not told').toBe('crate'); }
   expect([1, 2, 3].map(x => joinOf('h', x, 1, at, 'street'))).toEqual([2, 3, 1]); expect(joinOf('h', 2, 3, at, 'street')).toBe(0); expect(joinOf('h', 2, 1, dim, 'street')).toBe(0); expect(lookOf('h', 3, 4, at, 'cave')).toBe(variantOf(3, 4));
   for (let j = 1; j < 16; j++) { const l = coverArt('h', 1, 'street', j); expect(green(l)).toBe(true); for (const [x, y, w, h] of l) expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8, `${j}: ${[x, y, w, h]}`).toBe(true); }
+});
+test('@quick MD-174: a block of two by two with nothing beside it is one large thing, once all of it is seen', () => {
+  const rows = ['oooooooo', 'otoooooo', 'oottoooo', 'oooooooo', 'ohhooott', 'ohhoohtt'], grid = l => (x, y) => (l[y] || '')[x], free = grid(['oooo', 'otto', 'otto', 'oooo']), q = (at, k, kit, x, y) => largeOf(k, x, y, at, kit);
+  expect([[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => q(free, 't', 'ruin', x, y))).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([qx, qy]) => ({ pic: 'angel', qx, qy })));
+  expect(q((x, y) => x === 2 && y === 2 ? 'u' : free(x, y), 't', 'ruin', 1, 1), 'one square not seen').toBe(null); expect(q(grid(rows), 't', 'ruin', 6, 4), 'cover beside it').toBe(null); expect(q(grid(rows), 't', 'ruin', 2, 2)).toBe(null); expect(q(grid(rows), 'h', 'ruin', 1, 4).pic).toBe('dry');
+  expect(q(free, 't', 'room', 1, 1)).toBe(null); expect(q(free, 't', 'wild', 1, 1)).toBe(null); expect(q(free, 't', 'wood', 1, 1).pic).toMatch(/^tree/);
+  for (const pic of ['fountain', 'fountain2', 'dry', 'angel', 'spiral', 'coffin', 'tree', 'tree2']) for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const l = largeArt({ pic, qx, qy }); expect(l.length, pic).toBeGreaterThan(5); for (const [x, y, w, h, c] of l) { expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true); expect(c).toMatch(/^#[0-9a-f]{6}$/); } }
 });
 test('MD-172: whoever stands at a table or a cabinet can still be seen: only its lower half is before them', async ({ app, page }) => {
   await app.open(); const r = await page.evaluate(async () => { const T = await import('/src/map/tiles.js'), out = [];

@@ -27,7 +27,7 @@ test('@quick night and fog shorten sight outdoors only; snow becomes heat in the
 
 test('@quick the mood goes with the published map, checked, and stops an attack past it for both sides', () => {
   const m = makeMap(20, 5), mood = S.moodOf(R({ weather: 7 })), pub = projectMap({ ...m, label: 'x', mood });
-  expect(pub.mood).toEqual({ far: 3, time: 'noon', sky: 'thick-fog', out: true }); expect(projectMap({ ...m, label: 'x', mood: { time: '<b>', far: 1 } }).mood).toBeUndefined();
+  expect(pub.mood).toEqual({ far: 3, time: 'noon', sky: 'thick-fog', out: true, kit: 'wood' }); expect(projectMap({ ...m, label: 'x', mood: { time: '<b>', far: 1 } }).mood).toBeUndefined();
   expect(S.cleanMood({ time: 'night', sky: 'rain', far: 999, secret: 'dragon' })).toEqual({ far: 12, time: 'night', sky: 'rain' });
   const foggy = { ...m, mood }, bow = { ranged: true, range: 80, label: 'Bow' }, a = { x: 1, y: 1, sz: 1 };
   expect(whyNot(foggy, a, { x: 4, y: 1, sz: 1 }, bow)).toBe(null); expect(whyNot(foggy, a, { x: 6, y: 1, sz: 1 }, bow)).toMatch(/nobody sees farther than 15 ft/); expect(clear(foggy, a, { x: 6, y: 1, sz: 1 })).toBe(false); expect(whyNot(m, a, { x: 6, y: 1, sz: 1 }, bow)).toBe(null); expect(whyNot({ ...m, mood: S.moodOf(R({})) }, a, { x: 17, y: 1, sz: 1 }, bow)).toBe(null);   // 80 ft at noon: no limit

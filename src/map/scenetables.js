@@ -12,7 +12,7 @@ export const PLACES = [
   {id: 'crypt', kit: 'tomb', name: 'Crypt', the: 'A crypt', dark: true, like: ['undead', 'cultist', 'cult fanatic', 'bats', 'animated armor', 'gargoyle']},
   {id: 'cave', kit: 'cave', name: 'Cave', the: 'A cave', dark: true, like: ['bat', 'bear', 'spider', 'goblin', 'grimlock', 'orc', 'darkmantle', 'stirge', 'grick', 'fungus', 'ogre', 'troll']},
   {id: 'mine', kit: 'cave', name: 'Mine', the: 'An old mine', dark: true, like: ['kobold', 'duergar', 'goblin', 'hobgoblin', 'rust monster', 'ooze', 'mephit', 'centipede', 'spider', 'svirfneblin', 'bat']},
-  {id: 'forest', name: 'Forest', the: 'A forest', out: true, like: ['wolf', 'bear', 'boar', 'spider', 'goblin', 'worg', 'ettercap', 'owl', 'dryad', 'sprite', 'satyr', 'awakened', 'bandit', 'scout', 'druid', 'panther', 'stirge']},
+  {id: 'forest', kit: 'wood', name: 'Forest', the: 'A forest', out: true, like: ['wolf', 'bear', 'boar', 'spider', 'goblin', 'worg', 'ettercap', 'owl', 'dryad', 'sprite', 'satyr', 'awakened', 'bandit', 'scout', 'druid', 'panther', 'stirge']},
   {id: 'desert', name: 'Desert', the: 'A desert', out: true, like: ['hyena', 'gnoll', 'vulture', 'snake', 'dust mephit', 'scorpion', 'lion', 'jackal', 'tribal', 'lizard', 'death dog', 'lamia']},
   {id: 'swamp', name: 'Swamp', the: 'A swamp', out: true, like: ['lizardfolk', 'crocodile', 'frog', 'toad', 'snake', 'zombie', 'stirge', 'insects', 'ooze', 'will', 'hag', 'mephit']},
   {id: 'coast', name: 'Coast', the: 'A rocky coast', out: true, like: ['crab', 'sahuagin', 'harpy', 'lizardfolk', 'bandit', 'sea hag', 'eagle', 'steam mephit', 'hawk']},
