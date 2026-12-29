@@ -1,7 +1,7 @@
 /* MD-16: throwing your own dice (docs/design/dice-mat.md). Which rolls go to the mat, the check that an action is still allowed when its dice land,
    and the Dice choice in the menu. With "Rolled for you" (the default) every roll is made at once, in the same task, and nothing is loaded. */
-import { openMat, dropMat, matThere } from './dicemat.js';
-import { nextFace, withFaces, throwable } from './owndice.js';
+import { openMat, dropMat, matThere, showTotal } from './dicemat.js';
+import { nextFace, withFaces, throwable, sumWords } from './owndice.js';
 import { plays } from './now.js';
 import { tidOf } from './encounter.js';
 import { playsItself, setDecide } from './decide.js';
@@ -17,14 +17,19 @@ export function throwsOwn(t, g, key, save = false) {
   const me = t.view().me;
   return plays(g, key, me, { isDM: me === dmOf(t, g) }) === 'me';
 }
-/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, save, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
+/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, save, add: what the table adds to the roll's own total, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
     Rolled for you: run() now, its value returned. Thrown: a promise of run()'s value, or of null when it was taken back or is no longer allowed. */
 export function ownRoll(t, ask, run) {
   const rng = () => nextFace(Math.random), g = t.view().game;
   if (!throwsOwn(t, g, ask.key, !!ask.save) || !throwable(ask.dice)) return run(rng);
   const tid = tidOf(g), placed = !!(g.pos || {})[ask.key];
   const alive = () => { const now = t.view().game; return t.active !== false && !!now && !(now.halt && t.view().me !== dmOf(t, now)) && (ask.anyTurn || tidOf(now) === tid) && (!placed || !!now.pos[ask.key]) && (!ask.alive || !!ask.alive(now)); };
-  return openMat({ ...ask, alive }).then(r => r.back || !alive() ? null : r.faces ? withFaces(ask.dice, r.faces, () => run(rng)) : run(rng));
+  return openMat({ ...ask, alive }).then(r => r.back || !alive() ? null : r.faces ? tell(ask, r, withFaces(ask.dice, r.faces, () => run(rng))) : run(rng));
+}
+/** MD-158: the total goes on the mat: the roll's own number or its `total`, with what the table adds to it (`ask.add`). */
+function tell(ask, r, v) {
+  const say = x => { const n = Number.isFinite(x) ? x : x && Number.isFinite(x.total) ? x.total : null; if (n !== null) { const all = n + (ask.add || 0); showTotal(r.id, all, sumWords(ask.dice, r.faces, all)); } };
+  if (v && typeof v.then === 'function') v.then(say, () => {}); else say(v); return v;
 }
 /** `fn` with what ownRoll answered, now or when it has; nothing for a roll taken back. */
 export const after = (v, fn) => v && typeof v.then === 'function' ? v.then(x => x === null ? null : fn(x)) : fn(v);

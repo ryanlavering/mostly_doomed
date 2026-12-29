@@ -42,7 +42,7 @@ test('Rolled for you (the default) rolls at once and loads nothing of Pretty Dic
 test('MD-151: in Full auto a person who plays the character throws for its attack; a save the game asks for is rolled', async ({ app, page }) => {
   const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } }); await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'); window.__pdTable.emit('state'); });
   const own = await page.evaluate(async k => { const { throwsOwn } = await import('/src/table/ownroll.js'), t = window.__pdTable, g = t.view().game; return [throwsOwn(t, g, k), throwsOwn(t, g, k, true)]; }, key); expect(own).toEqual([true, false]);
-  await attackBtn(page).click(); await expect(mat(page)).toContainText('to hit'); await throwBtn(page).click(); await expect(mat(page)).toContainText('Now throw'); await throwBtn(page).click(); await acted(page, key);
+  await attackBtn(page).click(); await expect(mat(page)).toContainText('to hit'); await throwBtn(page).click(); await expect(mat(page)).toContainText('Now throw'); await acted(page, key); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 });
 });
 test('Full auto never opens the mat by itself', async ({ app, page }) => {
   const { key } = await fight(app, page, { decide: 'big' });
@@ -80,8 +80,8 @@ test('a natural 20 doubles the damage dice asked', async ({ app, page }) => {
   await attackBtn(page).click();
   await throwBtn(page).click();
   await expect(mat(page)).toContainText('a critical hit. Now throw');
+  await acted(page, key);   // before the damage: it counts as it lands, and may end the fight
   await throwBtn(page).click();
-  await acted(page, key);
   await expect(mat(page)).toBeHidden({ timeout: 8000 });
   const s = await state(page, key);
   expect(s.asks[1].length).toBeGreaterThanOrEqual(2);
@@ -141,8 +141,8 @@ test('landing twice counts once', async ({ app, page }) => {
   await attackBtn(page).click();
   await throwBtn(page).click();
   await expect(mat(page)).toContainText('Now throw');
-  await throwBtn(page).click();
   await acted(page, key);
+  await throwBtn(page).click();
   await expect(mat(page)).toBeHidden({ timeout: 8000 });
   expect((await state(page, key)).asks.length).toBe(2);
   expect((await rolls(page)).find(r => /d20/.test(r.detail)).detail).toContain('19');
@@ -292,4 +292,21 @@ test('no throw page anywhere: a tap still rolls, in code, and the next one asks 
 test('@quick the mat tells a player a character\'s save DC, never a monster\'s; the DM sees both', async () => {
   const { saveWords } = await import('../src/table/castrun.js'), foe = { spell: 'Fumes', dc: 12, by: 'm:Goblin' }, own = { spell: 'Web', dc: 13, by: 'c:a' };
   expect([saveWords(foe, false), saveWords({ ...foe, by: null }, false), saveWords(own, false), saveWords(foe, true)]).toEqual(['Fumes', 'Fumes', 'Web, DC 13', 'Fumes, DC 12']);
+});
+
+test('MD-158: the total stays on the mat to be read, bonus and all, then fades; a tap goes on at once', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } }); await attackBtn(page).click(); await throwBtn(page).click();
+  const sum = mat(page).locator('.dm-sum b'); await expect(sum).toBeVisible(); const seen = Date.now(), n = +(await sum.textContent()); await acted(page, key);
+  const made = (await rolls(page)).find(r => /d20/.test(r.detail)); expect(n).toBe(+made.total);
+  await expect(mat(page)).toContainText('Now throw', { timeout: 6000 }); expect(Date.now() - seen).toBeGreaterThan(2000);   // the damage waits until the first number was read
+  await throwBtn(page).click(); await expect(sum).toBeVisible(); const dmg = (await rolls(page)).at(-1); expect(+(await sum.textContent())).toBe(+dmg.total);
+  const told = await page.evaluate(() => window.__totals); expect(told.map(x => x[1])).toEqual([String(n), String(dmg.total)]); if (n !== 19) expect(told[0][2]).toBe(`19 ${n > 19 ? '+' : '−'} ${Math.abs(n - 19)}`);
+  await page.waitForTimeout(500); await expect(mat(page)).toBeVisible(); const at = Date.now(); await mat(page).getByRole('button', { name: 'Go on' }).click(); await expect(mat(page)).toBeHidden(); expect(Date.now() - at).toBeLessThan(1800);
+});
+test('MD-158: a leaning die thrown again is said, and its throw counts though it took longer than the wait', async ({ app, page }) => {
+  test.setTimeout(90000); await fight(app, page, { mat: { mode: 'again', after: 15200 } }); await attackBtn(page).click(); await throwBtn(page).click();
+  await expect(mat(page)).toContainText('A die was leaning: it is thrown again.'); await expect(mat(page).locator('.dm-sum b')).toBeVisible({ timeout: 20000 }); expect((await rolls(page)).find(r => /d20/.test(r.detail)).detail).toContain('19');
+});
+test('@quick MD-158: how a total came about', async () => {
+  const { sumWords } = await import('../src/table/owndice.js'); expect([sumWords([20], [12], 17), sumWords([20], [12], 12), sumWords([6, 6], [2, 3], 4), sumWords([20, 20], [3, 17], 22), sumWords([6, 6], [2, 3], 5)]).toEqual(['12 + 5', '', '2 + 3 − 1', 'thrown: 3 and 17', '2 + 3']);
 });

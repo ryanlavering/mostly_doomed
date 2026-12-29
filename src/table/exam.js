@@ -26,7 +26,7 @@ export function ownCheck(t, bag, key, skill, label, send, run = rng => rollCheck
 /** MD-88: picking a lock. The DM's device rolls it, unless this person throws their own d20: then it goes with the request. (A search stays rolled there: a high die and "finds nothing" would tell that there is no door.) */
 export function pickLock(t, key, door, mod) {
   const base = { key, ...door, act: 'unlock', mod }, send = n => handCheck(t, { op: 'g/dreq', base: n ? { ...base, n } : base, key, label: 'picking the lock' }), g = t.view().game; if (!throwsOwn(t, g, key)) return send(0);
-  return after(ownRoll(t, { key, title: `${nameOf(g, key)}: picking the lock`, sub: Number.isInteger(mod) ? `d20${mod < 0 ? '' : '+'}${mod}` : 'd20', dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), send);
+  return after(ownRoll(t, { key, title: `${nameOf(g, key)}: picking the lock`, sub: Number.isInteger(mod) ? `d20${mod < 0 ? '' : '+'}${mod}` : 'd20', add: Number.isInteger(mod) ? mod : 0, dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), send);
 }
 export function rollCheck(bag, key, skill, rng = Math.random, peek = false) {
   const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2));

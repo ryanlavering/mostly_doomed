@@ -15,6 +15,8 @@ It talks with the page around it by `postMessage`, both ways checked for the sam
 | game | `{pd: 'throw', id}` | throw them now (the button); a flick on the mat does the same |
 | mat | `{pd: 'thrown', id}` | they are rolling |
 | mat | `{pd: 'landed', id, values: [12, 3, 7]}` | what each shows, in the order asked, once |
+| mat | `{pd: 'again', id, n}` | n dice lean and are thrown once more, once per round (Pretty Dice 4.6.1); the game's 15 seconds begin anew, at most four times |
+| game | `{pd: 'total', id, total: '17', sub: '12 + 5'}` | after `landed`: what the roll came to by the game's rules, to show on the mat; plain text, 16 and 60 characters at most |
 | mat | `{pd: 'no', id, why}` | cannot: the game rolls in code |
 
 Only faces, never sums: adding, keeping, crits, rerolls stay in the game's rules.
