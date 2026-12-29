@@ -1,8 +1,9 @@
 /* MD-16: the Pretty Dice mat over the lower half of the table (docs/design/dice-mat.md). The mat is Pretty Dice's own throw page in a frame of the same web address;
-   nothing of it is loaded until a throw is asked for. openMat() always answers, once: {faces} thrown, {code} roll it in code, or {back} taken back before anything was thrown. */
+   nothing of it is loaded until a throw is asked for. openMat() always answers, once: {faces} thrown, {code} roll it in code, or {back} taken back before anything was thrown.
+   MD-158 (owner, 2026-12-28: "display the total in the roll area and give a few seconds ease-out"): the faces are answered as they land; the caller works the roll out and says the total with showTotal(), and the mat stays LINGER_MS to read it, or until a tap, before it fades or takes the next throw. */
 import { diceWords } from './owndice.js';
 
-export const READY_MS = 12000, LAND_MS = 15000, LINGER_MS = 900;
+export const READY_MS = 12000, LAND_MS = 15000, LINGER_MS = 3000, FADE_MS = 600, AGAIN_MOST = 4;
 /** Where Pretty Dice may be: its newest release, else its main build, which had the throw page first. The tests serve a stand-in and say so. */
 export const PLACES = ['/pretty_dice/', '/pretty_dice/main/'];
 const places = () => typeof window !== 'undefined' && window.__mdDiceAt ? [String(window.__mdDiceAt)] : PLACES;
@@ -18,19 +19,20 @@ export function matAt() {
 export const matThere = () => matAt().then(at => !!at);
 
 const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k === 'class') n.className = v; else n.setAttribute(k, v); n.append(...kids); return n; };
-let ui = null, cur = null, chain = Promise.resolve(), seq = 0, hideT = 0;
+let ui = null, cur = null, chain = Promise.resolve(), seq = 0, hideT = 0, held = null, waiting = 0;
 
 function build() {
   const back = el('button', { type: 'button', class: 'dm-back' }, '‹ Map'), title = el('b'), sub = el('span');
   const head = el('div', { class: 'dm-head' }, back, el('div', { class: 'dm-title' }, title, sub));
-  const hold = el('div', { class: 'dm-hold' }), line = el('p', { class: 'dm-line', role: 'status' });
+  const hold = el('div', { class: 'dm-hold' }), line = el('p', { class: 'dm-line', role: 'status' }), sum = el('div', { class: 'dm-sum', role: 'status' }); sum.hidden = true;
   const code = el('button', { type: 'button', class: 'dm-code' }, 'Roll for me'), go = el('button', { type: 'button', class: 'dm-throw primary' }, 'Throw');
-  const panel = el('div', { class: 'dm-panel' }, hold, line, el('div', { class: 'dm-btns' }, code, go));
+  const panel = el('div', { class: 'dm-panel' }, hold, sum, line, el('div', { class: 'dm-btns' }, code, go));
   const root = el('div', { id: 'dicemat', role: 'dialog', 'aria-label': 'Your dice' }, head, el('div', { class: 'dm-veil' }), panel);
   root.hidden = true; document.head.append(el('style', {}, CSS)); document.body.append(root);
   back.onclick = () => done({ back: true }); code.onclick = () => done({ code: true });
+  root.addEventListener('click', () => { if (held && Date.now() - held.at > 400) held.end(); });   // read: a tap goes on
   go.onclick = () => { if (!cur || cur.phase !== 'laid') return; go.disabled = true; post({ pd: 'throw', id: cur.id }); rolling(); };
-  return { root, back, title, sub, hold, line, code, go, frame: null, ready: false };
+  return { root, back, title, sub, hold, sum, line, code, go, frame: null, ready: false };
 }
 const post = m => { const f = ui && ui.frame; if (f && f.contentWindow) f.contentWindow.postMessage(m, location.origin); };
 async function frame() {
@@ -46,11 +48,14 @@ function onMessage(e) {
   if (m.pd === 'no' && (m.id === cur.id || m.id === null)) { done({ code: true }); return; }
   if (m.id !== cur.id) return;
   if (m.pd === 'thrown') rolling();
+  else if (m.pd === 'again') {   // a die leans on another and is thrown once more: the wait begins anew, a few times at most
+    if (cur.phase !== 'rolling' || (cur.again = (cur.again || 0) + 1) > AGAIN_MOST) return;
+    landBy(); ui.line.textContent = 'A die was leaning: it is thrown again.';
+  }
   else if (m.pd === 'landed') {
     const v = m.values, ok = Array.isArray(v) && v.length === cur.dice.length && v.every((f, i) => Number.isInteger(f) && f >= 1 && f <= cur.dice[i]);
     if (!ok) { done({ code: true }); return; }
-    const c = cur; if (c.phase === 'landed') return; c.phase = 'landed'; clearTimeout(c.timer);
-    ui.line.textContent = `You threw ${v.join(', ')}.`; c.timer = setTimeout(() => { if (cur === c) done({ faces: v }); }, LINGER_MS);
+    ui.line.textContent = `You threw ${v.join(', ')}.`; linger(cur.id); done({ faces: v });
   }
 }
 function lay() {
@@ -60,23 +65,38 @@ function lay() {
 function rolling() {
   if (!cur || cur.phase !== 'laid') return;
   cur.phase = 'rolling'; ui.go.disabled = true; ui.code.disabled = true; ui.back.hidden = true; ui.line.textContent = 'Rolling…';
-  const c = cur; c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, LAND_MS);
+  landBy();
+}
+function landBy() { const c = cur; clearTimeout(c.timer); c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, LAND_MS); }
+/** The dice lie there to be read. The next throw waits for the end of it. */
+function linger(id) {
+  const h = held = { id, at: Date.now() }; h.over = new Promise(r => { h.end = () => { if (held !== h) return; held = null; clearTimeout(h.timer); fade(); r(); }; });
+  h.timer = setTimeout(h.end, LINGER_MS); ui.go.disabled = false; ui.go.textContent = 'Go on';
+}
+/** What the dice of throw `id` came to, by the game's rules: large on the mat and under it. `sub`: how, as "12 + 5". Nothing when it is no longer shown. */
+export function showTotal(id, total, sub = '') {
+  if (!held || held.id !== id || !ui) return; const T = String(total).slice(0, 16), S = String(sub).slice(0, 60);
+  post({ pd: 'total', id, total: T, sub: S }); ui.sum.replaceChildren(el('b', {}, T), el('span', {}, S)); ui.sum.hidden = false;
+}
+function fade() {
+  if (cur || waiting) return; const r = ui.root; r.classList.add('dm-out');
+  clearTimeout(hideT); hideT = setTimeout(() => { if (!cur && ui) { r.hidden = true; r.classList.remove('dm-out'); } }, FADE_MS);
 }
 /** A page put away. */
-function away() { if (document.visibilityState === 'hidden') done({ code: true }); }
+function away() { if (document.visibilityState === 'hidden') { if (held) held.end(); done({ code: true }); } }
 function done(result) {
   const c = cur; if (!c) return; cur = null;
-  clearTimeout(c.timer); clearInterval(c.poll); document.removeEventListener('visibilitychange', away);
+  clearTimeout(c.timer); clearInterval(c.poll); if (!held) document.removeEventListener('visibilitychange', away);
   if (result.code && ui.frame && !ui.ready) { ui.frame.remove(); ui.frame = null; }   // never got ready: the next throw asks for it again
-  hideT = setTimeout(() => { if (!cur && ui) ui.root.hidden = true; }, 0);   // the next throw of the same action comes at once
-  c.resolve(result);
+  if (!held) hideT = setTimeout(() => { if (!cur && ui) ui.root.hidden = true; }, 0);   // the next throw of the same action comes at once
+  c.resolve(result.faces ? { ...result, id: c.id } : result);
 }
 function show(ask) {
   return new Promise(resolve => {
     if (ask.alive && !ask.alive()) { resolve({ code: true }); return; }
     if (document.visibilityState === 'hidden') { resolve({ code: true }); return; }
     if (!ui) { ui = build(); addEventListener('message', onMessage); }
-    clearTimeout(hideT);
+    clearTimeout(hideT); ui.root.classList.remove('dm-out'); ui.sum.hidden = true; ui.go.textContent = 'Throw';
     cur = { id: 'md' + (++seq), dice: ask.dice, line: ask.line, phase: 'wait', resolve };
     ui.title.textContent = ask.title; ui.sub.textContent = ask.sub || ''; ui.line.textContent = 'Fetching your dice…';
     ui.back.hidden = !ask.back; ui.back.textContent = ask.backWord || '‹ Map'; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
@@ -88,11 +108,11 @@ function show(ask) {
 }
 /** ask: {title, sub, line, dice: [sides], back: may it be taken back, alive(): is it still wanted}. One at a time. */
 export function openMat(ask) {
-  const p = chain.then(() => show(ask)); chain = p.then(() => {}, () => {}); return p;
+  waiting++; const p = chain.then(() => { waiting--; return show(ask); }); chain = p.then(() => held && held.over, () => {}); return p;
 }
 /** The choice changed, or the table was left: what waits is rolled in code and the frame goes. */
 export function dropMat() {
-  if (!ui) return; done({ code: true });
+  if (!ui) return; if (held) held.end(); done({ code: true });
   if (ui.frame) { ui.frame.remove(); ui.frame = null; ui.ready = false; } ui.root.hidden = true;
 }
 
@@ -104,6 +124,8 @@ const CSS = `#dicemat{position:fixed;inset:0;z-index:78;display:flex;flex-direct
 #dicemat .dm-veil{flex:1 1 auto;min-height:60px}
 #dicemat .dm-panel{display:flex;flex-direction:column;background:#14171f;border-top:2px solid #e6b85c}
 #dicemat .dm-hold{height:min(330px,46vh);background:#0e1015}#dicemat iframe{display:block;width:100%;height:100%;border:0}
+#dicemat{transition:opacity .6s ease-out}#dicemat.dm-out{opacity:0;pointer-events:none}#dicemat.dm-out>*{pointer-events:none}@media (prefers-reduced-motion:reduce){#dicemat{transition:none}}
+#dicemat .dm-sum{display:flex;align-items:baseline;gap:10px;margin:8px 12px 0}#dicemat .dm-sum[hidden]{display:none}#dicemat .dm-sum b{font-size:34px;line-height:1;color:#ffd166}#dicemat .dm-sum span{font-size:16px;color:#c4cad8}
 #dicemat .dm-line{margin:8px 12px;min-height:20px}
 #dicemat .dm-btns button{white-space:nowrap}#dicemat .dm-btns{display:flex;gap:8px;padding:0 8px max(8px,env(safe-area-inset-bottom))}
 #dicemat button{min-height:48px;font-size:16px;font-weight:600;padding:8px 14px;border-radius:10px}

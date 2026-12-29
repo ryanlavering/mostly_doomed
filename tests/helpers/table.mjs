@@ -38,7 +38,7 @@ export async function extraPlayer(page, context, name, charName) {
 
 /* PD-460: what was folded under the board is in sheets over the home screen. These open and close them the way a person does. */
 const SHEET_OF = { tools: 'settings', device: 'people', rolls: 'log', tracker: 'party' };
-const MAPTOOLS = ['edit', 'shown', 'snaps'];
+const GROUP = { edit: 'maptools', shown: 'maptools', snaps: 'maptools', log: 'story' };
 const INMENU = ['party', 'log', 'shown', 'snaps', 'ask', 'people', 'settings'];
 export const sheetBody = (page, id) => page.locator(`#tabledrawer [data-sheet="${id}"]`);
 /** Open a sheet by its id (menu, party, log, shown, snaps, ask, people, settings, turns) and return its body. */
@@ -49,10 +49,10 @@ export async function openSheet(page, id) {
     if (id === 'turns') await page.locator('#tabledrawer .hturn').click({ timeout: 2000 });
     else {
       const entry = page.locator(`#tabledrawer [data-go="${id}"]`);
-      if (!(await entry.isVisible())) {   // the map's three are behind one entry of the game's menu
-        const maps = page.locator('#tabledrawer [data-go="maptools"]');
-        if (!(await maps.isVisible())) await page.locator('#tabledrawer [data-menubtn]').click({ timeout: 2000 });
-        if (MAPTOOLS.includes(id)) await maps.click({ timeout: 2000 });
+      if (!(await entry.isVisible())) {   // some are behind an entry they share
+        const inside = page.locator('#tabledrawer [data-go="people"]');
+        if (!(await inside.isVisible())) await page.locator('#tabledrawer [data-menubtn]').click({ timeout: 2000 });
+        if (GROUP[id]) await page.locator(`#tabledrawer [data-go="${GROUP[id]}"]`).click({ timeout: 2000 });
       }
       if (id !== 'menu') { expect(INMENU).toContain(id); await entry.click({ timeout: 2000 }); }
     }

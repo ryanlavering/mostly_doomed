@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Stand-in mat</title>
 <!-- MD-16 tests: the protocol of Pretty Dice's ?throw=1, with no dice. The test steers it through parent.__mat:
-     {mode: 'ok' | 'mute' (never ready) | 'hang' (never lands) | 'no' | 'twice', faces: [values given in order, then the middle face]} -->
+     {mode: 'ok' | 'mute' (never ready) | 'hang' (never lands) | 'no' | 'twice' | 'again' (a die leans, and lands after `after` ms), faces: [values given in order, then the middle face]} -->
 <body style="margin:0;background:#173f2a;color:#fff;font:14px sans-serif">
 <p id="asked">stand-in mat</p>
 <script>
@@ -12,11 +12,13 @@
     const d = e.data || {};
     if (e.source !== P || e.origin !== location.origin) return;
     if (d.pd === 'dice') { ask = d; (P.__asks = P.__asks || []).push(d.dice); document.getElementById('asked').textContent = d.dice.map(s => 'd' + s).join(' '); }
+    if (d.pd === 'total') (P.__totals = P.__totals || []).push([d.id, d.total, d.sub]);
     if (d.pd === 'throw' && ask && ask.id === d.id) {
       const mode = cfg().mode;
       if (mode === 'no') return say({ pd: 'no', id: d.id, why: 'test' });
       say({ pd: 'thrown', id: d.id });
       if (mode === 'hang') return;
+      if (mode === 'again' && !cfg().done) { cfg().done = true; setTimeout(() => say({ pd: 'again', id: d.id, n: 1 }), 300); setTimeout(() => say({ pd: 'landed', id: d.id, values: ask.dice.map(() => 19) }), cfg().after || 1500); return; }
       const values = ask.dice.map(s => { const f = cfg().faces; return f && f.length ? f.shift() : Math.ceil(s / 2); });
       say({ pd: 'landed', id: d.id, values });
       if (mode === 'twice') say({ pd: 'landed', id: d.id, values: ask.dice.map(() => 1) });

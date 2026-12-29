@@ -50,5 +50,5 @@ for (const width of [320, 390]) test(`the world map at ${width} px: it opens fro
   await sheet.getByRole('button', { name: 'Show where the party is' }).click(); await here.click(); await expect(sheet.getByText('The party is here.')).toBeVisible(); await expect(sheet.locator('.wmone canvas')).toBeVisible(); await sheet.locator('.wmways button').first().click(); await expect(sheet.locator('.wmone h3')).toHaveText(/^Tavern/);
   await sheet.locator('[data-wmback]').click(); await expect(sheet.locator('.wmbox')).toBeVisible(); await expect(sheet.locator('[data-place="p1"]')).toBeVisible();
   // from the menu
-  await page.keyboard.press('Escape'); await expect(sheet).toBeHidden(); await page.locator('[data-menubtn]').click(); await page.locator('[data-toworld]').click(); await expect(here).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(sheet).toBeHidden(); await page.locator('[data-menubtn]').click(); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('[data-toworld]').click(); await expect(here).toBeVisible();
 });

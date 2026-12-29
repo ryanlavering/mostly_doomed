@@ -18,8 +18,8 @@ import { orderChip, mayOrder } from './orderspane.js';
 import { seeThrough } from './seethrough.js';
 import { tallyChip, scoreSheet, SCORE_CSS } from './scorepane.js';
 import { playerViewOn } from '../map/layers.js';
-import { tokenLook, setTokenLook, nextLook, LOOKS } from '../map/tokenpic.js';
-import { tickSound, soundLevel, nextLevel } from './sound.js';
+import { tickSound } from './sound.js';
+import { deviceBox, DEVICE_CSS } from './devicebox.js';   // MD-157
 import { cheer, CHEER_CSS } from './cheer.js';
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey, isLost } from './encounter.js';
@@ -44,11 +44,10 @@ import { isSolo } from './party.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
-const MENU = [['party', 'Party', 'party'], ['log', 'What happened', 'scroll'], ['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear']];
-/* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
-const MAPTOOLS = ['edit', 'shown', 'snaps'];
-const GAME_MENU = [MENU[0], ['newscene', 'New scene', 'map', 'dm'], ['newgame', 'New game', 'dice'], MENU[1], ['maptools', 'Map and time', 'brush', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+/* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
+const MENU = [['party', 'Party', 'party'], ['newscene', 'New scene', 'map', 'flow'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'dm'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help']];
+const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap']];
+const TITLE = { story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
 const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
@@ -79,8 +78,22 @@ function build($) {
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
   chips.addEventListener('change', e => e.target.blur());   // a phone keeps the focus on a list after a choice: the button would stay solid
   seeThrough([eye, flag, world], () => ctx && { map, g: ctx.t.view().game });   // MD-137
-  return { count, bar, actBar, actVeil, home, top, map, world, eye, flag, chips, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  const made = { count, bar, actBar, actVeil, home, top, map, world, eye, flag, chips, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() }; keepSpots(made); return made;
 }
+/* MD-157: where each open sheet was scrolled to. A sheet that got shorter in a redraw is moved up by the browser: that is not where the person put it, so it is not remembered. */
+const placeOf = cur => cur ? cur.id + '|' + (typeof cur.arg === 'string' ? cur.arg : '') : '';
+function keepSpots(ui) {
+  const b = ui.body; Object.assign(ui, { spots: new Map(), touch: 0, moved: 0, tall: 0, last: '' });
+  b.addEventListener('touchstart', () => { ui.touch = Date.now(); }, { passive: true });
+  for (const e of ['touchend', 'touchcancel']) b.addEventListener(e, ev => { if (!ev.touches.length) ui.touch = 0; }, { passive: true });
+  b.addEventListener('scroll', () => {
+    if (!ui.last || ui.box.hidden || (b.scrollHeight < ui.tall && b.scrollTop >= b.scrollHeight - b.clientHeight - 1)) return;
+    if (Math.abs((ui.spots.get(ui.last) || 0) - b.scrollTop) < 1) return;   // our own
+    ui.spots.set(ui.last, b.scrollTop); if (Date.now() - ui.moved > 400) ui.since = Date.now(); ui.moved = Date.now();
+  }, { passive: true });
+}
+/** A finger is down on the sheet, or it still glides: at most four seconds. */
+const busy = ui => { const now = Date.now(); return (ui.touch && now - ui.touch < 4000) || (now - ui.moved < 150 && now - ui.since < 4000); };
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
   const d = card.querySelector('details'), s = ui.secs.get('people'); if (d) d.open = true;
@@ -197,22 +210,22 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const q = id === 'q' ? [...asked.queue, ...asked.later].find(x => x.key === cur.arg) : null;
   if (id === 'q' && !q) setTimeout(() => { if (sheet() && sheet().id === 'q' && sheet().arg === cur.arg) backSheet(); }, 0);   // answered: the sheet goes
   if (id === 'wrap' && !B.wrapOn) setTimeout(() => { if (sheet() && sheet().id === 'wrap') homeSheets(); }, 0);   // the fight is wrapped up
-  const allowed = ([, , , w]) => !w || (isDM && (w === 'dm' || g.map));
+  const allowed = ([, , , w]) => !w || (isDM && (w === 'dm' || (w === 'flow' ? !!nowOpts.flow : g.map)));
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), label);
-  const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
-    ...(first && first.away ? [$('button', { type: 'button', class: 'mout', 'data-toneeds': '', onclick: () => { homeSheets(); bringBack(t); } }, 'What you need to start')] : []),   // MD-23: put away, and back
-    ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, ...giLabel('list', 'What follows'))] : []),   // MD-35; not one of the eight
-    ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, ...giLabel('compass', 'World map'))] : []),   // MD-30
-    ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, ...giLabel('journal', 'Journal'))] : []),   // MD-33
-    $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, ...giLabel(soundLevel() === 'off' ? 'mute' : 'sound', `Sound: ${soundLevel()}`)),   // MD-92
-    $('button', { type: 'button', class: 'mout', 'data-tokens': tokenLook(), title: 'What stands on the tokens: simple or detailed pictures, emoji or letters', onclick: () => { setTokenLook(nextLook(tokenLook())); t.emit('state'); redraw(); } }, ...giLabel('person', `Tokens: ${LOOKS.find(([k]) => k === tokenLook())[1]}`)),   // MD-109, MD-142
-    ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, ...giLabel('book', 'The Book'))] : []),   // MD-123
-    ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, ...giLabel('help', 'How to play'))] : []),   // MD-124
-    $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, ...giLabel('dice', 'Dice')),   // MD-16; not one of the eight
-    ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...giLabel('dice', 'Back to the dice'))] : []),
-    ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
-    ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
+  const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(allowed).slice(0, MAX_MENU).map(entry)),
+    $('div', { class: 'mfoot' }, ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
+      ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...giLabel('dice', 'Back to the dice'))] : []),
+      ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
+      ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : []))];   // PD-476, play.html
+  const mi = (attr, icon, label, run) => $('button', { type: 'button', class: 'mi', ...attr, onclick: run }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), label);
+  const story = () => [mi({ 'data-go': 'log' }, 'scroll', 'What happened', () => pushSheet('log')),
+    hasWorld(g) ? mi({ 'data-toworld': '' }, 'compass', 'World map', () => pushSheet('world')) : null,   // MD-30
+    hasJournal(g) ? mi({ 'data-tojournal': '' }, 'journal', 'Journal', () => pushSheet('journal')) : null,   // MD-33
+    isDM && g.enc ? mi({ 'data-tochain': '' }, 'list', 'What follows', () => pushSheet('chain')) : null].filter(Boolean);   // MD-35
+  const help = () => [first && first.away ? mi({ 'data-toneeds': '' }, 'flag', 'What you need to start', () => { homeSheets(); bringBack(t); }) : null,   // MD-23: put away, and back
+    bookOf(g, isDM) ? mi({ 'data-tobook': '' }, 'book', 'The Book', bookOf(g, isDM)) : null,   // MD-123
+    (host() || {}).openGuide ? mi({ 'data-toguide': '' }, 'help', 'How to play', () => host().openGuide()) : null].filter(Boolean);   // MD-124
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     score: id === 'score' ? scoreSheet({ g, $ }) : [],
@@ -221,33 +234,41 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
-    maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MENU.filter(x => MAPTOOLS.includes(x[0])).filter(allowed).map(entry))] : [],
+    maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MAPTOOLS.filter(allowed).map(entry))] : [],
+    story: id === 'story' ? [$('div', { class: 'menulist' }, ...story())] : [], help: id === 'help' ? [$('div', { class: 'menulist' }, ...help())] : [],
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     dice: id === 'dice' ? [diceBox({ t, $ })] : [],
-    shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
+    shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [deviceBox({ t, $, isDM }), ...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
     member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], foe: id === 'foe' ? foeCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], roll: B.roll, wrap: B.wrap,
   };
-  for (const [key, nodes] of Object.entries(bodies)) {
+  const at = placeOf(cur), still = at === ui.last && busy(ui);   // MD-157: a finger on the sheet: what is under it is left alone until it lets go
+  if (still) { clearTimeout(ui.later); ui.later = setTimeout(redraw, 120); }
+  else for (const [key, nodes] of Object.entries(bodies)) {
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
     put(s, nodes); s.hidden = key !== id;
   }
   const down = sheetFolded(), form = !cur && awayForm();   // PD-467; never over the foot of an open sheet
   ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('down', down);
   ui.bar.hidden = !(down || form); ui.bar.onclick = down ? () => openSheet(cur.id, cur.arg) : form ? form.go : null; if (form) ui.bar.label(form.title);
-  if (!cur) { if (ctx) ctx.head = null; return; }
+  if (!cur) { if (ctx) ctx.head = null; ui.last = ''; ui.spots.clear(); return; }
   const title = id === 'why' ? `Tell ${cur.arg.name} why?` : id === 'foe' ? cur.arg.slice(2) : id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
   ui.h.textContent = title; if (down) ui.bar.label(title); ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
   ctx.head = nowOpts.flow ? nowOpts.flow.head(id, g) : null;   // the game page's scene and party screens
   if (ctx.head) { ui.h.textContent = ctx.head.title; ui.box.setAttribute('aria-label', ctx.head.title); ui.h.dataset.sub = ctx.head.sub; ui.x.dataset.back = ctx.head.back; }
   ui.x.setAttribute('aria-label', ctx.head ? `Back: ${ctx.head.back}` : id === 'log' ? 'Close the log' : 'Close this sheet');
-  if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'center' }); }); }
+  if (ui.last !== at) {   // another sheet: where it was left if this is the way back to it, else its top
+    ui.last = at; if (sheetDepth() < 2) for (const k of [...ui.spots.keys()]) if (k !== at) ui.spots.delete(k);
+    ui.body.scrollTop = ui.spots.get(at) || 0;
+    if (id === 'log') requestAnimationFrame(() => { const on = ui.body.querySelector('.tlone.on'); if (on) on.scrollIntoView({ block: 'center' }); });
+  } else if (!still) { const want = ui.spots.get(at) || 0; if (Math.abs(ui.body.scrollTop - want) > 1) ui.body.scrollTop = want; }   // drawn anew under the reader: the same lines stay in view
+  ui.tall = ui.body.scrollHeight;
   put(ui.waits, waiting && id !== 'score' && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + `
+export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + `
 #tabledrawer .hdoor{display:none}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
@@ -308,7 +329,7 @@ export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_
 #tabledrawer .swaits{flex:none}#tabledrawer .swaits .row{margin:0 8px 6px;padding:2px 4px 2px 10px;border-radius:8px;background:#4a390f;align-items:center;font-size:14px}#tabledrawer .swaits span{flex:1}
 #tabledrawer .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .sbody section>.card{margin:0 0 8px}
-#tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .home .mout{width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:var(--gt-mut)}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
+#tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .home .mout{width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:var(--gt-mut)}#tabledrawer .mfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
 @media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px;flex:1 1 auto;min-width:min-content;padding:0 2px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}

@@ -1,11 +1,16 @@
 /* MD-92 (owner, 2026-12-25): "It would be nice to have sound effects in the game." Made in the browser with Web Audio, no files. Every device plays what its own viewer may see, from the public events; a blow sounds when it lands.
-   Low at first; Menu > Sound goes low, full, off. A browser starts sound only after a tap. A phone's silent switch is respected. At the two fastest speeds only what matters is heard. */
+   Low at first; Menu > Settings has a mute switch and a volume (MD-157). A browser starts sound only after a tap. A phone's silent switch is respected. At the two fastest speeds only what matters is heard. */
 import { newsIn } from '../map/motion.js';
 import { goneFrom, lit } from '../map/walk.js';
 
-const KEY = 'md.sound', LEVELS = { off: 0, low: .3, full: .9 }, NEXT = { low: 'full', full: 'off', off: 'low' }, MOST = 4;
-export const soundLevel = () => { try { const v = localStorage.getItem(KEY); return Object.hasOwn(LEVELS, v) ? v : 'low'; } catch { return 'low'; } };
-export function nextLevel() { const v = NEXT[soundLevel()]; try { localStorage.setItem(KEY, v); } catch {} if (v === 'off') { if (au.ctx) au.ctx.suspend().catch(() => {}); } else { wake(); play('heal'); } return v; }
+const KEY = 'md.sound', OLD = { off: 'm30', low: '30', full: '90' }, MOST = 4;   // kept as the volume, 5 to 100, with an m before it while muted; the three words are from before MD-157
+/** {v: 5..100, muted}: this device's sound. */
+export function soundSet() { let s = ''; try { s = localStorage.getItem(KEY) || ''; } catch {} if (Object.hasOwn(OLD, s)) s = OLD[s]; const m = /^(m?)(\d{1,3})$/.exec(s); return m ? { v: Math.min(100, Math.max(5, +m[2])), muted: !!m[1] } : { v: 30, muted: false }; }
+const quiet = () => soundSet().muted;
+function keep({ v, muted }) { try { localStorage.setItem(KEY, (muted ? 'm' : '') + v); } catch {} if (muted) { if (au.ctx) au.ctx.suspend().catch(() => {}); } else wake(); }
+export function setMuted(on) { keep({ ...soundSet(), muted: !!on }); if (!on) play('heal'); }
+/** A volume chosen is meant to be heard: it ends the mute. `sample`: play one, to hear how loud it is. */
+export function setVolume(v, sample = false) { keep({ v: Math.min(100, Math.max(5, Math.round(+v) || 5)), muted: false }); if (sample) play('heal'); }
 
 /* event kind -> sound; the ones worth hearing at any speed */
 const OF = { hit: 'hit', hurt: 'hit', burn: 'burn', shot: 'shot', crit: 'crit', miss: 'miss', spell: 'spell', power: 'spell', heal: 'heal', up: 'heal', down: 'down', dsave: 'tick', door: 'door', loot: 'loot', rest: 'rest', story: 'spell' }, KEY_SOUNDS = new Set(['crit', 'down', 'heal', 'loot', 'rest']);
@@ -19,7 +24,7 @@ export function soundsFor(fresh, { pace = 'normal', see = () => true } = {}) {
 const au = { ctx: null, out: null, noise: null, voices: 0 };
 /** Inside a tap: the browser lets sound begin. */
 function wake() {
-  if (soundLevel() === 'off') return;
+  if (quiet()) return;
   try {
     if (!au.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = au.ctx = new AC(), lim = c.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 12; au.out = c.createGain(); au.out.connect(lim); lim.connect(c.destination);
       const b = au.noise = c.createBuffer(1, c.sampleRate / 2, c.sampleRate), d = b.getChannelData(0); let z = 1; for (let i = 0; i < d.length; i++) { z = z * 48271 % 2147483647; d[i] = z / 1073741823.5 - 1; }   /* its own numbers: the dice share Math.random, and a seeded game must roll the same with sound and without */ }
@@ -48,7 +53,7 @@ const MAKE = {
   cheer: () => { bell([523, 659, 784], .2, .1, .25); bell([1047, 1319], .2, .12, .8); tone('triangle', 1047, 1047, .22, .9, .3); },
   over: () => [294, 277, 262, 196].forEach((f, i) => tone('triangle', f, f * .985, .26, i === 3 ? 1.6 : .45, i * .38)),
 };
-export function play(s) { if (soundLevel() === 'off' || document.hidden || !au.ctx || au.ctx.state !== 'running' || au.voices > 14 || !Object.hasOwn(MAKE, s)) return; au.out.gain.value = LEVELS[soundLevel()]; heard.push(s); if (heard.length > 20) heard.shift(); try { MAKE[s](); } catch {} }
+export function play(s) { if (quiet() || document.hidden || !au.ctx || au.ctx.state !== 'running' || au.voices > 14 || !Object.hasOwn(MAKE, s)) return; au.out.gain.value = soundSet().v / 100; heard.push(s); if (heard.length > 20) heard.shift(); try { MAKE[s](); } catch {} }
 /** The last sounds played here, for the tests. */
 export const heard = [];
 
@@ -59,7 +64,7 @@ export function tickSound(t, g, { all = false, cheer = false, lost = false } = {
   if (st.room !== room) { Object.assign(st, { room, last: top, over: lost }); return; }
   if (cheer) play('cheer'); if (lost && !st.over) play('over'); st.over = lost;
   if (st.last === top) return; const at = ev.findIndex(e => e.id === st.last), fresh = at < 0 && st.last !== '' ? [] : ev.slice(at + 1); st.last = top;   // a rewind starts the log anew: nothing of it is news
-  if (!fresh.length || soundLevel() === 'off') return;
+  if (!fresh.length || quiet()) return;
   const gone = g.map ? goneFrom(g.map, g.pos, g) : null, see = k => { const p = g.pos[k]; return all || k[0] !== 'm' || !p || (!!g.map && lit(g.map, p.x, p.y, p.sz || 1, gone)); };
   soundsFor(fresh, { pace: (g.mode || {}).pace, see }).forEach(({ s, t: k }, i) => { const wait = (k ? newsIn(t, g, k) : 0) + i * 70; if (wait) setTimeout(() => play(s), wait); else play(s); });
 }

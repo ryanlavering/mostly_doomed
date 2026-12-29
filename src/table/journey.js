@@ -104,6 +104,8 @@ export function nextBy(t, dir) {
   const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
   const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id } : { from: n.id, dir, places: p.places };
 }
+/** MD-156: would this side lead to a place they have come back to twice already since the last new place or fight? */
+export function roundAgain(t, dir) { const w = loadWorld(t), by = nextBy(t, dir), n = t.view().game.combats | 0; return !!(by && by.node) && (w.back || []).filter(([id, at]) => id === by.node.id && at === n).length >= 2; }
 let counted = '';
 /** MD-31: a long rest somebody has taken is counted once; a place remembers how many there had been when the party left it. */
 export function noteRest(t, g) {
@@ -133,7 +135,7 @@ export function markEdge(t, spot, dir) {
 }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
   const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
   if (from && via.again && bare.nodes[via.again]) { id = via.again; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...bare.nodes[id], ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
   else {
@@ -146,6 +148,6 @@ export function joinPlace(t, rec, place, via = null) {
 /** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
 export function openPlace(t, via, resting = false) {
   const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
-  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; const next = { ...w, below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
+  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; const next = { ...w, back: refill ? [] : [...(w.back || []), [id, t.view().game.combats | 0]].slice(-30), below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
   keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, place: via.node.place };
 }
