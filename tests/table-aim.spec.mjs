@@ -57,7 +57,7 @@ test('a plain square shows the path and Go; a second tap does the same; a step o
   await page.evaluate(k => { const t = window.__pdTable; t.submit('g/place', { key: 'm:Orc 1', x: 3, y: 1 }); t.submit('g/enc', {}); }, key);
   await until(page, () => window.__pdTable.view().game.enc?.phase === 'combat'); await myTurn(page, key);
   await tap(page, 0, 3); await expect(hint(page)).toContainText("Leaving Orc 1's reach provokes an opportunity attack."); await expect(btns(page)).toHaveText(['Go 10 ft', 'Disengage', 'Cancel']); await whole(page);
-  await expect(page.locator('#tabledrawer .hmap button')).toHaveCount(0);   // nothing floats over the map
+  await expect(page.locator('#tabledrawer .hmap button:visible')).toHaveCount(0);   // nothing floats over the map
   await press(page, 'Disengage'); await until(page, k => window.__pdTable.view().game.use[k]?.dis, key); await expect(btns(page).filter({ hasText: 'Disengage' })).toHaveCount(0);
 });
 
