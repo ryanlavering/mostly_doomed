@@ -87,7 +87,8 @@ export async function randomIntoParty(page) { await seatMine(page, await page.ev
 export async function on(cv, { x, y }) {
   await expect(cv).not.toHaveAttribute('data-fitting', '', { timeout: 8000 });
   let k = 0;   // a canvas a redraw has just replaced measures 0 wide, and the click would land on the map's corner, under the status line: measure the new one
-  await expect(async () => { k = await cv.evaluate(c => c.getBoundingClientRect().width / +c.dataset.w / 40); expect(k).toBeGreaterThan(0); }).toPass({ timeout: 8000 });
+  // and twice the same, a moment apart: a fight that has just begun may be about to zoom in, and the point would be on another square by the time of the click
+  await expect(async () => { const r = await cv.evaluate(async c => { const w = () => c.hasAttribute('data-fitting') || !c.isConnected ? 0 : c.getBoundingClientRect().width, a = w(); await new Promise(f => setTimeout(f, 120)); return a && a === w() ? a / +c.dataset.w / 40 : 0; }); expect(r).toBeGreaterThan(0); k = r; }).toPass({ timeout: 8000 });
   return { position: { x: x * k, y: y * k } };
 }
 
