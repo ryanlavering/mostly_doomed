@@ -231,10 +231,11 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null, extra);
 }
 
-export function renderEnc({ table: t, g, me, isDM, $ }) {
+export function renderEnc({ table: t, g, me, isDM, $, open = true }) {   // open: its sheet is on screen; else nobody sees it and it is not built (MD-160)
   const e = g.enc;
   if (!g.map) return null;
   if (e) state.note = '';   // what Populate hid is old news once the encounter has run (run 14, 039)
+  if (e && !open) return null;
   if (!e) return isDM ? renderScene({ table: t, g, $ }, null) : null;   // what happened is in the log under the board (PD-459)
   const who = k => nameOf(g, k), pic = (k, name) => withIcon($, ((entryOf(g, k) || [])[1] || { card: {} }).card.cls, isGone(g, k), name);   // PD-443
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));

@@ -190,7 +190,7 @@ function renderGame({ table: t, view, $ }) {
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => after(ownRoll(t, { key: k, title: `${nameKey(k)}: death save`, sub: '10 or more is a success', save: true, dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: k, n })) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
   { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; const asked = !!(page && page.flow) && sheetId() === 'roll' && !!g.map; if (isDM && (!g.enc || next || asked) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next: next || asked, rngFor: page && page.scene ? page.scene.rng : null })); }   // PD-450, PD-452
-  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.enc.push(ec); }
+  { const ec = renderEnc({ table: t, g, me, isDM, $, open: ['turns', 'more'].includes(sheetId()) }); if (ec) B.enc.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.doors.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
@@ -337,7 +337,7 @@ function renderGame({ table: t, view, $ }) {
   if (page && page.flow) {   // the game page has one party screen (docs/design/first-settling.md); the tracker strip goes with the turn order
     B.idle.push(...B.tracker); B.tracker = [];
     const first = startCard({ t, $, s: startState({ t, g, view, isDM, solo: isSolo(t, view), canRoll: B.roll.length > 0 }), acts: { invite: drawer.invite, roll: () => pushSheet('roll') } });   // MD-23: the DM waits for players here
-    B.party = [first, page.flow.party({ t, g, view, me })].filter(Boolean);
+    B.party = [first, sheetId() === 'party' ? page.flow.party({ t, g, view, me }) : null].filter(Boolean);
   }
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
   if (page && page.scene) { B.roll = B.roll.map(card => page.flow.scene(page.scene.card(card, { t, g, view, editParty: page.flow.editParty }), { t, g, maps: B.maps })); B.maps = []; }   // PD-476: play.html lays the scene out its own way

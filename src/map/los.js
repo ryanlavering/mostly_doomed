@@ -11,6 +11,13 @@ export function line(ax, ay, bx, by) {
 }
 /** The set of 'x,y' strings a viewer at (x, y) sees within `radius` cells. `secret` is a Set of 'x,y' cells that read as walls. */
 export function visibleCells(map, x, y, {radius = 12, secret = new Set()} = {}) {
+  // MD-160: the same view is asked for many times over (the light, the fog, the bots, each drawing). Remembered by what the map holds, as a map is changed in place. Do not change the Set you get.
+  const key = `${x},${y},${radius}|${secret.size ? [...secret].sort().join(' ') : ''}|${map.w}x${map.h}|${Array.isArray(map.cells) ? map.cells.join('') : map.cells}`;
+  let o = views.get(key); if (o) { views.delete(key); views.set(key, o); return o; }
+  o = lookAround(map, x, y, radius, secret); views.set(key, o); if (views.size > 160) views.delete(views.keys().next().value); return o;
+}
+const views = new Map();   // the last ones used stay
+function lookAround(map, x, y, radius, secret) {
   const seen = new Set([x + ',' + y]), blocked = (cx, cy) => BLOCK.has(kindAt(map, cx, cy)) || secret.has(cx + ',' + cy);
   for (let ty = Math.max(0, y - radius); ty <= Math.min(map.h - 1, y + radius); ty++) for (let tx = Math.max(0, x - radius); tx <= Math.min(map.w - 1, x + radius); tx++) {
     if ((tx - x) ** 2 + (ty - y) ** 2 > radius * radius || seen.has(tx + ',' + ty)) continue;

@@ -22,13 +22,15 @@ import { randomName } from './names.js';
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
 export function installHostApi(env){
   const { pd, getBag, save, ops, allPacks, packRef, monsterPool, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList, addLog, renderLog=()=>{}, root, render, renderBag=()=>{}, random } = env;
+/* MD-160: the attacks and spells of a sheet are asked for again at every step of a bot and every drawing: worked out once for the same sheet and the same packs, and never kept long. Each caller gets rows of its own. */
+const kept=new Map(), once=(what,c,make)=>{ const key=what+c.id, sign=JSON.stringify(c)+allPacks().map(p=>[p.id,p.name,...['weapons','armor','spells','gear'].map(k=>(p[k]||[]).length)].join()).join('|'), at=Date.now(); let k=kept.get(key); if(!k||k.sign!==sign||at-k.at>5000||at<k.at){ k={sign,at,rows:make()}; kept.set(key,k); if(kept.size>40) kept.delete(kept.keys().next().value); } return k.rows.map(r=>({...r})); };
 const refOf=c=>{ const R=rulesetOf(c); return R.ref?R.ref(packRef()):packRef(); };   // a rule set with weapons of its own (MD-117)
 pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 pd.handsOf=(cid,o)=>{ const c=ops().find(cid); return c&&c.form?[]:handsView(c,refOf(c),o).items; };   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
 pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const D=rulesetOf(c).defense; if(D) return D(c); const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; if(c.form) return {ac:c.form.ac,speed:c.form.speed}; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
 pd.memberCard=(cid,o)=>{ const c=ops().find(cid); return c?charCard(c,{packRef:packRef(),...o}):null; };   // the member's card at the table
 pd.publicMemberCard=(card,o)=>publicCard(card,o);
-pd.attacksOf=cid=>{ const c=ops().find(cid); return c&&c.form?c.form.atk.map((a,i)=>({key:'form:'+i,label:a.name,bonus:a.toHit,dmg:a.damage,type:a.type,reach:a.reach||5,ranged:false,form:true,how:{weapon:true},...(a.plus?{plus:a.plus}:{}),...(a.rider?{rider:a.rider}:{}),...(a.save?{save:a.save}:{})})):hookAttacksOf(c,refOf(c)); };   // MD-52: a beast's own   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+pd.attacksOf=cid=>{ const c=ops().find(cid); return c&&c.form?c.form.atk.map((a,i)=>({key:'form:'+i,label:a.name,bonus:a.toHit,dmg:a.damage,type:a.type,reach:a.reach||5,ranged:false,form:true,how:{weapon:true},...(a.plus?{plus:a.plus}:{}),...(a.rider?{rider:a.rider}:{}),...(a.save?{save:a.save}:{})})):c?once('a:',c,()=>hookAttacksOf(c,refOf(c))):[]; };   // MD-52: a beast's own   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},refOf(c),'?',rulesetOf(c).gear); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,refOf(c),id,rulesetOf(c).gear); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
 pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
@@ -58,7 +60,7 @@ pd.shopping=(cid,f,price,torches=0,buys=false)=>{ const c=ops().find(cid), R=c&&
 pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
 pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form||pd.powersOf(cid).some(p=>p.kind==='mend')) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
-pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?once('s:',c,()=>spellsReady(c,packRef(),poolsOf(c))):[]; };   // PD-413: the palette
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
 pd.heed=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.heed?r.heed(c):1; };   // MD-59
 pd.nerve=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.nerve?r.nerve(c):0; };   // MD-53
