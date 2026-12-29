@@ -29,7 +29,7 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 
 ## Missing families, a suggested order
 1. Area actions with a save and Recharge. Built with MD-150 for cones and lines (51 monsters). Left: breaths that only put to sleep, push, slow or weaken; areas round the monster (screeches, spores, Frightful Presence); n/Day.
-2. When hurt or at 0 HP: Undead Fortitude, Relentless, Regeneration, Heated Body. Small, and seen at low levels.
+2. When hurt or at 0 HP: Undead Fortitude, Relentless, Regeneration, Heated Body and the like. Built with MD-155 for 15 monsters (`hardy` in src/rulesets/5e/threat.js). Left: a troll that gets up again at 0 HP, what corrodes weapons, barbed hides, the second edition's own.
 3. Save helpers: Magic Resistance (24), Brave, Dark Devotion, Fey Ancestry, Legendary Resistance (23).
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Rampage, Reckless, Blood Frenzy, Sneak Attack, Flyby.
 5. Start-of-turn auras and gazes: Stench, Fire Aura, Petrifying Gaze, Frightful Presence (21).
