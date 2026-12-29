@@ -4,6 +4,7 @@ import { createNotation } from '../notation.js';
 import { makeSheetRoller, quickLog, appendLog } from '../sheetroll.js';
 import { nextFace } from '../table/owndice.js';
 import { ownRoll, throwsOwn } from '../table/ownroll.js';
+import { logNamer } from '../table/events.js';
 import { makeTracker } from '../tracker.js';
 import { makePacks } from '../packref.js';
 import { installHostApi } from '../hostapi.js';
@@ -75,7 +76,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
 
   /* MD-88: with "I throw mine" a tapped row of a character at the table goes on the mat; `back` puts back what the tap had switched on. False: roll it here */
   const ownRow=(cid,key,run,back)=>{ const t=window.__pdTable, g=t&&t.view().game, ch='c:'+cid; if(!g||!throwsOwn(t,g,ch)) return false; const d=pd.diceFor(cid,key), c=chars.ops.find(cid); if(!d||!d.dice.length) return false;
-    const v=ownRoll(t,{key:ch,title:`${c.name}: ${d.label}`,sub:d.words,dice:d.dice,back:true,backWord:'‹ Sheet',anyTurn:true},run); Promise.resolve(v).then(x=>{ if(x===null&&back) back(); }); return true; };
+    const v=ownRoll(t,{key:ch,title:`${c.name}: ${d.label}`,sub:d.words,means:n=>`${logNamer(g)(ch)}: ${d.label}, rolled ${n}`,dice:d.dice,back:true,backWord:'‹ Sheet',anyTurn:true},run); Promise.resolve(v).then(x=>{ if(x===null&&back) back(); }); return true; };
   const half=makeHalf({root:panel.root,open:()=>panel.open(),setTitle:t=>panel.setTitle(t)});
   chars=mountCharacters({root:panel.root,resume:half.resume,castSpell:(cid,...a)=>byHand(cid,()=>castFromList(cid,...a)),packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
     listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode,back)=>{ const roll=()=>byHand(cid,()=>sheetRoll(cid,key,mode)), own=ownRow(cid,key,()=>{ if(roll()) redraw(); return true; },back); if(own) return false; const ok=roll(); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});

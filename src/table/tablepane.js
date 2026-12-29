@@ -41,7 +41,7 @@ import { boostSave, tickPowers } from './powers.js';
 import { renderChecks, tickChecks } from './inspire.js';
 import { tickShape } from './shape.js';
 import { tickBoons } from './boons.js';
-import { tickCast, castCard, castHeld, rollFailed, rollSaveFor, coverWords } from './castrun.js';
+import { tickCast, castCard, castHeld, rollFailed, rollSaveFor, coverWords, saySave } from './castrun.js';
 import { renderTries } from './triespane.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
@@ -70,7 +70,7 @@ import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './
 import { stageNow } from './flow.js';
 import { plays, elsewhere } from './now.js';
 import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
-import { ownRoll, after, dropMat } from './ownroll.js';   // MD-16
+import { ownRoll, after, dropMat, deathMeans } from './ownroll.js';   // MD-16
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
@@ -187,7 +187,7 @@ function renderGame({ table: t, view, $ }) {
     if (dy.length) (!byBots && dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '', 'data-split': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
       return $('div', Object.assign({ class: 'prow', 'data-dying-key': k, 'data-qk': 'dying:' + k }, x.st === 'dying' && x.due && !auto ? {} : { 'data-nonstop': '' }), $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
-        x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => after(ownRoll(t, { key: k, title: `${nameKey(k)}: death save`, sub: '10 or more is a success', save: true, dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: k, n })) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
+        x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => after(ownRoll(t, { key: k, title: `${nameKey(k)}: death save`, sub: '10 or more is a success', means: deathMeans(t.view().game, k), save: true, dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: k, n })) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
   { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; const asked = !!(page && page.flow) && sheetId() === 'roll' && !!g.map; if (isDM && (!g.enc || next || asked) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next: next || asked, rngFor: page && page.scene ? page.scene.rng : null })); }   // PD-450, PD-452
   { const ec = renderEnc({ table: t, g, me, isDM, $, open: ['turns', 'more'].includes(sheetId()) }); if (ec) B.enc.push(ec); }
@@ -197,7 +197,7 @@ function renderGame({ table: t, view, $ }) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mineKey = k => inHand(g, me, k);
     const hasRoll = typeof (pd() || {}).rollSave === 'function';
-    const rollOne = async (e, k) => { try { const r0 = await rollSaveFor(g, pd(), e, k, t); if (r0 && r0.cancelled) return; const r = boostSave(t, k, r0, e.dc);
+    const rollOne = async (e, k) => { try { const r0 = await rollSaveFor(g, pd(), e, k, t); if (r0 && r0.cancelled) return; const r = boostSave(t, k, r0, e.dc); saySave(g, k, r0, r, e);
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ...savedAs(t.view().game, r, e.dc, e) }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
     const dm = g.dm || view.host, self = e => !!e.auto && !castHeld(g, e, dm);   // PD-465: an area that resolves itself has a card only while somebody is waited for
     B.needs.push(...g.tpl.filter(e => !e.auto || (!manual(t) && castCard(g, e, me, isDM, dm))).map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},

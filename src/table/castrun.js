@@ -19,7 +19,8 @@ import { marks } from './hardy.js';
 import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 import { inHand } from './hand.js';
-import { ownRoll, throwsOwn } from './ownroll.js';
+import { ownRoll, sayRoll, throwsOwn } from './ownroll.js';
+import { lineText, logNamer } from './events.js';
 import { sidesOfRoll, throwable } from './owndice.js';
 
 const busy = new Set(), failed = new Set(), noted = new Set();
@@ -35,8 +36,8 @@ export function castOwn(t, d) {
   if (!d.dmg || !throwsOwn(t, t.view().game, d.by) || !throwable(sidesOfRoll(d.dmg))) return castTemplate(t, d);
   const had = new Set((t.view().game.tpl || []).map(x => x.id)); if (!t.submit('g/tpl', { ...d, auto: true })) return; const x = (t.view().game.tpl || []).find(y => !had.has(y.id) && y.spell === d.spell); if (x) throwDamage(t, x);
 }
-export const throwDamage = (t, x) => ownRoll(t, { key: x.by || '', title: `${x.by ? nameOf(t.view().game, x.by) + ': ' : ''}${x.spell}`, sub: `${x.dmg} ${x.type} damage`, dice: sidesOfRoll(x.dmg), back: true, anyTurn: true,
-  alive: now => (now.tpl || []).some(y => y.id === x.id && y.n === undefined) }, rng => t.submit('g/tpldmg', { id: x.id, n: rollDice(x.dmg, rng) }));
+export const throwDamage = (t, x) => ownRoll(t, { key: x.by || '', title: `${x.by ? nameOf(t.view().game, x.by) + ': ' : ''}${x.spell}`, sub: `${x.dmg} ${x.type} damage`, means: n => `${x.spell}, ${n} ${x.type} damage`, dice: sidesOfRoll(x.dmg), back: true, anyTurn: true,
+  alive: now => (now.tpl || []).some(y => y.id === x.id && y.n === undefined) }, rng => { const n = rollDice(x.dmg, rng); t.submit('g/tpldmg', { id: x.id, n }); return n; });
 /** The DM's own area with a name (a monster's or a bot's spell, set up by hand): the same path, and its own Undo point. */
 export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); castTemplate(t, d); }
 
@@ -45,6 +46,8 @@ export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's
   const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) + saveCover(g, x, k) - tollOn(g, k, 'save', x.save) : 0;   // MD-50: Bless and Bane on whoever has no sheet; MD-113
   return n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r;
 }
+/** The save is settled (inspiration and all): said under the mat when its die was thrown (`r0.ask`). */
+export const saySave = (g, k, r0, r, x) => { if (r0 && r0.ask && r && Number.isInteger(r.total)) sayRoll(r0.ask, r.total, typeof r.pass !== 'boolean' ? '' : `${lineText({ k: r.pass ? 'save' : 'burn', t: k, w: r.pass ? '' : 'failed', x: x.spell ? `${x.spell}:` : '' }, logNamer(g))}, rolled ${r.total}`); };
 /** What the mat says of a save. A player is told a character's DC, never a monster's (as on the save card). */
 export const saveWords = (x, isDM) => `${x.spell || 'Area'}${x.dc && (isDM || (x.by && x.by[0] === 'c')) ? `, DC ${x.dc}` : ''}`;
 /** ", +2 for cover", or ''. */
@@ -53,8 +56,8 @@ async function plainSave(g, pd, x, k, t) {
   const nm = k.slice(2), how = saveHow(g, k, x.save);
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   const own = t && pd.diceFor && throwsOwn(t, g, k, true) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
-  if (own) return await ownRoll(t, { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me) + coverWords(g, x, k), dice: own.dice, back: false, save: true, anyTurn: true,
-    alive: now => (now.tpl || []).some(y => y.id === x.id && y.saves[k] === undefined) }, () => pd.rollSave(nm, x.save, { dc: x.dc, ...how })) || { ok: false, cancelled: true };
+  if (own) { const ask = { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me) + coverWords(g, x, k), dice: own.dice, back: false, save: true, anyTurn: true,
+    alive: now => (now.tpl || []).some(y => y.id === x.id && y.saves[k] === undefined) }, r = await ownRoll(t, ask, () => pd.rollSave(nm, x.save, { dc: x.dc, ...how })); return r ? { ...r, ask } : { ok: false, cancelled: true }; }
   let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });
   if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
   return r;

@@ -6,7 +6,7 @@ import { host } from './host.js';
 import { hpOf } from './hppane.js';
 import { isAlly } from './npc.js';
 import { isMonsterKey } from './encounter.js';
-import { rollSaveFor, applyHit } from './castrun.js';
+import { rollSaveFor, applyHit, saySave } from './castrun.js';
 import { soakOf, boostSave } from './powers.js';
 import { openBursts, layBurst } from './burstpane.js';
 import { sendResult } from './botrun.js';
@@ -64,7 +64,7 @@ export async function applyLine(t, id, n) {
       if (r && r.cancelled) return false;
       const now = (t.view().game.tpl || []).find(y => y.id === areaId); if (!now || now.saves[k] !== undefined) return false;
       if (!r || !r.ok || typeof r.pass !== 'boolean') return no();
-      r = boostSave(t, k, r, x.dc); done = t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(g, r, x.dc, x) });
+      const r0 = r; r = boostSave(t, k, r0, x.dc); saySave(g, k, r0, r, x); done = t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(g, r, x.dc, x) });
     }
     closeZero(t);
   } else if (l.kind === 'conc') {

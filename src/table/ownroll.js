@@ -3,6 +3,8 @@
 import { openMat, dropMat, matThere, showTotal } from './dicemat.js';
 import { nextFace, withFaces, throwable, sumWords } from './owndice.js';
 import { plays } from './now.js';
+import { rulesetOfTable } from '../rulesets/table.js';
+import { lineText, logNamer } from './events.js';
 import { tidOf } from './encounter.js';
 import { playsItself, setDecide } from './decide.js';
 
@@ -17,7 +19,7 @@ export function throwsOwn(t, g, key, save = false) {
   const me = t.view().me;
   return plays(g, key, me, { isDM: me === dmOf(t, g) }) === 'me';
 }
-/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, save, add: what the table adds to the roll's own total, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
+/** Run a roll. `ask`: {key, title, sub, line, dice: [sides], back, save, add: what the table adds to the roll's own total, means(total): what it came to, worded as the log does, alive(game)}; `run(rng)` makes the roll and applies it, drawing its dice in the order of `dice`.
     Rolled for you: run() now, its value returned. Thrown: a promise of run()'s value, or of null when it was taken back or is no longer allowed. */
 export function ownRoll(t, ask, run) {
   const rng = () => nextFace(Math.random), g = t.view().game;
@@ -28,9 +30,13 @@ export function ownRoll(t, ask, run) {
 }
 /** MD-158: the total goes on the mat: the roll's own number or its `total`, with what the table adds to it (`ask.add`). */
 function tell(ask, r, v) {
-  const say = x => { const n = Number.isFinite(x) ? x : x && Number.isFinite(x.total) ? x.total : null; if (n !== null) { const all = n + (ask.add || 0); showTotal(r.id, all, sumWords(ask.dice, r.faces, all)); } };
+  ask.thrown = r; const say = x => { const n = Number.isFinite(x) ? x : x && Number.isFinite(x.total) ? x.total : null; if (n !== null) { const all = n + (ask.add || 0); sayRoll(ask, all, ask.means ? ask.means(all) : ''); } };
   if (v && typeof v.then === 'function') v.then(say, () => {}); else say(v); return v;
 }
+/** What a thrown roll came to, once the rules have settled it, as a line of the log. Nothing for a roll made in code, or one no longer on the mat. */
+export function sayRoll(ask, total, words = '') { if (ask && ask.thrown) showTotal(ask.thrown.id, total, sumWords(ask.dice, ask.thrown.faces, total), words); }
+/** What a death save comes to, as the log says it, before it is counted. */
+export const deathMeans = (g, key) => n => { const D = rulesetOfTable(g).down, x = (g.dying || {})[key], y = x && !D.getsUp(n) ? D.deathSave(x, n) : null; return lineText({ k: 'dsave', a: key, n, w: !y ? D.getsUp(n) ? 'back up with 1 HP' : '' : y.st === 'dying' ? D.saveMark(y, n) : y.st }, logNamer(g)); };
 /** `fn` with what ownRoll answered, now or when it has; nothing for a roll taken back. */
 export const after = (v, fn) => v && typeof v.then === 'function' ? v.then(x => x === null ? null : fn(x)) : fn(v);
 export { dropMat };

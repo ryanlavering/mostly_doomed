@@ -4,8 +4,9 @@ import { holderOf } from './conc.js';
 import { entryOf } from './botrun.js';
 import { host } from './host.js';
 import { nameOf } from './now.js';
+import { logNamer } from './events.js';
 import { manual } from './decide.js';
-import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
+import { ownRoll, sayRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { helpless } from './stance.js';
 
 const busy = new Set(), failed = new Set();
@@ -30,11 +31,12 @@ export async function rollConc(t, c, pd = host()) {
   busy.add(c.id);
   try {
     const g = t.view().game, own = pd.diceFor && throwsOwn(t, g, c.key, true) ? pd.diceFor(cidOf(c), 'save:con') : null, run = () => pd.rollSave(cidOf(c), 'con', {dc: c.dc});
-    const r = own ? await ownRoll(t, {key: c.key, title: `Concentration: CON save`, sub: `DC ${c.dc}`, dice: own.dice, back: false, save: true, anyTurn: true, alive: n => (n.conc || []).some(x => x.id === c.id && x.ok === undefined)}, run) : await run();
+    const ask = own && {key: c.key, title: `Concentration: CON save`, sub: `DC ${c.dc}`, dice: own.dice, back: false, save: true, anyTurn: true, alive: n => (n.conc || []).some(x => x.id === c.id && x.ok === undefined)}, r = own ? await ownRoll(t, ask, run) : await run();
     if (own && r === null) return false;
     const now = (t.view().game.conc || []).find(x => x.id === c.id);
     if (!now || !r || !r.ok || !Number.isInteger(r.total)) { if (now) { failed.add(c.id); t.emit('state'); } return false; }
     const total = r.total >= now.dc ? r.total : r.total + boost(t, now.key, now.dc - r.total);   // MD-28
+    if (own) sayRoll(ask, total, `${logNamer(g)(now.key)} ${total >= now.dc ? 'keeps' : 'loses'} concentration, rolled ${total}`);
     return answerConc(t, now, {ok: total >= now.dc, total}, pd);
   } catch (e) { console.warn('concentration save', e); failed.add(c.id); t.emit('state'); return false; } finally { busy.delete(c.id); }
 }
