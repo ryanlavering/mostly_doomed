@@ -27,20 +27,20 @@
   }
  },
  "goblins": {
-  "hash": "b0f4289504cc4fa7d3fe6a133726c99c0737fa74a51646024686eb3eeb386b5a",
-  "steps": 230,
+  "hash": "34c02553681dea840d85292c6a7042d14f2ebce29539c4b57628ab03d6cacce5",
+  "steps": 141,
   "counts": {
-   "crit": 3,
-   "miss": 14,
-   "dsave": 15,
-   "stable": 1,
-   "dead": 2,
-   "dash": 3,
-   "disengage": 3,
-   "reaction": 8,
+   "crit": 2,
+   "miss": 7,
+   "dsave": 0,
+   "stable": 0,
+   "dead": 0,
+   "dash": 2,
+   "disengage": 4,
+   "reaction": 2,
    "dfail": 0,
-   "lost": 1,
-   "won": 0
+   "lost": 0,
+   "won": 1
   }
  },
  "ogres": {
@@ -61,17 +61,17 @@
   }
  },
  "ogres2": {
-  "hash": "cfcfb463aff415ccc9e8812629982f0a58658fa2303433963c88f323465927ee",
-  "steps": 137,
+  "hash": "70c4eb28f82d24922dc030f1d936ff9c1664e592fe84c0fbd0411fdd153416a3",
+  "steps": 119,
   "counts": {
-   "crit": 1,
-   "miss": 9,
-   "dsave": 4,
+   "crit": 2,
+   "miss": 6,
+   "dsave": 0,
    "stable": 0,
    "dead": 0,
-   "dash": 1,
-   "disengage": 2,
-   "reaction": 3,
+   "dash": 0,
+   "disengage": 4,
+   "reaction": 0,
    "dfail": 0,
    "lost": 0,
    "won": 1

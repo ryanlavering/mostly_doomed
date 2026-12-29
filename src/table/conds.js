@@ -49,11 +49,14 @@ export function flankedBy(g, key, target, at, able = () => true) {
   const foe = k => k[0] === 'm', fights = k => k[0] !== 'n' || ((g.npcs || {})[k] || {}).mode === 'fight';
   return Object.keys(g.pos).find(k => k !== key && k !== target && foe(k) === foe(key) && fights(k) && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5 && opposite(p, g.pos[k], q)) || '';
 }
+/** Does a hero or an ally miss any hit points? From what the table shares. */
+const wounded = (g, k) => { const hp = k[0] === 'n' ? ((g.npcs || {})[k] || {}).hp : ((Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === k) || {card: {}}).card || {}).hp; return !!hp && (hp.cur ?? hp.max) < hp.max; };
 /** What a monster's traits add to its attack (PD-420): why it has advantage, extra damage, and the save of a charge. `run`: its last straight stretch this turn, {dx, dy, ft}. */
 export function tacticsFor(g, key, target, at, tactics, run, able = () => true) {
   const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (flankedBy(g, key, target, at, able)) o.adv.push('flanking'); if (!tactics || !p || !q) return o;
   const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5);
   if (pal && tactics.pack) o.adv.push('Pack Tactics'); if (pal && tactics.martial) o.plus.push({ damage: tactics.martial, type: at.type || 'weapon', why: 'Martial Advantage' });
+  if (tactics.frenzy && !at.ranged && gap(p, q, distOf(g)) <= (at.reach || 5) && wounded(g, target)) o.adv.push('Blood Frenzy');   // MD-163
   const c = tactics.charge; if (!c || !run || run.ft < c.ft || !String(at.label || '').toLowerCase().includes(c.with.replace(/s$/, ''))) return o;
   const n = c.ft / 5, back = { ...p, x: p.x - run.dx * n, y: p.y - run.dy * n }; if (gap(back, q, distOf(g)) - gap(p, q, distOf(g)) < c.ft) return o;   // straight toward it
   if (c.damage) o.plus.push({ damage: c.damage, type: c.type, why: c.name }); o.charge = c; return o;

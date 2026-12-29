@@ -29,6 +29,10 @@ const WARDS = { ...Object.fromEntries('Deva;Planetar;Solar;Balor;Glabrezu;Hezrou
   'Gnome, Deep (Svirfneblin)': { magic: ['int', 'wis', 'cha'] }, Duergar: { magic: true, against: ['poison', 'charmed', 'paralyzed'] }, Drider: { against: ['charmed'] }, 'Elf, Drow': { against: ['charmed'] }, Ettin: { against: HEADS }, Hydra: { against: HEADS }, Ghast: { against: ['turned'] },
   Cultist: { against: ['charmed', 'frightened'] }, 'Cult Fanatic': { against: ['charmed', 'frightened'] }, Gladiator: { against: ['frightened'] }, Knight: { against: ['frightened'] } };
 export const wards = name => Object.hasOwn(WARDS, name) ? WARDS[name] : null;
+/** What a creature can do besides its attacks (SRD 5.1), by its name in the book, or null: `quick` = these take its bonus action; `sneak` = more damage once a turn, as a rogue's; `frenzy` = advantage in melee against whoever is wounded; `flyby` = leaves a reach without being struck at. */
+const FRENZY = { frenzy: true }, FLYBY = { flyby: true };
+const KNACKS = { Goblin: { quick: ['disengage'] }, Orc: { quick: ['dash'] }, Spy: { quick: ['dash', 'disengage'], sneak: '2d6' }, Assassin: { sneak: '4d6' }, Sahuagin: FRENZY, 'Giant Shark': FRENZY, 'Hunter Shark': FRENZY, Quipper: FRENZY, 'Swarm of Quippers': FRENZY, 'Flying Snake': FLYBY, Owl: FLYBY, 'Giant Owl': FLYBY };
+export const knacks = name => Object.hasOwn(KNACKS, name) ? KNACKS[name] : null;
 /** A boss keeps at least this much of the budget for its helpers. */
 export const SPARE = 50;
 /** What a fight of that worth brings each of n. */

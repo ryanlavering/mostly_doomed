@@ -79,9 +79,9 @@ const raiseShield = (t, key, pd) => { const g = t.view().game, n = g.enc && !isO
 export function meOf(g, key, pd) {
   if (isAlly(key)) { const n = (g.npcs || {})[key] || {}, st = statsOf(n); return { key, hp: n.hp ? n.hp.cur : 1, maxHp: n.hp ? n.hp.max : 1, speed: Math.max(0, 30 - slowed(g, key)), role: 'melee', flee: n.mode === 'flee', attacks: [st.atk] }; }
   if (isMonsterKey(key)) {
-    const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
-    const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save }));
-    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
+    const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {}, K = rulesetOfTable(g).threat.knacks(baseName(key.slice(2))) || {};   // MD-163
+    const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save, ...(K.sneak ? { sneak: K.sneak } : {}) }));
+    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: K.frenzy ? { ...info.tactics, frenzy: true } : info.tactics, ...(K.quick ? { powers: [{ id: 'quick', kind: 'quick', acts: K.quick }] } : {}), ...(info.multi ? { multi: info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -292,7 +292,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     if (i && isOut(t.view().game, key)) return;   // MD-155: felled by its own blow
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
-      const use = g.use && g.use[key], dis = (all || steps).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
+      const use = g.use && g.use[key], L = all || steps, dis = (L.includes(s) ? L.slice(0, L.indexOf(s)) : L).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
       t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`, false); const l = s.path[s.path.length - 1]; pos = endOf(g.map, pos, l, others(g, key));
       if (hit.length && i < steps.length - 1) { hold(i, true); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
     }
@@ -461,7 +461,7 @@ function rollBotSaves(t, g, pd, state, opts) {
 /** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
 function fleeCheck(t, g, key, steps, say, isDM) {
   if (!isMonsterKey(key) || !isDM) return;
-  if (!steps.some(x => x.t === 'disengage' || x.flee || x.away)) { fled[key] = 0; return; }
+  if (!steps.some(x => (x.t === 'disengage' && !x.bonus) || x.flee || x.away)) { fled[key] = 0; return; }
   fled[key] = (fled[key] || 0) + 1;
   if (fled[key] >= 2) { t.submit('g/down', { key, fled: true }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`, false); }
 }

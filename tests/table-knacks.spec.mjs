@@ -1,0 +1,57 @@
+// MD-163: what monsters do besides their attacks: Nimble Escape, Aggressive, Cunning Action, Sneak Attack, Blood Frenzy, Flyby.
+import { test, expect } from '@playwright/test';
+import { game, reactorsFor } from '../src/table/pd-game.js';
+import { encode, makeMap } from '../src/map/grid.js';
+import { PACK_SRD51 as P } from '../src/pack-srd51.js';
+import { TEXT } from '../src/monster-text.js';
+import { monsterInfo } from '../src/hooks.js';
+import { playTurn, meOf, baseName } from '../src/table/botrun.js';
+import { plan } from '../src/table/bots.js';
+import { tacticsFor } from '../src/table/conds.js';
+import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
+import { knacks } from '../src/rulesets/5e/threat.js';
+import { knacks as knacksPf } from '../src/rulesets/pf2/threat.js';
+
+const mon = n => P.monsters.find(m => m.name === n);
+/** `foe` at (8, 4), its turn; heroes at `at`. */
+function table(foe, at, { hp = 40, max = 40, heroHp = 30, foes = 1 } = {}) {
+  let n = 0; const key = `m:${foe} 1`, T = { key }, red = (k, d = {}, a = 'dm') => { const was = T.g; T.g = game.reduce(was, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }); return T.g !== was; };
+  T.g = { ...game.init(), dm: 'dm' }; red('g/map', { enc: encode(makeMap(24, 10)), label: 'T' });
+  at.forEach(([x, y], i) => { red('g/card', { card: { cid: 'h' + i, name: 'Hero' + i, cls: 'Fighter', hp: { cur: heroHp, max: 30 }, speed: 30, ac: 10, conds: [] } }, 'p' + i); red('g/place', { key: 'c:h' + i, x, y }); });
+  const names = Array.from({ length: foes }, (_, i) => `${foe} ${i + 1}`); names.forEach((nm, i) => red('g/place', { key: 'm:' + nm, x: 8, y: 4 + i })); red('g/enc');
+  red('g/init', { rolls: [...names.map((nm, i) => ({ key: 'm:' + nm, total: 20 - i })), ...at.map((_, i) => ({ key: 'c:h' + i, total: 5 }))] });
+  T.pd = { bag: { characters: [], init: { rows: names.map(name => ({ name, ac: 12, total: 9, hp: { cur: hp, max } })) } }, save() {}, monsterInfo: x => monsterInfo(mon(baseName(x))) };
+  T.t = { meta: { roomId: 'r' + foe }, emit() {}, view: () => ({ me: 'dm', host: 'dm', game: T.g, members: [] }), submit: (k, d = {}) => red(k, d) }; T.red = red; T.me = () => meOf(T.g, key, T.pd); T.plan = o => plan(T.g, T.me(), o || {}); T.said = [];
+  T.play = rng => playTurn(T.t, T.g, key, T.pd, { rng: rng || (() => .7), say: x => T.said.push(x) }); return T;
+}
+const types = s => s.map(x => x.t + (x.bonus ? '+' : ''));
+
+test('@quick MD-163: every name in the list has the trait in the book, and the other way round; every rule set answers', () => {
+  const say = (n, f) => expect(P.monsters.map(m => m.name).filter(x => f(knacks(x) || {})).sort(), n).toEqual(Object.entries(TEXT).filter(([, t]) => (t.traits || []).some(x => x[0].replace(/\s*\(.*/, '') === n)).map(x => x[0]).sort());
+  say('Nimble Escape', k => (k.quick || []).join() === 'disengage'); say('Aggressive', k => (k.quick || []).join() === 'dash'); say('Cunning Action', k => (k.quick || []).length === 2); say('Sneak Attack', k => k.sneak); say('Blood Frenzy', k => k.frenzy); say('Flyby', k => k.flyby);
+  expect([knacks('Zombie'), knacks('constructor'), knacksPf('Goblin')]).toEqual([null, null, null]); for (const R of [...Object.values(TABLE_RULES), UNKNOWN_TABLE]) expect(typeof R.threat.knacks).toBe('function');
+});
+test('@quick MD-163: an orc far off runs with its bonus action and still strikes; a zombie only runs', async () => {
+  expect(types(table('Orc', [[18, 4]]).plan())).toEqual(['dash+', 'move', 'attack', 'endturn']); expect(types(table('Zombie', [[15, 4]]).plan())).toEqual(['dash', 'move', 'endturn']);
+  const T = table('Orc', [[18, 4]]); await T.play(); expect(T.said.join(' ')).toMatch(/Greataxe|greataxe/); const p = T.g.pos[T.key], q = T.g.pos['c:h0']; expect(Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y))).toBe(1);
+});
+test('@quick MD-163: a goblin between two heroes strikes, then slips away unharmed; with one beside it, it stays; that is not running from the fight', async () => {
+  const T = table('Goblin', [[7, 4], [9, 4]]), s = T.plan(); expect(types(s)).toEqual(['attack', 'disengage+', 'move', 'endturn']); expect(s[2].flee).toBeFalsy(); expect(types(table('Goblin', [[7, 4]]).plan())).toEqual(['attack', 'endturn']);
+  await T.play(); const p = T.g.pos[T.key]; for (const k of ['c:h0', 'c:h1']) expect(Math.max(Math.abs(p.x - T.g.pos[k].x), Math.abs(p.y - T.g.pos[k].y))).toBeGreaterThan(1); expect(T.g.oa).toEqual([]);
+});
+test('@quick MD-163: a goblin badly hurt slips away and runs; a bandit only slips away', () => {
+  const g = table('Goblin', [[7, 4]], { hp: 1, max: 7, foes: 2 }).plan(), b = table('Bandit', [[7, 4]], { hp: 1, max: 11, foes: 2 }).plan(); expect(types(g).slice(0, 1)).toEqual(['disengage+']); expect(types(b).slice(0, 1)).toEqual(['disengage']);
+  expect(g.some(x => x.flee) && b.some(x => x.flee)).toBe(true); expect(g.find(x => x.t === 'move').path.length).toBeGreaterThanOrEqual(b.find(x => x.t === 'move').path.length);
+});
+test('@quick MD-163: a spy with a friend beside its mark deals its Sneak Attack once; alone it does not', async () => {
+  const sneaks = T => T.said.concat((T.g.events || []).map(e => e.x || '')).filter(x => /Sneak Attack/.test(x)).length;
+  const T = table('Spy', [[7, 4]], { foes: 2 }); T.red('g/place', { key: 'm:Spy 2', x: 7, y: 5 }); expect(T.me().attacks.every(a => a.sneak === '2d6')).toBe(true); await T.play(() => .8); expect(sneaks(T)).toBeGreaterThan(0);
+  const A = table('Spy', [[7, 4]]); await A.play(() => .8); expect(sneaks(A)).toBe(0);
+});
+test('@quick MD-163: sharks smell blood: advantage in melee against the wounded, not against the unhurt or from afar', () => {
+  const adv = (heroHp, o = {}) => { const T = table('Sahuagin', [[7, 4]], { heroHp }); return tacticsFor(T.g, T.key, 'c:h0', { reach: 5, label: 'Bite', ...o }, T.me().tactics, null).adv; };
+  expect([adv(29), adv(30), adv(29, { ranged: true })]).toEqual([['Blood Frenzy'], [], []]);
+});
+test('@quick MD-163: nobody strikes at an owl that flies off, but at a goblin that walks off they may', () => {
+  for (const [foe, n] of [['Giant Owl', 0], ['Goblin', 1]]) { const T = table(foe, [[7, 4]]); expect(reactorsFor(T.g, T.key).length > 0).toBe(!!n); T.red('g/move', { key: T.key, from: { x: 8, y: 4 }, path: [{ x: 9, y: 4 }, { x: 10, y: 4 }] }); expect(T.g.oa, foe).toHaveLength(n); }
+});

@@ -112,8 +112,8 @@ function turnPlan(g, me, opts) {
   let freeUsed = !!(g.enc && g.enc.acts && g.enc.acts[key] && g.enc.acts[key].free);
   const asAttack = h => ({key: h.key, label: h.name, reach: h.reach, range: h.range, ranged: h.ranged, thrown: h.thrown, bonus: 0});
   const names = (drop, draw) => ({drop: drop.map(h => h.name.toLowerCase()), draw: draw ? draw.name.toLowerCase() : ''});
-  let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
-  const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); here = landed(g.map, here, path[path.length - 1], others(state, key)); state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
+  let gone = 0, dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
+  const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); gone += path.length < p.path.length ? ft : p.ft; here = landed(g.map, here, path[path.length - 1], others(state, key)); state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
   const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at, false, distOf(g))) return {t: 'attack', target: aimed, attack: at.key}; const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k], distOf(g)), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged, distOf(g))) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const aimed = opts.focus && foes.includes(opts.focus) ? opts.focus : '';   // MD-59: the foe the party was told to go for
@@ -156,6 +156,8 @@ function turnPlan(g, me, opts) {
       const w = [throwIt, touchIt].find(reach); if (w) { steps.push(...use(w, one.k).slice(steps.length)); if (!steps.some(s => s.t === 'move')) strike(); return [...steps, {t: 'endturn'}]; }
     }
   }
+  // MD-50: Cunning Action, Step of the Wind: Dash or Disengage for the bonus action, where nothing else has taken it.
+  const fast = a => { const p = (me.powers || []).find(q => q.kind === 'quick' && q.acts.includes(a) && (q.left === undefined || q.left > 0)); return p && !worded && !steps.some(s => s.t === 'power') && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bonus ? {bonus: true, ...(p.left === undefined ? {} : {pay: p.id})} : null; };
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     if (role === 'support' && me.heal && !worded && !me.routed && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
@@ -168,8 +170,8 @@ function turnPlan(g, me, opts) {
     const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), null, 2, distOf(g));
     if (w === 'safe' || (!w && me.routed && (nearest(state, key, foes) || {d: 99}).d > 30)) return [...steps, {t: 'endturn', ...(me.routed ? {away: true} : {})}];   // MD-132: whoever lost heart does not come back from the far corner; out of reach counts as running, so it is soon gone
     if (w) {
-      const nr = near(), close = nr && nr.d <= 5, budget = close || w.ft <= speed ? speed : speed * 2, n = steps.length;
-      if (close) steps.push({t: 'disengage'}); else if (budget > speed) steps.push({t: 'dash'});
+      const nr = near(), close = nr && nr.d <= 5, slip = close && isMonsterKey(key) && fast('disengage'), budget = (close && !slip) || w.ft <= speed ? speed : speed * 2, n = steps.length;   // MD-163: a goblin slips away and still has its action to run
+      if (close) steps.push({t: 'disengage', ...(slip || {})}); if (budget > speed) steps.push({t: 'dash'});
       if (move(w, budget)) { steps[steps.length - 1].flee = true; return [...steps, {t: 'endturn'}]; }
       steps.length = n;
     }
@@ -217,8 +219,6 @@ function turnPlan(g, me, opts) {
     const c = spare.filter(h => h.need <= 2 - shieldNeed).sort((a, b) => role === 'ranged' ? (b.ranged - a.ranged) || b.range - a.range : (a.ranged - b.ranged) || b.reach - a.reach)[0];
     if (c) { steps.push({t: 'hands', drop: [], draw: c.id, names: names([], c)}); freeUsed = true; atks = [asAttack(c)]; atk = atks[0]; }
   }
-  // MD-50: Cunning Action, Step of the Wind: Dash or Disengage for the bonus action, where nothing else has taken it.
-  const fast = a => { const p = (me.powers || []).find(q => q.kind === 'quick' && q.acts.includes(a) && (q.left === undefined || q.left > 0)); return p && !worded && !steps.some(s => s.t === 'power') && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bonus ? {bonus: true, ...(p.left === undefined ? {} : {pay: p.id})} : null; };
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
   if (role === 'ranged' && atk && atk.ranged && n0 && n0.d <= 5) {   // Disengage is an action, so it cannot be followed by a shot: use a melee weapon when there is one, else step back (it may be hit for it) and shoot
     let blade = atks.find(a => !a.ranged && n0.d <= (a.reach || 5));
@@ -239,7 +239,7 @@ function turnPlan(g, me, opts) {
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk, false, distOf(g))) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
-      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? landed(g.map, here, cut[cut.length - 1], others(state, key)) : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
+      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? landed(g.map, here, cut[cut.length - 1], others(state, key)) : here; if (p.ft <= speed * 2 && (!option(end) || (isMonsterKey(key) && !atk.ranged && fast('dash')))) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash, unless the dash costs no action (MD-163: an orc)
       move(p, speed);
     } else if ((key[0] === 'c' || me.doors) && speed > 0 && !option() && (gate = doorWay(state, key, foesOf(state, key), speed, diag))) {   // MD-146
       if (gate.path.length) move({path: gate.path, ft: speed}, speed);
@@ -254,6 +254,8 @@ function turnPlan(g, me, opts) {
   const beset = () => { const n = foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length; return n >= 3 || (n === 2 && me.hp <= me.maxHp / 2); };
   const struck = (!dashed || rulesetOfTable(g).turn.dashStrikes) && strike(), guard = beset() && fast('dodge'); if (guard) steps.push({t: 'dodge', ...guard});
   if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
+  // MD-163: Nimble Escape. With two foes or more at its side a goblin strikes, then slips off with what is left of its walk.
+  if (struck && isMonsterKey(key) && speed - gone >= 10 && foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length > 1) { const b = !steps.some(s => s.bonus) && fast('disengage'), w = b && away(state, key, foesOf(state, key), speed - gone, diag); if (w) { steps.push({t: 'disengage', ...b}); move(w, speed - gone); } }
   return [...steps, {t: 'endturn'}];
 }
 
