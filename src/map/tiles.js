@@ -39,15 +39,22 @@ const pieces = (name, join = 0, by = 0) => dots[name + join + '|' + by] ||= (() 
 /** What stands on a square of cover, without the ground: it is drawn over whoever stands there. `join`: the sides (SIDES) where a table goes on. */
 export function coverArt(k, v = 0, kit = 'wild', join = 0) {
   if (k !== 'h' && k !== 't') return []; const K = KITS[kit], n = K[v & 1], two = v >> 1 & 1;
-  if (join && joins(k, kit)) return pieces('table', join);
+  if (join && joins(k, kit)) return kit === 'street' ? hedge(join) : pieces('table', join);
   const pic = FROM_PACK[n]; if (pic) return pieces(pic[k === 'h' ? 0 : 1][two], 0, two);
   if (k === 'h') return shift(PIECES[n].small, two ? 2 : 1);
   const b = PIECES[K[two]] ? K[two] : n, by = two && K.some(m => !PIECES[m]) ? 2 : 3; return [...PIECES[n].big, ...shift(rim(b), by), ...shift(PIECES[b].small, by)];
 }
-/** Only tables join: half cover in a room. */
-const joins = (k, kit) => k === 'h' && kit === 'room';
+/** A hedge (MD-173): a bush that goes on to the next one. */
+const hedge = join => { const [l, r, u, d] = [1, 2, 4, 8].map(b => join & b), a = l ? 0 : 1, b = r ? 8 : 7, t = u ? 0 : 3, e = d ? 8 : 7;
+  return [[a, t, b - a, e - t, B1], ...(u ? [] : [[a, t, b - a, 1, B0]]), ...(d ? [] : [[a, e, b - a, 1, B2]]), ...(l ? [] : [[a, t, 1, e - t, B0]]), ...(r ? [] : [[b - 1, t + 1, 1, e - t - 1, B2]]), [2, 5, 1, 1, B0], [5, 4, 1, 1, B0], [3, 6, 1, 1, B2], [6, 5, 1, 1, B2], ...(u ? [[3, 1, 1, 1, B0], [5, 2, 1, 1, B2]] : [])]; };
+/** What joins: half cover in a room (tables), and hedges in a street. */
+const joins = (k, kit) => k === 'h' && (kit === 'room' || kit === 'street');
+/** Does a wall stand beside this square, as far as is shown? */
+const byWall = (i, j, kindAt) => SIDES.some(([a, b]) => kindAt(i + a, j + b) === 's');
+/** The variant of a square. In a street the green stands by the walls and the goods in the open (MD-173). */
+export const lookOf = (k, i, j, kindAt, kit) => { const v = variantOf(i, j); return kit === 'street' && (k === 'h' || k === 't') ? byWall(i, j, kindAt) ? v | 1 : v & 2 : v; };
 /** The sides on which the same table goes on, by what is shown there: a square nobody has seen counts as none, whatever it is. */
-export const joinOf = (k, i, j, kindAt, kit) => joins(k, kit) ? SIDES.reduce((n, [a, b], s) => kindAt(i + a, j + b) === k ? n | 1 << s : n, 0) : 0;
+export const joinOf = (k, i, j, kindAt, kit) => joins(k, kit) && (kit === 'room' || byWall(i, j, kindAt)) ? SIDES.reduce((n, [a, b], s) => kindAt(i + a, j + b) === k && (kit === 'room' || byWall(i + a, j + b, kindAt)) ? n | 1 << s : n, 0) : 0;
 const planks = (base, light, dark) => [[0, 0, 8, 8, '#15171d'], [1, 0, 6, 8, base], [1, 0, 6, 1, light], [3, 1, 1, 7, dark], [5, 1, 1, 7, dark]];
 /** `same(dx, dy)`: is the square there of this kind too, or not seen? `v` = which of the four variants. `bare`: a picture lies under it, so no floor is painted. */
 export function artOf(k, same, v = 0, bare = false, kit = 'wild', join = 0) {
@@ -78,13 +85,13 @@ function stamp(k, C, edges, v, bare, kit = 'wild', join = 0) {   // edges -1: on
 /** Draw square (i, j) of kind `k`; `kindAt(i, j)` = the kind shown there, undefined off the map. */
 export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
   let edges = 0; (EDGED[k] || []).forEach(([dx, dy], n) => { const o = kindAt(i + dx, j + dy); if (o !== undefined && o !== 'u' && o !== k) edges |= 1 << n; });
-  x.drawImage(stamp(k, C, edges, variantOf(i, j), bare, kit, joinOf(k, i, j, kindAt, kit)), i * C, j * C);
+  x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit)), i * C, j * C);
 }
 /** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over them after. */
 export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => undefined) {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
   const c = document.createElement('canvas'), n = c.width = c.height = Math.round(C * q), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, variantOf(i, j), true, kit, joinOf(k, i, j, kindAt, kit)), 0, 0, n, n);
-  if (FROM_PACK[KITS[kit][variantOf(i, j) & 1]] || joinOf(k, i, j, kindAt, kit)) x.clearRect(0, 0, n, Math.round(n * LOW)); return c;
+  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit)), 0, 0, n, n);
+  if (FROM_PACK[KITS[kit][lookOf(k, i, j, kindAt, kit) & 1]] || joinOf(k, i, j, kindAt, kit)) x.clearRect(0, 0, n, Math.round(n * LOW)); return c;
 }
 /** The same picture as a CSS background, for the paint palette; darker, so the word on it can be read. */
 const urls = {};

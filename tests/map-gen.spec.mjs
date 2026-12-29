@@ -93,3 +93,11 @@ test('@quick MD-172: tables and chairs stand in lines of three at most, a clear 
     expect(groups, tag).toBeGreaterThan(2);
   }
 });
+test('@quick MD-173: a street market has rows of green along its walls, and its goods stand off them', () => {
+  let maps = 0, green = 0; for (const layout of LAYOUTS) for (const [w, h] of [[16, 13], [24, 18], [40, 30]]) for (let seed = 1; seed <= 8; seed++) {
+    const m = generate({ place: 'street-market', layout, w, h, seed }), at = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? '' : m.cells[y * m.w + x], wall = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === 's'); let row = 0;
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (at(x, y) === 'h' && wall(x, y)) for (const [a, b] of [[1, 0], [0, 1]]) if ([1, 2].every(n => at(x + a * n, y + b * n) === 'h' && wall(x + a * n, y + b * n))) row++;
+    maps++; if (row) green++;
+  }
+  expect(green / maps).toBeGreaterThan(.8);
+});

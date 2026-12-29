@@ -265,10 +265,18 @@ function ground(R, W, H, place, layout) {
   return { m, entryY: entryY ?? cy };
 }
 
+/** MD-173 (owner, 2026-12-29): `n` hedges of three to six squares along the walls, each with two squares of open ground beside it, so that none closes a way. */
+function hedges(m, R, n, keep) {
+  const runs = [], open = (x, y) => kindAt(m, x, y) === 'o' && !keep(x, y);
+  for (const [dx, dy] of SIDES) { const ok = (x, y) => inner(m, x, y) && open(x, y) && kindAt(m, x + dx, y + dy) === 's' && open(x - dx, y - dy) && open(x - 2 * dx, y - 2 * dy), [ax, ay] = dx ? [0, 1] : [1, 0];
+    each(m, (x, y) => { if (!ok(x, y) || ok(x - ax, y - ay)) return; const run = []; while (ok(x, y)) { run.push([x, y]); x += ax; y += ay; } if (run.length >= 3) runs.push(run); }); }
+  for (let i = 0; i < n && runs.length; i++) { const [run] = runs.splice(R.int(0, runs.length - 1), 1), len = Math.min(run.length, R.int(3, 6)), at = R.int(0, run.length - len); if (run.every(([x, y]) => AROUND.every(([a, b]) => kindAt(m, x + a, y + b) !== 'h'))) for (const [x, y] of run.slice(at, at + len)) setKind(m, x, y, 'h'); }
+}
 const OUTDOOR = {
   'street-market': (m, R, n, keep) => {
     for (let i = 0; i < n * 3; i++) { const w = R.int(3, 5), h = R.int(2, 4), x = R.int(4, m.w - w - 1), y = R.chance(0.5) ? 0 : m.h - h; for (let j = y; j < y + h; j++) for (let k = x; k < x + w; k++) if (!keep(k, j) && kindAt(m, k, j) === 'o') setKind(m, k, j, 's'); }   // house fronts
-    lay(m, R, [block(3, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h')], n * 13, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 7, keep); patches(m, R, 'd', n, 1, keep);
+    hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
+    lay(m, R, [block(3, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h')], n * 13, off); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 7, off); patches(m, R, 'd', n, 1, keep);
   },
   'forest': (m, R, n, keep) => { patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 's'), block(2, 2, 's'), [[0, 0, 's'], [1, 1, 's']]], n * 22, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 11, keep); lay(m, R, [block(3, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },
   'desert': (m, R, n, keep) => { patches(m, R, 'd', n * 5, 3, keep); lay(m, R, [block(2, 2, 's'), block(3, 2, 's'), [[0, 0, 's'], [1, 0, 's'], [1, 1, 's']]], n * 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), block(1, 1, 't')], n * 6, keep); },
