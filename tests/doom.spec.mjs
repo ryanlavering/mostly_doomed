@@ -1,6 +1,6 @@
 // MD-128: "Get doomed already!": one tap rolls a whole game onto a card; Play or ten seconds starts just that game, Pause holds, Reroll rolls all of it again, Back leaves nothing behind.
 import { test, expect } from './helpers/app.mjs';
-import { rollOffer, cleanOffer, ODDS } from '../src/game/doom.js';
+import { rollOffer, swapHero, ownHero, cleanOffer, ODDS } from '../src/game/doom.js';
 import { TOUGH } from '../src/map/scene.js';
 import { SHEETS } from '../src/characters.js';
 
@@ -41,4 +41,36 @@ test('MD-134: after a game with other rules the button still rolls a D&D game', 
   await app.open({ query: 'tablenet=loopback' }); await page.evaluate(() => import('/src/game/roster.js').then(m => { const k = 'md.party.last', l = m.lastGame(); localStorage.setItem(k, JSON.stringify({ ...l, rules: 'pf2', party: [] })); })); expect(await page.evaluate(() => import('/src/game/roster.js').then(m => m.lastGame().rules))).toBe('pf2');
   await tap(page).click(); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 25000 }).toBeTruthy();
   expect(await page.evaluate(() => [window.__pdTable.view().game.rules || '5e', ...new Set(window.__pd.bag.characters.map(c => c.system || '5e'))])).toEqual(['5e', '5e']);
+});
+test('@quick MD-135: Reroll keeps what was chosen; another hero fills the gap; rolled heroes come at the level of the player\'s own', () => {
+  for (const rules of ['5e', 'pf2']) for (let i = 1; i <= 15; i++) {
+    const rng = seeded(i * 104729), a = rollOffer({ rules, rng }), b = rollOffer({ rules, rng, was: a, keep: { danger: true, rolls: ['place', 'time'], heroes: [1, 3] } });
+    expect([b.danger, b.rolls.place, b.rolls.time, b.heroes[1].patch, b.heroes[3].patch]).toEqual([a.danger, a.rolls.place, a.rolls.time, a.heroes[1].patch, a.heroes[3].patch]); expect(b.rolls.seed).not.toBe(a.rolls.seed); expect(b.heroes[0].patch.name).not.toBe(a.heroes[0].patch.name);
+    const wiz = swapHero(b, 0, { cls: 'Wizard', rng }); expect(wiz.heroes[0].patch.class).toBe('Wizard'); expect(wiz.heroes.slice(1).map(h => h.patch)).toEqual(b.heroes.slice(1).map(h => h.patch));
+    const mine = swapHero(wiz, 2, { own: ownHero({ id: 'c9', name: 'Oda', class: 'Rogue', species: 'Elf', level: 3 }) }); expect(mine.heroes[2]).toEqual({ own: 'c9', name: 'Oda', species: 'Elf', class: 'Rogue', level: 3 });
+    for (const n of [0, 1, 3]) { expect(mine.heroes[n].patch.level).toBe(3); for (const k of ['name', 'species', 'class', 'stats']) expect(mine.heroes[n].patch[k]).toEqual(wiz.heroes[n].patch[k]); expect(mine.heroes[n].patch.hp.max).toBeGreaterThan(wiz.heroes[n].patch.hp.max); }
+    expect(swapHero(mine, 2, { rng }).heroes.map(h => h.patch.level)).toEqual([1, 1, 1, 1]); expect(cleanOffer(JSON.parse(JSON.stringify(mine)))).toBeTruthy();
+  }
+});
+const row = (p, id) => card(p).locator(`[data-row="${id}"]`), hero = (p, i) => card(p).locator(`[data-hero="${i}"]`), back = p => p.locator('.gfhead').getByRole('button', { name: '‹ Back' });
+test('MD-135: the place, the danger and the heroes can be changed; the clock stands still, Reroll keeps them, and Play starts just that', async ({ app, page }) => {
+  test.setTimeout(90000); await app.open({ query: 'tablenet=loopback' });
+  const own = await page.evaluate(async () => { const id = await window.__pd.randomCharacter({ class: 'Wizard', level: 3 }), c = window.__pd.bag.characters.find(x => x.id === id); window.__pd.charOps.hp(id, 'damage', 4); window.__pd.save(); return { id, name: c.name }; }), none = await bag(page);
+  for (const [w, h] of [[320, 640], [390, 780], [1280, 800]]) { await page.setViewportSize({ width: w, height: h }); await tap(page).click(); await at(page, 'place').click(); await fits(page, '.gflow'); await page.screenshot({ path: `test-results/shots/doom-place-${w}.png` }); await back(page).click(); await hero(page, 0).click(); await fits(page, '.gflow'); await page.screenshot({ path: `test-results/shots/doom-hero-${w}.png` }); await back(page).click(); await expect(at(page, 'play')).toBeVisible(); await back(page).click(); await expect(card(page)).toHaveCount(0); }
+  await page.setViewportSize({ width: 390, height: 780 }); await tap(page).click(); await at(page, 'danger').click(); await expect(row(page, 'danger')).toBeFocused();
+  await row(page, 'danger').selectOption({ label: 'Deadly' }); await row(page, 'place').selectOption({ label: 'Crypt' }); await row(page, 'time').selectOption({ label: 'Night' }); await expect(card(page).locator('h1')).toHaveText(/^Crypt, night/); await page.keyboard.press('Escape');
+  await expect(card(page).locator('.ddanger')).toHaveAttribute('data-danger', 'deadly'); await expect(at(page, 'pause')).toHaveText('Go on');
+  await hero(page, 1).click(); const was = await card(page).locator('h2').first().textContent(); await at(page, 'another').click(); await expect(card(page).locator('h2').first()).not.toHaveText(was); await row(page, 'class').selectOption('Cleric'); const cleric = await card(page).locator('h2').first().textContent(); await at(page, 'done').click();
+  await hero(page, 0).click(); await card(page).locator(`[data-own="${own.id}"]`).click(); await expect(hero(page, 0)).toContainText(own.name); await expect(hero(page, 1)).toContainText('Cleric, level 3');
+  await page.screenshot({ path: 'test-results/shots/doom-kept.png' }); await expect(card(page).locator('.dtip')).toHaveText(`Reroll keeps: Deadly, Crypt, Night, ${own.name}, ${cleric}.`); await fits(page, '.gflow');
+  const before = await names(page); await at(page, 'reroll').click(); const now = await names(page); expect(now.slice(0, 2)).toEqual([own.name, cleric]); expect(now.slice(2).some(n => before.includes(n))).toBe(false); await expect(card(page).locator('h1')).toHaveText(/^Crypt, night/); await expect(card(page).locator('.ddanger')).toHaveAttribute('data-danger', 'deadly');
+  await page.waitForTimeout(1200); await expect(card(page).locator('.dcount')).toHaveText(''); expect(await bag(page)).toEqual(none);
+  const label = await card(page).locator('h1').textContent(); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 15000 }).toBeTruthy(); const g = await game(page); expect(g.names.sort()).toEqual([...now].sort()); expect(g.label).toBe(label);
+  expect(await page.evaluate(id => { const c = window.__pd.bag.characters.find(x => x.id === id); return [localStorage.getItem('md.table.tough'), !!c.temporary, c.hp.max - (c.hp.cur ?? c.hp.max), window.__pd.bag.characters.length]; }, own.id)).toEqual(['deadly', false, 0, none[0] + 3]);
+});
+test('MD-135: other rules roll other heroes, and the game is played by them; a row given back to the dice is rolled again', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await tap(page).click(); const was = await names(page); await at(page, 'place').click();
+  await row(page, 'size').selectOption({ label: 'Tiny' }); await row(page, 'size').selectOption({ label: 'Roll it' }); await expect(row(page, 'size').locator('option:checked')).toHaveText(/, rolled$/);
+  await row(page, 'rules').selectOption('pf2'); await at(page, 'done').click(); const now = await names(page); expect(now.some(n => was.includes(n))).toBe(false); await expect(card(page).locator('.dtip')).toHaveText(/^Reroll keeps: Second edition/);
+  await at(page, 'reroll').click(); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 25000 }).toBeTruthy(); expect(await page.evaluate(() => [window.__pdTable.view().game.rules, ...new Set(window.__pd.bag.characters.map(c => c.system))])).toEqual(['pf2', 'pf2']);
 });

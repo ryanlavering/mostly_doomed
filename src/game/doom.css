@@ -5,18 +5,19 @@ body.tablepage .doom .dart,body.tablepage .doom .dart svg{position:absolute;inse
 body.tablepage .doom .dtop::after{content:'';position:absolute;inset:auto 0 0;height:60%;background:linear-gradient(to bottom,#14161a00,var(--bg))}
 body.tablepage .doom .dtop h1{position:absolute;z-index:1;left:16px;right:16px;bottom:0;margin:0;color:var(--ink);letter-spacing:0;font-size:34px;line-height:1.1;text-shadow:0 2px 8px #000,0 0 3px #000;overflow-wrap:anywhere}
 body.tablepage .doom p{font-size:16px;line-height:1.35}
-body.tablepage .doom .ddanger b{display:inline-block;margin-right:4px;padding:1px 10px;border-radius:999px;background:#3f6b45;color:#fff}
+body.tablepage .gflow .doom button.ddanger{justify-content:flex-start;text-align:left;gap:8px;min-height:44px;margin:-6px 0;padding:0;border:0;background:none;font-weight:400}
+body.tablepage .doom .ddanger b{flex:none;padding:1px 10px;border-radius:999px;background:#3f6b45;color:#fff}
 body.tablepage .doom .ddanger[data-danger=medium] b{background:#7a6420}
 body.tablepage .doom .ddanger[data-danger=hard] b{background:#96521c}
 body.tablepage .doom .ddanger[data-danger=deadly] b{background:#a5322b}
 body.tablepage .doom .ddanger[data-danger=doomed] b{background:#6d1f6a}
 body.tablepage .doom .dcrew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-body.tablepage .doom .dhero{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+body.tablepage .gflow .doom button.dhero{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;font-weight:400;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 body.tablepage .doom .dhero .ic{flex:none;color:var(--gold)}
 body.tablepage .doom .dhero span{min-width:0}
 body.tablepage .doom .dhero b,body.tablepage .doom .dhero small{display:block;line-height:1.25;overflow-wrap:anywhere}
 body.tablepage .doom .dhero b{font-size:15px}
-body.tablepage .doom .dhero small,body.tablepage .doom .dnote{font-size:14px;color:var(--dim)}
+body.tablepage .doom .dhero small,body.tablepage .doom .dnote,body.tablepage .doom .dtip{font-size:14px;color:var(--dim)}
 body.tablepage .doom .dfoot{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;margin:0 -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg)}
 body.tablepage .gflow .doom .dfoot button{min-height:52px;padding:6px 8px;gap:6px}
 body.tablepage .gflow .doom .dfoot button.gold{position:relative;overflow:hidden}
@@ -27,4 +28,17 @@ body.tablepage .startmenu button.doombtn b{font-size:19px}
 @media (prefers-reduced-motion:reduce){body.tablepage .doom .dbar{transition:none}}
 body.tablepage .startmenu button.doombtn.second{justify-content:space-between;border-color:var(--gold)}
 body.tablepage .startmenu button.doombtn.second .lbl small{color:var(--dim)}
-@media (max-width:350px){body.tablepage .gfbody.doom{gap:8px}body.tablepage .doom .dtop{min-height:130px}body.tablepage .doom .dtop h1{font-size:28px}body.tablepage .doom p{font-size:15px}body.tablepage .doom .dhero{padding:6px 8px}body.tablepage .doom .dhero .ic{display:none}body.tablepage .doom .dhero b{font-size:14px}}
+@media (max-width:350px){body.tablepage .gfbody.doom{gap:8px}body.tablepage .doom .dtop{min-height:130px}body.tablepage .doom .dtop h1{font-size:28px}body.tablepage .doom p{font-size:15px}body.tablepage .gflow .doom button.dhero{padding:6px 8px}body.tablepage .doom .dhero .ic{display:none}body.tablepage .doom .dhero b{font-size:14px}}
+/* MD-135: changing what was rolled */
+body.tablepage .gflow .doom button.dhero.kept{border-color:var(--gold)}
+body.tablepage .doom .dtop{cursor:pointer}
+body.tablepage .gflow .doom button.dchange{position:absolute;z-index:1;top:8px;right:8px;min-height:44px;background:#14161ad9;font-size:14px}
+body.tablepage .doom.dpage .dtop{flex:none;height:150px;min-height:0;cursor:auto}
+body.tablepage .doom.dpage .dchange{display:none}
+body.tablepage .doom.dpage[data-page=hero]{padding-top:12px}
+body.tablepage .doom .drows{display:grid;gap:8px}
+body.tablepage .doom .drows label{grid-template-columns:4.6em minmax(0,1fr);align-items:center;gap:8px;font-size:15px}
+body.tablepage .doom label.dkeep{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)}
+body.tablepage .doom .dkeep input{flex:none;width:24px;min-height:24px;height:24px;margin:0;padding:0}
+body.tablepage .doom .dmine{display:grid;gap:8px}
+body.tablepage .doom .dfoot.done{grid-template-columns:1fr;margin-top:auto}

@@ -9,7 +9,7 @@ import { packBox } from './packbox.js';
 import { storyBox } from './storybox.js';
 import { connNote } from '../table/connsay.js';   // MD-23
 import { savedList } from './savedlist.js';   // MD-100
-import { doomCard, rollOffer, cleanOffer } from './doom.js';   // MD-128
+import { doomCard, cleanOffer } from './doom.js';   // MD-128
 import { openGuide } from './guide.js';   // MD-124
 import { all as savedGames, asked, putAside } from './saves.js';
 
@@ -27,10 +27,10 @@ export function makeStart({ name, characters }) {
     /* ---- the screens over the start screen ---- */
     let over = null;
     const close = () => { if (over) over.remove(); over = null; };
-    const screen = (title, sub) => {
-      close(); over = el('div', 'gflow'); over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', title);
-      const head = el('div', 'gfhead'), b = button('', '‹ Back', close), t = el('div'); t.append(el('b', '', title)); if (sub) t.append(el('small', '', sub));
-      head.append(b, t); const body = el('div', 'gfbody'); over.append(head, body); over.onkeydown = e => { if (e.key === 'Escape') close(); }; root.append(over); b.focus(); return body;
+    const screen = (title, sub, inner = () => false) => {   // inner: a way back inside the screen comes first (MD-135)
+      const back = () => { if (!inner()) close(); }; close(); over = el('div', 'gflow'); over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', title);
+      const head = el('div', 'gfhead'), b = button('', '‹ Back', back), t = el('div'); t.append(el('b', '', title)); if (sub) t.append(el('small', '', sub));
+      head.append(b, t); const body = el('div', 'gfbody'); over.append(head, body); over.onkeydown = e => { if (e.key === 'Escape') back(); }; root.append(over); b.focus(); return body;
     };
     /* step 1. The rules are chosen here, when there is more than one set of them */
     let chosen = '';
@@ -96,11 +96,11 @@ export function makeStart({ name, characters }) {
       part('Your own stories'); body.append(storyBox());   // MD-63
     }
     /* MD-128: one tap, a whole game on a card. A running game of one's own is saved when Play is pressed; one with friends, or somebody else's, is asked about first */
-    const OFFER = 'md.play.doom', usualRules = () => flow.rules().list[0];   // MD-134: always the usual rules, whatever the last game used; others are chosen in New game
+    const OFFER = 'md.play.doom', usualFirst = () => flow.rules().list;   // MD-134: always the usual rules at first, whatever the last game used; others are chosen on the card or in New game
     function doomed() {
       const info = flow.game(); if (info && !info.setting && (!info.dm || info.friends.length)) return ending(false, doomed, 'doomed');
-      const rules = usualRules(), saves = !!info && info.dm && !info.setting && !info.over && info.party.length > 0, names = ((window.__pd.bag || {}).characters || []).map(c => c.name);
-      doomCard(screen('Get doomed already!', 'A whole game, rolled'), { roll: () => rollOffer({ rules: rules.id, avoid: names }), kept: saves ? info.place || info.title : '',
+      const saves = !!info && info.dm && !info.setting && !info.over && info.party.length > 0, names = ((window.__pd.bag || {}).characters || []).map(c => c.name);
+      let card = null; card = doomCard(screen('Get doomed already!', 'A whole game, rolled', () => !!card && card.back()), { rules: usualFirst(), names, mine: flow.mine, kept: saves ? info.place || info.title : '',
         play: async offer => {
           if (saves && flow.game()) { try { sessionStorage.setItem(OFFER, JSON.stringify(offer)); } catch { return false; } return putAside(flow.table(), 'doom'); }
           return flow.doom(offer);

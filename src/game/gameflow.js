@@ -2,13 +2,14 @@
 // A new game has three steps: Who plays? (start.js), Party (the Party sheet), Scene (the Roll the scene sheet). That one is under way is kept in this tab, so a reload keeps the step.
 import { el } from './icons.js';
 import { partyScreen, picking, pickTitle, closePick } from './partyscreen.js';
-import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable, seatLast, seat, sheetOf, living, tableRules, lastGame, ruleSets, rulesName, rulesTrial } from './roster.js';
+import { partyOf, fighting, isDM, others, remember, markDead, settle, freshen, resetTable, seatLast, seat, sheets, sheetOf, living, tableRules, lastGame, ruleSets, rulesName, rulesTrial } from './roster.js';
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets } from '../table/sheets.js';
 import { keepCharacter } from '../table/party.js';
 import { clearScene, setRolls, beginScene } from '../table/scenepane.js';
 import { setTough } from '../table/tough.js';
 import { partyOver } from '../table/over.js';
 import { rng as mapDice } from './scenelook.js';
+import { rulesOf } from '../characters.js';
 import { host } from '../table/host.js';
 import { viewByMode } from '../map/layers.js';
 
@@ -84,14 +85,17 @@ export function makeFlow({ packRef }) {
   }
   /** MD-128: what the card offered, for real: a new table for one, its four heroes, its danger, its place, and in. */
   async function doom(offer) {
+    if (offer.heroes.some(h => h.own && !sheetOf(h.own))) return false;
     if (!await begin('solo', undefined, offer.rules, true)) return false;
     try {
       const t = c.table(), room = t.meta.roomId; setTough(offer.danger);
-      for (const made of offer.heroes) { const id = await host().randomCharacter({ system: offer.rules, made, temporary: { room, at: Date.now(), since: 0 } }); if (!seat(t, sheetOf(id), true)) return false; }
+      for (const made of offer.heroes) { if (made.own) { freshen(made.own); if (!seat(t, sheetOf(made.own), true)) return false; continue; } const id = await host().randomCharacter({ system: offer.rules, made, temporary: { room, at: Date.now(), since: 0 } }); if (!seat(t, sheetOf(id), true)) return false; }
       setRolls(t, offer.rolls); homeSheets(); c.setStart(false);   // the map is measured when it comes: not behind the start screen
       if (beginScene(t, view().game, offer.rolls, mapDice(offer.rolls))) return true; c.setStart(true); return false;
     } catch (e) { console.warn('doom', e); return false; }
   }
+  /** MD-135: the player's own characters who could be on the card: of these rules and alive, also in the game on the table. */
+  function mine(ruleId) { const t = c.table(), v = t.active && view(), g = v && v.ready ? v.game : null; return sheets().filter(ch => !ch.temporary && rulesOf(ch) === ruleId && living(g, ch)); }
   /** Continue, and Continue's party button. */
   async function resume(party) {
     c.setStart(false);
@@ -154,5 +158,5 @@ export function makeFlow({ packRef }) {
     if (maps.length && !g.map) { const d = el('details', 'smaps'); d.open = mapsOpen; d.addEventListener('toggle', () => { mapsOpen = d.open; }); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
     return card;
   }
-  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, doom, resume, newScene, editParty, toParty, watch, head, party, scene };
+  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, doom, mine, resume, newScene, editParty, toParty, watch, head, party, scene };
 }
