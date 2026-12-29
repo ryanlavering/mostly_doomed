@@ -3,18 +3,26 @@ import { giLabel } from '../art/icons.js';
 import { totals, tallied } from './tally.js';
 import { epitaph, heroLines, rank, an } from './epitaph.js';
 import { partyOver } from './over.js';
+import { deusShown, deusNext, DEUS_MAX } from './trail.js';
+import { deusRows, pointsLeft } from './deus.js';
 
-/** The small count in the map's corner, or null while there is nothing to count. */
-export function tallyChip(g, $, open) {
-  if (!g.map || !tallied(g)) return null; const { maps, won } = g.tally, w = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
-  return $('button', { type: 'button', class: 'htally', 'data-tally': `${maps} ${won}`, 'aria-label': `${w(maps, 'map')} finished, ${w(won, 'fight')} won. Open the score sheet`, onclick: open }, $('span', { 'aria-hidden': 'true' }, ...giLabel('map', `${maps}\u00a0 `), ...giLabel('fighter', won)));
+/** The small count in the map's corner, or null while there is nothing to count. `solo`: a Just me game, which has points of deus ex machina (MD-164). */
+export function tallyChip(g, $, open, solo = false) {
+  const pts = solo ? deusShown(g) : null; if (!g.map || (!tallied(g) && pts === null)) return null; const { maps = 0, won = 0 } = g.tally || {}, w = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
+  return $('button', { type: 'button', class: 'htally', 'data-tally': `${maps} ${won}`, 'aria-label': `${w(maps, 'map')} finished, ${w(won, 'fight')} won${pts === null ? '' : `, ${w(pts, 'point')} of deus ex machina`}. Open the score sheet`, onclick: open }, $('span', { 'aria-hidden': 'true' }, ...giLabel('map', `${maps}\u00a0 `), ...giLabel('fighter', won), ...(pts === null ? [] : ['\u00a0 ', ...giLabel('star', pts)])));
 }
 const names = g => ((partyOver(g) || {}).rows || []).map(r => r.name);
 export function epitaphBox(g, $) { return $('div', { class: 'epitaph', 'data-epitaph': '' }, epitaph(g, names(g)).join(' ')); }
-export function scoreSheet({ g, $ }) {
-  if (!tallied(g)) return [$('p', { class: 'muted' }, 'Nothing to count yet.')];
+/** MD-164 (owner, 2026-12-29: "I don't think I've seen the DeM points in the UI"): how many, what they do, and the button to spend one, in Full auto too. */
+function deusBox({ t, g, $, solo }) {
+  const n = solo && !(partyOver(g) || {}).kind ? deusShown(g) : null; if (n === null) return []; const more = deusNext(g);
+  return [$('div', { 'data-deusbox': n }, $('h3', {}, ...giLabel('star', 'Deus ex machina')), $('p', {}, `${pointsLeft(g)}. A point brings one dead hero back after a fight. You spend it, never the bots.${n < DEUS_MAX ? ` One more in ${more} scene${more === 1 ? '' : 's'}.` : ''}`), ...deusRows({ t, g, $ }))];
+}
+export function scoreSheet({ t, g, $, solo = false }) {
+  const deus = deusBox({ t, g, $, solo });
+  if (!tallied(g)) return [...deus, $('p', { class: 'muted' }, 'Nothing to count yet.')];
   const over = (partyOver(g) || {}).kind === 'dead', rows = heroLines(g);
-  return [$('p', { class: 'srank' }, rank(g)), over ? epitaphBox(g, $) : null,
+  return [$('p', { class: 'srank' }, rank(g)), over ? epitaphBox(g, $) : null, ...deus,
     $('dl', { class: 'score', 'data-score': '' }, ...totals(g).flatMap(([k, v]) => [$('dt', {}, k), $('dd', {}, String(v))])),
     g.tally.big ? $('p', {}, `Hardest blow: ${g.tally.big.nm} hit ${an(g.tally.big.foe)} for ${g.tally.big.n}.`) : null,
     rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, ...(r.dead ? giLabel('skull', r.nm) : [r.nm])), $('span', {}, r.text)))].filter(Boolean);

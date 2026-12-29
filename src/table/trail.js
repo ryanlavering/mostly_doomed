@@ -35,7 +35,7 @@ export function runTrail(g, n, op) {
 /* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand, s: scenes survived}: 3 at the start (fewer at a higher danger: START_POINTS in deus.js, MD-81), one more for every 5 scenes, never more than 3. */
 export const DEUS_MAX = 3, DEUS_EVERY = 5;
 export const deusOf = g => ((g.trail || {}).deus) || {n: DEUS_MAX, s: 0};
-const deusOn = g => ['both', 'points'].includes(houseRule(g, 'dead'));
+export const deusOn = g => ['both', 'points'].includes(houseRule(g, 'dead'));
 function earnDeus(g, n) {
   if (!Object.values(g.cards || {}).some(c => !c.away && (g.pos || {})['c:' + c.card.cid] && !(g.dying || {})['c:' + c.card.cid])) return n;
   const {n: had, s} = deusOf(g), more = (s + 1) % DEUS_EVERY === 0 && had < DEUS_MAX && deusOn(g), o = {...n, trail: {...(n.trail || {at: 0, by: {}}), deus: {n: had + (more ? 1 : 0), s: s + 1}}};
@@ -47,6 +47,9 @@ export function deusWhy(g, cid) {
   if (!Object.values(g.cards).some(c => !c.away && !(g.dying || {})['c:' + c.card.cid])) return null;   // nobody is left to tell the tale: that is Game over
   return e && (e.phase !== 'free' || e.defeat) ? 'After the fight.' : deusOf(g).n > 0 ? '' : 'No points left.';
 }
+/** Points to show: how many are in hand, or null where a game has none (the house rule, or not dealt out yet). */
+export const deusShown = g => deusOn(g) && (g.trail || {}).deus ? g.trail.deus.n : null;
+export const deusNext = g => DEUS_EVERY - deusOf(g).s % DEUS_EVERY;   // scenes until the next one is earned
 export function reduceDeus(g, op, h) {   // h: {dm}
   const d = op.d && typeof op.d === 'object' ? op.d : {}, name = cid => ((Object.values(g.cards || {}).find(c => !c.away && c.card.cid === cid) || {card: {}}).card.name) || 'Someone';
   switch (op.k) {

@@ -149,7 +149,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
   const o = !!g.map && mayOrder(g, isDM, me); if (!g.map || (!isDM && !o)) ui.chips.remove(); else { ui.eye.hidden = !isDM; if (isDM) ui.eye.show(t, g); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
-  put(ui.count, tallyChip(g, $, () => openSheet('score'))); tickSound(t, g, { cheer: cheer(t, g, ui.map, $), lost: (partyOver(g) || {}).kind === 'dead', all: isDM && !playerViewOn(t) });   // MD-95, MD-99, MD-92
+  put(ui.count, tallyChip(g, $, () => openSheet('score'), isDM && isSolo(t, view))); tickSound(t, g, { cheer: cheer(t, g, ui.map, $), lost: (partyOver(g) || {}).kind === 'dead', all: isDM && !playerViewOn(t) });   // MD-95, MD-99, MD-92
   ui.follow.hidden = !g.map || !mapHeld();   // MD-159
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
@@ -229,7 +229,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     (host() || {}).openGuide ? mi({ 'data-toguide': '' }, 'help', 'How to play', () => host().openGuide()) : null].filter(Boolean);   // MD-124
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
-    score: id === 'score' ? scoreSheet({ g, $ }) : [],
+    score: id === 'score' ? scoreSheet({ t, g, $, solo: isDM && isSolo(t, view) }) : [],
     world: worldSheet({ t, g, $, open: id === 'world' }),
     journal: id === 'journal' ? journalSheet({ t, g, isDM, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
