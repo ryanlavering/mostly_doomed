@@ -88,7 +88,7 @@ export const LOG_CSS = `
 #tabledrawer .ev .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ev b{font-weight:600}#tabledrawer .ev b.us{color:#9ecbff}#tabledrawer .ev b.them{color:#ff9f8f}
 #tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
-#tabledrawer .ev .evroll{flex:none;width:30px;height:24px;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3b4a66;color:#fff;font-weight:700;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}#tabledrawer .now1 .ev .evroll{width:34px;height:28px;font-size:16px}
+#tabledrawer .ev .evroll{flex:none;width:23px;height:25px;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3b4a66;color:#fff;font-weight:700;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}#tabledrawer .now1 .ev .evroll{width:26px;height:28px;font-size:16px}
 #tabledrawer .ev .dx{display:none}
 #tabledrawer .ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}
 #tabledrawer .now1 .ev{flex:1;min-width:0;width:auto}#tabledrawer .ev.gone .tx,#tabledrawer .ev.gone .n{text-decoration:line-through;opacity:.6}

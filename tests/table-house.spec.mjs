@@ -31,8 +31,12 @@ test('a roll shows as a die over its token for DM and player; one in the fog sho
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 700 });
   await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 3, y: 3 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 }); }); await until(b, () => !!window.__pdTable.view().game.pos['m:Orc 1']);
-  for (const p of [page, b]) { await closeSheet(p); await p.evaluate(() => { window.__dice = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('die') && window.__dice.push(n.dataset.pop + ' ' + n.textContent)))).observe(document.body, { childList: true, subtree: true }); }); }
+  for (const p of [page, b]) { await closeSheet(p); await p.evaluate(() => { window.__dice = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hex') && (window.__dice.push(n.dataset.pop + ' ' + n.textContent), (window.__shape = window.__shape || []).push(n.offsetWidth / n.offsetHeight))))).observe(document.body, { childList: true, subtree: true }); }); }
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/elog', { text: 'x', ev: { k: 'miss', a: 'm:Orc 1', t: 'c:thorn', d: 13 } }); t.submit('g/elog', { text: 'y', ev: { k: 'hit', a: 'c:thorn', t: 'm:Orc 1', n: 4, d: 21 } }); });
   for (const p of [page, b]) await expect.poll(() => p.evaluate(() => window.__dice)).toEqual(expect.arrayContaining(['m:Orc 1 13', 'c:thorn 21']));
-  await b.screenshot({ path: 'test-results/shots/die-badge-390.png' }); await expect(b.locator('.hpop.die')).toHaveCount(0, { timeout: 5000 });
+  for (const p of [page, b]) {   // MD-161: a hexagon as wide as a hexagon, on the map and in the log (the library's own .die once made it 72 px wide)
+    for (const r of await p.evaluate(() => window.__shape)) { expect(r).toBeGreaterThan(.8); expect(r).toBeLessThan(1); }
+    const log = await p.evaluate(() => [...document.querySelectorAll('.evroll')].filter(e => e.offsetWidth).map(e => [e.offsetWidth / e.offsetHeight, e.scrollWidth - e.clientWidth])); expect(log.length).toBeGreaterThan(0); for (const [r, over] of log) { expect(r).toBeGreaterThan(.8); expect(r).toBeLessThan(1); expect(over).toBe(0); }
+  }
+  await b.screenshot({ path: 'test-results/shots/die-badge-390.png' }); await expect(b.locator('.hpop.hex')).toHaveCount(0, { timeout: 5000 });
 });
