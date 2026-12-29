@@ -1,6 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { cuts, splitUp } from './split.js';
+import { marks, stands, tellStands, sear } from './hardy.js';   // MD-155
 import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { undoPending } from './undo.js';
@@ -126,7 +127,7 @@ function hpNow(g, k, pd, me, isDM) {
   return ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e ? e[1].card.hp : undefined;
 }
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
-export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
+export function hurt(g, k, dmg, pd, t, isDM, crit = false, bane = undefined) {   // bane: hardy.js; `stood` = it should have fallen and did not
   if (dmg > 0 && spellsOn(g, k).turned) t.submit('g/boon', { name: 'turned', on: [k], end: true });   // MD-50: hurt, it comes back to itself
   const lying = k[0] === 'c' && g.dying && g.dying[k];
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
@@ -137,7 +138,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     t.submit('g/dfail', { key: k, n: blow.n, ...(blow.dead ? { dead: true } : {}) }); return { down: false, note: blow.dead ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
-  if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
+  if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { if (isDM && stands(g, k, dmg, r, bane, pd)) { r.hp.cur = 1; pd.save(); return { down: false, stood: true }; } r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
   if (mine && ch && ch.hp && (mine[1].seat ? isDM : isMine(g, t.view().me, mine[1]))) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
     const from = ch.hp.cur ?? ch.hp.max;
@@ -212,13 +213,14 @@ function dmLine(g, x, pd) {
 }
 /** A hit lands: the HP, the line in the event list, the fall, what comes with it. x = the result (result.js); `text` = the DM's own sentence for it. */
 export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null, text = '', was = x } = {}) {
-  const tt = x.target, ally = isAlly(tt), far = !isDM && isMonsterKey(tt), own = isDM ? [dmLine(g, x, pd), changedNote(was, x)].filter(Boolean).join(' ') : '', h = ally || far ? { down: false } : hurt(g, tt, x.n, pd, t, isDM, x.crit);
+  const tt = x.target, ally = isAlly(tt), far = !isDM && isMonsterKey(tt), own = isDM ? [dmLine(g, x, pd), changedNote(was, x)].filter(Boolean).join(' ') : '', h = ally || far ? { down: false } : hurt(g, tt, x.n, pd, t, isDM, x.crit, x.bane === true);
   noted(t, own, () => say(text || resText(x, nameIn(g), was, h.note || ''), hitEvent(x, h.note, text, was)));
-  if (far && (x.n > 0 || x.cut)) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.cut ? { cut: true } : {}), ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
+  if (far && (x.n > 0 || x.cut || x.sear)) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.cut ? { cut: true } : {}), ...(x.bane ? { bane: true } : {}), ...(x.sear ? { sear: true } : {}), ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
   if (ally) hurt(g, tt, x.n, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
-  toss(); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
+  toss(); if (h.stood) tellStands(t, tt); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
   if (h.down && isDM) t.submit('g/down', { key: tt, ...(h.dead ? { dead: true } : {}), ...(x.crit && tt[0] === 'c' && rulesetOfTable(g).down.critFalls ? { crit: true } : {}), ...(x.oa ? { by: x.key } : {}) });
   else if (!h.down && !(isDM && after && after()) && x.rider) t.submit('g/rider', { key: x.key, target: tt, spell: x.rider });   // slowed, no reactions, ... (PD-418); the fallen are past caring
+  if (isDM && x.sear) sear(t, x, pd);
 }
 /** The DM sends a result (or the asker's device does, when the DM's is gone): f = what the DM changed, {hit, n, rider, text}. */
 export function sendResult(t, x, f, pd, isDM) {
@@ -287,6 +289,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   let diced = false;   // PD-455: this turn's last attack was thrown on the mat
   const hold = (i, oa) => held.set(key, { bot: !!((entryOf(t.view().game, key) || [0, {}])[1] || {}).bot, tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + (step ? stepWait(t, key, steps[i].t, step, diced) : 0) });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
+    if (i && isOut(t.view().game, key)) return;   // MD-155: felled by its own blow
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
       const use = g.use && g.use[key], dis = (all || steps).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
@@ -368,7 +371,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (sly) sneaked.set(key, sneakTurn(t, t.view().game));   // MD-152: once a turn, where the rules say so
       let extra = 0; const more = [...(at.plus || []), ...tac.plus, ...(sly ? [{ damage: at.sneak, type: at.type, why: 'Sneak Attack' }] : [])].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
-      Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`, ...(cuts(tt, [at.type, ...(at.plus || []).map(p => p.type)]) ? { cut: true } : {}) });
+      Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`, ...(cuts(tt, [at.type, ...(at.plus || []).map(p => p.type)]) ? { cut: true } : {}), ...marks(g, tt, [at.type, ...(at.plus || []).map(p => p.type), ...tac.plus.map(p => p.type)], { crit: !!nat20, close: !at.ranged && !at.spell && !!g.pos[tt] && gap(pos, g.pos[tt], distOf(g)) <= 5 }) });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
       t.submit('g/eact', { key, act: 'action' });
@@ -434,7 +437,8 @@ export function tickHits(t, g, isDM, pd) {
   if (!isDM || !pd || !pd.bag) return;
   for (const x of g.hits || []) {
     if (!t.submit('g/hitdone', { id: x.id }) || !g.enc || g.enc.down[x.target] || !(g.pos[x.target] || isLost(g.enc, x.target))) continue;
-    if (x.n > 0 && hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) }); else if (x.cut) splitUp(t, x.target, pd);
+    const h = x.n > 0 ? hurt(g, x.target, x.n, pd, t, true, false, x.bane === true) : {}; if (h.down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) }); else if (x.cut) splitUp(t, x.target, pd);
+    if (h.stood) tellStands(t, x.target); if (x.sear) sear(t, x, pd);
   }
 }
 /** For a card laid by hand; one that resolves itself is castrun.js's. P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */

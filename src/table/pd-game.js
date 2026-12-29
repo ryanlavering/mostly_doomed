@@ -208,8 +208,8 @@ export const game = {
       }
       case 'g/hit': {   // P17-1: a hit rolled on a player's own device. Monster HP lives with the DM: the DM's device takes it off and answers with g/hitdone
         const mover = d.oa === true;
-        if (!keyOk(d.key) || !keyOk(d.target) || d.target[0] !== 'm' || !(a === dm || owns(g, a, d.key)) || !Number.isInteger(d.n) || d.n < (d.cut === true ? 0 : 1) || d.n > 999 || !g.enc || g.enc.phase !== 'combat' || !g.pos[d.target] || g.enc.down[d.target] || (g.dying && g.dying[d.key])) return g;
-        return {...g, hits: [...(g.hits || []), {id: a + ':' + op.s, key: d.key, target: d.target, n: d.n, ...(d.cut === true ? {cut: true} : {}), ...(mover ? {oa: true} : {})}].slice(-20)};
+        if (!keyOk(d.key) || !keyOk(d.target) || d.target[0] !== 'm' || !(a === dm || owns(g, a, d.key)) || !Number.isInteger(d.n) || d.n < (d.cut === true || d.sear === true ? 0 : 1) || d.n > 999 || !g.enc || g.enc.phase !== 'combat' || !g.pos[d.target] || g.enc.down[d.target] || (g.dying && g.dying[d.key])) return g;
+        return {...g, hits: [...(g.hits || []), {id: a + ':' + op.s, key: d.key, target: d.target, n: d.n, ...(d.cut === true ? {cut: true} : {}), ...(d.bane === true ? {bane: true} : {}), ...(d.sear === true ? {sear: true} : {}), ...(mover ? {oa: true} : {})}].slice(-20)};
       }
       case 'g/hitdone': return a === dm && (g.hits || []).some(x => x.id === d.id) ? {...g, hits: g.hits.filter(x => x.id !== d.id)} : g;
       case 'g/fxdone': {
