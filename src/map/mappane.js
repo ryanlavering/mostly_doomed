@@ -39,6 +39,7 @@ import { fightBox, roomy, cellFor, framing } from './frame.js';
 import { fleeing } from '../table/flight.js';   // MD-53
 import { unaware } from '../table/quiet.js';   // MD-171
 import { walks } from '../table/flee.js';
+import { pickMode } from '../table/habits.js';   // MD-178
 import { dragOf, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
@@ -979,7 +980,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => { const v = e.target.value; if (v !== MAKE) return pickNew(v); e.target.value = ''; Promise.resolve(host().makeMonster()).then(n => { if (n) pickNew(n); else redo(); }); } }, $('option', { value: '' }, 'New monster…'), host().makeMonster ? $('option', { value: MAKE }, 'Make your own…') : null, ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null)];
   }
   const below = [];   // DM rules of play go to the Settings fold (tools), not onto the board
-  if (boss) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
+  if (boss) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => pickMode(t, { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
   st.g = g;   // the freshest game state, for timers that check what happened to a move
   { const fight = !!g.enc && g.enc.phase === 'combat' && !g.enc.defeat; if (fight !== !!st.fight) { st.fight = fight; st.hand = st.brought = false; } }
   { const play = !!g.enc; if (play && !st.play && !st.ownZoom && st.cell < least(g)) st.autoFit = true; st.play = play; }   // MD-48: the map is laid out before play begins

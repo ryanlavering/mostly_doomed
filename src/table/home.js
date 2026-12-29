@@ -198,7 +198,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt || (g.map && firstCard));
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);
   if (ask && ui.asking !== ask.key) { ui.asking = ask.key; ui.scroll.scrollTop = 0; }
-  ui.mid.classList.toggle('folded', foldable({ g, now, questions: queue }));
+  ui.mid.classList.toggle('folded', foldable({ now }));
   ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
   put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (takeTile(t, g, me, isDM, key)) return; if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));

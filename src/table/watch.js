@@ -26,8 +26,8 @@ export function takeButton({ t, g, me, isDM, $ }) {
 const KEY = 'md.table.logfold';
 export const folded = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 export const setFolded = on => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} };
-/** The log gives its room to the map only while this person watches a fight with nothing to answer. */
-export const foldable = ({ g, now, questions }) => folded() && !g.halt && now.stage === 'combat' && !now.mine && !now.monMine && !questions.length && !now.readies.length && !now.hands.length;
+/** A folded log gives its room to the map for the whole fight. MD-177 (owner, 2026-12-29: the map jumped down a tile and slid back at every change of turn): it used to come back for each turn of one's own and each question, and the map changed size with it. The buttons lie over the foot of the map instead. */
+export const foldable = ({ now }) => folded() && now.stage === 'combat';
 /** A swipe down on the log folds it, a swipe up brings it back. A swipe is not a tap on the line under the finger. */
 export function foldBox(box, redraw) {
   let from = null, swiped = 0;

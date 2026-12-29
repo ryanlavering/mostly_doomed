@@ -72,7 +72,7 @@ test('a player watching: the zoomed map slides to whoever is up, stays where the
   await upIs(page, 'm:Orc'); await b.waitForTimeout(400); expect(await where(b)).toEqual(still); await expect(take(b)).toContainText('Thorn');
 });
 
-test('watching, a swipe down folds the log to one line and the map takes the room; a swipe up brings it back; your turn has it all', async ({ app, page, context }) => {
+test('watching, a swipe down folds the log to one line and the map takes the room; a swipe up brings it back; on your turn the map keeps its size (MD-177)', async ({ app, page, context }) => {
   test.setTimeout(150000); const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: 390, height: 700 });
   const cid = await b.evaluate(() => localStorage.getItem('md.table.cid')), key = 'c:' + cid;
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
@@ -84,7 +84,9 @@ test('watching, a swipe down folds the log to one line and the map takes the roo
   await swipe(60); await expect.poll(size).toEqual([map + 106, 44]); await b.screenshot({ path: 'test-results/shots/pd461-folded-390x700.png' });
   await expect(b.locator('#tabledrawer .hsheet')).toBeHidden();   // a swipe is not a tap on the line
   await b.evaluate(() => window.__pdTable.emit('state')); expect(await size()).toEqual([map + 106, 44]); expect(await b.evaluate(() => localStorage.getItem('md.table.logfold'))).toBe('1');
-  await upIs(page, key); await expect.poll(size).toEqual([map, 150]);
+  await b.evaluate(() => { const L = window.__sizes = new Set(), f = () => { L.add(document.querySelector('#tabledrawer .hmap').clientHeight); requestAnimationFrame(f); }; f(); });
+  await upIs(page, key); const end = b.locator('#tabledrawer .hact button').first(); await expect(end).toBeVisible(); expect((await end.boundingBox()).y).toBeLessThan(700); expect(await size()).toEqual([map + 106, 44]); await b.screenshot({ path: 'test-results/shots/md177-mine-390x700.png' });
   await upIs(page, 'm:Goblin'); await expect.poll(size).toEqual([map + 106, 44]);
+  expect(await b.evaluate(() => [...window.__sizes]), 'the map never changed size with the turn').toHaveLength(1);
   await swipe(-40); await expect.poll(size).toEqual([map, 150]);
 });

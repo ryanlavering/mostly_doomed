@@ -22,6 +22,7 @@ import { guestly } from './owners.js';
 import { partyOver, firstGone } from './over.js';
 import { isGone } from './dead.js';
 import { tieOn, tieClock, tieLine, tieRow } from './tiebreak.js';
+import { pickedDecide } from './habits.js';   // MD-178
 import { voteOpen, gotAway } from './flight.js';   // MD-53
 import { chainOpen } from './chainrun.js';   // MD-35
 
@@ -234,6 +235,6 @@ export function setDecide(t, v) {
 export function decideBox({ t, $ }) {
   const solo = isSolo(t, t.view());   // asked now: the last tick may be from before this became a Just me game, and Full auto chosen then was thrown away
   const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { manual: DECIDE.manual, auto: 'The game' };
-  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'DM decisions'), $('select', { 'aria-label': 'DM decisions', onchange: ev => { setDecide(t, ev.target.value); t.emit('state'); } },
+  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'DM decisions'), $('select', { 'aria-label': 'DM decisions', onchange: ev => { setDecide(t, ev.target.value); if (isSolo(t, t.view())) pickedDecide(ev.target.value); t.emit('state'); } },
     ...Object.entries(options).map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l))));
 }

@@ -12,6 +12,8 @@ import { rng as mapDice } from './scenelook.js';
 import { rulesOf } from '../characters.js';
 import { host } from '../table/host.js';
 import { viewByMode } from '../map/layers.js';
+import { bringHabits } from '../table/habits.js';
+import { setDecide } from '../table/decide.js';
 
 const NEW = 'md.play.newgame';
 const get = () => { try { return sessionStorage.getItem(NEW) === '1'; } catch { return false; } };
@@ -73,6 +75,7 @@ export function makeFlow({ packRef }) {
       try { if (mode === 'friends') localStorage.removeItem('md.party.solo.' + t.meta.roomId); else localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); } catch {}
       if (mode === 'solo') viewByMode(t.meta.roomId); else try { localStorage.removeItem('md.table.eyes.' + t.meta.roomId); } catch {}   // MD-79
       if (!view().game.rules && t.submit('g/rules', { id: ruleId }) === false) return false;
+      bringHabits(t, mode === 'solo' && !whole ? v => setDecide(t, v) : null);   // MD-178; "Get doomed already!" always runs by itself
       if (whole) return true;   // MD-128: the party and the place come with it
       set(true); c.setStart(false);
       await until(() => c.drawer.querySelector('[data-home]'));

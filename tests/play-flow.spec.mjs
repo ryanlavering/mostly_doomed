@@ -265,6 +265,14 @@ test('About: the rules licence in its own words, one tap from the start screen (
   await look(page, 'about', '.gflow'); await over(page).getByRole('button', { name: /Back/ }).click(); await expect(over(page)).toHaveCount(0);
 });
 
+test('MD-178: bot speed, who may move and DM decisions carry over into the next new game', async ({ page }) => {
+  await playing(page, '&seed=7', true); const now = () => page.evaluate(async () => { const { decideMode } = await import('/src/table/decide.js'), t = window.__pdTable; return [t.meta.roomId, t.view().game.mode.pace, t.view().game.mode.move, decideMode(t)]; });
+  const first = await now(); expect(first.slice(1)).toEqual(['normal', 'turn', 'auto']); await openSheet(page, 'settings');
+  for (const [l, v] of [['Bot speed', 'faster'], ['Movement mode', 'any'], ['DM decisions', 'big']]) await page.locator(`#tabledrawer [data-sheet="settings"] select[aria-label="${l}"]`).selectOption(v);
+  await expect.poll(async () => (await now()).slice(1)).toEqual(['faster', 'any', 'big']); await page.evaluate(() => localStorage.removeItem('md.table.decide.' + window.__pdTable.meta.roomId));   // what this game had is not what the next one goes by
+  await closeSheet(page); await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="newgame"]').click();
+  await over(page).getByRole('button', { name: 'End it and start new' }).click(); await over(page).locator('button.gold').last().click(); await over(page).getByRole('button', { name: /Just me/ }).click(); await expect(party(page)).toBeVisible(); await expect.poll(async () => (await now()).slice(1)).toEqual(['faster', 'any', 'big']);
+});
 test('MD-79 a new Just me game opens in the Party view while it is on Full auto; by hand the DM sees everything; a view once picked stays', async ({ page }) => {
   await playing(page, '&seed=7'); const word = page.locator('#tabledrawer .hview > span').nth(1), mode = v => page.evaluate(async v => { const { setDecide } = await import('/src/table/decide.js'); setDecide(window.__pdTable, v); window.__pdTable.emit('state'); }, v);
   await expect(word).toHaveText('Party');

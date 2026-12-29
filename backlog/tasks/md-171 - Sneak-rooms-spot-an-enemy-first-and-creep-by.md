@@ -1,7 +1,7 @@
 ---
 id: MD-171
 title: 'Sneak rooms: the party spots an enemy first and tries to creep by'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
