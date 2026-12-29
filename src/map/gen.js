@@ -135,11 +135,11 @@ function rooms(R, W, H, place, layout) {
 }
 
 /* ---- furniture and ground, shared ---- */
-/** Lay `n` copies of one of `shapes` ([dx, dy, kind][]) on open floor, with a clear square all round, so nothing walls anything off. */
-function lay(m, R, shapes, n, keep) {
+/** Lay `n` copies of one of `shapes` ([dx, dy, kind][]) on open floor, away from doors. `apart`: no other cover on any square around it, corners too. */
+function lay(m, R, shapes, n, keep, apart = false) {
   for (let i = 0, tries = 0; i < n && tries < n * 12; tries++) {
     const s = R.pick(shapes), x = R.int(1, m.w - 2), y = R.int(1, m.h - 2);
-    if (!s.every(([dx, dy]) => inner(m, x + dx, y + dy) && !keep(x + dx, y + dy) && kindAt(m, x + dx, y + dy) === 'o' && AROUND.every(([a, b]) => { const k = kindAt(m, x + dx + a, y + dy + b); return !isDoor(k) && (k !== 's' || !s.some(c => c[2] === 's')); }))) continue;
+    if (!s.every(([dx, dy]) => inner(m, x + dx, y + dy) && !keep(x + dx, y + dy) && kindAt(m, x + dx, y + dy) === 'o' && AROUND.every(([a, b]) => { const k = kindAt(m, x + dx + a, y + dy + b); return !isDoor(k) && !(apart && (k === 'h' || k === 't')) && (k !== 's' || !s.some(c => c[2] === 's')); }))) continue;
     for (const [dx, dy, k] of s) setKind(m, x + dx, y + dy, k);
     i++;
   }
@@ -154,13 +154,15 @@ function patches(m, R, k, n, rad, keep) {
   }
 }
 
+const LINES = [block(1, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h'), block(3, 1, 'h'), block(1, 3, 'h')];
 const FURNISH = {
   'warehouse': (m, R, n, keep) => { lay(m, R, [block(2, 2, 't'), block(3, 1, 't'), block(1, 3, 't'), block(2, 2, 'h')], n * 13, keep); lay(m, R, [block(1, 1, 'h')], n * 8, keep); },
-  'tavern': (m, R, n, keep) => { lay(m, R, [block(5, 1, 'h')], 1, keep); lay(m, R, [block(2, 1, 'h'), block(2, 2, 'h'), block(1, 2, 'h')], n * 15, keep); lay(m, R, [block(1, 1, 't')], n * 2, keep); },
+  /* MD-172: tables and chairs stand in lines of three at most, with a clear square around each line (owner, 2026-12-29) */
+  'tavern': (m, R, n, keep) => { lay(m, R, [block(3, 1, 'h')], 1, keep, true); lay(m, R, [block(1, 1, 't')], n * 2, keep, true); lay(m, R, LINES, n * 15, keep, true); },
   'sewer': (m, R, n, keep) => { patches(m, R, 'w', n * 4, 2, keep); patches(m, R, 'd', n * 2, 1, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h')], n * 4, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep); },
   'crypt': (m, R, n, keep) => { lay(m, R, [block(1, 2, 'h'), block(2, 1, 'h')], n * 5, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 3, keep); patches(m, R, 'd', n, 1, keep); },
   'cellar': (m, R, n, keep) => { lay(m, R, [block(3, 1, 'h'), block(1, 3, 'h'), block(2, 1, 't'), block(1, 2, 't')], n * 8, keep); lay(m, R, [block(1, 1, 'h'), block(1, 1, 't')], n * 7, keep); patches(m, R, 'd', n, 1, keep); patches(m, R, 'w', 1, 1, keep); },   // barrel racks, crates, a puddle
-  'upper-floor': (m, R, n, keep) => { lay(m, R, [block(2, 1, 'h'), block(1, 2, 'h'), block(2, 2, 'h')], n * 11, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 5, keep); patches(m, R, 'd', n, 1, keep); },   // beds and tables, wardrobes, broken boards
+  'upper-floor': (m, R, n, keep) => { lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 5, keep, true); lay(m, R, LINES, n * 11, keep, true); patches(m, R, 'd', n, 1, keep); },   // beds and tables, wardrobes, broken boards
   'ruined-keep': (m, R, n, keep) => {
     for (let i = 0; i < n * 5; i++) { const x = R.int(2, m.w - 3), y = R.int(2, m.h - 3); if (kindAt(m, x, y) === 's') setKind(m, x, y, 'd'); }   // breaches in the inner walls
     patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), [[0, 0, 't'], [1, 1, 'h']]], n * 6, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep);

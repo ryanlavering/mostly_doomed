@@ -82,3 +82,14 @@ test('@quick a map can be made to be entered from a given side, or by stairs fro
 test('@quick an upper floor always has a way down, wherever the party comes from', () => {
   for (const arrive of [null, 'n', 's', 'e', 'w', 'up', 'down']) for (let seed = 1; seed <= 12; seed++) { const m = generate({ place: 'upper-floor', layout: LAYOUTS[seed % LAYOUTS.length], seed, arrive }), dirs = m.entries.map(e => e.dir); expect(dirs.filter(d => d === 'down'), `${arrive} ${seed}: ${JSON.stringify(m.entries)}`).toHaveLength(1); }
 });
+test('@quick MD-172: tables and chairs stand in lines of three at most, a clear square around each', () => {
+  for (const place of ['tavern', 'upper-floor']) for (const layout of LAYOUTS) for (const [w, h] of [[16, 13], [24, 18], [40, 30]]) for (let seed = 1; seed <= 6; seed++) {
+    const m = generate({ place, layout, w, h, seed }), at = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && 'ht'.includes(m.cells[y * m.w + x]), seen = new Set(), tag = `${place} ${layout} ${w} ${seed}`; let groups = 0;
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      if (!at(x, y) || seen.has(x + ',' + y)) continue; const g = [[x, y]]; seen.add(x + ',' + y); groups++;
+      for (const [a, b] of g) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(a + i, b + j) && !seen.has((a + i) + ',' + (b + j))) { seen.add((a + i) + ',' + (b + j)); g.push([a + i, b + j]); }
+      expect(g.length, tag).toBeLessThanOrEqual(3); expect(new Set(g.map(c => c[0])).size === 1 || new Set(g.map(c => c[1])).size === 1, tag).toBe(true);
+    }
+    expect(groups, tag).toBeGreaterThan(2);
+  }
+});
