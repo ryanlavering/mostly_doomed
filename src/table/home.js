@@ -314,7 +314,7 @@ export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_
 #tabledrawer .ahint .mapstatus p{margin:0;color:inherit;font-size:15px;line-height:17px}#tabledrawer .ahint .ht{line-height:16px}#tabledrawer .ahint small{line-height:16px}#tabledrawer .ahint .mapstatus .row{margin:2px 0}#tabledrawer .ahint .ht:has(.mapstatus)>small{display:none}
 /* while an area is being aimed the squares must stay free to tap: the form keeps to the fixed height and scrolls there, its Cast and Cancel always in view */
 #tabledrawer .hact:has([data-spellform]){min-height:150px;max-height:150px}#tabledrawer .hact:has([data-spellform]) :is(.ahint,[data-spellform] h2){display:none}#tabledrawer .hact [data-spellform]{border:0;background:none;padding:0;margin:0}#tabledrawer .hact [data-spellform] .row:last-child{position:sticky;bottom:0;background:var(--gt-bg)}
-#tabledrawer .hrowslot{border-top:1px solid var(--gt-line)}
+#tabledrawer .hrowslot{box-sizing:content-box;border-top:1px solid var(--gt-line)}
 #tabledrawer .hparty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;min-height:62px;box-sizing:border-box}
 #tabledrawer .hparty.n1{grid-template-columns:minmax(0,1fr)}#tabledrawer .hparty.n2{grid-template-columns:repeat(2,minmax(0,1fr))}#tabledrawer .hparty.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #tabledrawer .home .mem{position:relative;height:54px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:2px 5px;border-radius:9px;border:1px solid #363c47;background:var(--gt-card);color:inherit;font-size:14px;line-height:17px;text-align:left}

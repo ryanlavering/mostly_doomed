@@ -14,7 +14,10 @@ const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/
 export const storyOn = g => houseRule(g, 'story') === 'on' && featsOn(g);
 /** The story of now, as everybody knows it; null before its first clue, and when it is over. */
 export const storyNow = g => { const s = ((g.story || {}).list || []).at(-1); return s && !s.end ? s : null; };
-/** g/story {id, title, of, n, note: {how, from, at, text}}: clue number n was found; {id, foe}: the villain was seen; {id, end, drop?}: it is over; {clear: true}: a new game. */
+/** What a story is called until it has ended (MD-180): its title gives the plot away, so it is sent with the end and not before. A game from before that has it in its record already: ask here for what to show. */
+export const HUSHED = 'A story';
+export const titleOf = s => s.end && !s.drop && s.title ? s.title : HUSHED;
+/** g/story {id, title, of, n, note: {how, from, at, text}}: clue number n was found; {id, foe}: the villain was seen; {id, end, title?, drop?}: it is over; {clear: true}: a new game. */
 export function reduceStory(g, op, { dm }) {
   switch (op.k) { case 'g/story': break; default: return undefined; }
   const d = isObj(op.d) ? op.d : {}; if (op.a !== dm) return g;
@@ -24,11 +27,12 @@ export function reduceStory(g, op, { dm }) {
   if (isObj(d.note)) {
     const text = str(d.note.text, 160), title = str(d.title, 60), of = Math.max(1, Math.min(NOTES_MAX, d.of | 0)), notes = s ? s.notes : []; if (!text || !title || (s && s.end) || d.n !== notes.length || notes.length >= (s ? s.of : of)) return g;
     const note = { how: ['who', 'dm', 'body'].includes(d.note.how) ? d.note.how : 'note', from: str(d.note.from, 40), at: str(d.note.at, 40), text }, o = s ? { ...s, notes: [...notes, note] } : { id: d.id, title, of, notes: [note] };
-    return tell(put(o), null, { k: 'story', w: `${o.title}: part ${o.notes.length} of ${o.of} is in the journal${note.how === 'dm' ? `. “${text.replace(/^“|”$/g, '')}”` : note.how === 'body' ? `. ${note.from[0].toUpperCase()}${note.from.slice(1)}: ${text}` : ''}` });
+    return tell(put(o), null, { k: 'story', w: `Part ${o.notes.length} of ${o.of} of a story is in the journal${note.how === 'dm' ? `. “${text.replace(/^“|”$/g, '')}”` : note.how === 'body' ? `. ${note.from[0].toUpperCase()}${note.from.slice(1)}: ${text}` : ''}` });
   }
   if (!s || s.end) return g;
   if (str(d.foe, 40)) return tell(put({ ...s, foe: str(d.foe, 40) }), null, { k: 'story', w: `So this is ${str(d.foe, 40)}` + (typeof d.key === 'string' && d.key[0] === 'm' ? `: ${d.key.slice(2, 42)}` : '') });
-  if (str(d.end, 160)) return tell(put({ ...s, end: str(d.end, 160), ...(d.drop === true ? { drop: true } : {}) }), null, d.drop === true ? false : { k: 'story', w: `${s.title}, the end. ${str(d.end, 160)}` });
+  const title = str(d.title, 60) || s.title;
+  if (str(d.end, 160)) return tell(put({ ...s, title, end: str(d.end, 160), ...(d.drop === true ? { drop: true } : {}) }), null, d.drop === true ? false : { k: 'story', w: `${title}, the end. ${str(d.end, 160)}` });
   return g;
 }
 
@@ -76,15 +80,15 @@ export function thanksAt(t, g, { map, taken = [], levels = [1], rng = Math.rando
 }
 const at = g => str(((g.map || {}).label || '').split(',')[0], 40);
 /** The DM tells the next clue without anybody finding it. */
-export function tellClue(t, g) { const p = storyPlan(t, g); if (!p || !p.clue) return false; const ok = t.submit('g/story', { id: p.plan.id, title: p.plan.title, of: p.plan.clues.length, n: p.n, note: { how: 'dm', from: p.clue.name, at: at(g), text: p.clue.text } }); if (ok) keep(t, { ...load(t), since: 0 }); return !!ok; }
+export function tellClue(t, g) { const p = storyPlan(t, g); if (!p || !p.clue) return false; const ok = t.submit('g/story', { id: p.plan.id, title: HUSHED, of: p.plan.clues.length, n: p.n, note: { how: 'dm', from: p.clue.name, at: at(g), text: p.clue.text } }); if (ok) keep(t, { ...load(t), since: 0 }); return !!ok; }
 const sent = new Set();
 /** The DM's device, after every change: a clue that was found goes into the journal; the villain is named when the party sees it; the story ends with its fall. */
 export function tickStory(t, g) {
   const r = load(t), p = storyPlan(t, g); if (!p) return; const s = seenOf(g, p.plan), once = (tag, d) => { const k = [KEY(t), p.plan.id, tag, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (sent.has(k) || !t.submit('g/story', { id: p.plan.id, ...d })) return false; sent.add(k); return true; };
   const f = p.clue && (g.feats || []).find(x => x.told === p.clue.text && x.name === p.clue.name);
-  if (f && once('note' + p.n, { title: p.plan.title, of: p.plan.clues.length, n: p.n, note: { how: p.clue.how, from: f.name, at: at(g), text: p.clue.text } })) { keep(t, { ...load(t), since: 0 }); return; }
-  if (r.on && p.clue && (g.bodies || []).some(b => b.key === r.on && b.done) && once('note' + p.n, { title: p.plan.title, of: p.plan.clues.length, n: p.n, note: { how: 'body', from: `on ${r.on.slice(2)}, ${p.clue.name}`, at: at(g), text: p.clue.text } })) { const { on: _o, ...rest } = load(t); keep(t, { ...rest, since: 0 }); return; }
+  if (f && once('note' + p.n, { title: HUSHED, of: p.plan.clues.length, n: p.n, note: { how: p.clue.how, from: f.name, at: at(g), text: p.clue.text } })) { keep(t, { ...load(t), since: 0 }); return; }
+  if (r.on && p.clue && (g.bodies || []).some(b => b.key === r.on && b.done) && once('note' + p.n, { title: HUSHED, of: p.plan.clues.length, n: p.n, note: { how: 'body', from: `on ${r.on.slice(2)}, ${p.clue.name}`, at: at(g), text: p.clue.text } })) { const { on: _o, ...rest } = load(t); keep(t, { ...rest, since: 0 }); return; }
   if (!r.key || !s) return; const e = g.enc, n = g.combats | 0;
   if (!s.foe && (g.pos || {})[r.key]) once('foe', { foe: p.plan.foe, key: r.key });
-  else if (s.foe && (g.bodies || []).some(b => b.key === r.key) && !(e && e.phase === 'combat' && !((e.down || {})[r.key]))) once('end' + n, { end: p.plan.end });
+  else if (s.foe && (g.bodies || []).some(b => b.key === r.key) && !(e && e.phase === 'combat' && !((e.down || {})[r.key]))) once('end' + n, { end: p.plan.end, title: p.plan.title });
 }

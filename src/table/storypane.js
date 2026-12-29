@@ -1,5 +1,5 @@
 /* MD-33: the journal: what the party has found of the story, for everybody to read again; what is still to come is in a closed fold on the DM's device only. */
-import { storyPlan, storyOn, tellClue, newStory } from './story.js';
+import { titleOf, storyPlan, storyOn, tellClue, newStory } from './story.js';
 import { host } from './host.js';
 import { STORIES } from '../map/stories.js';
 import { loadStories } from '../map/ownstories.js';
@@ -13,8 +13,8 @@ export function journalSheet({ t, g, isDM, $ }) {
   const notes = s => s.notes.map(n => $('div', { class: 'jnote', 'data-note': '' }, $('p', {}, n.how === 'who' ? quote(n.text) : n.text), $('small', {}, from(n))));
   const last = s => s.end ? $('p', { class: 'jend', 'data-storyend': '' }, s.end) : $('p', { class: 'muted' }, s.foe ? `${cap(s.foe)} has shown up. This is not over.` : s.notes.length < s.of ? `Part ${s.notes.length} of ${s.of}. There is more to find.` : 'That is all there is to find. Somebody is waiting for you.');
   return [
-    now ? $('div', { 'data-story': now.id }, $('h3', {}, now.title), ...notes(now), last(now)) : $('p', { class: 'muted' }, 'Nothing yet. Read what lies about and talk to people: some of them know a story.'),
-    ...old.map(s => $('details', { class: 'jold' }, $('summary', {}, s.title), ...notes(s), last(s))),
+    now ? $('div', { 'data-story': now.id }, $('h3', {}, titleOf(now)), ...notes(now), last(now)) : $('p', { class: 'muted' }, 'Nothing yet. Read what lies about and talk to people: some of them know a story.'),
+    ...old.map(s => $('details', { class: 'jold' }, $('summary', {}, titleOf(s)), ...notes(s), last(s))),
     isDM && storyOn(g) ? dmFold({ t, $, p, going: !!(now && !now.end) }) : null,
   ].filter(Boolean);
 }
