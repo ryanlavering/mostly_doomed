@@ -12,7 +12,7 @@ import { isMonsterKey, isOut } from './encounter.js';
 const PTS = 7;   // one point of nerve, in percent
 /** How likely it is to vote for standing, 5 to 95 percent: its own nerve, how many are up on each side as everybody can see, and how hurt it is. */
 export function standChance(g, key, nerve, frac = 1) {
-  const foes = Object.keys(g.pos).filter(k => isMonsterKey(k) && !isOut(g, k)).length, odds = Math.max(-3, Math.min(3, voters(g).length - foes));
+  const foes = Object.keys(g.pos).filter(k => isMonsterKey(k) && !isOut(g, k)).length, odds = Math.max(-3, Math.min(3, g.flight && g.flight.big && g.flight.st === 'ask' ? -2 : voters(g).length - foes));   // MD-170: in a hard room the few in sight are not all there are
   return Math.max(5, Math.min(95, Math.round(45 + PTS * nerve + 10 * odds + 40 * (frac - .5))));
 }
 /** {v, why}: d100 at or under the chance stands. */

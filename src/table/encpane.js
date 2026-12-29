@@ -25,13 +25,14 @@ import { toughNow, toughBelow, toughMode } from './tough.js';
 import { hurtable } from './canhurt.js';
 import { folkFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
+import { hardNow, hardLaid, hardShare, HARD_LEAST, HARD_MOST } from './hard.js';   // MD-170
 import { tickMorale } from './morale.js';
 import { tickHardy } from './hardy.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { speakUp } from './decide.js';
-import { prizeOf, anyPrize } from '../map/treasure.js';
+import { prizeOf, anyPrize, KINDS } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { marksOn } from './conds.js';
@@ -108,28 +109,34 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   }
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
   const due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
-  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: tough, boss });
+  const hard = !!scene && !moved && !boss.length && !tale.villain && hardNow(t, g, rng);   // MD-170
+  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
   const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, best = hard ? { ...rich, tough: rich.tough * 2, more: true } : rich, what = laid ? prizeOf(entryFor('prize', scene).id, best) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
+  if (r && hard) {   // MD-170: a second one beside it, of another kind
+    const at = place(map, [{}], start, rng, { taken: used.concat([r], laid.npc ? [laid.npc] : []), near: r })[0], kinds = KINDS.filter(k => k !== entryFor('prize', scene).id);
+    if (at) { used.push(at); loot.push({ id: 'reward2', x: at.x, y: at.y, kind: 'loot', label: prizeOf(kinds[Math.floor(rng() * kinds.length)], best) }); }
+  }
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   const strongest = () => { const b = picks.map((m, i) => ({ m, i })).filter(o => spots[o.i]).sort((a, c) => xpOf(c.m.cr) - xpOf(a.m.cr))[0], n = picks.slice(0, b.i).filter((_, i) => spots[i]).length; return hidden[n].key; };
   const by = [r, cap].filter(Boolean); for (const h of hidden) { if (laid ? laid.posts[h.i] : by.some(q => Math.max(Math.abs(q.x - h.x), Math.abs(q.y - h.y)) <= 3)) h.post = true; delete h.i; }   // MD-89: a guard stays by what it guards; the others mill about
   const people = {};
   if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
+  hardLaid(t, g, hard && hidden.length > 0);
   if (due && boss.length && spots[0]) bossLaid(t, g, hidden[0].key);
   if (tale.villain && hidden.length) villainLaid(t, boss.length && spots[0] ? hidden[0].key : strongest());
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   if (tale.carried && hidden.length) clueCarried(t, strongest());
   if (tale.feat && !loot.some(l => l.x === tale.feat.x && l.y === tale.feat.y)) { const at = feats.findIndex(f => f.x === tale.feat.x && f.y === tale.feat.y); if (at >= 0) feats.splice(at, 1); feats.push(tale.feat); }
   hideInScene(t, { monsters: hidden, loot, feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
-  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
+  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
 const state = { note: '', entering: null, leaving: '' };

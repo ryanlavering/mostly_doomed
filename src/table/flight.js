@@ -1,5 +1,5 @@
 /* MD-53 (owner, 2026-12-24): when half the party or more is down in a fight, whoever is still up votes: stand, or flee to the nearest way out, carrying the wounded. Pure (no DOM).
-   g.flight = null | {n: the fight's number, st: 'ask'|'stand'|'flee'|'gone', hold: the votes do not settle it by themselves (MD-169: whoever watches has the last word), downs: how many were down when it was asked, votes: {'c:<cid>': 'stand'|'flee'}, at: {x, y, dir} (the way out, always ground the party has seen), out: [keys], left: [keys]}
+   g.flight = null | {n: the fight's number, st: 'ask'|'stand'|'flee'|'gone', big: a hard room (MD-170): asked as the fight begins, nobody need be down, hold: the votes do not settle it by themselves (MD-169: whoever watches has the last word), downs: how many were down when it was asked, votes: {'c:<cid>': 'stand'|'flee'}, at: {x, y, dir} (the way out, always ground the party has seen), out: [keys], left: [keys]}
    g.carry  = {'c:<the wounded>': 'c:<who carries them>'}: their token goes where the carrier goes. One for each free hand (the carrier's own device knows the hands); each step costs double with one, three times with two.
    A tie stands. 'gone': whoever was on their feet is out; who was not carried is dead. The next place is entered at once, without a rest (flightrun.js). */
 import { tell } from './events.js';
@@ -83,7 +83,7 @@ export function runFlight(was, g, op) {
   if (e.defeat) return f ? drop() : g;
   const on = party(g), up = voters(g).length, downs = on.length - up, half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
   if (f && f.n === e.n) {
-    if (f.st === 'ask') return !half ? drop() : f.at && !f.hold && !tallyOf(g).open ? decide(g) : g;
+    if (f.st === 'ask') return !half && !f.big ? drop() : f.at && !f.hold && !tallyOf(g).open ? decide(g) : g;
     if (downs < f.downs) return { ...g, flight: { ...f, downs } };   // somebody is up again: the next one to fall is a new question
   }
   if (!half || (f && f.n === e.n && downs <= f.downs)) return g;
@@ -94,9 +94,13 @@ const mayVote = (g, h, a, k) => { const c = cardOf(g, k); return !!c && (isMine(
 export function reduceFlight(g, op, h) {   // h: {dm, owns}
   const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, f = g.flight, e = g.enc;
   switch (op.k) {
+    case 'g/overwhelm': {   // MD-170: the fight in a hard room begins: run at once, or try their luck
+      if (!isDM || !fighting(g) || e.defeat || (f && (f.st !== 'stand' || f.big)) || !voters(g).length || houseRule(g, 'hard') === 'off' || (g.orders && g.orders.will === 'stand')) return g;
+      return tell({ ...g, flight: { n: e.n, st: 'ask', big: true, downs: party(g).length - voters(g).length, votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: 'Far more enemies than usual: run, or try their luck?' });
+    }
     case 'g/flightway': {   // the DM's device knows the ways out: the nearest one the party has seen, or none
       if (!isDM || !voteOpen(g) || f.at) return g;
-      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand' } }, 'Half the party is down, and there is no way out they know of.', { k: 'vote', w: 'There is no way out they know of: the party stands' });
+      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand' } }, `${f.big ? 'There are far more enemies than usual' : 'Half the party is down'}, and there is no way out they know of.`, { k: 'vote', w: 'There is no way out they know of: the party stands' });
       if (!Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.y < 0 || d.x >= g.map.w || d.y >= g.map.h || !seen(g.map, { x: d.x, y: d.y, sz: 1 })) return g;
       return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, ...(d.hold === true ? { hold: true } : {}) } };
     }

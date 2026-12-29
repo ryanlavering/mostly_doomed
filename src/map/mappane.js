@@ -256,16 +256,17 @@ export function leaveHidden(t) { if (!st.local) st.local = loadLocal(t); const m
 export function dropHiddenLoot(t, id) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.loot = (m.loot || []).filter(l => l.id !== id); saveLocal(t, m); }
 /** Scene setup: how a captive still hidden in the DM's scene is found. */
 export function setHiddenCaptive(t, id, state) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.loot = (m.loot || []).map(l => l.id === id && l.kind === 'npc' ? { ...l, ...(foundAs(l, state) || {}) } : l); saveLocal(t, m); }
+const AUTO_LOOT = ['reward', 'reward2', 'captive'];   // what Populate lays out (reward2: a hard room, MD-170)
 /** Populate again starts over: forget the hidden auto monsters, the monsters an earlier Populate already revealed (sight reveals are provisional while designing) and the generated reward and captive; returns the monster names removed (their tracker rows go too). */
 export function unpopulate(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return [];
   const hidden = Object.entries(m.staged || {}).filter(([k, p]) => k[0] === 'm' && p.auto).map(([k]) => k), placed = (m.autoPlaced || []).filter(k => g && g.pos && g.pos[k]);
   for (const k of placed) t.submit('g/unplace', { key: k });
-  for (const l of (g && g.loot || [])) if (l.id === 'reward' || l.id === 'captive') t.submit('g/unloot', { id: l.id });
+  for (const l of (g && g.loot || [])) if (AUTO_LOOT.includes(l.id)) t.submit('g/unloot', { id: l.id });
   const gone = [...hidden, ...(m.autoPlaced || [])].map(k => k.slice(2));
   m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k, p]) => !(k[0] === 'm' && p.auto)));
   m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r)); m.autoPlaced = [];
-  m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); delete m.people; saveLocal(t, m); return [...new Set(gone)];
+  m.loot = (m.loot || []).filter(l => !AUTO_LOOT.includes(l.id)); delete m.people; saveLocal(t, m); return [...new Set(gone)];
 }
 /** How many monsters this device still hides on the map. */
 export function hiddenLeft(t) { if (!st.local) st.local = loadLocal(t); return Object.keys((st.local || {}).staged || {}).filter(k => k[0] === 'm').length; }
@@ -299,7 +300,7 @@ export function revealDue(t, g) {
       const p = g.pos[key];
       if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); st.hint = `${key.slice(2)} is out of the party's sight again, so it is hidden until they see it.`; n++; }   // PD-348.20: a token that goes is explained
     }
-    for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
+    for (const l of g.loot || []) if (AUTO_LOOT.includes(l.id) && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }
   const left = []; for (const { moved, ...l } of m.loot || []) { if (moved && (!g.enc || (sees && !sees(l.x, l.y, 1)))) { left.push({ ...l, moved }); continue; }   // MD-31: new in a place whose map is known: it shows when somebody sees it
     if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
