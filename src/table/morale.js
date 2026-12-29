@@ -1,6 +1,7 @@
 /* MD-132 (owner, 2026-12-26): "monster groups often have a leader who is stronger. When the leader is defeated, the rest have a chance to flee." The numbers are the rule set's (threat.MORALE, threat.heads).
    The DM's device does it, for monsters the game plays: once a fight, as the leader falls, everyone of its side still up makes a save; who fails runs (`run` = the fight's number, on its row of the tracker; bots.js reads it as `routed`).
    Undead, constructs, oozes and the like fight on, and so does whoever cannot be frightened. */
+import { warded } from './wards.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { houseRule } from './allow.js';
 import { isMonsterKey, isLost } from './encounter.js';
@@ -30,7 +31,7 @@ export function tickMorale(t, g, pd, auto) {
   if (head && !g.enc.down[head] && had === `${n}|${head}`) { done.set(KEY(t), ''); had = ''; }   // the fall was taken back
   if (!fell || had === `${n}|${head}`) return;
   done.set(KEY(t), `${n}|${head}`); try { localStorage.setItem(KEY(t), `${n}|${head}`); } catch {}
-  const dc = dcNow(g), ran = band(g).filter(k => k !== head && !g.enc.down[k] && rowOf(k, pd) && canLoseHeart(info(k)) && (r => r && r.ok && r.pass === false)(pd.rollSave(k.slice(2), M.save, { dc, why: 'their leader fell' })));
+  const dc = dcNow(g), ran = band(g).filter(k => k !== head && !g.enc.down[k] && rowOf(k, pd) && canLoseHeart(info(k)) && (r => r && r.ok && r.pass === false)(pd.rollSave(k.slice(2), M.save, { dc, why: 'their leader fell', ...(warded(g, k, { by: k, save: M.save, cond: 'frightened' }) ? { adv: true } : {}) })));
   if (!ran.length) return; for (const k of ran) rowOf(k, pd).run = n; pd.save();
   const seen = ran.filter(k => g.pos[k] && !isLost(g.enc, k)); if (!seen.length) return;   // nobody is told of one they cannot see
   const names = seen.map(k => k.slice(2)), who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0], w = `${names.length > 1 ? 'lose' : 'loses'} heart and ${names.length > 1 ? 'run' : 'runs'}`;

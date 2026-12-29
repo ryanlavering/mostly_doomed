@@ -21,6 +21,14 @@ const DEAD = { holds: { save: 'con', dc: 5, not: ['radiant'] } }, HOT = dmg => (
 const HARDY = { Zombie: DEAD, 'Ogre Zombie': DEAD, Boar: { once: 7 }, 'Giant Boar': { once: 10 }, Wereboar: { once: 14 }, Oni: { heals: { n: 10 } }, 'Shield Guardian': { heals: { n: 10 } }, Troll: { heals: { n: 10, not: ['acid', 'fire'] } }, Vampire: { heals: { n: 20, not: ['radiant'] } }, 'Vampire Spawn': { heals: { n: 10, not: ['radiant'] } },
   Azer: HOT('1d10'), Salamander: HOT('2d6'), Remorhaz: HOT('3d6'), 'Fire Elemental': HOT('1d10'), 'Black Pudding': { sears: { dmg: '1d8', type: 'acid' } } };
 export const hardy = name => Object.hasOwn(HARDY, name) ? HARDY[name] : null;
+/** What helps a creature with its saves (SRD 5.1), by its name in the book, or null: `magic` = advantage against spells (true, or only for these abilities); `against` = advantage against these conditions, 'poison' and 'turned';
+    `sure` = so many times a day a failed save is a passed one. */
+const MAGIC = { magic: true }, SURE = { sure: 3 }, HEADS = ['blinded', 'charmed', 'deafened', 'frightened', 'stunned', 'unconscious'];
+const WARDS = { ...Object.fromEntries('Deva;Planetar;Solar;Balor;Glabrezu;Hezrou;Marilith;Nalfeshnee;Quasit;Vrock;Barbed Devil;Bearded Devil;Bone Devil;Chain Devil;Erinyes;Horned Devil;Ice Devil;Imp;Pit Fiend;Dryad;Clay Golem;Flesh Golem;Iron Golem;Stone Golem;Night Hag;Mummy Lord;Pseudodragon;Rakshasa;Satyr;Unicorn;Archmage'.split(';').map(n => [n, MAGIC])),
+  ...Object.fromEntries(['Black', 'Blue', 'Green', 'Red', 'White', 'Brass', 'Bronze', 'Copper', 'Gold', 'Silver'].flatMap(c => [[`Adult ${c} Dragon`, SURE], [`Ancient ${c} Dragon`, SURE]])), Vampire: SURE, Lich: { sure: 3, against: ['turned'] }, Tarrasque: { magic: true, sure: 3 },
+  'Gnome, Deep (Svirfneblin)': { magic: ['int', 'wis', 'cha'] }, Duergar: { magic: true, against: ['poison', 'charmed', 'paralyzed'] }, Drider: { against: ['charmed'] }, 'Elf, Drow': { against: ['charmed'] }, Ettin: { against: HEADS }, Hydra: { against: HEADS }, Ghast: { against: ['turned'] },
+  Cultist: { against: ['charmed', 'frightened'] }, 'Cult Fanatic': { against: ['charmed', 'frightened'] }, Gladiator: { against: ['frightened'] }, Knight: { against: ['frightened'] } };
+export const wards = name => Object.hasOwn(WARDS, name) ? WARDS[name] : null;
 /** A boss keeps at least this much of the budget for its helpers. */
 export const SPARE = 50;
 /** What a fight of that worth brings each of n. */

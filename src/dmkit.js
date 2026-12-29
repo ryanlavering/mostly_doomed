@@ -40,6 +40,7 @@ export function cleanRow(r) {
   if (isInt(r.small, 1, 5)) out.small = r.small; if (r.part === true) out.part = true;   // MD-149: an ooze that was split
   if (Number.isInteger(r.run) && r.run > 0) out.run = r.run;   // MD-132: it lost heart in that fight
   if (r.grit && typeof r.grit === 'object') { const x = r.grit, o = { ...(x.spent === true ? { spent: true } : {}), ...(x.quelled === true ? { quelled: true } : {}), ...(typeof x.at === 'string' && /^\d+\|\d+$/.test(x.at) ? { at: x.at } : {}) }; if (Object.keys(o).length) out.grit = o; }   // MD-155: what is left of its toughness (hardy.js)
+  if (isInt(r.sure, 1, 9)) out.sure = r.sure;   // MD-162: failed saves it has shrugged off
   if (r.used && typeof r.used === 'object') { const u = Object.fromEntries(Object.entries(r.used).slice(0, 4).filter(([k, v]) => k.length <= 40 && typeof v === 'string' && /^\d+\|\d+$/.test(v))); if (Object.keys(u).length) out.used = u; }   // MD-150: a breath weapon that has not come back yet
   if (typeof r.cid === 'string' && r.cid) out.cid = r.cid.slice(0, 40);
   if (r.pk && typeof r.pk.p === 'string' && typeof r.pk.n === 'string') out.pk = { p: r.pk.p.slice(0, 40), n: r.pk.n.slice(0, 60) };   // where a monster came from (pack id, name): its attacks can be rolled from the row

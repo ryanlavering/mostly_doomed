@@ -16,6 +16,7 @@ import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
 import { cuts, splitUp } from './split.js';
 import { marks } from './hardy.js';
+import { warded, sureSave } from './wards.js';
 import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 import { inHand } from './hand.js';
@@ -44,7 +45,7 @@ export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); cas
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
 export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's tap, so the die may be theirs to throw (MD-16); {cancelled} = not rolled
   const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) + saveCover(g, x, k) - tollOn(g, k, 'save', x.save) : 0;   // MD-50: Bless and Bane on whoever has no sheet; MD-113
-  return n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r;
+  return sureSave(g, k, x, n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r, pd, d => rollDice(d, () => .5));
 }
 /** The save is settled (inspiration and all): said under the mat when its die was thrown (`r0.ask`). */
 export const saySave = (g, k, r0, r, x) => { if (r0 && r0.ask && r && Number.isInteger(r.total)) sayRoll(r0.ask, r.total, typeof r.pass !== 'boolean' ? '' : `${lineText({ k: r.pass ? 'save' : 'burn', t: k, w: r.pass ? '' : 'failed', x: x.spell ? `${x.spell}:` : '' }, logNamer(g))}, rolled ${r.total}`); };
@@ -53,7 +54,7 @@ export const saveWords = (x, isDM) => `${x.spell || 'Area'}${x.dc && (isDM || (x
 /** ", +2 for cover", or ''. */
 export const coverWords = (g, x, k) => { const n = x.save ? saveCover(g, x, k) : 0; return n ? `, +${n} for cover` : ''; };
 async function plainSave(g, pd, x, k, t) {
-  const nm = k.slice(2), how = saveHow(g, k, x.save);
+  const nm = k.slice(2), how = { ...saveHow(g, k, x.save), ...(warded(g, k, x) ? { adv: true } : {}) };
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   const own = t && pd.diceFor && throwsOwn(t, g, k, true) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
   if (own) { const ask = { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me) + coverWords(g, x, k), dice: own.dice, back: false, save: true, anyTurn: true,

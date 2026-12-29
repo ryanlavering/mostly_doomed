@@ -14,6 +14,7 @@ export const leads = () => true;
 export const heads = (top, next) => top >= next + 2;
 /** What a creature does when it is hurt: not done yet for these rules. */
 export const hardy = () => null;
+export const wards = () => null;
 export const MORALE = { save: 'wis', dc: 15, half: 2 };
 export const SPARE = 10;
 /** Nobody splits it. */
