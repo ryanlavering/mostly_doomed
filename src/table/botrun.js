@@ -325,7 +325,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis) - tollOn(g, key, 'hit', at.ranged ? 'far' : '') + auraPlus(g, key), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
       if (aim) {
-        pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod + less < 0 ? '' : '+'}${aim.mod + less} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
+        pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod + less < 0 ? '' : '+'}${aim.mod + less} to hit`, dice: aim.dice, add: less, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
           () => { if (before) before(); return pd.rollAttack(cid, at.key, swing); });
         if (pre === null) { if (onBack) onBack(); return; }
       } else if (before) before();

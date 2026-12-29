@@ -7,6 +7,11 @@ export function withFaces(dice, faces, run) {
   const was = queue; queue = faces.map((f, i) => (f - .5) / dice[i]);
   try { return run(); } finally { queue = was; }
 }
+/** How a total came about, for the mat: "12 + 5"; of two d20 only the thrown faces, as the rules pick the one that counts. */
+export function sumWords(dice, faces, total) {
+  const pair = dice.filter(s => s === 20).length > 1; if (pair) return `thrown: ${faces.join(' and ')}`;
+  const rest = total - faces.reduce((a, b) => a + b, 0), many = faces.length > 6 ? String(total - rest) : faces.join(' + '); return rest ? `${many} ${rest < 0 ? '−' : '+'} ${Math.abs(rest)}` : faces.length > 1 ? many : '';
+}
 export const MAT_SIDES = [4, 6, 8, 10, 12, 20, 100];
 /** Can the mat throw these? 1 to 12 of its dice; anything else is rolled in code. */
 export const throwable = dice => Array.isArray(dice) && dice.length >= 1 && dice.length <= 12 && dice.every(s => MAT_SIDES.includes(s));
