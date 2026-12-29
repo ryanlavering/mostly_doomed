@@ -5,14 +5,15 @@
      {mode: 'ok' | 'mute' (never ready) | 'hang' (never lands) | 'no' | 'twice' | 'again' (a die leans, and lands after `after` ms), faces: [values given in order, then the middle face]} -->
 <body style="margin:0;background:#173f2a;color:#fff;font:14px sans-serif">
 <p id="asked">stand-in mat</p>
+<b id="total"></b>
 <script>
   const P = window.parent, cfg = () => P.__mat || {}, say = m => P.postMessage(m, location.origin);
   let ask = null;
   addEventListener('message', e => {
     const d = e.data || {};
     if (e.source !== P || e.origin !== location.origin) return;
-    if (d.pd === 'dice') { ask = d; (P.__asks = P.__asks || []).push(d.dice); document.getElementById('asked').textContent = d.dice.map(s => 'd' + s).join(' '); }
-    if (d.pd === 'total') (P.__totals = P.__totals || []).push([d.id, d.total, d.sub]);
+    if (d.pd === 'dice') { ask = d; document.getElementById('total').textContent = ''; (P.__asks = P.__asks || []).push(d.dice); document.getElementById('asked').textContent = d.dice.map(s => 'd' + s).join(' '); }
+    if (d.pd === 'total') { (P.__totals = P.__totals || []).push([d.id, d.total, d.sub]); document.getElementById('total').textContent = d.total; }
     if (d.pd === 'throw' && ask && ask.id === d.id) {
       const mode = cfg().mode;
       if (mode === 'no') return say({ pd: 'no', id: d.id, why: 'test' });

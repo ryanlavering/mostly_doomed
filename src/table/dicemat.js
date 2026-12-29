@@ -24,15 +24,15 @@ let ui = null, cur = null, chain = Promise.resolve(), seq = 0, hideT = 0, held =
 function build() {
   const back = el('button', { type: 'button', class: 'dm-back' }, '‹ Map'), title = el('b'), sub = el('span');
   const head = el('div', { class: 'dm-head' }, back, el('div', { class: 'dm-title' }, title, sub));
-  const hold = el('div', { class: 'dm-hold' }), line = el('p', { class: 'dm-line', role: 'status' }), sum = el('div', { class: 'dm-sum', role: 'status' }); sum.hidden = true;
+  const hold = el('div', { class: 'dm-hold' }), line = el('p', { class: 'dm-line', role: 'status' });
   const code = el('button', { type: 'button', class: 'dm-code' }, 'Roll for me'), go = el('button', { type: 'button', class: 'dm-throw primary' }, 'Throw');
-  const panel = el('div', { class: 'dm-panel' }, hold, sum, line, el('div', { class: 'dm-btns' }, code, go));
+  const panel = el('div', { class: 'dm-panel' }, hold, line, el('div', { class: 'dm-btns' }, code, go));
   const root = el('div', { id: 'dicemat', role: 'dialog', 'aria-label': 'Your dice' }, head, el('div', { class: 'dm-veil' }), panel);
   root.hidden = true; document.head.append(el('style', {}, CSS)); document.body.append(root);
   back.onclick = () => done({ back: true }); code.onclick = () => done({ code: true });
   root.addEventListener('click', () => { if (held && Date.now() - held.at > 400) held.end(); });   // read: a tap goes on
   go.onclick = () => { if (!cur || cur.phase !== 'laid') return; go.disabled = true; post({ pd: 'throw', id: cur.id }); rolling(); };
-  return { root, back, title, sub, hold, sum, line, code, go, frame: null, ready: false };
+  return { root, back, title, sub, hold, line, code, go, frame: null, ready: false };
 }
 const post = m => { const f = ui && ui.frame; if (f && f.contentWindow) f.contentWindow.postMessage(m, location.origin); };
 async function frame() {
@@ -73,10 +73,9 @@ function linger(id) {
   const h = held = { id, at: Date.now() }; h.over = new Promise(r => { h.end = () => { if (held !== h) return; held = null; clearTimeout(h.timer); fade(); r(); }; });
   h.timer = setTimeout(h.end, LINGER_MS); ui.go.disabled = false; ui.go.textContent = 'Go on';
 }
-/** What the dice of throw `id` came to, by the game's rules: large on the mat and under it. `sub`: how, as "12 + 5". Nothing when it is no longer shown. */
+/** What the dice of throw `id` came to, by the game's rules: Pretty Dice shows it large on the mat, and only there (owner, 2026-12-28). `sub`: how, as "12 + 5". Nothing when it is no longer shown. */
 export function showTotal(id, total, sub = '') {
-  if (!held || held.id !== id || !ui) return; const T = String(total).slice(0, 16), S = String(sub).slice(0, 60);
-  post({ pd: 'total', id, total: T, sub: S }); ui.sum.replaceChildren(el('b', {}, T), el('span', {}, S)); ui.sum.hidden = false;
+  if (!held || held.id !== id || !ui) return; post({ pd: 'total', id, total: String(total).slice(0, 16), sub: String(sub).slice(0, 60) });
 }
 function fade() {
   if (cur || waiting) return; const r = ui.root; r.classList.add('dm-out');
@@ -96,7 +95,7 @@ function show(ask) {
     if (ask.alive && !ask.alive()) { resolve({ code: true }); return; }
     if (document.visibilityState === 'hidden') { resolve({ code: true }); return; }
     if (!ui) { ui = build(); addEventListener('message', onMessage); }
-    clearTimeout(hideT); ui.root.classList.remove('dm-out'); ui.sum.hidden = true; ui.go.textContent = 'Throw';
+    clearTimeout(hideT); ui.root.classList.remove('dm-out'); ui.go.textContent = 'Throw';
     cur = { id: 'md' + (++seq), dice: ask.dice, line: ask.line, phase: 'wait', resolve };
     ui.title.textContent = ask.title; ui.sub.textContent = ask.sub || ''; ui.line.textContent = 'Fetching your dice…';
     ui.back.hidden = !ask.back; ui.back.textContent = ask.backWord || '‹ Map'; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
@@ -125,7 +124,6 @@ const CSS = `#dicemat{position:fixed;inset:0;z-index:78;display:flex;flex-direct
 #dicemat .dm-panel{display:flex;flex-direction:column;background:#14171f;border-top:2px solid #e6b85c}
 #dicemat .dm-hold{height:min(330px,46vh);background:#0e1015}#dicemat iframe{display:block;width:100%;height:100%;border:0}
 #dicemat{transition:opacity .6s ease-out}#dicemat.dm-out{opacity:0;pointer-events:none}#dicemat.dm-out>*{pointer-events:none}@media (prefers-reduced-motion:reduce){#dicemat{transition:none}}
-#dicemat .dm-sum{display:flex;align-items:baseline;gap:10px;margin:8px 12px 0}#dicemat .dm-sum[hidden]{display:none}#dicemat .dm-sum b{font-size:34px;line-height:1;color:#ffd166}#dicemat .dm-sum span{font-size:16px;color:#c4cad8}
 #dicemat .dm-line{margin:8px 12px;min-height:20px}
 #dicemat .dm-btns button{white-space:nowrap}#dicemat .dm-btns{display:flex;gap:8px;padding:0 8px max(8px,env(safe-area-inset-bottom))}
 #dicemat button{min-height:48px;font-size:16px;font-weight:600;padding:8px 14px;border-radius:10px}

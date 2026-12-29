@@ -21,7 +21,7 @@ Owner, 2026-12-28 (through the Pretty Dice session): "Rolling worked on mobile, 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-- The total, with bonus and the die that counts, is shown large under the dice for 3 seconds, then the mat fades; Go on or a tap ends it sooner. It is also sent to Pretty Dice to show on the mat itself ({pd: 'total'}).
+- The total, with bonus and the die that counts, is sent to Pretty Dice, which shows it large on the mat ({pd: 'total'}, Pretty Dice 4.6.1) for 3 seconds, then the mat fades; Go on or a tap ends it sooner. It was shown under the dice as well at first; the owner dropped that one (2026-12-28), as the log shows the roll too.
 - A leaning die thrown again ({pd: 'again'}, Pretty Dice PD-484) is said, and the 15 seconds begin anew, at most four times.
 
 Tests: tests/table-dicemat.spec.mjs (MD-158).
