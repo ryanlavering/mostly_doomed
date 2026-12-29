@@ -76,7 +76,8 @@ for (const [w, h] of [[390, 800], [320, 640]]) test(`the trader's sheet at ${w} 
   await expect(sh.locator('[data-purse]')).toHaveText('12 gp 5 sp'); const box = await buy.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trade-${w}.png` });
   await buy.click(); await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]); await expect(sh.getByText('Bought: Shield.')).toBeVisible(); await expect(sh.getByRole('button', { name: 'Buy Shield' })).toBeDisabled();
   await expect.poll(() => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).feats.find(f => f.id === 'p2').wares[0].q)).toBe(0);
-  await sh.getByRole('button', { name: 'Sell', exact: true }).click(); await sh.getByRole('button', { name: 'Sell Dagger' }).click(); await expect.poll(state).toEqual([350, 'Shield', 0]);
+  await sh.getByRole('button', { name: 'Sell', exact: true }).click(); await page.evaluate(() => { const n = Date.now(); Date.now = () => n; });   // MD-165: the snapshot and the sale within the same millisecond
+  await sh.getByRole('button', { name: 'Sell Dagger' }).click(); await expect.poll(state).toEqual([350, 'Shield', 0]);
   await page.evaluate(async () => { (await import('/src/table/sheets.js')).homeSheets(); }); const undo = page.getByRole('button', { name: /^Undo/ }).first(); await undo.click(); await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]);
 });
 

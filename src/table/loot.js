@@ -1,6 +1,7 @@
 /* Taken loot reaches the sheet (run 10 friction 024: "Thessaly took 2 potions of healing" and no sheet had a potion). The g/take op leaves a g.fx entry (kind 'item') for the taker; the device that holds that sheet
    turns the reward's words into an item or coins here, once. What was added is remembered on that device, so a rewind to before the find takes it out again (the reward is back on the map). */
 import { isMine } from './owners.js';
+import { later } from './later.js';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const WEAPON = /\b(sword|longsword|shortsword|greatsword|scimitar|rapier|dagger|axe|handaxe|greataxe|battleaxe|mace|club|hammer|warhammer|maul|flail|morningstar|spear|javelin|trident|halberd|glaive|pike|staff|quarterstaff|whip|sickle)s?\b/i, BOW = /\b(bow|shortbow|longbow|crossbow|sling|dart)s?\b/i;
 /** "a pouch of 40 gp" -> {coin: 'gp', n: 40}; "2 potions of healing" -> {item: {name, type, uses, notes}}. Unknown words become a plain item, so nothing is ever lost. */
@@ -49,13 +50,13 @@ export function tickLoot(t, g, me, isDM, pd) {
       const gear = !!l.item && GEAR.includes(l.item.type) && en.bot, to = gear ? whoFor(g, cid, l.item, mine, isDM, pd) : cid;
       const r = l.item ? pd.charOps.addItem(to, l.item) : pd.charOps.coin(cid, l.coin, l.n);
       if (r && r.ok && to !== cid) t.submit('g/elog', { text: `${en.card.name} hands ${l.item.name} to ${cardOf(g, to).card.name}.` });
-      if (r && r.ok) store(t, [...load(t), { at: Date.now(), cid: to, ...(gear ? { gear: 1 } : {}), ...(l.item ? { item: r.item.id } : { coin: l.coin, n: l.n }) }]);
+      if (r && r.ok) store(t, [...load(t), { at: later(), cid: to, ...(gear ? { gear: 1 } : {}), ...(l.item ? { item: r.item.id } : { coin: l.coin, n: l.n }) }]);
       pd.save(); if (pd.refreshSheet) pd.refreshSheet();
     } catch (e) { console.warn('loot', e); }
   }
 }
 /** MD-32: a deal on this device's sheet, for a rewind: {cid, cp: what it brought (below 0: cost), item?: what was bought}. What was sold comes back with the snapshot. */
-export const noteTrade = (t, x) => store(t, [...load(t), { at: Date.now(), ...x }]);
+export const noteTrade = (t, x) => store(t, [...load(t), { at: later(), ...x }]);
 /** A rewind to `at`: what was found since is out of the pack again. */
 export function undoLoot(t, at, pd) {
   const all = load(t), late = all.filter(x => x.at > at); if (!late.length) return;

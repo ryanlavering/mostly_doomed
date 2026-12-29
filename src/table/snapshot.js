@@ -1,6 +1,7 @@
 /* PD-348.10 S1: encounter snapshots. Pure (no DOM, no storage): capture the public layer of the table, the party's HP, and carry the DM-local pieces the caller hands in.
    Design: docs/design/encounter-snapshots.md. A snapshot is {kind: 'initial'|'snap'|'final', label, at, round, pub, party, local, tracker, rules}. */
 import { encode } from '../map/grid.js';
+import { later } from './later.js';
 
 export const SNAP_MAX = 12, AUTO_MAX = 3;
 const copy = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
@@ -27,7 +28,7 @@ export function labelOf(g, nameOf = k => String(k).slice(2)) {
   return e.phase === 'rolling' ? 'Rolling initiative' : 'Exploring';
 }
 /** `local` (the DM's private map record, as the string the device stores), `tracker` (bag.init) and `rules` ({key: value}) are the caller's, kept opaque. */
-export function capture(g, {kind = 'snap', label, local = null, tracker = null, rules = {}, now = Date.now(), nameOf, auto = false} = {}) {
+export function capture(g, {kind = 'snap', label, local = null, tracker = null, rules = {}, now = later(), nameOf, auto = false} = {}) {
   return {...(auto ? {auto: true} : {}), kind, label: String(label || labelOf(g, nameOf)).slice(0, 60), at: now, round: g.enc && g.enc.round || 0, pub: pubOf(g), party: partyOf(g), local, tracker: copy(tracker), rules: copy(rules)};
 }
 /** The store is {initial, final, snaps[]}. initial and final replace; snaps keep the newest SNAP_MAX. */
