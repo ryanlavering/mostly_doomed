@@ -13,6 +13,7 @@ import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, millTick, } from '../map/mappane.js';
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
+import { tickMenuPause } from './menupause.js';
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
 import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
@@ -399,6 +400,7 @@ function tick() {
   if (pd().refreshSheet && pd().handsOf) { const sig = JSON.stringify(Object.values(g.cards).filter(c => (bag.characters || []).some(x => x.id === c.card.cid)).map(c => (pd().handsOf(c.card.cid) || []).map(h => h.id + h.state))); if (last.hands !== undefined && sig !== last.hands) pd().refreshSheet(); last.hands = sig; }   // PD-370: an open sheet shows a weapon drawn or dropped at the table at once
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const stand = tickStandIn(table, v, monstersInUse); if (stand === 'busy') return;   // MD-18: before anything this device would publish as DM
+  if (dm === me && tickMenuPause(table, g)) return;   // MD-157: the change itself brings the next tick
   tickGuests(table, table.view(), soloNow());   // MD-129
   if (dm !== me) takeHits(table, table.view().game, me, pd());
   const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);

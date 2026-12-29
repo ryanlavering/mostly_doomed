@@ -7,7 +7,6 @@ export const TOKEN_KEY = 'md.table.tokens', LOOKS = [['tiny', 'simple pictures']
 /** tiny (the first choice: it reads best at the size of a token; owner, 2026-12-27), crawl, emoji or letters. Who had switched the emoji off before there were pictures keeps the letters. */
 export function tokenLook() { try { const v = localStorage.getItem(TOKEN_KEY); return LOOKS.some(([k]) => k === v) ? v : emojiOn() ? 'tiny' : 'letters'; } catch { return 'tiny'; } }
 export const setTokenLook = v => { try { localStorage.setItem(TOKEN_KEY, v); if (v === 'emoji') localStorage.removeItem('md.table.emoji'); } catch {} };
-export const nextLook = v => LOOKS[(LOOKS.findIndex(([k]) => k === v) + 1) % LOOKS.length][0];
 
 /* [the names, in the crawl set, in the tiny set]; the first line that fits wins, so what is special stands above what is common. "-": the crawl set has none, the tiny one stands in. */
 const FOES = [

@@ -14,7 +14,7 @@ test('@quick MD-109: a character gets the face closest to its species and class,
   const p = ['Wood Elf Ranger', 'High Elf Wizard', 'Human Wizard', 'Human Wizard'].map((s, i) => ({ cid: 'c' + i, species: s.replace(/ \w+$/, ''), cls: s.split(' ').at(-1) })), got = partyFaces(p); expect(Object.values(got)).toEqual(['🧝', '🧙', '🧑', '🧑‍🦱']); expect(partyFaces(p)).toEqual(got);
 });
 
-test('MD-109: the map shows the pictures, a number tells two alike apart, and Menu > Tokens brings the letters back and keeps it so', async ({ app, page }) => {
+test('MD-109: the map shows the pictures, a number tells two alike apart, and Settings > Tokens show brings the letters back and keeps it so', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(() => { if (!localStorage.getItem('md.table.tokens')) localStorage.setItem('md.table.tokens', 'emoji'); }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; loadMapRecord(t, { enc: encode({ w: 12, h: 9, cells: Array(108).fill('o') }), unrevealed: [], secret: [], name: 'Zoo' }); t.emit('state'); });
   await page.waitForFunction(() => window.__pdTable.view().game.map, null, { timeout: 8000 });
@@ -24,9 +24,9 @@ test('MD-109: the map shows the pictures, a number tells two alike apart, and Me
     t.submit('g/place', { key: 'm:Ogre', x: 1, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Young Red Dragon', x: 5, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Owlbear', x: 9, y: 4, sz: 2 }); t.emit('state'); });
   const cv = page.locator('#tabledrawer canvas[data-map]'), said = () => page.evaluate(() => [...window.__said]), fresh = () => page.evaluate(() => { window.__said.clear(); window.__pdTable.emit('state'); });
   await expect(cv).toHaveAttribute('data-faces', 'emoji'); await page.waitForTimeout(500); await fresh(); await page.waitForTimeout(300); const a = await said(); expect(a).toEqual(expect.arrayContaining(['👺', '1', '2', '💀', '🧌', '🐉'])); expect(a.some(x => /^Z/.test(x))).toBe(true);   // nobody knows a Zzyx: its letters
-  await page.screenshot({ path: 'test-results/shots/emoji.png' }); const b = page.locator('#tabledrawer [data-tokens]'); await openSheet(page, 'menu'); await expect(b).toHaveText(/Tokens: emoji/); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await b.click(); await expect(b).toHaveText(/Tokens: letters/); await expect(cv).toHaveAttribute('data-faces', 'letters'); await fresh(); await page.waitForTimeout(300); expect((await said()).filter(x => /\p{Extended_Pictographic}/u.test(x) && ['👺', '💀', '🧌', '🐉'].includes(x))).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('md.table.tokens'))).toBe('letters'); await b.click(); await expect(cv).toHaveAttribute('data-faces', 'tiny');
+  await page.screenshot({ path: 'test-results/shots/emoji.png' }); const b = page.locator('#tabledrawer [data-tokens]'); await openSheet(page, 'settings'); await expect(b).toHaveValue('emoji'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await b.selectOption('letters'); await expect(b).toHaveValue('letters'); await expect(cv).toHaveAttribute('data-faces', 'letters'); await fresh(); await page.waitForTimeout(300); expect((await said()).filter(x => /\p{Extended_Pictographic}/u.test(x) && ['👺', '💀', '🧌', '🐉'].includes(x))).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('md.table.tokens'))).toBe('letters'); await b.selectOption('tiny'); await expect(cv).toHaveAttribute('data-faces', 'tiny');
 });
 test('@quick MD-111: faces and class badges sit in the middle, also where the phone measures emoji of several codes wrongly', async ({ app, page }) => {
   await app.open();

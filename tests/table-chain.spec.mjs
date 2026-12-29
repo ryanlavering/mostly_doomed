@@ -116,7 +116,7 @@ test('Manual after a reload: the list is the same and nothing lands twice', asyn
 test('Full auto does it all by itself, and the list is only there to read', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await mephit(app, page, 'auto', { width: 320, height: 700 }); await kill(page);
   await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).waitFor({ timeout: 15000 });
-  await expect(card(page)).toHaveCount(0); await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tochain]').click();
+  await expect(card(page)).toHaveCount(0); await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('#tabledrawer [data-tochain]').click();
   const sheet = page.locator('#tabledrawer [data-sheet="chain"]'); await expect(lineEl(page, 'save:')).toHaveCount(3);
   await expect(sheet.getByRole('button', { name: /^Apply|^Enter/ })).toHaveCount(0); expect(await sideways(page)).toBeLessThanOrEqual(1); await shot(page, 'md35-read-only-320x700');
   await closeSheet(page); await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).click();
@@ -135,7 +135,7 @@ test('with another person at the table the DM has two choices, and the player is
   await expect(card(page)).toContainText('Death Burst', { timeout: 15000 }); await card(page).getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(card(page)).toContainText('Asked, waiting');
   await expect(b.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' })).toBeVisible();
-  await expect(b.locator('#tabledrawer [data-chain], #tabledrawer [data-line]')).toHaveCount(0); await openSheet(b, 'menu'); await expect(b.locator('#tabledrawer [data-tochain]')).toHaveCount(0); await closeSheet(b);
+  await expect(b.locator('#tabledrawer [data-chain], #tabledrawer [data-line]')).toHaveCount(0); await openSheet(b, 'menu'); await b.locator('#tabledrawer [data-go="story"]').click(); await expect(b.locator('#tabledrawer [data-tochain]')).toHaveCount(0); await closeSheet(b);
   await b.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).click();
   // a save here takes nothing (the line closes by itself); a failure is the DM's to apply
   await expect.poll(async () => { if (/fire damage/.test(await card(page).textContent().catch(() => ''))) await card(page).getByRole('button', { name: 'Apply', exact: true }).click(); return (await view(page)).tpl.length; }, { timeout: 15000 }).toBe(0);
@@ -145,7 +145,7 @@ test('Manual: a result of an attack is held with no countdown, and is a line', a
   test.setTimeout(150000); const cids = await mephit(app, page, 'manual'); await until(page, () => (window.__pdTable.view().game.allow || {}).res === 'all');
   await page.evaluate(c => window.__pdTable.submit('g/res', { kind: 'attack', key: 'c:' + c, target: 'm:Steam Mephit 1', total: 18, hit: true, n: 4, detail: '4 slashing' }), cids[0]);
   await until(page, () => ((window.__pdTable.view().game.res || [])[0] || {}).st === 'hold'); await page.waitForTimeout(5000); expect((await view(page)).res).toHaveLength(1);
-  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tochain]').click(); await lineEl(page, 'res:').getByRole('button', { name: 'Apply', exact: true }).click();
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('#tabledrawer [data-tochain]').click(); await lineEl(page, 'res:').getByRole('button', { name: 'Apply', exact: true }).click();
   await until(page, () => !window.__pdTable.view().game.res.length); expect(await page.evaluate(() => window.__pd.bag.init.rows[0].hp.cur)).toBe(17);
   await closeSheet(page); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption('big');
   await expect.poll(async () => (await view(page)).allow.res).not.toBe('all');   // what it was before Manual

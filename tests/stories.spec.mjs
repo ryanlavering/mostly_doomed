@@ -43,7 +43,7 @@ test('a whole story: the clue is hidden until read, the journal keeps it, the vi
   const journal = () => page.evaluate(() => (window.__pdTable.view().game.story || { list: [] }).list.at(-1) || null);
   await expect.poll(async () => ((await journal()) || { notes: [] }).notes.length, { timeout: 8000 }).toBe(1); expect(await journal()).toMatchObject({ title: a.plan.plan.title, of: a.plan.plan.clues.length, notes: [{ from: first.name, at: 'Crypt', text: first.text }] });
   // the journal is in the menu; what is to come is folded, for the DM alone
-  await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu')); await page.locator('[data-tojournal]').click(); const sh = page.locator('[data-sheet="journal"]');
+  await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu')); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('[data-tojournal]').click(); const sh = page.locator('[data-sheet="journal"]');
   await expect(sh.locator('[data-note]')).toHaveCount(1); await expect(sh.getByText(a.plan.plan.clues[1].text.slice(0, 40))).toBeHidden(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/journal-390.png` });
   await sh.getByText('What is still to come (only you)').click(); for (let i = 1; i < a.plan.plan.clues.length; i++) { await sh.getByRole('button', { name: 'Tell the party now' }).click(); await expect(sh.locator('[data-note]')).toHaveCount(i + 1); }
   await expect(sh.getByRole('button', { name: 'Tell the party now' })).toHaveCount(0); await page.evaluate(async () => (await import('/src/table/sheets.js')).homeSheets());

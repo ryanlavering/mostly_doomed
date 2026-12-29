@@ -20,7 +20,7 @@ test('@quick MD-124: every picture is there with words for it, every link inside
 for (const width of [320, 390, 1100]) test(`MD-124: the guide opens from the menu over the game and goes back to it, ${width} px`, async ({ page, app }) => {
   await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await justMe(page); await openSheet(page, 'menu');
   const by = page.locator('#tabledrawer [data-toguide]');
-  await by.click(); const box = page.getByRole('dialog', { name: 'How to play' }), inside = page.frameLocator('iframe[title="How to play Mostly Doomed"]');
+  await page.locator('#tabledrawer [data-go="help"]').click(); await by.click(); const box = page.getByRole('dialog', { name: 'How to play' }), inside = page.frameLocator('iframe[title="How to play Mostly Doomed"]');
   await expect(inside.getByRole('heading', { level: 1 })).toHaveText('How to play Mostly Doomed');
   await inside.getByRole('link', { name: 'One round by hand, DM and player' }).click(); await expect(inside.getByRole('heading', { name: 'One round by hand, DM and player' })).toBeInViewport();
   const f = page.frames().find(x => /guide\/index\.html/.test(x.url())); expect(await f.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

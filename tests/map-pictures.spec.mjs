@@ -1,6 +1,6 @@
 /* MD-142: drawn pictures on the tokens, in two sets, and the choice between them, emoji and letters. */
 import { test, expect } from './helpers/app.mjs';
-import { foePic, heroPics, partyPics, nextLook } from '../src/map/tokenpic.js';
+import { foePic, heroPics, partyPics } from '../src/map/tokenpic.js';
 import { SHEETS } from '../src/map/art/sheets.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 import * as PF2 from '../src/rulesets/pf2/bestiary.js';
@@ -17,7 +17,7 @@ test('@quick MD-142: a hero has the body of the species and the clothes of the c
   const kinds = (PACK_SRD51.content || PACK_SRD51), all = []; for (const s of [...kinds.species.map(x => x.name), 'Kobold', '']) for (const c of [...kinds.classes.map(x => x.name), 'Artificer', 'Tinker', '']) for (const set of ['crawl', 'tiny']) all.push(...heroPics({ cid: 'c1', species: s, cls: c }, set)); expect(all.filter(p => !there(p))).toEqual([]);
   expect(heroPics({ cid: 'a', species: 'Hill Dwarf', cls: 'Rogue' }, 'crawl')[0]).toMatch(/^crawl\/=capedark\+=dwarf\d\+=rogue1$/);
   for (const look of ['crawl', 'tiny']) { const p = ['a', 'b', 'c', 'd'].map(cid => ({ cid, species: 'High Elf', cls: 'Wizard' })), got = partyPics(p, look); expect(new Set(Object.values(got)).size, look).toBe(4); expect(partyPics(p, look)).toEqual(got); }
-  expect(['crawl', 'tiny', 'emoji', 'letters'].map(nextLook)).toEqual(['emoji', 'crawl', 'letters', 'tiny']);
+  
 });
 test('MD-142: the map draws the pictures, a picture is in the middle of its token, and the menu goes round the choices', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(() => { if (!localStorage.getItem('md.table.tokens')) localStorage.setItem('md.table.tokens', 'crawl'); }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 4; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
@@ -31,8 +31,8 @@ test('MD-142: the map draws the pictures, a picture is in the middle of its toke
   await expect(cv).toHaveAttribute('data-faces', 'crawl'); await page.waitForTimeout(600); const a = await pics(), names = Object.keys(a);
   expect(names).toEqual(expect.arrayContaining(['crawl/goblin', 'crawl/skeleton', 'crawl/ogre', 'crawl/dragongreen', 'crawl/rat', 'tiny/owlbear'])); expect(names.filter(n => n.startsWith('crawl/=')).length).toBeGreaterThanOrEqual(4);
   expect(Math.abs(a['crawl/ogre'][0] - 2) + Math.abs(a['crawl/ogre'][1] - 5)).toBeLessThan(.1); await page.screenshot({ path: 'test-results/shots/pics-crawl.png' });
-  const b = page.locator('#tabledrawer [data-tokens]'), go = async (look, text) => { await openSheet(page, 'menu'); await b.click(); await expect(b).toHaveText(text); await expect(cv).toHaveAttribute('data-faces', look); };
-  await openSheet(page, 'menu'); await expect(b).toHaveText(/Tokens: detailed pictures/); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.click(); await expect(b).toHaveText(/emoji/); await go('letters', /letters/); expect(await pics()).toEqual({}); await go('tiny', /simple pictures/); await page.waitForTimeout(500);
+  const b = page.locator('#tabledrawer [data-tokens]'), go = async look => { await openSheet(page, 'settings'); await b.selectOption(look); await expect(b).toHaveValue(look); await expect(cv).toHaveAttribute('data-faces', look); };
+  await openSheet(page, 'settings'); await expect(b).toHaveValue('crawl'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await go('emoji'); await go('letters'); expect(await pics()).toEqual({}); await go('tiny'); await page.waitForTimeout(500);
   expect(Object.keys(await pics()).every(n => n.startsWith('tiny/'))).toBe(true); await cv.evaluate(c => { window.__shot = c.toDataURL(); }); const { writeFileSync } = await import('node:fs'); writeFileSync('test-results/shots/pics-tiny.png', Buffer.from((await page.evaluate(() => window.__shot)).split(',')[1], 'base64'));
   expect(await page.evaluate(() => localStorage.getItem('md.table.tokens'))).toBe('tiny');
 });
