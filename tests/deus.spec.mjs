@@ -13,11 +13,10 @@ const enter = g => { g = red(g, 'g/map', { enc: encode(makeMap(12, 12)), label: 
 const fought = g => ({ ...g, combats: (g.combats | 0) + 1 }), scene = g => red(fought(enter(g)), 'g/leave'), dead = (g, ...cids) => ({ ...g, dying: Object.fromEntries(cids.map(c => ['c:' + c, { s: 0, f: 3, st: 'dead' }])) });
 const start = () => seat(seat(game.init(), 'a'), 'b');
 
-test('@quick three points; one more for every five scenes survived, never more than three; none for a scene without a fight or without survivors', () => {
-  let g = start(); expect(deusOf(g)).toEqual({ n: 3, s: 0 }); for (let i = 0; i < 5; i++) g = scene(g); expect(deusOf(g)).toEqual({ n: 3, s: 5 });
-  g = red(dead(g, 'a'), 'g/deus', { cid: 'a' }); expect(deusOf(g).n).toBe(2); for (let i = 0; i < 4; i++) g = scene(g); expect(deusOf(g)).toEqual({ n: 2, s: 9 }); g = scene(g); expect(deusOf(g)).toEqual({ n: 3, s: 10 }); expect(g.events.some(e => /one more point of deus ex machina/.test(e.w || ''))).toBe(true);
-  expect(deusOf(red(enter(g), 'g/leave')).s).toBe(10); expect(deusOf(red(dead(fought(enter(g)), 'a', 'b'), 'g/leave')).s).toBe(10);
-  let off = red(start(), 'g/allowset', { on: false, mile: 'off' }); expect(deusOf(scene(off)).s).toBe(1);
+test('@quick MD-168: three points for the whole game: no scene survived ever adds one', () => {
+  let g = start(); expect(deusOf(g)).toEqual({ n: 3 }); for (let i = 0; i < 5; i++) g = scene(g); expect(deusOf(g).n).toBe(3);
+  g = red(dead(g, 'a'), 'g/deus', { cid: 'a' }); expect(deusOf(g).n).toBe(2); for (let i = 0; i < 11; i++) g = scene(g); expect(deusOf(g).n).toBe(2); expect(g.events.some(e => /deus ex machina/.test(e.w || ''))).toBe(false);
+  let old = { ...g, trail: { ...g.trail, deus: { n: 1, s: 4 } } }; old = scene(old); expect(deusOf(old).n, 'a game saved before the change').toBe(1); expect(deusOf(red(dead(old, 'a'), 'g/deus', { cid: 'a' })).n).toBe(0);
 });
 test('@quick a point: the DM alone, between fights, for a dead one, while somebody lives, as the house rule has it', () => {
   const g = dead(enter(start()), 'a'), up = red(g, 'g/deus', { cid: 'a' }); expect(up.dying).toEqual({}); expect(up.elog.at(-1)).toBe('A is back from the dead. Do not ask how.'); expect(red(up, 'g/deus', { cid: 'a' })).toBe(up);
@@ -40,9 +39,9 @@ test('@quick MD-80: the chance of a newcomer within three rounds goes from half 
 
 test('@quick MD-81: the points a game begins with go by the danger: 3, 3, 2, 1, 0; set once, by the DM', () => {
   expect(Object.keys(TOUGH).map(k => START_POINTS[k])).toEqual([3, 3, 2, 1, 0]); const g = dead(enter(start()), 'a'), none = red(g, 'g/deus', { start: 0 });
-  expect(deusOf(none)).toEqual({ n: 0, s: 0 }); expect(deusWhy(none, 'a')).toBe('No points left.'); expect(red(none, 'g/deus', { start: 3 }), 'once').toBe(none); expect(red(g, 'g/deus', { start: 2 }, 'p')).toBe(g);
+  expect(deusOf(none)).toEqual({ n: 0 }); expect(deusWhy(none, 'a')).toBe('No points left.'); expect(red(none, 'g/deus', { start: 3 }), 'once').toBe(none); expect(red(g, 'g/deus', { start: 2 }, 'p')).toBe(g);
   for (const bad of [4, -1, 1.5, '2', null]) expect(red(g, 'g/deus', { start: bad })).toBe(g);
-  let on = red(start(), 'g/deus', { start: 0 }); for (let i = 0; i < 5; i++) on = scene(on); expect(deusOf(on), 'they can still be earned').toEqual({ n: 1, s: 5 });
+  let on = red(start(), 'g/deus', { start: 0 }); for (let i = 0; i < 5; i++) on = scene(on); expect(deusOf(on), 'none are earned').toEqual({ n: 0 });
 });
 test('MD-81: a game that begins at doomed has no points, and an easier danger later gives none', async ({ app, page }) => {
   test.setTimeout(60000); await page.addInitScript(() => { if (!localStorage.getItem('md.table.tough')) localStorage.setItem('md.table.tough', 'doomed'); }); await party(app, page, 'manual');
@@ -100,4 +99,16 @@ test('a place filled by hand counts as the replacement: nobody else comes for it
   test.setTimeout(60000); await party(app, page, 'auto'); const r = await page.evaluate(async () => { const P = await import('/src/table/party.js'), D = await import('/src/table/deus.js'), t = window.__pdTable, late = () => JSON.parse(localStorage.getItem('md.table.late.' + t.meta.roomId)), g = () => t.view().game;
     D.awaitNewcomers(t, g()); const before = late().who.length; await P.fillParty(t, { size: 3 }); const dead = D.deadSeats(g()).length; D.awaitNewcomers(t, g()); return { before, dead, late: late(), n: Object.keys(g().cards).length }; });
   expect(r).toEqual({ before: 1, dead: 1, late: null, n: 3 });   // until the scene begins the dead one can still be brought back
+});
+test('MD-168: Full auto stops and asks once when a hero has died and a point is left; Leave them holds in the next scene too, and nothing is asked without points', async ({ app, page }) => {
+  test.setTimeout(90000); await party(app, page, 'auto'); const q = page.locator('#tabledrawer [data-decide="deus"]'), waits = () => page.evaluate(async () => (await import('/src/table/decide.js')).waits(window.__pdTable));
+  await expect(q).toBeVisible(); await expect(q).toContainText('is dead. Bring them back? 2 points left.'); expect(await waits()).toBe(true);
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); for (const b of await q.getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); }
+  await page.screenshot({ path: 'test-results/shots/deus-auto.png' });
+  await q.getByRole('button', { name: 'Leave them' }).click(); await expect(q).toHaveCount(0); expect(await waits()).toBe(false); expect((await state(page)).deus.n).toBe(2);
+  await page.evaluate(async () => { (await import('/src/table/decide.js')).newScene(window.__pdTable); window.__pdTable.emit('state'); }); await page.waitForTimeout(700); await expect(q).toHaveCount(0);
+  const again = (n, i = 1) => page.evaluate(([n, i]) => { const t = window.__pdTable, c = window.__cids[i]; if (n === 0) while (((t.view().game.trail || {}).deus || {}).n > 0) { const d = window.__cids[0]; t.submit('g/deus', { cid: d }); t.submit('g/down', { key: 'c:' + d, dead: true }); } window.__pd.charOps.hp(c, 'damage', 200); t.submit('g/down', { key: 'c:' + c, dead: true }); }, [n, i]);
+  await again(1); await expect(q, 'another death is another question').toHaveCount(1); await q.getByRole('button', { name: 'Bring them back (1 point)' }).click(); await expect.poll(async () => (await state(page)).deus.n).toBe(1); await expect(q).toHaveCount(0);
+  await again(1); await expect(q, 'and so is the same hero dying again').toHaveCount(1); await q.getByRole('button', { name: 'Leave them' }).click();
+  await again(0, 0); await page.waitForTimeout(700); expect((await state(page)).deus.n).toBe(0); await expect(q).toHaveCount(0); expect(await waits()).toBe(false);
 });

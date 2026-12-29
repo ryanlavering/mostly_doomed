@@ -1,6 +1,6 @@
 /* PD-466: who decides at a "Just me" table (docs/design/table-panel-mobile.md, section 12). In "Big moments" and "Every turn" a big moment is a question that stops play: no bot, monster, countdown, XP or
    automatic step goes on until it is answered (`waits`, the one gate). Nothing here is shared game state: the setting, what is being asked and what was answered are kept on this device.
-   Asked once: `done` holds what was answered. A question about something that is gone is dropped. At a table with other people, and in "Full auto", nothing here does anything. */
+   Asked once: `done` holds what was answered. A question about something that is gone is dropped. At a table with other people nothing here does anything. In "Full auto" there is one question: a point of deus ex machina for a hero who died (owner, 2026-12-29, MD-168). */
 import { activeKey, isOut, tidOf, quietRounds, quietNeed } from './encounter.js';
 import { vitals, vitalWords, isDead, plainName } from './npc.js';
 import { CHECK_SKILLS } from './pd-game.js';
@@ -20,6 +20,7 @@ import { openSheet, sheetId, sheetFolded } from './sheets.js';
 import { isSolo } from './party.js';
 import { guestly } from './owners.js';
 import { partyOver, firstGone } from './over.js';
+import { isGone } from './dead.js';
 import { voteOpen, gotAway } from './flight.js';   // MD-53
 import { chainOpen } from './chainrun.js';   // MD-35
 
@@ -39,7 +40,9 @@ function use(t) {
 let saved = '';
 const keep = t => { const s = JSON.stringify({ open: mem.open, done: mem.done }); if (s === saved) return; saved = s; try { localStorage.setItem(KEEP(t), s); } catch {} };
 /** A new scene: what was asked belongs to the last one. */
-export function newScene(t) { const m = use(t); m.open = m.open.filter(q => q.kind === 'fight'); m.done = {}; keep(t); }
+export function newScene(t) { const m = use(t); m.open = m.open.filter(q => q.kind === 'fight'); m.done = deusDone(m); keep(t); }
+/** "Leave them" is said once for each death, not once a scene. */
+const deusDone = m => Object.fromEntries(Object.entries(m.done).filter(([k]) => k.startsWith('deus:')));
 
 /** MD-35: is this the DM's device, set to Manual? Every automation asks before it acts (docs/design/dm-checklist.md). */
 export const manual = t => { if (decideMode(t) !== 'manual') return false; const v = t.view(); return v.me === (v.game.dm || v.host); };
@@ -95,11 +98,12 @@ const asked = (m, key) => !!m.done[key] || m.open.some(q => q.key === key);
 /** Fold the table's present state into what is being asked. Called before anything automatic, every time. */
 function sync(t, g) {
   const m = use(t), auto = !decides(t);
-  if (!g.map && !g.enc) m.done = {};
+  if (!g.map && !g.enc) m.done = deusDone(m);
+  for (const k of Object.keys(m.done)) if (k.startsWith('deus:') && !isGone(g, 'c:' + k.slice(5))) delete m.done[k];   // back again, or gone from the table: the next death is asked about anew
   for (const k of Object.keys(m.done)) if (k.startsWith('fall:') && ((g.dying || {})[k.slice(5)] || {}).st !== 'dying') delete m.done[k];
   if (auto) {   // Full auto answers what is open as the automatic play would: it goes on. A captive and XP are not marked: the automatic play deals with them
     for (const q of m.open) if (q.kind === 'foe') for (const k of q.keys) m.done['foe:' + k] = 1; else if (q.kind === 'fall' || q.kind === 'turn') m.done[q.key] = 1;
-    m.open = []; if (!solo) return keep(t);
+    m.open = solo ? m.open.filter(q => q.kind === 'deus' && stands(g, q)) : []; if (!solo) return keep(t);
   } else m.open = m.open.filter(q => stands(g, q));
   if (partyOver(g)) { m.open = []; return keep(t); }   // nobody is up: the one panel (over.js) is all there is to answer, and nothing behind it holds the death saves
   const add = q => { if (auto) m.done[q.key] = 1; else m.open.push(q); };
@@ -114,6 +118,7 @@ function sync(t, g) {
   }
   if (!auto && g.award && !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat || (g.enc.burst || []).length)) && !asked(m, 'fight:' + g.award.id)) add({ key: 'fight:' + g.award.id, kind: 'fight', id: g.award.id, step: 'xp' });   // not over while the last foe's death burst is still to be saved against
   if (!auto && free(g) && g.map) for (const c of levelRows(g, '', true)) { const lv = dueLevel(g, c.id), key = `level:${c.id}:${lv}`; if (lv && !asked(m, key)) add({ key, kind: 'level', k: 'c:' + c.id }); }   // earned by scenes survived (trail.js)
+  if (auto && free(g) && (g.trail || {}).deus && !g.award && !(g.enc.burst || []).length && !Object.values(g.dying || {}).some(d => d.st === 'dying')) for (const c of deadSeats(g)) { const key = 'deus:' + c.cid; if (deusWhy(g, c.cid) === '' && !asked(m, key)) m.open.push({ key, kind: 'deus', k: 'c:' + c.cid }); }   // once the others are seen to
   for (const q of m.open) if (q.kind === 'fight' && q.step === 'xp' && (!g.award || g.award.id !== q.id)) q.step = 'after';   // the XP was taken on its card
     else if (q.kind === 'fight' && q.step === 'after' && g.award && g.award.id === q.id) q.step = 'xp';   // and it was taken back (Undo)
   keep(t);
@@ -123,7 +128,7 @@ export function waits(t) {
   if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
   if (firstGone(t.view().game)) return true;   // MD-116: the game is over though somebody lives; nothing goes on by itself
-  if (!decides(t)) return false;
+  if (!decides(t)) return solo && use(t).open.some(q => stands(t.view().game, q));   // Full auto: only a dead hero (MD-168)
   const g = t.view().game; sync(t, g);
   return mem.open.length > 0 || yours(g);
 }
@@ -187,7 +192,7 @@ function card(t, g, q) {
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
     case 'deus': return [`${who} is dead. Bring them back? ${pointsLeft(g)}.${houseRule(g, 'dead') === 'both' ? ' If not, somebody new may take their place.' : ''}`, [
-      ['Bring them back (1 point)', () => answer(t, q, () => spendDeus(t, q.k.slice(2))), true], ['Leave them', () => answer(t, q)]]];
+      ['Bring them back (1 point)', () => answer(t, q, () => { if (spendDeus(t, q.k.slice(2))) { delete use(t).done[q.key]; keep(t); } }), true], ['Leave them', () => answer(t, q)]]];
     case 'level': return [`${who} has survived enough for level ${dueLevel(g, q.k.slice(2))}.`, [['Level up', () => answer(t, q, () => host().showSheet(q.k.slice(2), 'levelup')), true], ['Later', () => answer(t, q)]]];
     case 'onward': {
       const ways = q.ways || [], step = v => () => { q.step = v; keep(t); t.emit('state'); }, go = to => () => { goOn = to + q.key; answer(t, q); };
@@ -207,7 +212,7 @@ function card(t, g, q) {
 }
 /** The questions as cards for the actions area (questions.js), oldest first. They all stop play. */
 export function renderDecide({ table: t, g, $ }) {
-  if (!decides(t)) return [];
+  if (!solo) return [];
   return use(t).open.filter(q => stands(g, q) && (q.kind !== 'fight' || q.step !== 'xp' || (g.award && !manual(t)))).map(   // MD-35: in Manual the XP is a line of the list
     q => {
     const [text, answers] = card(t, g, q);

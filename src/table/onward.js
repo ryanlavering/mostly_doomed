@@ -77,7 +77,7 @@ export const goThrough = t => { through = true; t.emit('state'); };
 function fled(t, g, now, rngFor, solo) {
   if (!mem.since) mem.since = now;
   if (g.halt || undoPending()) return;
-  if (!through) { if (solo && decides(t) && askDeus(t, g)) return; if (!(solo && unasked(t, g)) || now - mem.since < (g.award ? STUCK_MS : READ_MS * waitK(g))) return; }
+  if (!through) { if (solo && askDeus(t, g)) return; if (!(solo && unasked(t, g)) || now - mem.since < (g.award ? STUCK_MS : READ_MS * waitK(g))) return; }
   if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil('The party runs for it'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
   const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil(); else setRan(t, hereNow(t, t.view().game));
@@ -128,7 +128,7 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   through = false; restHere(t, g); if (!solo) return;
   const go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
   if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
-  if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (decides(t) && askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
+  if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
   const head = g.orders && g.orders.head; if (head) { const at = depthNow(t); if (at && (head === 'up' ? at.top : at.end)) { t.submit('g/order', { k: 'there' }); return; } }   // MD-138
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
@@ -138,7 +138,7 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
     return walk(t, g, now, rngFor, to);
   }
   if (!done(t, g, now) || waits(t)) return;
-  if (decides(t) && askDeus(t, g)) return;   // MD-51
+  if (askDeus(t, g)) return;   // MD-51
   if (head) return setGoing(t, (unasked(t, g) ? AUTO : '') + key);   // where to has been said: no question
   if (decides(t)) return askOnward(t, key, party(g)[0], openWays(t, g));
   if (unasked(t, g)) setGoing(t, AUTO + key);

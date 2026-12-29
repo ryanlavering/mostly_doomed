@@ -16,7 +16,6 @@ const names = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`
 export function runTrail(g, n, op) {
   if (op.k !== 'g/leave' || n === g) return n;
   const old = g.trail || {at: 0, by: {}}, at = n.combats | 0, seen = at > (old.at | 0) && !(g.enc && g.enc.phase !== 'free');
-  if (seen) n = earnDeus(g, n);
   if (!seen || houseRule(g, 'mile') === 'off') return at === (old.at | 0) ? n : {...n, trail: {...old, ...(n.trail || {}), at}};
   const by = {...old.by}, fx = [], up = [], left = [];
   for (const c of Object.values(g.cards || {})) {
@@ -32,15 +31,10 @@ export function runTrail(g, n, op) {
   return out;
 }
 
-/* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand, s: scenes survived}: 3 at the start (fewer at a higher danger: START_POINTS in deus.js, MD-81), one more for every 5 scenes, never more than 3. */
-export const DEUS_MAX = 3, DEUS_EVERY = 5;
-export const deusOf = g => ((g.trail || {}).deus) || {n: DEUS_MAX, s: 0};
+/* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand}: at most 3 for the whole game, fewer at a higher danger (START_POINTS in deus.js, MD-81). None are earned (owner, 2026-12-29, MD-168): they save a rough start, and a long game goes on without them. */
+export const DEUS_MAX = 3;
+export const deusOf = g => ((g.trail || {}).deus) || {n: DEUS_MAX};
 export const deusOn = g => ['both', 'points'].includes(houseRule(g, 'dead'));
-function earnDeus(g, n) {
-  if (!Object.values(g.cards || {}).some(c => !c.away && (g.pos || {})['c:' + c.card.cid] && !(g.dying || {})['c:' + c.card.cid])) return n;
-  const {n: had, s} = deusOf(g), more = (s + 1) % DEUS_EVERY === 0 && had < DEUS_MAX && deusOn(g), o = {...n, trail: {...(n.trail || {at: 0, by: {}}), deus: {n: had + (more ? 1 : 0), s: s + 1}}};
-  return more ? tell(o, null, {k: 'xp', w: `${s + 1} scenes survived: one more point of deus ex machina`}) : o;
-}
 /** Why `cid` cannot be brought back now: '' when they can, null when there is no offer to make. */
 export function deusWhy(g, cid) {
   const e = g.enc; if (!deusOn(g) || !isGone(g, 'c:' + cid) || !Object.values(g.cards || {}).some(c => !c.away && c.card.cid === cid)) return null;
@@ -49,12 +43,11 @@ export function deusWhy(g, cid) {
 }
 /** Points to show: how many are in hand, or null where a game has none (the house rule, or not dealt out yet). */
 export const deusShown = g => deusOn(g) && (g.trail || {}).deus ? g.trail.deus.n : null;
-export const deusNext = g => DEUS_EVERY - deusOf(g).s % DEUS_EVERY;   // scenes until the next one is earned
 export function reduceDeus(g, op, h) {   // h: {dm}
   const d = op.d && typeof op.d === 'object' ? op.d : {}, name = cid => ((Object.values(g.cards || {}).find(c => !c.away && c.card.cid === cid) || {card: {}}).card.name) || 'Someone';
   switch (op.k) {
     case 'g/deus': {   // {cid}: a point brings a dead one back; their device sees to the sheet. {start: 0-3}: the points a game begins with, once, before anything is counted
-      if (d.start !== undefined) return op.a !== h.dm || (g.trail || {}).deus || !Number.isInteger(d.start) || d.start < 0 || d.start > DEUS_MAX ? g : {...g, trail: {...(g.trail || {at: 0, by: {}}), deus: {n: d.start, s: 0}}};
+      if (d.start !== undefined) return op.a !== h.dm || (g.trail || {}).deus || !Number.isInteger(d.start) || d.start < 0 || d.start > DEUS_MAX ? g : {...g, trail: {...(g.trail || {at: 0, by: {}}), deus: {n: d.start}}};
       if (op.a !== h.dm || typeof d.cid !== 'string' || deusWhy(g, d.cid) !== '') return g;
       const key = 'c:' + d.cid, {[key]: _x, ...dying} = g.dying, u = deusOf(g), e = g.enc, w = 'is back from the dead. Do not ask how';
       return tell({...g, dying, trail: {...(g.trail || {at: 0, by: {}}), deus: {...u, n: u.n - 1}}, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down || {}).filter(([k]) => k !== key))}} : {})}, `${name(d.cid)} ${w}.`, {k: 'up', t: key, w});

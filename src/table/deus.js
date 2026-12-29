@@ -1,7 +1,7 @@
 /* MD-51 (owner, 2026-12-24): some of the party died, the others go on. Two answers, by house rule `dead` (allow.js), at a "Just me" table:
    a point of deus ex machina brings one back between two scenes (g/deus; the points are in g.trail, trail.js); whoever stays dead may be replaced by a newcomer, who comes in by the party's own way in during a later fight (g/recruit).
    Nobody is sure to come (owner, 2026-12-25, MD-80): each round of a fight from the second on has a small chance, by the danger set on the scene card.
-   Full auto never spends a point: it asks nobody. Who is awaited is this device's business alone: `late` = {who: [cids], at: [x, y] where the party came in, done: [fight, round] last rolled for}. */
+   No bot ever spends a point: the player is asked, in Full auto too (MD-168). Who is awaited is this device's business alone: `late` = {who: [cids], at: [x, y] where the party came in, done: [fight, round] last rolled for}. */
 import { SHEETS, DEFAULT_RULES, levelOf } from '../characters.js';
 import { houseRule } from './allow.js';
 import { isGone } from './dead.js';

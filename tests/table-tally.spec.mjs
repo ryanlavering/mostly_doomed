@@ -105,7 +105,8 @@ test('MD-116: with the house rule the game stops when the last of the first hero
   await page.evaluate(() => { const t = window.__pdTable, cid = Object.keys(t.view().game.tally.first)[0]; t.submit('g/down', { key: 'c:' + cid, dead: true }); t.emit('state'); });
   const d = page.locator('#tabledrawer'), over = d.locator('[data-overkind="dead"]'); await expect(over).toContainText('was the last of the first heroes'); await fits(page, '#tabledrawer [data-overkind] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/first-gone.png' });
   const at = () => page.evaluate(() => JSON.stringify([window.__pdTable.view().game.pos, (window.__pdTable.view().game.map || {}).label])); await page.waitForTimeout(1500); const was = await at(); await page.waitForTimeout(5000); expect(await at(), 'nobody moves').toBe(was);
-  await over.getByRole('button', { name: 'Play on' }).click(); await expect(over).toHaveCount(0); await expect.poll(at, { timeout: 30000 }).not.toBe(was);
+  await over.getByRole('button', { name: 'Play on' }).click(); await expect(over).toHaveCount(0); await d.locator('[data-decide="deus"]').getByRole('button', { name: 'Leave them' }).click();   // MD-168: the dead hero is asked about first
+  await expect.poll(at, { timeout: 30000 }).not.toBe(was);
 });
 test('MD-96: a bar keeps its place until the badge arrives, for a spell as for a blow, and moves without one after a moment', async ({ app, page }) => {
   await app.open({ query: '' }); const r = await page.evaluate(async () => {
