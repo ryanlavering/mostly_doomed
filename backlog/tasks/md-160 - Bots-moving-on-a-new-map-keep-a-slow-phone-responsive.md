@@ -25,7 +25,7 @@ Owner, 2026-12-28: "On slower devices, characters moving around a new map scene 
 - Every step of every token redrew the whole page at once, closed pages too, so a slow device fell behind. Changes that come close together are now drawn together, in the next frame, and a slow drawing leaves at least as much time free as it took (250 ms at most).
 - The party page and the turns page are built only while they are open.
 - What a token sees is remembered for the same map and place (src/map/los.js), and a sheet's attacks and spells for the same sheet and packs (src/hostapi.js).
-- Measured in Chromium slowed down 6 times (scenes differ a little between runs): about 2 to 8 times as many frames in the same time. Still there: one stall of about 3 s as a scene opens, at that slowdown.
+- Measured in Chromium slowed down 6 times, two seeds, 8 s after a scene opens (scenes differ between runs): 10 and 27 frames before, 70 and 183 after; longest pause 3.8 and 2.9 s before, 0.9 and 0.7 s after. Not measured on a real phone.
 
 Tests: tests/table-lag.spec.mjs.
 <!-- SECTION:NOTES:END -->
