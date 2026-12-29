@@ -4,7 +4,8 @@ import { tidOf } from './encounter.js';
 import { payActs } from './powers.js';
 
 const loose = new Map();   // for a creature without a row
-const rowOf = (key, pd) => (((pd && pd.bag && pd.bag.init) || {}).rows || []).find(r => 'm:' + r.name === key), poolOf = a => a.pool || a.name, now = g => `${g.combats | 0}|${tidOf(g)}`;
+export const rowOf = (key, pd) => (((pd && pd.bag && pd.bag.init) || {}).rows || []).find(r => 'm:' + r.name === key);
+const poolOf = a => a.pool || a.name, now = g => `${g.combats | 0}|${tidOf(g)}`;
 const usedBy = (key, pd) => { const r = rowOf(key, pd); return (r ? r.used : loose.get(key)) || {}; };
 function put(key, pd, used) { const r = rowOf(key, pd), any = Object.keys(used).length > 0; if (!r) return any ? loose.set(key, used) : loose.delete(key); if (any) r.used = used; else delete r.used; try { pd.save(); } catch {} }
 const listOf = (key, pd) => key[0] === 'm' && pd && pd.monsterInfo ? ((pd.monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).areas || []) : [];

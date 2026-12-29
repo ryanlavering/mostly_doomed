@@ -7,7 +7,7 @@ import { normalizePack } from '../src/packs.js';
 import { monsterInfo, saveModOf } from '../src/hooks.js';
 import { fromRider } from '../src/rulesets/5e/conditions.js';
 import { deathOf } from '../src/table/burst.js';
-import { auras } from '../src/rulesets/5e/threat.js';
+import { auras, spells } from '../src/rulesets/5e/threat.js';
 
 const V = (s, names) => names.split(';').map(n => [n.trim(), s]);
 export const TRAITS = Object.fromEntries([
@@ -30,7 +30,7 @@ export function sweep() {
   const M = normalizePack(PACK_SRD51).pack.monsters, rows = [], unknown = new Set();
   for (const m of M) {
     const t = TEXT[m.name], hits = new Set((m.attacks || []).map(a => norm(a.name))), put = (part, name, v) => rows.push({ m: m.name, cr: cr(m), part, name, v });
-    for (const [n0] of t.traits || []) { const n = plain(n0); if (!TRAITS[n]) unknown.add(n); put('trait', n, /^Death (Burst|Throes)$/.test(n) && !deathOf(m.name) ? 'N' : TRAITS[n] || '?'); }
+    for (const [n0] of t.traits || []) { const n = plain(n0); if (!TRAITS[n]) unknown.add(n); put('trait', n, /^Death (Burst|Throes)$/.test(n) && !deathOf(m.name) ? 'N' : /Spellcasting/.test(n) && spells(m.name) ? 'H' : TRAITS[n] || '?'); }
     for (const [n0] of t.actions || []) { const n = plain(n0); if (norm(n) === 'multiattack') put('multiattack', n, m.multi ? 'P' : 'N'); else if (!hits.has(norm(n))) put('action', n, (m.areas || []).some(a => norm(a.name) === norm(n)) || norm((auras(m.name) || {}).name || '-') === norm(n) ? 'P' : n === 'Breath Weapons' && m.areas ? 'F' : QUIET.has(n) ? 'E' : 'N'); }
     for (const a of m.attacks || []) { const v = riderVerdict(a); if (v) put('hit', a.name, v); }
     for (const [n] of t.reactions || []) put('reaction', plain(n), plain(n) === 'Split' ? 'P' : 'N');

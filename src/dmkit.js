@@ -42,6 +42,8 @@ export function cleanRow(r) {
   if (r.grit && typeof r.grit === 'object') { const x = r.grit, o = { ...(x.spent === true ? { spent: true } : {}), ...(x.quelled === true ? { quelled: true } : {}), ...(typeof x.at === 'string' && /^\d+\|\d+$/.test(x.at) ? { at: x.at } : {}) }; if (Object.keys(o).length) out.grit = o; }   // MD-155: what is left of its toughness (hardy.js)
   if (isInt(r.sure, 1, 9)) out.sure = r.sure;   // MD-162: failed saves it has shrugged off
   if (r.used && typeof r.used === 'object') { const u = Object.fromEntries(Object.entries(r.used).slice(0, 4).filter(([k, v]) => k.length <= 40 && typeof v === 'string' && /^\d+\|\d+$/.test(v))); if (Object.keys(u).length) out.used = u; }   // MD-150: a breath weapon that has not come back yet
+  if (r.cast && typeof r.cast === 'object') { const u = Object.fromEntries(Object.entries(r.cast).slice(0, 12).filter(([k, v]) => k.length <= 40 && isInt(v, 1, 20))); if (Object.keys(u).length) out.cast = u; }   // MD-167: spell slots and daily spells it has used
+  if (r.holds && typeof r.holds === 'object' && ['spell', 'cond', 'on'].every(k => typeof r.holds[k] === 'string' && r.holds[k].length <= 60) && isInt(r.holds.hp, 0, 9999)) out.holds = { spell: r.holds.spell, cond: r.holds.cond, on: r.holds.on, hp: r.holds.hp };   // and the one it concentrates on
   if (typeof r.cid === 'string' && r.cid) out.cid = r.cid.slice(0, 40);
   if (r.pk && typeof r.pk.p === 'string' && typeof r.pk.n === 'string') out.pk = { p: r.pk.p.slice(0, 40), n: r.pk.n.slice(0, 60) };   // where a monster came from (pack id, name): its attacks can be rolled from the row
   return out;

@@ -1,7 +1,7 @@
 ---
 id: MD-167
 title: Monsters that cast spells
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -30,3 +30,16 @@ Nothing is built. What is there to build on, read from the code but not tried:
 - Hold person needs concentration for monsters: not looked at yet (src/table/conc.js).
 - Hero side: a spell counts as magic for saves with advantage; a breath does not (src/table/wards.js `magical` treats everything a monster does as no spell).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- 17 monsters cast: Acolyte, Cult Fanatic, Priest, Druid, Green Hag, Night Hag, Oni, Mage, Archmage, the two nagas, Androsphinx, Mummy Lord, Djinni, Planetar, Pit Fiend, Lich. The table is `spells` in src/rulesets/5e/threat.js; a test compares its numbers, slots and names with the stat blocks.
+- A spell is weighed against the blows (castplan.js `bestSpell`) and is no part of a Multiattack. An area is never laid over one of its own or over somebody dying.
+- The lowest slot that will do is used, with more dice from a higher one. Slots do not come back. They are kept on the DM's tracker row, never sent to players.
+- Hold Person is one at a time: hurt, the caster makes a Constitution save; fallen or helpless, it lets go.
+- Simplified: Flame Strike is all fire. Not built: the spells listed under 6 in docs/design/monster-abilities.md, and a button for a DM who plays the monsters by hand.
+- `magical` in wards.js was left alone: monsters never cast at monsters, and no hero has advantage against magic at this table yet.
+
+Tests: tests/table-foecast.spec.mjs.
+<!-- SECTION:NOTES:END -->

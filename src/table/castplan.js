@@ -29,6 +29,17 @@ export function bestArea(g, key, list, { immune = () => false } = {}) {
   }
   return best;
 }
+/** MD-167: the spell of a monster that does the most from where it stands: {spell, on, worth, area?}, or null; `worth` as for a breath weapon. */
+export function bestSpell(g, key, list, { hp = {}, focus = '', immune = () => false } = {}) {
+  const p = g.pos[key], D = distOf(g), foes = foesOf(g, key), close = foes.some(k => gap(p, g.pos[k], D) <= 5), own = list.filter(s => s.kind === 'area' && !s.range); let best = own.length ? bestArea(g, key, own, { immune }) : null; const try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };
+  for (const s of list) {
+    if (s.kind === 'area') { if (s.range) for (const a of areas(g, key, s, foes)) { const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc && g.enc.down && g.enc.down[k] && k[0] === 'm')), on = hit.filter(k => !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ spell: s, area: a, on, worth: on.length * average(s.dmg) * (s.half ? .8 : .6) }); } continue; }
+    const each = s.kind === 'attack' ? average(s.dmg) * Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * (close && !s.touch ? .6 : 1) : s.kind === 'sure' ? average(s.dmg) : (s.dmg ? average(s.dmg) * (s.half ? .8 : .6) : 0) + (s.cond ? (HARM[s.cond] || 4) * .6 : 0);
+    const k = foes.filter(k => gap(p, g.pos[k], D) <= s.range && clear(g.map, p, g.pos[k], D) && !immune(k, s.type || s.cond) && !(s.cond && (valsOf(g, k)[s.cond] || marksOn(g, k)[s.cond]))).sort((a, b) => (b === focus) - (a === focus) || (hp[a] ?? 1) - (hp[b] ?? 1) || gap(p, g.pos[a], D) - gap(p, g.pos[b], D) || (a < b ? -1 : 1))[0];
+    if (k) try1({ spell: s, on: [k], worth: each });
+  }
+  return best;
+}
 /** The best cast from where `key` stands with `acts` actions left: {spell, at, acts, dmg, on: [foes], area?}, and its `worth`; null when nothing reaches. A slot has to be worth it; no friend is caught in an area. */
 export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false, tough = () => false } = {}) {
   let best = null; const foes = foesOf(g, key), try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };

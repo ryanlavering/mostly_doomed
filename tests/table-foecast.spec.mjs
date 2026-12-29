@@ -1,0 +1,73 @@
+// MD-167: monsters cast the spells of their stat block: attacks, saves and areas; the slots run out; Hold Person needs concentration. What is left stays on the DM's device.
+import { test, expect } from './helpers/app.mjs';
+import { openTable, justMe, createMap } from './helpers/table.mjs';
+import { game } from '../src/table/pd-game.js';
+import { encode, makeMap } from '../src/map/grid.js';
+import { cleanRow } from '../src/dmkit.js';
+import { monsterInfo } from '../src/hooks.js';
+import { normalizePack } from '../src/packs.js';
+import { PACK_SRD51 } from '../src/pack-srd51.js';
+import { TEXT } from '../src/monster-text.js';
+import { spells } from '../src/rulesets/5e/threat.js';
+import { playTurn } from '../src/table/botrun.js';
+import { foeSpells, tickHolds } from '../src/table/foecast.js';
+import { condsIn } from '../src/table/stance.js';
+
+const M = Object.fromEntries(normalizePack(PACK_SRD51).pack.monsters.map(m => [m.name, m]));
+/** Foes and heroes where told; the first foe's turn. `fails`: does a Constitution save fail? */
+function world(foes, heroes, { map = makeMap(30, 20), fails = true } = {}) {
+  const t = { g: { ...game.init(), dm: 'dm' }, n: 0, meta: { roomId: 'x' }, ops: [], emit() {}, view: () => ({ me: 'dm', host: 'dm', game: t.g, members: [] }), submit(k, d = {}) { const was = t.g; t.g = game.reduce(was, { k, d, a: 'dm', s: ++t.n }, { host: 'dm', isActive: () => true }); if (t.g !== was) t.ops.push([k, d]); return t.g !== was; } };
+  t.submit('g/map', { enc: encode(map), label: 'Yard' });
+  for (const [id, p] of Object.entries(heroes)) { t.submit('g/seat', { bot: true, card: { cid: id, name: id, cls: 'Fighter', level: 5, hp: { cur: 40, max: 40 }, ac: 12, speed: 30, conds: [] } }); t.submit('g/place', { key: 'c:' + id, ...p }); }
+  for (const [key, p] of Object.entries(foes)) t.submit('g/place', { key, ...p }); t.submit('g/enc', {});
+  t.submit('g/init', { rolls: [...Object.keys(foes), ...Object.keys(heroes).map(k => 'c:' + k)].map((key, i) => ({ key, total: 30 - i })) });
+  const rows = Object.keys(foes).map(k => ({ name: k.slice(2), total: 9, hp: { cur: 60, max: 60 } })), dcs = [], said = [], pd = { bag: { characters: [], init: { rows } }, save() {}, monsterInfo: n => monsterInfo(M[n]), rollSave: async (n, a, o) => { dcs.push(o.dc); return { ok: true, total: 5, pass: !fails }; } };
+  return { t, pd, rows, dcs, said, turn: () => playTurn(t, t.g, Object.keys(foes)[0], pd, { rng: () => .6, say: l => said.push(l) }), did: k => t.ops.filter(o => o[0] === k).map(o => o[1]) };
+}
+
+test('@quick MD-167: the table of spells says what the stat blocks say', () => {
+  const names = Object.keys(M).filter(n => spells(n)); expect(names.length).toBe(17);
+  for (const n of names) {
+    const S = spells(n), text = TEXT[n].traits.find(([w]) => /Spellcasting/.test(w))[1].replace(/\s+/g, ' '); expect(text, n).toContain(`spell save DC ${S.dc}`); if (S.list.some(s => s.kind === 'attack')) expect(text, n).toContain(`+${S.hit} to hit with spell attacks`);
+    for (const [lv, k] of Object.entries(S.slots || {})) expect(text, `${n}, level ${lv}`).toMatch(new RegExp(`${lv}(st|nd|rd|th) level \\(${k} slots?\\)`));
+    for (const s of S.list) { expect(text.toLowerCase(), n).toContain(s.name.toLowerCase()); if (s.day) expect(text, n).toMatch(new RegExp(`${s.day}/day each: [^/]*${s.name}`, 'i')); if (s.level && !s.day) expect(S.slots[s.level], `${n}: ${s.name}`).toBeGreaterThan(0); }
+  }
+  expect(spells('Goblin')).toBeNull();
+});
+test('@quick MD-167: an acolyte calls Sacred Flame from afar, again and again; the damage and the save go to the table', async () => {
+  const w = world({ 'm:Acolyte 1': { x: 2, y: 5 } }, { ada: { x: 10, y: 5 } }); await w.turn();
+  expect(w.did('g/cast')).toEqual([expect.objectContaining({ name: 'Sacred Flame', on: 'c:ada' })]); expect(w.did('g/tpl')[0]).toMatchObject({ on: 'c:ada', save: 'dex', dc: 12, dmg: '1d8', type: 'radiant', half: false, auto: true }); expect(w.t.g.enc.acts['m:Acolyte 1']?.action ?? true).toBe(true);
+  expect(w.t.g.elog.join(' ')).toContain('Acolyte 1 casts Sacred Flame on ada.'); expect(w.rows[0].cast).toBeUndefined(); expect(w.did('g/endturn')).toHaveLength(1);
+});
+test('@quick MD-167: a priest throws Guiding Bolt while there are slots, the higher ones for more dice, then Sacred Flame; none of it is in the shared state', async () => {
+  const P = 'm:Priest 1', w = world({ [P]: { x: 2, y: 5 } }, { ada: { x: 10, y: 5 } }), bolt = () => foeSpells(w.t.g, P, w.pd).find(s => s.name === 'Guiding Bolt'); expect(bolt()).toMatchObject({ at: 1, dmg: '4d6', bonus: 5 }); await w.turn();
+  expect(w.did('g/strike')).toEqual([expect.objectContaining({ key: P, target: 'c:ada', far: true })]); expect(w.did('g/tpl')).toEqual([]); expect(w.rows[0].cast).toEqual({ 1: 1 }); expect(w.said.join(' ')).toContain('with Guiding Bolt');
+  w.rows[0].cast = { 1: 4 }; expect(bolt()).toMatchObject({ at: 2, dmg: '5d6' }); w.rows[0].cast = { 1: 4, 2: 3, 3: 1 }; expect(bolt()).toMatchObject({ at: 3, dmg: '6d6' }); w.rows[0].cast = { 1: 4, 2: 3, 3: 2 }; expect(foeSpells(w.t.g, P, w.pd).map(s => s.name)).toEqual(['Sacred Flame']);
+  expect(JSON.stringify(w.t.g)).not.toMatch(/"cast":|"slots":/); expect(cleanRow({ name: 'x', total: 1, cast: { 1: 4, 'Cone of Cold': 1, bad: '<b>' }, holds: { spell: 'Hold Person', cond: 'paralyzed', on: 'c:a', hp: 9 } })).toMatchObject({ cast: { 1: 4, 'Cone of Cold': 1 }, holds: { on: 'c:a', hp: 9 } });
+});
+test('@quick MD-167: a mage lays Fireball over the party, never over its own, and stabs nobody', async () => {
+  const w = world({ 'm:Mage 1': { x: 2, y: 5 } }, { ada: { x: 15, y: 5 }, bo: { x: 16, y: 6 } }); await w.turn(); expect(w.did('g/tpl')[0]).toMatchObject({ spell: 'Fireball', shape: 'sphere', size: 20, save: 'dex', dc: 14, dmg: '8d6', half: true }); expect(w.t.g.tpl[0].hits.sort()).toEqual(['c:ada', 'c:bo']); expect(w.rows[0].cast).toEqual({ 3: 1 });
+  const x = world({ 'm:Mage 1': { x: 2, y: 5 }, 'm:Goblin 1': { x: 15, y: 6 }, 'm:Goblin 2': { x: 14, y: 5 } }, { ada: { x: 15, y: 5 } }); await x.turn(); for (const tpl of x.t.g.tpl) expect(tpl.hits.every(k => k[0] === 'c')).toBe(true); expect(x.did('g/cast').length + x.did('g/strike').length).toBeGreaterThan(0);
+  const o = world({ 'm:Oni 1': { x: 5, y: 5 } }, { ada: { x: 8, y: 5 }, bo: { x: 8, y: 6 } }); await o.turn(); expect(o.did('g/tpl')[0]).toMatchObject({ spell: 'Cone of Cold', dc: 13 }); expect(foeSpells(o.t.g, 'm:Oni 1', o.pd), 'once a day').toEqual([]);
+});
+test('@quick MD-167: a cult fanatic holds a hero, one at a time; a blow it does not bear ends it, and so does its fall', async () => {
+  const F = 'm:Cult Fanatic 1', hold = async o => { const w = world({ [F]: { x: 2, y: 5 } }, { ada: { x: 8, y: 5 }, bo: { x: 9, y: 9 } }, o); await w.turn(); const x = w.t.g.tpl[0]; expect(x).toMatchObject({ spell: 'Hold Person', save: 'wis', dc: 11, cond: 'paralyzed', again: true }); await tickHolds(w.t, w.t.g, w.pd); expect(w.rows[0].holds, 'the save is still to come').toBeTruthy(); return { ...w, x }; };
+  const w = await hold(); w.t.submit('g/tplsave', { id: w.x.id, key: w.x.on, ok: false, n: 3 }); expect(condsIn(w.t.g, w.x.on)).toContain('paralyzed'); expect(foeSpells(w.t.g, F, w.pd).map(s => s.name)).not.toContain('Hold Person');
+  await tickHolds(w.t, w.t.g, w.pd); expect(w.dcs).toEqual([]); w.rows[0].hp.cur -= 30; await tickHolds(w.t, w.t.g, w.pd); expect(w.dcs).toEqual([15]); expect(condsIn(w.t.g, w.x.on)).not.toContain('paralyzed'); expect(w.rows[0].holds).toBeUndefined(); expect(w.t.g.elog.join(' ')).toContain('Cult Fanatic 1 is hurt and loses Hold Person.');
+  const s = await hold({ fails: false }); s.t.submit('g/tplsave', { id: s.x.id, key: s.x.on, ok: false, n: 3 }); s.rows[0].hp.cur -= 5; await tickHolds(s.t, s.t.g, s.pd); await tickHolds(s.t, s.t.g, s.pd); expect(s.dcs, 'one save for one blow').toEqual([10]); expect(condsIn(s.t.g, s.x.on)).toContain('paralyzed');
+  s.rows[0].dead = true; await tickHolds(s.t, s.t.g, s.pd); expect(condsIn(s.t.g, s.x.on)).not.toContain('paralyzed');
+  const p = await hold(); p.t.submit('g/tplsave', { id: p.x.id, key: p.x.on, ok: true, n: 19 }); await tickHolds(p.t, p.t.g, p.pd); expect(p.rows[0].holds, 'nobody is held: free for the next').toBeUndefined();
+});
+test('@quick MD-167: up close a cult fanatic uses Inflict Wounds; a spell is no part of its two dagger blows', async () => {
+  const F = 'm:Cult Fanatic 1', w = world({ [F]: { x: 5, y: 5 } }, { ada: { x: 6, y: 5 } }); w.rows[0].holds = { spell: 'Hold Person', cond: 'paralyzed', on: 'c:ada', hp: 60 }; await w.turn();
+  expect(w.said.join(' ')).toContain('with Inflict Wounds'); expect(w.did('g/strike')).toHaveLength(1); expect(w.rows[0].cast).toEqual({ 1: 1 });
+});
+test('MD-167: in the game itself a cult fanatic casts Hold Person on its turn; nobody stays held once it has fallen', async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(async () => { const { newCharacter } = await import('/src/characters.js'), t = window.__pdTable, pd = window.__pd; pd.bag.init = { rows: [{ name: 'Cult Fanatic 1', total: 25, ac: 13, hp: { cur: 33, max: 33 } }] };
+    pd.bag.characters.push({ ...newCharacter('Ada'), id: 'a', class: 'Fighter', species: 'Human', level: 5, hp: { cur: 90, max: 90 }, items: [] }); t.submit('g/seat', { bot: true, card: { cid: 'a', name: 'Ada', cls: 'Fighter', level: 5, hp: { cur: 90, max: 90 }, ac: 16, speed: 30, conds: [] } });
+    t.submit('g/place', { key: 'c:a', x: 8, y: 3 }); t.submit('g/place', { key: 'm:Cult Fanatic 1', x: 2, y: 3 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Cult Fanatic 1', total: 25 }, { key: 'c:a', total: 5 }] }); t.emit('state'); });
+  await expect.poll(() => page.evaluate(() => (window.__pd.bag.init.rows[0].cast || {})[2] || 0), { timeout: 20000 }).toBeGreaterThan(0); expect(await page.evaluate(() => window.__pdTable.view().game.events.some(e => e.k === 'spell' && e.w === 'Hold Person'))).toBe(true);
+  await page.evaluate(() => { const r = window.__pd.bag.init.rows[0]; r.hp.cur = 0; r.dead = true; window.__pdTable.submit('g/down', { key: 'm:Cult Fanatic 1' }); });
+  await expect.poll(() => page.evaluate(() => { const s = ((window.__pdTable.view().game.enc || {}).stance || {})['c:a'] || {}; return [!!(s.conds || {}).paralyzed, !!((window.__pd.bag.init.rows || [])[0] || {}).holds]; }), { timeout: 15000 }).toEqual([false, false]);
+});

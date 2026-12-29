@@ -16,7 +16,7 @@ State: the sweep is done on `origin/work` at 91af43e5; the cards are MD-147 (the
 | Trained saves (monsters) | 92 | 92 | 0 | 0 | 0 | 0 |
 | Condition immunities (monsters) | 88 | 88 | 0 | 0 | 0 | 0 |
 
-"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 162 of 318 monsters miss nothing that changes a fight; at CR 4 and below, 135 of 206 (158 and 133 before MD-166, 147 and 123 before MD-163, 141 and 119 before MD-162, 134 and 114 before MD-155, 116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
+"Played" for a hit can mean in part (a save with damage is rolled, a later effect in the same text is not). 171 of 318 monsters miss nothing that changes a fight, casters counted who cast part of their list; at CR 4 and below, 138 of 206 (162 and 135 before MD-167, 158 and 133 before MD-166, 147 and 123 before MD-163, 141 and 119 before MD-162, 134 and 114 before MD-155, 116 and 105 before MD-150, 96 and 89 before MD-148). "Nothing to do" for an action is the heading Breath Weapons over two breaths counted by themselves.
 
 Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Martial Advantage, Charge / Pounce / Trampling Charge, death bursts, thinned swarms, grapples, prone and conditions from a failed save, Split, cone and line breath weapons with recharge, advantage on saves by trait, Legendary Resistance, auras and gazes.
 
@@ -33,7 +33,7 @@ Played today: attacks, extra damage, resistances, Multiattack, Pack Tactics, Mar
 3. Save helpers: Magic Resistance, Brave, Dark Devotion, Fey Ancestry, Legendary Resistance and the like. Built with MD-162 (`wards` in src/rulesets/5e/threat.js). Left: ghouls helped by a ghast near them, a rakshasa untouched by lesser spells, a hydra down to its last head.
 4. Bonus actions and edges for bots: Nimble Escape, Aggressive, Cunning Action, Blood Frenzy, Sneak Attack, Flyby. Built with MD-163 (`knacks` in src/rulesets/5e/threat.js). Left: Rampage, Reckless, hiding as a bonus action, an assassin's first turn and Evasion.
 5. Start-of-turn auras and gazes: Stench, Fear Aura, Petrifying Gaze, Horrific Appearance, Frightful Presence. Built with MD-166 (`auras` in src/rulesets/5e/threat.js). Left: Fire Aura, Unnerving Mask, Gibbering, averting one's eyes.
-6. Monster spellcasting (12 Spellcasting, 24 Innate).
+6. Monster spellcasting (12 Spellcasting, 24 Innate). The 17 with a spell that counts in a fight cast it since MD-167 (`spells` in src/rulesets/5e/threat.js, src/table/foecast.js). Left: healing and shielding spells, bonus-action spells (Spiritual Weapon, Healing Word), Command, Sleep, Entangle, Spirit Guardians, Ice Storm, walls and the like, Counterspell and Shield as reactions.
 7. Legendary actions (30), Parry (6), swallow and engulf, shape changing, invisibility.
 
 ## Split (Ochre Jelly, Black Pudding), built with MD-149
