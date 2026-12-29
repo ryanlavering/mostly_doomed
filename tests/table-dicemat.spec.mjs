@@ -226,7 +226,7 @@ test('the Dice choice: in the menu, two cards, and what Full auto still rolls fo
   let looks = 0; page.on('request', r => { if (r.method() === 'HEAD' && r.url().includes('throwpage')) looks++; });
   await fight(app, page, { mode: 'code', decide: 'big' });
   await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
-  await openSheet(page, 'menu');
+  await openSheet(page, 'settings');
   await page.locator('#tabledrawer [data-todice]').click();
   const box = page.locator('#tabledrawer [data-dicebox]');
   await expect(box.getByRole('radio', { name: /Rolled for you/ })).toHaveAttribute('aria-checked', 'true');
@@ -242,7 +242,7 @@ test('the Dice choice: in the menu, two cards, and what Full auto still rolls fo
 
 test('with no Pretty Dice at the address the choice stays on Rolled for you, and says so', async ({ app, page }) => {
   await fight(app, page, { mode: 'code', at: '/tests/helpers/nothing-here/' });
-  await openSheet(page, 'menu');
+  await openSheet(page, 'settings');
   await page.locator('#tabledrawer [data-todice]').click();
   const box = page.locator('#tabledrawer [data-dicebox]');
   await expect(box.locator('[data-nomat]')).toBeVisible();

@@ -115,7 +115,7 @@ test('at the table: Edit in the party row, the menu, swap, remove, add, random, 
   const edit = page.locator('#tabledrawer [data-mem="add"]'); await expect(edit).toHaveText('Edit');
   await expect.poll(async () => (await page.locator('#tabledrawer .hparty').boundingBox() || { height: 999 }).height).toBeLessThan(75);   // four and Edit in one line
   await page.screenshot({ path: 'test-results/shots/flow-table-390x780.png' });
-  await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer .menulist button')).toHaveText([/Party/, /New scene/, /New game/, /What happened/, /Map and time/, /Ask or offer/, /People/, /Settings/]);
+  await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer [data-sheet="menu"] .menulist button')).toHaveText([/Party/, /New scene/, /Story/, /Map and time/, /Ask or offer/, /People/, /Settings/, /Help/]);
   await look(page, 'menu', '.menulist');
   await page.locator('#tabledrawer [data-go="maptools"]').click(); await expect(page.locator('#tabledrawer [data-sheet="maptools"] button')).toHaveText([/Edit the map/, /What is shown/, /Go back in time/]); await closeSheet(page);
   await edit.click(); await expect(party(page)).toBeVisible(); await expect(head(page).locator('h2')).toHaveText('Party'); await expect(back(page)).toHaveAttribute('data-back', 'Table');

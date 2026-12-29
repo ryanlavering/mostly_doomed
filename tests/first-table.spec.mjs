@@ -109,10 +109,10 @@ test('With friends: the card from nothing to all ticked, folded and put away; th
   await line(page).click(); await expect(row(page, 'map')).toHaveClass('ok'); await expect(tocard(page).locator('li.ok')).toHaveCount(4); await shots(page, 'all', '[data-tostart-card]');
 
   await tocard(page).getByRole('button', { name: 'Put away' }).click(); await expect(tocard(page)).toHaveCount(0); await expect(line(page)).toHaveCount(0);
-  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-toneeds]').click(); await expect(tocard(page)).toBeVisible();
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="help"]').click(); await page.locator('#tabledrawer [data-toneeds]').click(); await expect(tocard(page)).toBeVisible();
   await page.evaluate(() => window.__pdTable.submit('g/enc', {}));   // the scene is started: gone, and for good
   await expect(tocard(page)).toHaveCount(0); await expect(line(page)).toHaveCount(0);
-  await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer [data-toneeds]')).toHaveCount(0);
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="help"]').click(); await expect(page.locator('#tabledrawer [data-toneeds]')).toHaveCount(0);
 });
 
 test('Just me has no card and says nothing about connections', async ({ app, page }) => {
