@@ -1,7 +1,7 @@
 // MD-103: each kind of square has a look of its own: water dark and flat, cover and walls standing on the floor; the edges tell nothing of a square nobody has seen.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, createMap, showBoard, editMap } from './helpers/table.mjs';
-import { artOf, coverArt, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { artOf, coverArt, joinOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
 import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -33,6 +33,19 @@ test('@quick each place has its own cover: stalagmites in caves, crates in stree
   expect(bad).toEqual([]);
 });
 
+test('@quick MD-172: a table goes on over the edge to the next one, only as far as is seen; cabinets, barrels and graves stay single', () => {
+  const row = { 1: 'h', 2: 'h', 3: 'h', 5: 't', 6: 't' }, at = (x, y) => x < 0 || y < 0 || x > 7 || y > 2 ? undefined : y === 1 ? row[x] || 'o' : 'o', dark = (x, y) => x === 3 ? 'u' : at(x, y);
+  expect([1, 2, 3].map(x => joinOf('h', x, 1, at, 'room'))).toEqual([2, 3, 1]); expect(joinOf('h', 2, 1, dark, 'room'), 'next to a square nobody has seen it ends').toBe(1); expect(joinOf('t', 5, 1, at, 'room')).toBe(0); for (const kit of Object.keys(KITS)) if (kit !== 'room') expect(joinOf('h', 2, 1, at, kit)).toBe(0);
+  const span = (l, y0, y1) => { const m = l.filter(([, y, , h]) => y < y1 && y + h > y0); return [Math.min(...m.map(r => r[0])), Math.max(...m.map(r => r[0] + r[2]))]; }, tall = l => [Math.min(...l.map(r => r[1])), Math.max(...l.map(r => r[1] + r[3]))];
+  const lone = span(coverArt('h', 0, 'room'), 4, 5); expect(lone[0]).toBeGreaterThan(0); expect(lone[1]).toBeLessThan(8); expect(span(coverArt('h', 0, 'room', 2), 4, 5)).toEqual([lone[0], 8]); expect(span(coverArt('h', 1, 'room', 3), 4, 5), 'the middle, whatever the variant').toEqual([0, 8]); expect(span(coverArt('h', 0, 'room', 1), 4, 5)).toEqual([0, lone[1]]);
+  expect(tall(coverArt('h', 0, 'room', 12))).toEqual([0, 8]); expect(tall(coverArt('h', 0, 'room', 8))[0]).toBeGreaterThan(1); for (let j = 1; j < 16; j++) for (const [x, y, w, h] of coverArt('h', 0, 'room', j)) expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true);
+});
+test('MD-172: whoever stands at a table or a cabinet can still be seen: only its lower half is before them', async ({ app, page }) => {
+  await app.open(); const r = await page.evaluate(async () => { const T = await import('/src/map/tiles.js'), out = [];
+    for (const [k, kit] of [['h', 'room'], ['t', 'room'], ['t', 'store'], ['h', 'store']]) for (const kindAt of [() => 'o', () => k]) for (let i = 0; i < 6; i++) { const C = 48, cv = document.createElement('canvas'); cv.width = 8 * C; cv.height = 3 * C; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); T.drawTile(x, k, i, 1, C, kindAt, false, kit);
+      const d = T.liftCover(cv, k, i, 1, C, kit, 1, kindAt).getContext('2d').getImageData(0, 0, C, C).data, ink = (a, b) => { let n = 0; for (let y = a; y < b; y++) for (let q = 0; q < C; q++) if (d[(y * C + q) * 4 + 3]) n++; return n; }; out.push([ink(0, 24), ink(24, 48) > 60]); } return out; });
+  expect(r.every(([top, low]) => top === 0 && low)).toBe(true);
+});
 test('@quick walls stand out from the floor and from what nobody has seen, by torch, by darkvision and as remembered too', () => {   // owner, 2026-12-26
   const mix = (c, [o, a]) => c.map((v, i) => v * (1 - a) + rgb(o)[i] * a), light = c => c[0] * .3 + c[1] * .59 + c[2] * .11, gap = (a, b, l) => light(l.reduce(mix, rgb(a))) - light(l.reduce(mix, rgb(b)));
   for (const [l, least] of [[[], 35], [[['#ffb45a', .2]], 25], [[['#182650', .52]], 15]]) { expect(gap(COLORS.s, COLORS.o, l)).toBeGreaterThan(least); expect(light(l.reduce(mix, rgb(COLORS.s)))).toBeGreaterThan(50); }

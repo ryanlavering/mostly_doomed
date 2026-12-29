@@ -12,7 +12,7 @@ The data is in `packs/srd-5.1.pack.json`, the module built from it, `src/pack-sr
 
 ## Pictures on the tokens
 
-`src/map/art/tiny.png` and `src/map/art/crawl.png` are put together by `scripts/art/build-tokens.py` from works their makers gave to everybody (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). They are not ours to reserve, and nobody has to name them; we do so gladly:
+`src/map/art/tiny.png` and `src/map/art/crawl.png` are put together by `scripts/art/build-tokens.py` and `src/map/art/cover.js` by `scripts/art/build-cover.py` from works their makers gave to everybody (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). They are not ours to reserve, and nobody has to name them; we do so gladly:
 
 - Tiny Dungeon, by Kenney (https://kenney.nl/assets/tiny-dungeon), and Tiny Creatures, by Clint Bellanger (https://clintbellanger.net).
 - Dungeon Crawl Stone Soup tiles, by the Crawl artists and the makers of the RLTiles (https://github.com/crawl/tiles, which lists them).

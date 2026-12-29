@@ -1,7 +1,7 @@
 ---
 id: MD-172
 title: 'Tables and chairs with room around them, and joined-up cover'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29T00:00:00Z'
 labels:
@@ -21,6 +21,8 @@ Owner, 2026-12-29: "Do we have different cover art from our art packs? What abou
 
 <!-- SECTION:NOTES:BEGIN -->
 - Done: spacing in new taverns and upper floors (`LINES`, `apart` in `src/map/gen.js`; test "MD-172" in `tests/map-gen.spec.mjs`). Maps drawn before keep their furniture.
-- Open, the owner's choice of look: our own drawings joined up, or Tiny Dungeon's pieces (CC0, credited already in NOTICE.md): table 72, stool 73, cabinets 63 and 75, barrel 82, sack 66, graves 64 and 65. No pack has joined cover; a long table can be made from the ends and the middle of tile 72. Dungeon Crawl has statues, broken columns, trees, sarcophagi and fountains, in a finer style.
-- When joining up: draw no edge next to a square nobody has seen in a way that tells what is there (`tiles.js`), and cover is drawn again over tokens (`liftCover`).
+- Look: the owner chose C, Tiny Dungeon's pieces (2026-12-29). `scripts/art/build-cover.py` writes them as dots into `src/map/art/cover.js` (toned down to 80 %, half cover cut lower); `FROM_PACK` in `src/map/tiles.js` says which stand for what. Rocks, bushes, stalagmites and statues stay our own.
+- Tables join along the squares that are shown (`joinOf`); a square nobody has seen ends them. Cabinets, barrels, sacks and graves stay single.
+- Whoever stands there is covered only by the lower 7 dots of 16 of a pack piece (`LOW`).
+- Tests: "MD-172" in `tests/map-tiles.spec.mjs` and `tests/map-gen.spec.mjs`.
 <!-- SECTION:NOTES:END -->
