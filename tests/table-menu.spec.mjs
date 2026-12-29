@@ -34,7 +34,7 @@ test('pausing in menus: off at first; switched on, a menu pauses and closing or 
   await box.check(); await expect.poll(() => halted(page)).toBe(true); await closeSheet(page); await expect.poll(() => halted(page)).toBe(false);
   await openSheet(page, 'menu'); await expect.poll(() => halted(page)).toBe(true); await openSheet(page, 'people'); expect(await halted(page)).toBe(true);
   await page.evaluate(async () => (await import('/src/table/sheets.js')).foldSheet()); await expect.poll(() => halted(page)).toBe(false); await page.locator('#tabledrawer [data-folded]').click(); await expect.poll(() => halted(page)).toBe(true);
-  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await page.waitForTimeout(400); expect(await halted(page)).toBe(false); await closeSheet(page);   // resumed by hand: not paused again
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await expect.poll(() => page.evaluate(() => localStorage.getItem('md.table.menupaused') || ''), 'a tick has seen it').toBe(''); await page.waitForTimeout(400); expect(await halted(page)).toBe(false); await closeSheet(page);   // resumed by hand: not paused again
   await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true })); await openSheet(page, 'menu'); await closeSheet(page); await page.waitForTimeout(400); expect(await halted(page)).toBe(true);
   await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('turns')); await page.waitForTimeout(400); expect(await halted(page)).toBe(false);   // the turn order is play, not a menu
 });

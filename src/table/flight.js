@@ -1,5 +1,5 @@
 /* MD-53 (owner, 2026-12-24): when half the party or more is down in a fight, whoever is still up votes: stand, or flee to the nearest way out, carrying the wounded. Pure (no DOM).
-   g.flight = null | {n: the fight's number, st: 'ask'|'stand'|'flee'|'gone', downs: how many were down when it was asked, votes: {'c:<cid>': 'stand'|'flee'}, at: {x, y, dir} (the way out, always ground the party has seen), out: [keys], left: [keys]}
+   g.flight = null | {n: the fight's number, st: 'ask'|'stand'|'flee'|'gone', hold: the votes do not settle it by themselves (MD-169: whoever watches has the last word), downs: how many were down when it was asked, votes: {'c:<cid>': 'stand'|'flee'}, at: {x, y, dir} (the way out, always ground the party has seen), out: [keys], left: [keys]}
    g.carry  = {'c:<the wounded>': 'c:<who carries them>'}: their token goes where the carrier goes. One for each free hand (the carrier's own device knows the hands); each step costs double with one, three times with two.
    A tie stands. 'gone': whoever was on their feet is out; who was not carried is dead. The next place is entered at once, without a rest (flightrun.js). */
 import { tell } from './events.js';
@@ -53,8 +53,8 @@ export function startFlight(g, at) {
 }
 /** MD-59: "stand": an open vote is settled, and a flight nobody has got away by yet is called off. */
 export const holdFast = g => { const f = g.flight; return f && (f.st === 'ask' || (f.st === 'flee' && !f.out.length)) ? { ...g, flight: { ...f, st: 'stand' } } : g; };
-function decide(g) {
-  const f = g.flight, c = tallyOf(g), flee = c.flee > c.stand, w = `${flee ? 'flees' : 'stands and fights'} (${c.flee} to flee, ${c.stand} to stand)`;
+function decide(g, say = '') {   // say: the last word, whatever the votes
+  const {hold: _h, ...f} = g.flight, c = tallyOf(g), flee = say ? say === 'flee' : c.flee > c.stand, w = `${flee ? 'flees' : 'stands and fights'}${say ? ' on your word' : ''} (${c.flee} to flee, ${c.stand} to stand)`;
   const o = { ...g, flight: { ...f, st: flee ? 'flee' : 'stand' }, ...(flee ? { npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) } : {}) };
   return tell(o, `The party ${w}${flee && f.at.dir ? `: ${f.at.dir.length > 1 ? wayWords(f.at) : 'out to ' + wayWords(f.at)}` : ''}.`, { k: 'vote', w: `The party ${w}` });
 }
@@ -83,7 +83,7 @@ export function runFlight(was, g, op) {
   if (e.defeat) return f ? drop() : g;
   const on = party(g), up = voters(g).length, downs = on.length - up, half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
   if (f && f.n === e.n) {
-    if (f.st === 'ask') return !half ? drop() : f.at && !tallyOf(g).open ? decide(g) : g;
+    if (f.st === 'ask') return !half ? drop() : f.at && !f.hold && !tallyOf(g).open ? decide(g) : g;
     if (downs < f.downs) return { ...g, flight: { ...f, downs } };   // somebody is up again: the next one to fall is a new question
   }
   if (!half || (f && f.n === e.n && downs <= f.downs)) return g;
@@ -98,11 +98,12 @@ export function reduceFlight(g, op, h) {   // h: {dm, owns}
       if (!isDM || !voteOpen(g) || f.at) return g;
       if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand' } }, 'Half the party is down, and there is no way out they know of.', { k: 'vote', w: 'There is no way out they know of: the party stands' });
       if (!Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.y < 0 || d.x >= g.map.w || d.y >= g.map.h || !seen(g.map, { x: d.x, y: d.y, sz: 1 })) return g;
-      return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) } } };
+      return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, ...(d.hold === true ? { hold: true } : {}) } };
     }
-    case 'g/flightvote': {   // {v, keys}: a player for their own, the DM for the seats; {count: true}: the DM waits for nobody else
+    case 'g/flightvote': {   // {v, keys}: a player for their own, the DM for the seats; {count: true}: the DM waits for nobody else; {say: v}: the last word of a vote on hold
       if (!voteOpen(g)) return g;
       if (d.count === true) return isDM && f.at && Object.keys(f.votes).length ? decide(g) : g;
+      if (d.say !== undefined) return isDM && f.at && f.hold && ['stand', 'flee'].includes(d.say) ? decide(g, d.say) : g;
       if (!['stand', 'flee'].includes(d.v) || !Array.isArray(d.keys)) return g;
       const up = voters(g), keys = d.keys.slice(0, 12).filter((k, i, l) => up.includes(k) && l.indexOf(k) === i && mayVote(g, h, a, k) && f.votes[k] !== d.v); if (!keys.length) return g;
       const why = typeof d.why === 'string' ? d.why.replace(/\s+/g, ' ').trim().slice(0, 120) : '', o = { ...g, flight: { ...f, votes: { ...f.votes, ...Object.fromEntries(keys.map(k => [k, d.v])) } } };

@@ -28,6 +28,7 @@ import { takeButton, foldable, foldBox } from './watch.js';
 import { aimButtons, bookOf, foeCard } from './aim.js';
 import { host } from './host.js';
 import { sortQuestions, questionBox, QUESTION_CSS } from './questions.js';
+import { TIE_CSS } from './tiebreak.js';
 import { pending, counting } from './allow.js';
 import { whySheet } from './allowpane.js';
 import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
@@ -269,7 +270,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + `
+export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + `
 #tabledrawer .hdoor{display:none}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}

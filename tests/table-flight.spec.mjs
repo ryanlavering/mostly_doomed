@@ -5,7 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { nerveOf } from '../src/rulesets/5e/nerve.js';
 import { standChance, castVote, nearestWay, fleePlan, toFetch } from '../src/table/fleebot.js';
-import { voteOpen, gotAway } from '../src/table/flight.js';
+import { voteOpen, gotAway, voters } from '../src/table/flight.js';
 import { dragOf } from '../src/table/npc.js';
 import { playTurn, meOf } from '../src/table/botrun.js';
 import { legalActions } from '../src/table/palette.js';
@@ -119,9 +119,25 @@ for (const w of [390, 320]) test(`Big moments: the vote is asked, Flee brings th
   await page.screenshot({ path: `test-results/shots/flight-gone-${w}.png` }); await expect(page.locator('#tabledrawer')).not.toContainText("'s turn."); await page.locator('[data-through]').click();
   await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.map && g.map.label !== 'Old hall' && Object.keys(g.pos).some(k => k[0] === 'c') && !!g.enc; }), { timeout: 40000 }).toBe(true); expect(await page.evaluate(() => window.__rests)).toBe(0);
 });
+test('@quick MD-169: a vote on hold waits for the last word, which counts whatever the votes were; only the DM has it', () => {
+  const g0 = down(fight(), 'a', 'b'), g = red(g0, 'g/flightway', { x: 1, y: 3, dir: 'w', hold: true }), up = voters(g), all = red(g, 'g/flightvote', { v: 'stand', keys: up }); expect(g.flight.hold).toBe(true); expect(all.flight.st).toBe('ask'); expect(red(all, 'g/flightvote', { say: 'flee' }, 'ann')).toBe(all); expect(red(all, 'g/flightvote', { say: 'run' })).toBe(all);
+  const f = red(all, 'g/flightvote', { say: 'flee' }); expect(f.flight.st).toBe('flee'); expect(f.flight.hold).toBeUndefined(); expect(log(f)).toContain(`The party flees on your word (0 to flee, ${up.length} to stand)`); expect(red(all, 'g/flightvote', { count: true }).flight.st).toBe('stand');
+  const plain = way(g0); expect(red(plain, 'g/flightvote', { say: 'flee' }), 'no last word where nobody holds the vote').toBe(plain);
+});
+for (const w of [390, 320]) test(`MD-169: Full auto: whoever watches has ten seconds and the last word; Pause stops the clock (${w} px)`, async ({ app, page }) => {
+  test.setTimeout(120000); await hall(app, page, 'auto', w); await page.evaluate(() => { window.__pd.nerve = () => 50; window.__was = Math.random; Math.random = () => .4; }); await fell(page); const line = card(page).locator('[data-tie]'), st = () => page.evaluate(() => (window.__pdTable.view().game.flight || {}).st), left = async () => +(/in (\d+)/.exec(await line.textContent()) || [])[1];
+  await expect(line).toHaveText(/^Moving on in \d+: $/, { timeout: 15000 }); await expect(card(page)).toContainText('2 to stand, 0 to flee'); await expect(card(page)).toContainText('they stand and fight.'); const n = await left(); await expect.poll(left, { timeout: 6000 }).toBeLessThan(n);
+  const buttons = card(page).getByRole('button'); await expect(buttons).toHaveCount(3); for (const b of await buttons.all()) await expect.poll(async () => { const r = await b.boundingBox(); return !!r && r.height >= 44 && r.x >= 0 && r.x + r.width <= w; }).toBe(true); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: `test-results/shots/tie-${w}.png` });
+  await card(page).getByRole('button', { name: 'Pause' }).click(); await expect(line).toHaveText('Paused. '); await page.waitForTimeout(11000); expect(await st()).toBe('ask'); await card(page).getByRole('button', { name: 'Go on' }).click(); await expect(line).toHaveText(/^Moving on/);
+  await card(page).getByRole('button', { name: 'Flee' }).click(); await expect.poll(st).toMatch(/flee|gone/); await expect(card(page)).toHaveCount(0);
+});
+test('MD-169: nobody answers: the vote of the party stands after ten seconds', async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page, 'auto'); await page.evaluate(() => { window.__pd.nerve = () => 50; window.__was = Math.random; Math.random = () => .4; }); await fell(page); await expect(card(page).locator('[data-tie]')).toHaveText(/^Moving on/, { timeout: 15000 }); const at = Date.now();
+  await page.waitForFunction(() => (window.__pdTable.view().game.flight || {}).st === 'stand', undefined, { timeout: 20000 }); expect(Date.now() - at).toBeGreaterThan(7000);
+});
 test('Full auto: the bots vote by themselves and play goes on; whoever got away is in the next place without a rest', async ({ app, page }) => {
-  test.setTimeout(170000); await hall(app, page, 'auto'); await page.evaluate(() => { window.__pd.nerve = () => -50; window.__was = Math.random; Math.random = () => .6; }); await fell(page);
-  await until(page, () => ['flee', 'gone'].includes((window.__pdTable.view().game.flight || {}).st), undefined, 20000); await expect(card(page)).toHaveCount(0);
+  test.setTimeout(170000); await hall(app, page, 'auto'); await openSheet(page, 'settings'); const box = page.locator('#tabledrawer [data-tiebox] input'); await expect(box).toBeChecked(); await box.uncheck(); await closeSheet(page); /* MD-169: switched off, nothing is asked */ await page.evaluate(() => { window.__pd.nerve = () => -50; window.__was = Math.random; Math.random = () => .6; }); await fell(page);
+  await page.waitForFunction(() => ['flee', 'gone'].includes((window.__pdTable.view().game.flight || {}).st), undefined, { timeout: 20000 }); await expect(card(page)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.map && g.map.label !== 'Old hall' && !!g.enc; }), { timeout: 120000 }).toBe(true); expect(await page.evaluate(() => window.__rests)).toBe(0);
 });
 test('@quick MD-115: a place is quiet after a round of looking about, with no foe in sight and none hidden', async () => {

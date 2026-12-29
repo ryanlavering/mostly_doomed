@@ -14,6 +14,7 @@ import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, s
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { tickMenuPause } from './menupause.js';
+import { tieBox } from './tiebreak.js';   // MD-169
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
 import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
@@ -318,7 +319,7 @@ function renderGame({ table: t, view, $ }) {
     B.snaps.push(snapCard(t, g, $));
   }
   if (isDM) B.needs.unshift(...renderChain({ table: t, g, $ }));   // MD-35
-  if (isDM) { B.needs.unshift(...renderDecide({ table: t, g, $ })); const box = decideBox({ t, $ }); if (box) B.rules.unshift(box); }   // PD-466
+  if (isDM) { B.needs.unshift(...renderDecide({ table: t, g, $ })); const box = decideBox({ t, $ }); if (box) B.rules.unshift(...[box, playsItself(t) && tieBox({ t, $ })].filter(Boolean)); }   // PD-466
   {   // nobody is up: one panel, and besides it only a death save that is this person's to roll
     const newGame = () => { setStart(true); drawer.start.newGame(); }, over = renderOver({ t, g, isDM, solo: B.solo, $, newGame });
     if (over) { B.over = true; B.needs = [over, ...B.needs.filter(n => n && n.matches && n.matches('[data-dying]')).flatMap(n => { for (const r of [...n.querySelectorAll('[data-dying-key]')]) if (!r.querySelector('.primary')) r.remove(); return n.querySelector('.primary') ? [n] : []; })]; B.later = []; }

@@ -104,11 +104,16 @@ test('MD-168: Full auto stops and asks once when a hero has died and a point is 
   test.setTimeout(90000); await party(app, page, 'auto'); const q = page.locator('#tabledrawer [data-decide="deus"]'), waits = () => page.evaluate(async () => (await import('/src/table/decide.js')).waits(window.__pdTable));
   await expect(q).toBeVisible(); await expect(q).toContainText('is dead. Bring them back? 2 points left.'); expect(await waits()).toBe(true);
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); for (const b of await q.getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); }
-  await page.screenshot({ path: 'test-results/shots/deus-auto.png' });
+  await page.screenshot({ path: 'test-results/shots/deus-auto.png' }); await expect(q.locator('[data-tie]')).toHaveText(/^Moving on in \d+: $/); await q.getByRole('button', { name: 'Pause' }).click(); await page.waitForTimeout(1500); await expect(q.locator('[data-tie]')).toHaveText('Paused. ');
   await q.getByRole('button', { name: 'Leave them' }).click(); await expect(q).toHaveCount(0); expect(await waits()).toBe(false); expect((await state(page)).deus.n).toBe(2);
   await page.evaluate(async () => { (await import('/src/table/decide.js')).newScene(window.__pdTable); window.__pdTable.emit('state'); }); await page.waitForTimeout(700); await expect(q).toHaveCount(0);
   const again = (n, i = 1) => page.evaluate(([n, i]) => { const t = window.__pdTable, c = window.__cids[i]; if (n === 0) while (((t.view().game.trail || {}).deus || {}).n > 0) { const d = window.__cids[0]; t.submit('g/deus', { cid: d }); t.submit('g/down', { key: 'c:' + d, dead: true }); } window.__pd.charOps.hp(c, 'damage', 200); t.submit('g/down', { key: 'c:' + c, dead: true }); }, [n, i]);
   await again(1); await expect(q, 'another death is another question').toHaveCount(1); await q.getByRole('button', { name: 'Bring them back (1 point)' }).click(); await expect.poll(async () => (await state(page)).deus.n).toBe(1); await expect(q).toHaveCount(0);
   await again(1); await expect(q, 'and so is the same hero dying again').toHaveCount(1); await q.getByRole('button', { name: 'Leave them' }).click();
   await again(0, 0); await page.waitForTimeout(700); expect((await state(page)).deus.n).toBe(0); await expect(q).toHaveCount(0); expect(await waits()).toBe(false);
+});
+test('MD-169: nobody answers in ten seconds: the dead are left and the game moves on; the star still brings them back; switched off, nothing is asked', async ({ app, page }) => {
+  test.setTimeout(90000); await party(app, page, 'auto'); const q = page.locator('#tabledrawer [data-decide="deus"]'); await expect(q).toBeVisible(); await expect(q).toHaveCount(0, { timeout: 20000 }); expect((await state(page)).deus.n).toBe(2);
+  await page.evaluate(() => { localStorage.setItem('md.table.tiebreak', '0'); const t = window.__pdTable, c = window.__cids[1]; window.__pd.charOps.hp(c, 'damage', 200); t.submit('g/down', { key: 'c:' + c, dead: true }); }); await page.waitForTimeout(1500); await expect(q).toHaveCount(0);
+  await page.locator('#tabledrawer [data-tally]').click(); await page.locator('#tabledrawer [data-deusbox]').getByRole('button', { name: /^Bring .* back for 1 point$/ }).first().click(); await expect.poll(async () => (await state(page)).deus.n).toBe(1);
 });
