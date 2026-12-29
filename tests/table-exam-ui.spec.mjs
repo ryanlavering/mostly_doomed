@@ -34,8 +34,8 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   await page.screenshot({ path: 'test-results/shots/exam-ask-390.png' });
   // what the DM picked survives a redraw caused by anyone else at the table (the drawer is rebuilt on every op; it used to fall back to Perception DC 12)
   await page.getByLabel('Check skill').selectOption('medicine'); await page.getByLabel('Check DC').selectOption('15');
-  await page.evaluate(() => { const old = document.querySelector('#tabledrawer [data-exams]'); window.__pdTable.submit('g/elog', { text: 'someone else did something' }); window.__rebuilt = old !== document.querySelector('#tabledrawer [data-exams]'); });
-  expect(await page.evaluate(() => window.__rebuilt)).toBe(true);
+  await page.evaluate(() => { window.__old = document.querySelector('#tabledrawer [data-exams]'); window.__pdTable.submit('g/elog', { text: 'someone else did something' }); });
+  await expect.poll(() => page.evaluate(() => window.__old !== document.querySelector('#tabledrawer [data-exams]'))).toBe(true);   // drawn in the next frame (MD-160)
   expect(await page.getByLabel('Check skill').inputValue()).toBe('medicine'); expect(await page.getByLabel('Check DC').inputValue()).toBe('15');
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Call for check' }).click();
   await expect(page.locator('#tabledrawer [data-exams] [data-exam="roll"]')).toContainText('Medicine (DC 15)');
@@ -45,9 +45,9 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   if (st === 'pass') {
     await page.getByLabel('What they learn').fill('Wounded but alive');
     await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Tell them' }).click();
-    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('Wounded but alive');
+    await openSheet(page, 'turns'); await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('Wounded but alive');
   } else {
     await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Dismiss' }).click();
-    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('not looked over yet');
+    await openSheet(page, 'turns'); await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('not looked over yet');
   }
 });

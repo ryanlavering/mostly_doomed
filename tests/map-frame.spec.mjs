@@ -53,6 +53,11 @@ test('MD-84: a badge stays on its token while the map zooms, slides or is dragge
   for (const act of ['drag', 'zoom']) { const r = await watch(act); expect(r, act).not.toBe(null); expect(r.went, `${act}: the token moved on the screen`).toBeGreaterThan(20); expect(r.off, act).toBeLessThan(.35); await expect(page.locator('.hpop')).toHaveCount(0, { timeout: 4000 }); }
   expect((await look(page)).cell).toBeLessThan(near.cell);
 });
+test('MD-160: somebody who moves while the map zooms in is still brought into view', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page);
+  await page.waitForFunction(() => { const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv.getAnimations().some(a => a.playState === 'running')) return false; const t = window.__pdTable; t.submit('g/place', { key: window.__k, x: 4, y: 4 }); t.submit('g/place', { key: 'm:Orc', x: 7, y: 5 }); return true; }, null, { polling: 'raf' });
+  await settled(page, l => l.cell > 18 && l.all);
+});
 test('MD-145: on a slow device the view still ends where it was going, whatever is redrawn on the way', async ({ app, page }) => {
   test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: window.__k, x: 8, y: 8 }); t.submit('g/place', { key: 'm:Orc', x: 11, y: 9 }); }); await page.waitForTimeout(2500); const near = await settled(page, l => l.cell > 18 && l.all);
   /* a slide that takes three seconds, and ends, as in a browser, as soon as anybody sets the place; a redraw every 100 ms */

@@ -107,8 +107,8 @@ test('on a phone the DM frees, carries and wakes a captive from the Encounter ca
   await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== 'c:thorn') t.submit('g/endturn', {}); });
   await openSheet(b, 'turns'); await b.getByRole('button', { name: 'Free (action)' }).click(); const row = p => p.locator('#tabledrawer [data-ally="n:Old Bram"]');
   await expect(row(b)).toContainText('unconscious'); await expect(row(b).getByRole('button', { name: 'Wakes up' })).toHaveCount(0);
-  await b.getByRole('button', { name: 'Carry' }).click(); await expect(row(page)).toContainText('carried by Thorn, at half speed');
-  await openSheet(page, 'turns'); await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-carried-390.png' }); }).toPass();
+  await b.getByRole('button', { name: 'Carry' }).click(); await openSheet(page, 'turns'); await expect(row(page)).toContainText('carried by Thorn, at half speed');
+  await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-carried-390.png' }); }).toPass();
   await page.getByRole('button', { name: 'Wakes up' }).click(); await expect(row(page)).toContainText('fighting · 1/9 HP');
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e.order.includes('n:Old Bram') || (e.join || []).some(j => j.key === 'n:Old Bram'); });
   await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-awake-390.png' }); }).toPass();

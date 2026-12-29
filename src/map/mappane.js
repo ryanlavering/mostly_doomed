@@ -520,14 +520,15 @@ function slide(d, to, still) {
   st.scroll = st.slideTo = to; st.sliding = still ? 0 : Date.now() + 2000; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' }); if (still) return;
   setTimeout(() => { if (st.slideTo !== to || !st.sliding || st.cell !== +d.dataset.slid || st.touching) return; st.sliding = 0; arrive(d, to); }, 700); d.dataset.slid = st.cell;
 }
+const whereAll = g => g ? JSON.stringify([g.pos, tidOf(g)]) : '';
 /** MD-83: the map to `cell` px a square with (x, y) in the middle, in one smooth move. */
 function glideTo(d, cv, cell, x, y) {
   const was = cv.getBoundingClientRect(), W = d.clientWidth, H = d.clientHeight, still = matchMedia('(prefers-reduced-motion: reduce)').matches, hold = (v, max) => Math.round(Math.max(0, Math.min(max, v)));
   const to = { l: hold(x * cell - W / 2, cv.dataset.w * cell - W), t: hold(y * cell - H / 2, cv.dataset.h * cell - H) }, same = cell === st.cell; st.scroll = st.slideTo = to;
   if (same) return slide(d, to, still);
-  st.cell = cell; if (!still) { st.zooming = Date.now() + 450; st.sliding = st.zooming; } st.redo(); d.scrollLeft = to.l; d.scrollTop = to.t; if (still) return;
+  st.cell = cell; if (!still) { st.zooming = Date.now() + 450; st.sliding = st.zooming; st.zoomAt = whereAll(st.g); } st.redo(); d.scrollLeft = to.l; d.scrollTop = to.t; if (still) return;
   const now = cv.getBoundingClientRect(), [a] = [cv, st.pops].filter(Boolean).map(n => n.animate([{ transformOrigin: '0 0', transform: `translate(${was.left - now.left}px, ${was.top - now.top}px) scale(${was.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 400, easing: 'ease-in-out' }));
-  a.finished.catch(() => {}).then(() => { st.zooming = 0; if (st.slideTo === to && st.sliding && st.cell === cell && !st.touching) arrive(d, to); if (!st.autoFit) delete cv.dataset.fitting; });
+  a.finished.catch(() => {}).then(() => { st.zooming = 0; if (st.slideTo === to && st.sliding && st.cell === cell && !st.touching) arrive(d, to); if (!st.autoFit) delete cv.dataset.fitting; if (st.g && whereAll(st.g) !== st.zoomAt && st.redo) st.redo(); });   // somebody moved while it zoomed, and follow() left that alone: look again (MD-160)
 }
 /** MD-83: in a fight the map comes as close as it can with everybody involved in view, and goes back when they spread out or the fight ends. Not over a zoom of the person's own. True: the map is where it should be. `mine`: the token this person is to move. */
 function frame(g, d, cv, shown, key, mine) {

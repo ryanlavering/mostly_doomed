@@ -1,6 +1,6 @@
 // PD-413, step 3: Dodge, Help, Hide and Ready do something: attacks ask stance.js for advantage and disadvantage, and each lasts as long as the rules say.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, justMe } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, justMe, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { edges, edgeText, stanceOf, stanceWords, saveHow, watchers } from '../src/table/stance.js';
@@ -106,8 +106,8 @@ test('on a phone: Dodge, Ready with its trigger, and the readied attack on the m
   const inside = async () => { expect(await strip.evaluate(x => [...x.querySelectorAll('button, select, input')].filter(q => { const r = q.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).map(q => q.textContent))).toEqual([]); expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1); };
   await turn('c'); await more.click(); await expect(pal.getByRole('button', { name: /^Hide/ })).toBeDisabled(); await expect(pal).toContainText('Orc 1 can see you.'); await inside(); expect(await pal.locator('.palbtns button').evaluateAll(l => l.filter(b => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const q = t.getBoundingClientRect(); return q.top < r.top + 3 || q.bottom > r.bottom - 3; }).map(b => b.textContent))).toEqual([]);   // the hint has room inside its button
   await page.screenshot({ path: 'test-results/shots/pd413-stance-more.png' });
-  await pal.getByRole('button', { name: /^Dodge/ }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('dodges'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveText('dodging');
-  await turn('m'); await turn('c'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveCount(0);
+  await pal.getByRole('button', { name: /^Dodge/ }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('dodges'); await openSheet(page, 'turns'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveText('dodging');
+  await turn('m'); await turn('c'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveCount(0); await closeSheet(page);
   await more.click(); await pal.getByRole('button', { name: /^Ready an attack/ }).click(); const when = page.locator('#tabledrawer').getByLabel('Attack when'); await when.fill('the orc steps up'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-form.png' });
   await page.locator('#tabledrawer').getByRole('button', { name: 'Ready it' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('readies an attack for when the orc steps up'); await turn('m');
   const box = strip.locator('[data-ready]'); await expect(box).toContainText('attack when the orc steps up'); await expect(box.getByRole('button', { name: 'Strike' })).toBeDisabled();
