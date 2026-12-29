@@ -51,7 +51,7 @@ test('a player has the button for their own character only', async ({ app, page,
 const inView = (p, key) => p.evaluate(k => { const d = document.querySelector('#tabledrawer .mapscroll'), cv = d.querySelector('canvas'), q = window.__pdTable.view().game.pos[k], C = cv.getBoundingClientRect().width / +cv.dataset.w, r = cv.getBoundingClientRect(), box = d.getBoundingClientRect(), x = r.left + (q.x + .5) * C, y = r.top + (q.y + .5) * C; return x > box.left && x < box.right && y > box.top && y < box.bottom; }, key);
 const where = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); return [Math.round(d.scrollLeft), Math.round(d.scrollTop)]; });
 
-test('a player watching: the zoomed map slides to whoever is up, stays where the player put it until the next turn, and gives no sign of a hidden monster', async ({ app, page, context }) => {
+test('a player watching: the zoomed map slides to whoever is up, stays where the player put it until they tap Follow, and gives no sign of a hidden monster', async ({ app, page, context }) => {
   test.setTimeout(150000); await page.emulateMedia({ reducedMotion: 'reduce' });
   const b = await twoPlayers(app, page, context); await b.emulateMedia({ reducedMotion: 'reduce' }); await b.setViewportSize({ width: 390, height: 700 });
   const cid = await b.evaluate(() => localStorage.getItem('md.table.cid')), key = 'c:' + cid;
@@ -59,14 +59,13 @@ test('a player watching: the zoomed map slides to whoever is up, stays where the
   await page.evaluate(k => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 28, y: 28 }); t.submit('g/place', { key: 'm:Orc', x: 28, y: 1 }); t.submit('g/enc', {}); }, key);
   await until(b, () => window.__pdTable.view().game.enc?.phase === 'combat');
   await b.evaluate(async () => (await import('/src/map/mappane.js')).mapNote(''));
-  for (let i = 0; i < 6; i++) await b.evaluate(() => document.querySelector('#tabledrawer .mapscroll').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 60, clientY: 200, cancelable: true })));
   await upIs(page, key); await upIs(page, 'm:Goblin'); await expect.poll(() => inView(b, 'm:Goblin')).toBe(true);
   await b.screenshot({ path: 'test-results/shots/pd461-follow-390x700.png' });
   await upIs(page, 'm:Orc'); await expect.poll(() => inView(b, 'm:Orc')).toBe(true);
   /* the player takes hold of the scrollbar and looks elsewhere */
   await b.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); d.scrollLeft = 0; d.scrollTop = 0; });
   await b.evaluate(() => window.__pdTable.emit('state')); await b.waitForTimeout(300); expect(await where(b)).toEqual([0, 0]);
-  await upIs(page, 'm:Goblin'); await expect.poll(() => inView(b, 'm:Goblin')).toBe(true);
+  await upIs(page, 'm:Goblin'); await b.waitForTimeout(500); expect(await where(b)).toEqual([0, 0]); await b.locator('#tabledrawer [data-follow]').click(); await expect.poll(() => inView(b, 'm:Goblin')).toBe(true);
   /* a monster nobody can see is up: nothing moves and nothing names it in the button */
   await page.evaluate(() => window.__pdTable.submit('g/veil', { key: 'm:Orc' })); await until(b, () => !window.__pdTable.view().game.pos['m:Orc']);
   await upIs(page, key); await expect.poll(() => inView(b, key)).toBeDefined(); await b.waitForTimeout(300); const still = await where(b);

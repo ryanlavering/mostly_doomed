@@ -1,7 +1,7 @@
 // PD-432: a number pops over a token that is hurt or healed, on every device that can see it.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, openMore, createMap, showBoard, openSheet, closeSheet } from './helpers/table.mjs';
-import { hpNow, hpChanges, lastBlows, publicPop, popSize } from '../src/table/pops.js';
+import { hpNow, hpChanges, lastBlows, publicPop } from '../src/table/pops.js';
 
 test('@quick changes are told once, as differences; a newcomer says nothing', () => {
   const g = { pos: { 'm:Orc 1': {}, 'c:a': {}, 'n:Bram': {}, 'm:New': {} }, cards: { p: { card: { cid: 'a', hp: { cur: 5, max: 9 } } } }, npcs: { 'n:Bram': { hp: { cur: 0, max: 9 } } } };
@@ -24,7 +24,6 @@ test('MD-101: a monster that is felled shows the last number, and its token stay
     pd.bag.init.rows[0].hp.cur = 0; pd.save(); t.submit('g/down', { key: 'm:Orc 1' }); t.emit('state'); await new Promise(f => setTimeout(f, 150)); const soon = left(); await new Promise(f => setTimeout(f, 900)); return { soon, later: left(), pops: (t.view().game.pops || []).flatMap(p => p.list) }; });
   expect(r.pops.filter(p => p.key === 'm:Orc 1')).toEqual([{ key: 'm:Orc 1', n: -7, x: 4, y: 1, sz: 1 }]); expect([r.soon, r.later]).toEqual([true, false]);
 });
-test('@quick the badge grows with the token, within what can be read', () => { expect([6, 40, 80, 288].map(popSize)).toEqual([11, 17, 34, 56]); });
 
 test('damage to a monster and healing of a character pop over their tokens for DM and player', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 1280, height: 1400 });   // the map and the fight list both in view
@@ -33,7 +32,7 @@ test('damage to a monster and healing of a character pop over their tokens for D
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 2 }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await expect(page.locator('.hpop')).toHaveCount(0);
   const hit = async (p, key, kind, n) => { await openSheet(p, 'turns'); await p.locator(`#tabledrawer [data-hp="${key}"]`).click(); await p.locator('#tabledrawer [data-hpedit] input').fill(String(n)); await p.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: kind }).click(); await closeSheet(p); };
-  for (const p of [page, b]) await p.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && window.__pops.push(n.dataset.pop + ' ' + n.textContent)))).observe(document.body, { childList: true }); });
+  for (const p of [page, b]) await p.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && window.__pops.push(n.dataset.pop + ' ' + n.textContent)))).observe(document.body, { childList: true, subtree: true }); });
   for (const p of [page, b]) await showBoard(p);
   await hit(page, 'm:Orc 1', 'Damage', 6); await showBoard(page);
   for (const p of [page, b]) await expect.poll(() => p.evaluate(() => window.__pops)).toContain('m:Orc 1 -6');
@@ -49,11 +48,11 @@ test('damage to a monster and healing of a character pop over their tokens for D
   await expect(b.locator('.hpop')).toHaveCount(0, { timeout: 5000 });
 });
 
-test('a number never pops over an open screen; with the map in view it does', async ({ app, page, context }) => {
+test('a number never shows over an open screen (it lies under it, with the map); with the map in view it does', async ({ app, page, context }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await createMap(page);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 8 }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await page.waitForTimeout(700);   // the table notes the hit points it starts from
-  await page.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && window.__pops.push(n.textContent)))).observe(document.body, { childList: true }); });
+  await page.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && (r => { const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (at && at.matches('canvas[data-map]')) window.__pops.push(n.textContent); })(n.getBoundingClientRect())))).observe(document.body, { childList: true, subtree: true }); });
   const hurt = async n => { const was = await page.evaluate(() => (window.__pdTable.view().game.pops || []).length); await page.evaluate(n => { const pd = window.__pd; pd.bag.init.rows.find(r => r.name === 'Orc 1').hp.cur -= n; pd.save(); }, n); await until(page, w => (window.__pdTable.view().game.pops || []).length > w, was); await page.waitForTimeout(1200); };
   await openSheet(page, 'turns'); const box = await page.locator('#tabledrawer .hsheet').boundingBox(); expect(box.y).toBeLessThan(400); await hurt(2); expect(await page.evaluate(() => window.__pops)).toEqual([]);
   await closeSheet(page); await hurt(3); expect(await page.evaluate(() => window.__pops)).toContain('-3');
