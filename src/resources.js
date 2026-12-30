@@ -1,7 +1,7 @@
 // v5.0 slice 8: class resources (pools). Pure: maxima come from the class table and level, `ch.pools` holds what is spent (never derived values).
 // Recharge: 'long' comes back on a long rest, 'short' on a short or long rest. SRD 5.1.
 import { levelOf, modOf } from './sheetmath.js';
-import { SHEETS, hasSlots, slotsLeft, hitDiceLeft, casterKind, rulesOf, DEFAULT_RULES } from './characters.js';
+import { SHEETS, hasSlots, slotMax, slotsLeft, hitDiceLeft, casterKind, rulesOf, DEFAULT_RULES } from './characters.js';
 import { innatePools } from './spellgrants.js';
 
 const step = (level, table) => { let v = 0; for (const [at, n] of table) if (level >= at) v = n; return v; };   // [[levelFrom, value], ...] ascending
@@ -47,6 +47,11 @@ export function spentOf(ch) {
   if (hasSlots(ch) && casterKind(ch) !== 'pact' && !slotsLeft(ch).some(n => n > 0)) return 'out of spell slots';
   if (hp !== null && ch.hitDie && hp * 2 < ch.hp.max && hitDiceLeft(ch) < 1) return 'hurt and out of Hit Dice';
   const p = poolsOf(ch).find(x => x.recharge === 'long' && x.unit !== 'HP' && x.max > 1 && x.left < 1); return p ? `out of ${p.name}` : '';
+}
+/** MD-220: how worn is this character: {down: beyond what a short rest mends (no hit points, or under half with no Hit Dice), tired: a night would do good (under half, half its spell slots gone, or spent), slots: the share of its spell slots left (1 without any)}. */
+export function wornOf(ch) {
+  if (!ch) return { down: false, tired: false, slots: 1 }; const hp = ch.hp && ch.hp.max ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1, sum = l => l.reduce((a, b) => a + b, 0), max = hasSlots(ch) && casterKind(ch) !== 'pact' ? sum(slotMax(ch)) : 0, slots = max ? sum(slotsLeft(ch)) / max : 1;
+  return { down: hp <= 0 || (hp < .5 && !!ch.hitDie && hitDiceLeft(ch) < 1), tired: hp < .5 || slots <= .5 || !!spentOf(ch), slots };
 }
 /** The `pools` patch for a rest: 'short' restores the short-rest pools, 'long' restores everything. Returns {pools, restored:[names]} or null when nothing changes. */
 export function restPools(ch, kind) {

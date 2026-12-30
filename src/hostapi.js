@@ -6,7 +6,7 @@ import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
 import { OWN_ID, loadOwn, mergeOwn } from './monsters.js';
-import { poolsOf, spentOf } from './resources.js';
+import { poolsOf, spentOf, wornOf } from './resources.js';
 import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
@@ -33,7 +33,7 @@ pd.publicMemberCard=(card,o)=>publicCard(card,o);
 pd.attacksOf=cid=>{ const c=ops().find(cid); return c&&c.form?c.form.atk.map((a,i)=>({key:'form:'+i,label:a.name,bonus:a.toHit,dmg:a.damage,type:a.type,reach:a.reach||5,ranged:false,form:true,how:{weapon:true},...(a.plus?{plus:a.plus}:{}),...(a.rider?{rider:a.rider}:{}),...(a.save?{save:a.save}:{})})):c?once('a:',c,()=>hookAttacksOf(c,refOf(c))):[]; };   // MD-52: a beast's own   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},refOf(c),'?',rulesetOf(c).gear); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,refOf(c),id,rulesetOf(c).gear); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
-pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
+pd.worn=cid=>wornOf(ops().find(cid)); pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
 pd.xpLeft=cid=>{ const c=ops().find(cid), n=c&&typeof c.xp==='number'?xpForNext(c):null; return n===null?null:n-c.xp; };   // MD-60: the XP missing to the next level, null when not known
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
 /* MD-16: the dice rollAttack and rollSave would draw for this key, in order, with the same switches; nothing is spent or logged */

@@ -14,6 +14,8 @@ const nightOf = t => Math.floor((t - 5 * H) / DAY);   // the hours after midnigh
 const dark = (t, moon) => [0, 1, MONTH - 1].includes(mod(nightOf(t) - moon, MONTH));
 /** The id of the time of day (scenetables.js). */
 export function timeOf(c) { const s = mod(c.t, DAY), id = FROM.filter(([, h]) => h * H <= s).at(-1)[0]; return id === 'night' && dark(c.t, c.moon) ? 'moonless' : id; }
+/** MD-220: is it time to sleep: from 8 in the evening to 5 in the morning; `late` = past midnight. */
+export function bedtime(c) { const h = mod(c.t, DAY) / H; return { night: h >= 20 || h < 5, late: h < 5 }; }
 /** Its number in the Time row. */
 export const timeNo = c => TIMES.findIndex(x => x.id === timeOf(c)) + 1;
 /** The clock after a rest: how long one takes is the rules' (5e's when none are passed). */

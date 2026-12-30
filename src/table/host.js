@@ -35,6 +35,7 @@ export const HOST_MEMBERS = {
   gearGain:        { group: 'rules',      doc: 'How much a found item would help a character over what it uses now; 0 = not at all.' },
   gearUp:          { group: 'characters', doc: 'Take a carried item into use when it is better than what is in use, and put that away; returns the words for the log, or an empty string.' },
   spent:           { group: 'characters', doc: 'Why only a long rest helps this character now (out of hit points, spell slots or the like), in words; an empty string when a short rest will do.' },
+  worn:            { group: 'characters', doc: 'How worn a character is: {down: beyond what a short rest mends, tired: a night would do good, slots: the share of its spell slots left, 1 without any} (MD-220).' },
   bedPrice:        { group: 'rules',      doc: 'A night at an inn per head, in copper, by the rule set; 0 = no such thing.' },
   purseOf:         { group: 'characters', doc: 'What a character has in coins: {cp: all of it in copper, text: the coins in words}.' },
   asCarried:       { group: 'characters', doc: 'A found thing as a sheet of that character\'s rules holds it: a healing potion heals what it does there.' },

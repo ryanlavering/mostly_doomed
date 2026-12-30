@@ -1,4 +1,6 @@
 /* MD-141: which spell a bot casts, and on whom, under rules that count actions (their spells say `acts` or `ways`, src/spellcast.js). Pure: no dice, no DOM. */
+import { bedtime } from './clock.js';
+import { houseRule } from './allow.js';
 import { spellTargets, diceAt, originOk, manyAt } from './spells.js';
 import { targets } from '../map/template.js';
 import { clear, distOf, gap } from './range.js';
@@ -30,18 +32,25 @@ export function bestArea(g, key, list, { immune = () => false } = {}) {
   }
   return best;
 }
+/** MD-220 (owner, 2026-12-30): a night's sleep is far off, so what is a slot worth keeping now? 1 = spend it as ever: at night, without a clock, by the house rule, or in a fight that is not going well. 2 = nobody is down, the party has most of its hit points and at least as many as the foes have left. */
+export function thriftOf(g, points) {
+  if (houseRule(g, 'nights') === 'spent' || !g.clock || bedtime(g.clock).night || !g.enc || g.enc.phase !== 'combat') return 1;
+  const ours = Object.values(g.cards || {}).filter(c => !c.away && g.pos['c:' + c.card.cid] && ((g.dying || {})['c:' + c.card.cid] || {}).st !== 'dead').map(c => c.card), foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(g.enc.down || {})[k]);
+  if (!ours.length || ours.some(c => (g.dying || {})['c:' + c.cid])) return 1;
+  const cur = ours.reduce((n, c) => n + ((c.hp || {}).cur || 0), 0), max = ours.reduce((n, c) => n + ((c.hp || {}).max || 0), 0); return cur >= max * .6 && foes.reduce((n, k) => n + (points[k] || 0), 0) <= cur ? 2 : 1;
+}
 /** MD-204: the damage spells a hero of rules without counted actions may cast with the action, as bestSpell wants them; `price` = what a slot is worth keeping, in points of damage. `spare`: slots may be spent. */
-export function heroHarm(spells, attacks, spare = true) {
+export function heroHarm(spells, attacks, spare = true, thrift = 1) {
   return (spells || []).filter(s => s.time === 'action' && !s.acts && !s.ways && !s.conc && !s.boon && !s.innate && (s.level ? spare && s.slots.length : true)).map(s => {
     const row = s.kind === 'attack' ? (attacks || []).find(a => a.key === s.key) : null, at = s.level ? s.slots[0] : 0;
     if (s.kind === 'attack' ? !row || !s.level : !['save', 'sure', 'area'].includes(s.kind)) return null;   // a cantrip that rolls to hit is among the attacks
-    return { ...s, at, price: at ? 2 + 2 * at : 0, dmg: diceAt(s.dmg || (row && row.dmg), s, at), ...(row ? { bonus: row.bonus || 0, type: row.type, touch: !row.ranged && !row.range } : {}) };
+    return { ...s, at, price: at ? (2 + 2 * at) * thrift : 0, dmg: diceAt(s.dmg || (row && row.dmg), s, at), ...(row ? { bonus: row.bonus || 0, type: row.type, touch: !row.ranged && !row.range } : {}) };
   }).filter(s => s && average(s.dmg) > 0);
 }
 /** MD-207: what one of these on a single tough foe is worth, in points of damage: so much, and so much more for each friend who can use it; with the save it gets. */
 const HOLDS = { 'hold-person': [6, 3], 'hold-monster': [6, 3], laughter: [4, 2], blindness: [3, 1.5], command: [3, 1] };
 /** MD-206: the spells that hinder everybody in an area (they name what they leave: `boon`). One needs concentration that is free. */
-export const heroHinder = (spells, spare = true) => (spells || []).filter(s => spare && (s.kind === 'area' ? s.boon : HOLDS[s.boon] && s.save) && s.time === 'action' && !s.acts && !s.innate && !s.ends && s.slots.length).map(s => ({ ...s, at: s.slots[0], price: 2 + 2 * s.slots[0], ...(s.dmg ? { dmg: diceAt(s.dmg, s, s.slots[0]) } : {}) }));
+export const heroHinder = (spells, spare = true, thrift = 1) => (spells || []).filter(s => spare && (s.kind === 'area' ? s.boon : HOLDS[s.boon] && s.save) && s.time === 'action' && !s.acts && !s.innate && !s.ends && s.slots.length).map(s => ({ ...s, at: s.slots[0], price: (2 + 2 * s.slots[0]) * thrift, ...(s.dmg ? { dmg: diceAt(s.dmg, s, s.slots[0]) } : {}) }));
 /** Where one of them does the most: {spell, area, on, worth}, or null; `worth` in points of damage. Early in a fight, on two foes or a tough one, and never over a friend. `points`: hit points of the foes that can fall asleep. */
 export function bestHinder(g, key, list, { hp = {}, points = {}, immune = () => false, tough = () => false } = {}) {
   let best = null; const foes = foesOf(g, key), side = Math.min(5, 1 + alliesOf(g, key).length); if (!g.enc || g.enc.round > 3) return null;
@@ -71,11 +80,11 @@ export function bestSpell(g, key, list, { hp = {}, focus = '', immune = () => fa
   return best;
 }
 /** The best cast from where `key` stands with `acts` actions left: {spell, at, acts, dmg, on: [foes], area?}, and its `worth`; null when nothing reaches. A slot has to be worth it; no friend is caught in an area. */
-export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false, tough = () => false } = {}) {
+export function bestCast(g, key, spells, { acts = 3, hp = {}, focus = '', immune = () => false, tough = () => false, thrift = 1 } = {}) {
   let best = null; const foes = foesOf(g, key), try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };
   for (const s of spells || []) {
     if (s.level > 0 && !s.slots.length) continue;
-    const at = s.level ? s.slots[0] : 0, price = at ? 2 + at : 0;
+    const at = s.level ? s.slots[0] : 0, price = at ? (2 + at) * thrift : 0;
     for (const w of s.ways || [{ acts: s.acts, dmg: s.dmg }]) {
       if (!(w.acts <= acts)) continue;
       const dmg = diceAt(w.dmg, s, at), each = average(dmg) * (s.kind === 'attack' ? Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * 1.15 : s.save ? .75 : 1), base = { spell: s, at, acts: w.acts, dmg }, worth = n => n * each - price - (w.acts - 2);   // an action more is worth about a point

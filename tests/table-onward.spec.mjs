@@ -27,6 +27,22 @@ test('@quick a short rest on the way, a long one when somebody alive is spent', 
   expect(restFor(g, pd)).toEqual({ kind: 'long', why: 'Bob is out of spell slots: the party takes a long rest.' }); expect(restFor({ ...g, dying: { 'c:b': { st: 'dead' } } }, pd)).toEqual({ kind: 'short' });
 });
 
+test('@quick MD-220: by day only a short rest, unless half of the living are down; from 8 in the evening a night when somebody is worn, past midnight always; the house rule brings the old way back', async () => {
+  const { wornOf } = await import('../src/resources.js'), { restFor } = await import('../src/table/scenepane.js'), ch = (cls, o = {}) => ({ id: 'x', system: '5e', class: cls, level: 1, stats: {}, hitDie: 8, hp: { max: 10, cur: 10 }, ...o });
+  expect(wornOf(ch('Fighter'))).toEqual({ down: false, tired: false, slots: 1 }); expect(wornOf(ch('Fighter', { hp: { max: 10, cur: 4 } }))).toMatchObject({ down: false, tired: true }); expect(wornOf(ch('Fighter', { hp: { max: 10, cur: 4 }, hdUsed: 1 })).down, 'patched up to little, and no Hit Dice').toBe(true); expect(wornOf(ch('Fighter', { hp: { max: 10, cur: 0 } })).down).toBe(true);
+  expect(wornOf(ch('Wizard', { slots: { used: { 1: 1 } } }))).toEqual({ down: false, tired: true, slots: .5 }); expect(wornOf(ch('Warlock', { slots: { used: { 1: 1 } } })).slots).toBe(1);
+  const H = 3600, cards = Object.fromEntries(['Ann', 'Bob', 'Cat', 'Dan'].map(n => [n, { card: { cid: n, name: n } }])), at = (h, down = '', tired = '', o = {}) => restFor({ cards, dying: {}, clock: { t: h * H, moon: 5 }, ...o }, { spent: c => tired.includes(c[0]) ? 'out of spell slots' : '', worn: c => ({ down: down.includes(c[0]), tired: (down + tired).includes(c[0]), slots: 1 }) });
+  expect(at(10)).toEqual({ kind: 'short' }); expect(at(10, '', 'B')).toEqual({ kind: 'short', why: 'Bob is out of spell slots, but the day is not over: the party takes a short rest.' }); expect(at(19.9, '', 'B').kind).toBe('short'); expect(at(20, '', 'B')).toEqual({ kind: 'long', why: 'Night has fallen, and Bob is out of spell slots: the party takes a long rest.' }); expect(at(44).kind, '8 in the evening, nobody worn').toBe('short');
+  expect(at(10, 'A').kind).toBe('short'); expect(at(10, 'AB')).toEqual({ kind: 'long', why: 'Half the party cannot go on like this: the party takes a long rest.' }); expect(at(10, 'A', '', { dying: { 'c:Cat': { st: 'dead' }, 'c:Dan': { st: 'dead' } } }).kind, 'the dead do not count').toBe('long'); expect(at(10, 'A', '', { dying: { 'c:Bob': { st: 'stable' } } }).kind).toBe('long');
+  expect(at(26)).toEqual({ kind: 'long', why: 'It is past midnight: the party takes a long rest.' }); expect(at(29).kind).toBe('short'); expect(at(10, '', 'B', { allow: { nights: 'spent' } })).toEqual({ kind: 'long', why: 'Bob is out of spell slots: the party takes a long rest.' });
+});
+test('@quick MD-220: by day a slot is dearer while the fight goes well, and is spent as ever when it does not, at night, or by the house rule', async () => {
+  const { thriftOf, heroHarm } = await import('../src/table/castplan.js'), card = (cid, cur) => [cid, { card: { cid, name: cid, hp: { cur, max: 20 } } }], world = (hp, o = {}) => ({ clock: { t: 36000, moon: 5 }, cards: Object.fromEntries(hp.map((n, i) => card('h' + i, n))), pos: { 'm:Orc 1': { x: 1, y: 1 }, ...Object.fromEntries(hp.map((_, i) => ['c:h' + i, { x: i, y: 3 }])) }, dying: {}, enc: { phase: 'combat', down: {} }, ...o }), orc = n => ({ 'm:Orc 1': n });
+  expect(thriftOf(world([20, 20]), orc(15))).toBe(2); expect(thriftOf(world([20, 20]), orc(60)), 'a big one').toBe(1); expect(thriftOf(world([10, 10]), orc(15)), 'half gone').toBe(1); expect(thriftOf(world([20, 20], { dying: { 'c:h1': { st: 'dying' } } }), orc(5))).toBe(1);
+  expect(thriftOf(world([20, 20], { clock: { t: 21 * 3600, moon: 5 } }), orc(15)), 'they sleep soon').toBe(1); expect(thriftOf(world([20, 20], { clock: null }), orc(15))).toBe(1); expect(thriftOf(world([20, 20], { allow: { nights: 'spent' } }), orc(15))).toBe(1);
+  const bolt = [{ id: 'mm', name: 'Magic Missile', kind: 'sure', time: 'action', level: 1, slots: [1], dmg: '3d4+3' }]; expect([1, 2].map(k => heroHarm(bolt, [], true, k)[0].price)).toEqual([4, 8]);
+});
+
 async function table(app, page, mode, n = 2) {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await justMe(page);

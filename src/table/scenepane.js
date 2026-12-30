@@ -17,7 +17,7 @@ import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
 import { viewBox } from '../map/layers.js';
-import { timeOf, timeNo, after } from './clock.js';
+import { timeOf, timeNo, after, bedtime } from './clock.js';
 import { isSolo } from './party.js';
 import { deusRows, awaitNewcomers } from './deus.js';
 import { gotAway } from './flight.js';
@@ -55,10 +55,15 @@ async function rollEverything(t, seed) {
   keep(t, { ...load(t), ...rollAll(), ...got, ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
 }
 
-/** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
+/** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like.
+    MD-220 (owner, 2026-12-30): a night's sleep only from 8 in the evening, when somebody is worn (past midnight in any case), or by day when half of those alive are down. The house rule `nights`, or no clock, leaves it as it was. */
 export function restFor(g, pd) {
-  for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes ${rulesetOfTable(g).rest.WORDS.long[1]}.` }; }
-  return { kind: 'short' };
+  const R = rulesetOfTable(g).rest.WORDS, live = Object.values(g.cards || {}).filter(c => !c.away && ((g.dying || {})['c:' + c.card.cid] || {}).st !== 'dead').map(c => ({ name: c.card.name, cid: c.card.cid, st: ((g.dying || {})['c:' + c.card.cid] || {}).st })), s = live.map(c => ({ ...c, why: pd && pd.spent ? pd.spent(c.cid) : '' })).find(c => c.why), long = why => ({ kind: 'long', why: `${why}: the party takes ${R.long[1]}.` });
+  if (houseRule(g, 'nights') === 'spent' || !g.clock || !(pd && pd.worn)) return s ? long(`${s.name} is ${s.why}`) : { kind: 'short' };
+  const { night, late } = bedtime(g.clock), worn = live.map(c => ({ ...c, ...pd.worn(c.cid) })), down = worn.filter(c => c.st || c.down).length, tired = worn.find(c => c.tired);
+  if (down && down * 2 >= live.length) return long(down === live.length ? 'Nobody can go on like this' : 'Half the party cannot go on like this');
+  if (late) return long('It is past midnight'); if (night && tired) return long(`Night has fallen, and ${tired.name} is ${s && s.cid === tired.cid ? s.why : 'worn out'}`);
+  return { kind: 'short', ...(s && !night ? { why: `${s.name} is ${s.why}, but the day is not over: the party takes ${R.short[1]}.` } : {}) };
 }
 /** MD-5: the way on, picked on the scene card: '' is a journey, anywhere. The place is then one that makes sense past that way, or the one they know there. */
 function takeWay(t, dir) {
