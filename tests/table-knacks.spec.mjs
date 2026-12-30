@@ -5,7 +5,7 @@ import { encode, makeMap } from '../src/map/grid.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { TEXT } from '../src/monster-text.js';
 import { monsterInfo } from '../src/hooks.js';
-import { playTurn, meOf, baseName } from '../src/table/botrun.js';
+import { playTurn, rampageOf, meOf, baseName } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 import { tacticsFor } from '../src/table/conds.js';
 import { edges, stanceWords } from '../src/table/stance.js';
@@ -81,6 +81,12 @@ test('@quick MD-189: a gnoll that drops somebody runs half its speed and bites t
   };
   const N = await go(false); expect(N.said.join(' ')).not.toMatch(/rampage/); expect(N.acts).toEqual(['action']);
   const D = await go(true); expect(D.said.filter(x => /goes on a rampage/.test(x))).toHaveLength(1); expect(D.acts).toEqual(['action', 'bonus']); expect(far(D, D.key, 'c:h1')).toBe(1); expect(D.said.some(x => /bite/i.test(x) && /Hero1/.test(x))).toBe(true); expect(D.said.join(' ')).not.toMatch(/off hand/);
+});
+test('@quick MD-202: a DM who plays a gnoll by hand is offered the rampage after a blow that dropped somebody, once', async () => {
+  const T = table('Gnoll', [[7, 4], [11, 4]]), blow = steps => new Promise(f => { playTurn(T.t, T.g, T.key, T.pd, { rng: () => .8, say: x => T.said.push(x), own: true, steps }); setTimeout(f, 50); });
+  expect(rampageOf(T.t, T.key, T.pd), 'before any blow').toBe(null); const at = meOf(T.g, T.key, T.pd).attacks.find(a => !a.ranged && a.reach <= 5); await blow([{ t: 'attack', target: 'c:h0', attack: at.key }]);
+  await expect.poll(() => T.said.length).toBeGreaterThan(0); expect(rampageOf(T.t, T.key, T.pd), 'nobody fell').toBe(null); T.t.submit('g/down', { key: 'c:h0' }); const go = rampageOf(T.t, T.key, T.pd); expect(go.at(-1)).toMatchObject({ t: 'attack', target: 'c:h1', off: true });
+  await blow([{ t: 'rampage' }]); await expect.poll(() => T.said.join(' ')).toMatch(/goes on a rampage[\s\S]*bite/i); await expect.poll(() => rampageOf(T.t, T.key, T.pd)).toBe(null);
 });
 test('@quick MD-191: Evasion: a Dexterity save for half is for nothing, a failed one for half; who has it is in the book; every rule set answers', () => {
   expect(P.monsters.map(m => m.name).filter(name => evades({ name })).sort()).toEqual(Object.entries(TEXT).filter(([, t]) => (t.traits || []).some(x => x[0] === 'Evasion')).map(x => x[0]).sort());

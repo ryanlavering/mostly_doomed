@@ -274,6 +274,12 @@ export function strikesLight(g, key, pd) {
 }
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 const downing = new Map();   // MD-189: whom a gnoll has struck in melee this turn while they were up: {tag, on}
+/** MD-189: the run and the bite a creature may add, because a blow of this turn dropped somebody: [move..., attack], or null. The bot takes it; the DM has a button for it (MD-202). */
+export function rampageOf(t, key, pd) {
+  const now = t.view().game, d = downing.get(key); if (!d || !now.enc || d.tag !== sneakTurn(t, now) || !d.on.some(k => isOut(now, k)) || isOut(now, key) || !now.pos[key] || fleeing(now, key) || ((now.enc.acts || {})[key] || {}).bonus) return null;
+  const base = meOf(now, key, pd), go = plan({ ...now, enc: { ...now.enc, acts: { ...now.enc.acts, [key]: undefined } }, use: { ...now.use, [key]: undefined } }, { ...base, attacks: base.attacks.filter(a => a.label === base.rampage), multi: undefined, areas: undefined, speed: Math.floor(base.speed / 10) * 5, powers: [], reckless: false, rampage: '', casts: null, blade: null }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
+  return hitAt < 0 || !go.slice(0, hitAt).every(x => x.t === 'move') ? null : [...go.slice(0, hitAt), { ...go[hitAt], off: true }];
+}
 const sneaked = new Map(), sneakTurn = (t, g) => `${(t.meta || {}).roomId || ''}|${g.combats | 0}|${tidOf(g)}`;   // MD-152: whose Sneak Attack was used, and on which turn
 const slams = new Map();   // MD-187: whom a mound's last slam hit, and on which turn
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
@@ -427,10 +433,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const go = plan(now, { ...all1, attacks: all1.attacks.filter(a => keys.includes(a.key)), speed: feet, powers: [], hands: [], heal: null, word: null, potion: false, boon: null, beast: null, twin: false, reckless: false, rampage: '', casts: null, blade: null }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
       if (hitAt > 0 && go.slice(0, hitAt).every(x => x.t === 'move')) steps.splice(i + 1, 0, ...go.slice(0, hitAt), { ...go[hitAt], made: s.made });
     } else if (s.t === 'rampage') {   // MD-189: a blow of this turn dropped somebody: half its speed and a bite, for the bonus action
-      const now = t.view().game, d = downing.get(key); if (!d || d.tag !== sneakTurn(t, now) || !d.on.some(k => isOut(now, k)) || isOut(now, key) || !now.pos[key] || fleeing(now, key) || ((now.enc.acts || {})[key] || {}).bonus) continue;
-      const base = meOf(now, key, pd), go = plan({ ...now, enc: { ...now.enc, acts: { ...now.enc.acts, [key]: undefined } }, use: { ...now.use, [key]: undefined } }, { ...base, attacks: base.attacks.filter(a => a.label === base.rampage), multi: undefined, areas: undefined, speed: Math.floor(base.speed / 10) * 5, powers: [], reckless: false, rampage: '', casts: null, blade: null }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
-      if (hitAt < 0 || !go.slice(0, hitAt).every(x => x.t === 'move')) continue; g = now;
-      say(`${name(key)} goes on a rampage.`, { k: 'guard', a: key, w: 'goes on a rampage' }); steps.splice(i + 1, 0, ...go.slice(0, hitAt), { ...go[hitAt], off: true });
+      const go = rampageOf(t, key, pd); if (!go) continue; g = t.view().game;
+      say(`${name(key)} goes on a rampage.`, { k: 'guard', a: key, w: 'goes on a rampage' }); steps.splice(i + 1, 0, ...go);
     } else if (s.t === 'again') {   // MD-114: the same foe with the same weapon, or whoever is in reach
       const now = t.view().game; if (isOut(now, key)) continue; g = now; if (((now.enc.acts || {})[key] || {}).strikes > 1 && shieldFor(now, key, pd)) continue; const can = p => !p.why && p.attack && !(p.foes.find(f => f.k === p.target) || {}).down, p = [{ attack: s.attack, target: s.target }, { target: s.target }, { attack: s.attack }, {}].map(w => pickAttack(now, key, pd, w)).find(can);
       if (p) steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key });

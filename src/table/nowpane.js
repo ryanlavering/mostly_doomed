@@ -8,7 +8,7 @@ import { undoPoint } from './undo.js';
 import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
-import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
+import { stanceOf, mayReckless, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
 import { rollEscape, escapeSkill, ownCheck, pickLock } from './exam.js';
 import { ownRoll, after, deathMeans } from './ownroll.js';
 import { handCheck } from './inspire.js';
@@ -26,7 +26,7 @@ import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { playTurn, paceOf, baseName, rollDice } from './botrun.js';
+import { playTurn, rampageOf, paceOf, baseName, rollDice } from './botrun.js';
 import { castAt, laySweep } from './castrun.js';
 import { gripOf, swallowsOf } from './conds.js';
 import { sweepOf } from './gullet.js';   // MD-187
@@ -155,6 +155,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.door && a.door.act === 'unlock') pickLock(t, act, a.door, lockBonus(pd0 && pd0.bag, act));
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
+  run.reckless = () => { t.submit('g/stance', { key: act, act: 'reckless' }); t.emit('state'); };
+  run.rampage = () => playTurn(t, t.view().game, act, pd0, { say: note, own: true, before: () => undoPoint(t, 'attack', 'rampage', act), steps: [{ t: 'rampage' }] });
   run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
   run.spells = () => { run.more(); requestAnimationFrame(() => { const el = document.querySelector('#tabledrawer [data-sheet="more"] [data-group="spell"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); };
   const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); homeSheets(); t.emit('state'); };
@@ -194,6 +196,11 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     } else if (used.action && !again && !off) now.text = tapped ? `${nameOf(g, tapped)}${aim.foeSays(tapped) ? `: ${aim.foeSays(tapped)}` : ''}.` : feetLeft ? 'You can still move.' : 'That is all for this turn.';
     else if (off) now.text = p.why || `Off-hand attack on ${name}, bonus action`;
     if (monMine && !used.action) { regain(g, act, pd0); const at = now.actions.findIndex(a => a.id === 'attack') + 1; now.actions.splice(at, 0, ...areasOf(act, pd0).map((s, i) => ({ id: 'breath' + i, label: s.name, reason: 'Point it on the map', area: s }))); if (sweepOf(g, act).length) now.actions.splice(at, 0, { id: 'engulf', label: `Engulf ${sweepOf(g, act).length}`, reason: `Flow over ${sweepOf(g, act).map(k => nameOf(g, k)).join(', ')}` }); }   // MD-150, MD-187
+    if (monMine) {   // MD-202: what is in its nature, played by hand
+      const at = () => now.actions.findIndex(a => a.id === 'attack') + 1, wild = rampageOf(t, act, pd0); if (mayReckless(g, act)) now.actions.splice(at(), 0, { id: 'reckless', label: 'Reckless', reason: 'Advantage on its melee attacks this turn; attacks on it have advantage until its next turn' });
+      if (wild) now.text = 'Its blow dropped somebody: it may go on a rampage.';
+      if (wild) now.actions.splice(at(), 0, { id: 'rampage', label: 'Rampage', reason: `${wild.length > 1 ? 'Runs up to half its speed and bites' : 'Bites'} ${nameOf(g, wild.at(-1).target)}, for the bonus action` });
+    }
     if (monMine) { if (weapons) now.actions.splice(now.actions.findIndex(a => a.id === 'end-turn'), 0, { id: 'more', label: 'More…' }); if (isDM && used.action && tapped) now.actions.unshift({ id: 'foecard', label: 'HP and more' }); }
     else if (isDM && used.action && tapped && tapped[0] === 'm') now.actions.unshift({ id: 'foecard', label: 'HP and more' });
   }
