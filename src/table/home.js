@@ -86,14 +86,17 @@ function build($) {
 /* MD-157: where each open sheet was scrolled to. A sheet that got shorter in a redraw is moved up by the browser: that is not where the person put it, so it is not remembered. */
 const placeOf = cur => cur ? cur.id + '|' + (typeof cur.arg === 'string' ? cur.arg : '') : '';
 function keepSpots(ui) {
-  const b = ui.body; Object.assign(ui, { spots: new Map(), touch: 0, moved: 0, tall: 0, last: '' });
+  const b = ui.body; Object.assign(ui, { spots: new Map(), touch: 0, moved: 0, tall: 0, last: '', pushed: -1 });
   b.addEventListener('touchstart', () => { ui.touch = Date.now(); }, { passive: true });
   for (const e of ['touchend', 'touchcancel']) b.addEventListener(e, ev => { if (!ev.touches.length) ui.touch = 0; }, { passive: true });
-  b.addEventListener('scroll', () => {
-    if (!ui.last || ui.box.hidden || (b.scrollHeight < ui.tall && b.scrollTop >= b.scrollHeight - b.clientHeight - 1)) return;
-    if (Math.abs((ui.spots.get(ui.last) || 0) - b.scrollTop) < 1) return;   // our own
-    ui.spots.set(ui.last, b.scrollTop); if (Date.now() - ui.moved > 400) ui.since = Date.now(); ui.moved = Date.now();
-  }, { passive: true });
+  b.addEventListener('scroll', () => noteSpot(ui), { passive: true });
+}
+/** Where the person has it now. The browser reports a scroll a moment late, so every redraw asks before it draws. */
+function noteSpot(ui) {
+  const b = ui.body, y = b.scrollTop; if (!ui.last || ui.box.hidden || y === ui.pushed) return;
+  if (b.scrollHeight < ui.tall && y >= b.scrollHeight - b.clientHeight - 1) { ui.pushed = y; return; }   // the browser's doing, and still so when the sheet is long again before the next redraw
+  ui.pushed = -1; if (Math.abs((ui.spots.get(ui.last) || 0) - y) < 1) return;   // our own
+  ui.spots.set(ui.last, y); if (Date.now() - ui.moved > 400) ui.since = Date.now(); ui.moved = Date.now();
 }
 /** A finger is down on the sheet, or it still glides: at most four seconds. */
 const busy = ui => { const now = Date.now(); return (ui.touch && now - ui.touch < 4000) || (now - ui.moved < 150 && now - ui.since < 4000); };
@@ -246,7 +249,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
     member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], foe: id === 'foe' ? foeCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], roll: B.roll, wrap: B.wrap,
   };
-  const at = placeOf(cur), still = at === ui.last && busy(ui);   // MD-157: a finger on the sheet: what is under it is left alone until it lets go
+  noteSpot(ui); const at = placeOf(cur), still = at === ui.last && busy(ui);   // MD-157: a finger on the sheet: what is under it is left alone until it lets go
   if (still) { clearTimeout(ui.later); ui.later = setTimeout(redraw, 120); }
   else for (const [key, nodes] of Object.entries(bodies)) {
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
@@ -266,7 +269,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ui.body.scrollTop = ui.spots.get(at) || 0;
     if (id === 'log') requestAnimationFrame(() => { const on = ui.body.querySelector('.tlone.on'); if (on) on.scrollIntoView({ block: 'center' }); });
   } else if (!still) { const want = ui.spots.get(at) || 0; if (Math.abs(ui.body.scrollTop - want) > 1) ui.body.scrollTop = want; }   // drawn anew under the reader: the same lines stay in view
-  ui.tall = ui.body.scrollHeight;
+  ui.tall = ui.body.scrollHeight; if (!still) ui.pushed = -1;
   put(ui.waits, waiting && id !== 'score' && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */

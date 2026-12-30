@@ -58,4 +58,6 @@ test('a state change keeps a sheet where the person scrolled it (the panel does 
   expect(top).toBeGreaterThan(50);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__pdTable.emit('state')); await page.waitForTimeout(150); }
   expect(await body.evaluate(d => d.scrollTop)).toBeGreaterThanOrEqual(top - 5);
+  // and when the redraw comes in the same moment as the scroll, before the browser has reported it
+  const now = await body.evaluate(d => { d.scrollTop = 120; window.__pdTable.emit('state'); return new Promise(r => setTimeout(() => r(d.scrollTop), 400)); }); expect(Math.abs(now - 120)).toBeLessThanOrEqual(5);
 });
