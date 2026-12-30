@@ -49,9 +49,9 @@ test('@quick a bot creeps at a walk', () => {
   const g = all(quiet(fight()), 'flee'), p = fleePlan(g, { key: 'c:d', speed: 30, hp: 10, maxHp: 10, powers: [] }); expect(p.map(s => s.t)).toEqual(['move', 'endturn']); expect(p[0].path.length).toBeLessThanOrEqual(6);
 });
 
-async function hall(page, app, w, mode) {
+async function hall(page, app, w, mode, many = 3) {
   await page.setViewportSize({ width: w, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
-  for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  for (let i = 0; i < many; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(m => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, m), mode);
 }
 test('a sneak room is laid out on this device only, without a mimic', async ({ app, page }) => {
@@ -66,8 +66,8 @@ test('a sneak room is laid out on this device only, without a mimic', async ({ a
   expect(r.got).toBeTruthy(); expect(r.kept).toEqual({ last: 2, map: r.label }); expect(r.mimic).toBe(false); expect(r.sent).not.toContain('g/quiet'); expect(r.after).toEqual({ last: 2 });
 });
 for (const w of [390, 320]) test(`Full auto: creep by, or attack? They see a way past, and every one of them gets there (${w} px)`, async ({ app, page }) => {
-  test.setTimeout(180000); await hall(page, app, w, 'auto');
-  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; window.__pd.nerve = () => 0; Math.random = () => .9;
+  test.setTimeout(180000); await hall(page, app, w, 'auto', 4);
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; { const seen = []; window.__pd.nerve = id => { if (!seen.includes(id)) seen.push(id); return seen.indexOf(id) % 2 ? -50 : 50; }; } Math.random = () => .9;
     const cells = Array(24 * 9).fill('o'), all = cells.map((_, i) => i % 24 + ',' + Math.floor(i / 24)); loadMapRecord(t, { enc: encode({ w: 24, h: 9, cells }), unrevealed: all.filter(s => +s.split(',')[0] > 17), secret: [], name: 'Old hall', entries: [{ x: 0, y: 2, name: 'In' }, { x: 23, y: 2, name: 'Out' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; localStorage.setItem('md.table.sneak.' + t.meta.roomId, JSON.stringify({ last: 0, map: t.view().game.map.label }));
@@ -77,5 +77,5 @@ for (const w of [390, 320]) test(`Full auto: creep by, or attack? They see a way
   for (const b of await card.getByRole('button').all()) await expect.poll(async () => { const r = await b.boundingBox(); return !!r && r.height >= 44 && r.x >= 0 && r.x + r.width <= w; }).toBe(true); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: `test-results/shots/sneak-${w}.png` });
   await card.getByRole('button', { name: 'Creep by' }).click();
   await page.waitForFunction(() => [...window.__pdTable.ops.values()].some(o => o.k === 'g/leave' || (o.k === 'g/out')) && /crept by/.test(JSON.stringify([...window.__pdTable.ops.values()].length && window.__pdTable.view().game.elog)) || (window.__pdTable.view().game.flight || {}).st === 'gone', null, { timeout: 90000 });
-  const r = await page.evaluate(() => { const l = [...window.__pdTable.ops.values()]; return { creep: l.filter(o => o.k === 'g/creep').map(o => o.d.ok), foes: l.filter(o => o.k === 'g/move' && o.d.key[0] === 'm').length, sent: JSON.stringify(l.filter(o => o.k === 'g/creep').map(o => Object.keys(o.d))) }; }); expect(r.creep).toEqual([true, true, true]); expect(r.foes, 'no enemy stirred').toBe(0); expect(r.sent).not.toMatch(/dc|passive/);
+  const r = await page.evaluate(() => { const l = [...window.__pdTable.ops.values()]; return { creep: l.filter(o => o.k === 'g/creep').map(o => o.d.ok), foes: l.filter(o => o.k === 'g/move' && o.d.key[0] === 'm').length, sent: JSON.stringify(l.filter(o => o.k === 'g/creep').map(o => Object.keys(o.d))) }; }); expect(r.creep).toEqual([true, true, true, true]); expect(r.foes, 'no enemy stirred').toBe(0); expect(r.sent).not.toMatch(/dc|passive/);
 });

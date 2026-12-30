@@ -1,6 +1,7 @@
 /* MD-208 (owner, 2026-12-30): what somebody says stands in a bubble over them, and a coin is tossed over whoever buys, sells or finds money. On every device, from the public events alone:
-   `say` = {x, y, t?} on an event (events.js): who stands there speaks; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
+   `say` = {x, y, t?, by?} on an event (events.js): who stands there speaks, `by` name; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
 import { newsIn } from '../map/motion.js';
+import { showSpot } from '../map/mappane.js';
 
 const MONEY = /\b\d[\d,]* ?(cp|sp|ep|gp|pp)\b/i;
 /** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. A gem "worth 50 gp" is no coin. */
@@ -8,36 +9,58 @@ export function coinOf(e) {
   if (!e || !e.a || e.a[0] !== 'c' || !['loot', 'check'].includes(e.k)) return ''; const w = String(e.w || '').replace(/“[^”]*”/g, ''), m = MONEY.exec(w);   // what somebody only talks about does not count
   return m && (/^(buys|sells|pays) /.test(w) || !/\bworth\b/i.test(w)) ? m[1].toLowerCase() : '';
 }
-/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal}]}. Two from one place or one purse: the latest. */
+/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal}]}. Two for one purse: the latest. */
 export function newMoments(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
-  return { says: [...new Map(fresh.filter(e => e.say).map(e => [e.say.x + ',' + e.say.y, { ...e.say, ...(e.a ? { to: e.a } : {}) }])).values()], coins: [...new Map(fresh.map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
+  return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(/^(buys|sells|pays) /.test(e.w || '') ? { deal: true } : {}) })), coins: [...new Map(fresh.map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
 }
-/** How long a bubble stays: long enough to read. */
-export const sayMs = s => Math.min(11000, 2600 + 55 * (s || '').length);
+/** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). */
+export const sayMs = s => s ? 2600 + 55 * s.length : 1800;
 
 const kept = { room: null, last: null };
 const layerNow = () => { const cv = document.querySelector('#tabledrawer canvas[data-map]'), l = cv && cv.offsetParent && cv.parentElement.querySelector('.hpops'); return l ? { l, w: +cv.dataset.w, h: +cv.dataset.h, view: cv.parentElement } : null; };
 /** Every tick, on every device. */
 export function showMoments(t, g) {
-  const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; }
+  const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; kept.map = ''; }
+  const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
-  const map = g.map, later = (key, f) => setTimeout(() => { if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => later(s.to, () => bubble(s))); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
+  const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { due++; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s) }), () => { due--; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
-/** Kept inside what is seen of the map: moved sideways, or hung below when there is no room above. Measured while nothing moves: before it pops up at half its size, or after. */
-function settle(d, b, s, L) {
-  d.classList.remove('below'); b.style.left = b.style.marginTop = ''; d.style.top = s.y / L.h * 100 + '%';
-  const v = L.view.getBoundingClientRect(), m = L.l.getBoundingClientRect(), lo = Math.max(v.left, m.left) + 4, hi = Math.min(v.right, m.right) - 4, top = Math.max(v.top, m.top) + 2, end = Math.min(v.bottom, m.bottom); let q = b.getBoundingClientRect();
-  if (q.top < top) { d.classList.add('below'); d.style.top = (s.y + 1) / L.h * 100 + '%'; q = b.getBoundingClientRect(); if (q.bottom > end) b.style.marginTop = end - q.bottom - 2 + 'px'; }
-  const dx = q.left < lo ? lo - q.left : q.right > hi ? hi - q.right : 0; if (dx) b.style.left = dx + 'px';
+/** The words stand above the speaker, or below when there is more room there, and stay inside what is seen of the map; the tail runs from them to the speaker (MD-212). In pixels from the middle of the speaker's square. */
+function settle(d, L) {
+  const b = d.querySelector('.npcword'), tail = d.querySelector('.npctail path'), v = L.view.getBoundingClientRect(), m = L.l.getBoundingClientRect(), o = d.getBoundingClientRect(), C = m.width / L.w; if (!C) return;
+  const x0 = Math.max(v.left, m.left) + 4 - o.left, x1 = Math.min(v.right, m.right) - 4 - o.left, y0 = Math.max(v.top, m.top) + 4 - o.top, y1 = Math.min(v.bottom, m.bottom) - 4 - o.top, w = b.offsetWidth, h = b.offsetHeight, hold = (n, a, z) => Math.max(a, Math.min(n, z)), gap = C / 2 + 16;
+  const under = -gap - h < y0 && y1 - gap > -gap - y0, x = hold(-w / 2, x0, x1 - w), y = hold(under ? gap : -gap - h, y0, y1 - h);
+  b.style.left = x + 'px'; b.style.top = y + 'px'; d.style.setProperty('--sq', C + 'px');
+  const tx = hold(0, x0, x1), ty = hold(under ? C * .42 : -C * .42, y0, y1), bx = hold(tx, x + 24, x + w - 24), by = under ? y + 3 : y + h - 3; d.classList.toggle('below', under);
+  tail.setAttribute('d', `M${bx - 10} ${by}L${tx} ${ty}L${bx + 10} ${by}`);
 }
+/** Is somebody to be seen at that square? Whoever was just freed has left the map already. */
+const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x < p.x + (p.sz || 1) && s.y >= p.y && s.y < p.y + (p.sz || 1)) || [...(g.feats || []), ...(g.loot || [])].some(f => f.x === s.x && f.y === s.y);
+/* MD-210 (owner, 2026-12-30): one bubble at a time, and nothing goes on by itself until it has been read or tapped away: `talking` is asked by the one gate (decide.js waits).
+   A deal's word takes the place of the last one from the same trader; everything else is heard in turn. */
+const line = []; let now = null;
+const MOST = 6;
+let due = 0;   // on its way: the walker is not there yet
+export const talking = () => !!now || line.length > 0 || due > 0;
+const hush = () => { line.length = 0; if (now) now.end(); };
+function speak(s) {
+  if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }
+  line.push(s); if (line.length > MOST) line.shift(); if (!now) next();
+}
+function next() { while (!now && line.length) bubble(line.shift()); }
 function bubble(s) {
-  const L = layerNow(); if (!L) return; const spot = s.x + ',' + s.y; L.l.querySelectorAll('.npcsay').forEach(o => { if (o.dataset.spot === spot) o.remove(); });
-  const d = document.createElement('div'), b = document.createElement('div'); d.className = 'npcsay' + (s.t ? '' : ' dots'); d.dataset.spot = spot; b.className = 'npcword'; b.textContent = s.t || '…'; d.append(b);
-  d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = s.y / L.h * 100 + '%'; L.l.append(d);
-  settle(d, b, s, L); d.classList.add('on'); for (const ms of [450, 1300]) setTimeout(() => { if (d.isConnected) settle(d, b, s, L); }, ms);   // again when the map has come to rest: a sheet that opens makes it smaller
-  const ms = sayMs(s.t); setTimeout(() => d.classList.add('off'), ms - 300); setTimeout(() => d.remove(), ms);
+  const L = layerNow(); if (!L) return;   // the map is not to be seen: no bubble, and nothing waits for it
+  const d = document.createElement('div'), b = document.createElement('div'), ring = document.createElement('i'), me = now = { s, end: null }; let left = 0, again = 0;
+  d.className = 'npcsay' + (s.t ? '' : ' dots'); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; ring.className = 'npcring'; if (!s.there) { ring.classList.add('who'); ring.textContent = (s.by || '?')[0]; }
+  if (s.by) { const n = document.createElement('b'); n.textContent = s.by; b.append(n); } { const w = document.createElement('span'); w.textContent = s.t || '…'; b.append(w); }
+  d.innerHTML = '<svg class="npctail" width="1" height="1"><path/></svg>'; d.prepend(ring, b);
+  me.end = () => { if (now !== me) return; now = null; clearTimeout(left); clearInterval(again); d.remove(); next(); };
+  b.addEventListener('click', e => { e.stopPropagation(); me.end(); });
+  d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = (s.y + .5) / L.h * 100 + '%'; L.l.append(d); showSpot(s.x, s.y);
+  settle(d, L); d.classList.add('on'); again = setInterval(() => { if (d.isConnected) settle(d, L); }, 450);   // the map may move or be zoomed under it
+  left = setTimeout(me.end, sayMs(s.t));
 }
 const FACE = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" class="rim"/><circle cx="20" cy="20" r="15" class="in"/>', SKULL = FACE + '<path class="cut" d="M20 9c-6 0-9.500 4-9.500 9 0 3.500 1.700 5.500 3.500 6.700V29h12v-4.300c1.800-1.200 3.500-3.200 3.500-6.700 0-5-3.500-9-9.500-9z"/><circle cx="16" cy="19" r="2.400" class="in"/><circle cx="24" cy="19" r="2.400" class="in"/></svg>', STAR = FACE + '<path class="cut" d="M20 9l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L20 25.900l-6.800 4 1.700-7.700L9 17l7.800-.8z"/></svg>';
 /** Over the purse when it is on the screen (it covers the map on a phone), else over the hero. */
@@ -48,11 +71,11 @@ function toss(c, p) {
   else { const sz = p.sz || 1; d.style.left = (p.x + sz / 2) / L.w * 100 + '%'; d.style.top = (p.y + .35) / L.h * 100 + '%'; if (p.y < 2) d.classList.add('low'); d.style.setProperty('--tok', sz / L.w * 100 + 'cqw'); L.l.append(d); }
   setTimeout(() => d.remove(), 1700);
 }
-export const MOMENTS_CSS = `.npcsay{position:absolute;width:0;height:0;z-index:3;pointer-events:none}.npcsay.on{animation:npcsay .28s ease-out}.npcsay.off{opacity:0;transition:opacity .28s}.npcword{position:absolute;left:0;bottom:9px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(240px,calc(100cqw - 12px));padding:7px 11px;border-radius:14px;background:#fffdf5;color:#1c1a17;border:2px solid #1c1a17;font:600 14px/1.3 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 8px #0008}
-.npcsay::after{content:'';position:absolute;left:-7px;bottom:1px;border:7px solid transparent;border-bottom-width:0;border-top:9px solid #fffdf5;z-index:1}.npcsay.below .npcword{bottom:auto;top:9px}.npcsay.below::after{bottom:auto;top:1px;border:7px solid transparent;border-top-width:0;border-bottom:9px solid #fffdf5;}.npcsay.dots .npcword{font-size:22px;line-height:.8;padding:4px 14px 10px;letter-spacing:2px}
+export const MOMENTS_CSS = `.npcsay{position:absolute;width:0;height:0;z-index:3;pointer-events:none}.npcsay.on .npcword,.npcsay.on .npctail{animation:npcsay .28s ease-out}.npcword::after{content:' ×';opacity:.55}.dots .npcword::after{content:none}.npcword{pointer-events:auto;cursor:pointer;position:absolute;box-sizing:border-box;width:max-content;max-width:min(240px,calc(100cqw - 12px));padding:11px 12px;border-radius:14px;background:#fffdf5;color:#1c1a17;border:2px solid #1c1a17;font:600 14px/1.3 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 8px #0008}
+.npcword b{display:block;font-weight:800;color:#8a4b08}.npctail{position:absolute;left:0;top:0;overflow:visible}.npctail path{fill:#fffdf5;stroke:#1c1a17;stroke-width:2;stroke-linejoin:round}.npcring{position:absolute;box-sizing:border-box;width:var(--sq,40px);height:var(--sq,40px);left:calc(var(--sq,40px)/-2);top:calc(var(--sq,40px)/-2);border:3px solid #fffdf5;border-radius:50%;box-shadow:0 0 0 2px #1c1a17}.npcring.who{display:flex;align-items:center;justify-content:center;background:#9ad1ff;color:#10202e;font:800 calc(var(--sq,40px)*.5)/1 system-ui,sans-serif}.dots .npcword span{display:block;font-size:22px;line-height:.8;padding:0 8px 6px;letter-spacing:2px}
 @keyframes npcsay{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
 .cointoss{--c:#f2c14e;--d:#9a6a12;position:absolute;z-index:4;pointer-events:none;width:clamp(24px,calc(var(--tok,40px)*.7),56px);aspect-ratio:1;margin-left:calc(clamp(24px,calc(var(--tok,40px)*.7),56px)/-2);perspective:300px;animation:cointoss 1.6s linear forwards}.cointoss.sp,.cointoss.pp{--c:#dfe4ea;--d:#6d7682}.cointoss.cp{--c:#d98a55;--d:#7a3f1b}.cointoss.onpurse{position:fixed;z-index:2147483000;--tok:60px}
 .coin3d{position:absolute;inset:0;transform-style:preserve-3d;animation:coinspin 1.150s cubic-bezier(.3,.1,.6,1) forwards}.coin3d i{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.coin3d i+i{transform:rotateX(180deg)}.coin3d svg{display:block;width:100%;height:100%}.coin3d .rim{fill:var(--c);stroke:var(--d);stroke-width:2}.coin3d .in{fill:var(--c);stroke:var(--d);stroke-width:1}.coin3d .cut{fill:var(--d)}
 @keyframes cointoss{0%{opacity:0;transform:translateY(0) scale(.7);animation-timing-function:cubic-bezier(.2,.7,.5,1)}6%{opacity:1}36%{transform:translateY(-190%) scale(1.15);animation-timing-function:cubic-bezier(.5,0,.8,.4)}72%{opacity:1;transform:translateY(0) scale(1)}88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}@keyframes coinspin{to{transform:rotateX(1440deg)}}
 .cointoss.low{animation-name:cointosslow}@keyframes cointosslow{0%{opacity:0;transform:translateY(0) scale(.7);animation-timing-function:cubic-bezier(.2,.7,.5,1)}6%{opacity:1}36%{transform:translateY(-50%) scale(1.3);animation-timing-function:cubic-bezier(.5,0,.8,.4)}72%,88%{opacity:1;transform:translateY(0)}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.npcsay.on{animation:none}.cointoss,.cointoss.low{animation-name:momentstill}.coin3d{animation:none}}@keyframes momentstill{0%,80%{opacity:1}100%{opacity:0}}`;
+@media (prefers-reduced-motion:reduce){.npcsay.on .npcword,.npcsay.on .npctail{animation:none}.cointoss,.cointoss.low{animation-name:momentstill}.coin3d{animation:none}}@keyframes momentstill{0%,80%{opacity:1}100%{opacity:0}}`;

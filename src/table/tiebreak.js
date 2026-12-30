@@ -1,4 +1,4 @@
-/* MD-169 (owner, 2026-12-29): in Full auto whoever watches has the last word at a major moment: stand or flee (flightpane.js), a dead hero and a point left (decide.js). Ten seconds, as on the card of "Get doomed already!" (game/doom.js), then the game moves on by itself.
+/* MD-169 (owner, 2026-12-29): in Full auto whoever watches is asked at a major moment: stand or flee, when the party is tied (flightpane.js, MD-211), a dead hero and a point left (decide.js). Ten seconds, as on the card of "Get doomed already!" (game/doom.js), then the game moves on by itself.
    Pause stops the clock until Go on or an answer. It stands still too while the game is paused or nobody can see the page. On by default; switched off, Full auto asks nothing. All of it is this device's business. */
 export const WAIT = 10;
 const KEY = 'md.table.tiebreak';

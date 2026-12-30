@@ -19,7 +19,7 @@ import { reduceOffturn } from './offturn.js';
 import { runGut, reduceGut, gutOf } from './gullet.js';   // MD-186
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
-import { reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './npc.js';
+import { plainName, reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { runOrders, reduceOrders } from './orders.js';   // MD-59
@@ -294,7 +294,7 @@ export const game = {
         if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
         const what = l.kind === 'npc' ? `frees ${String(l.label || 'a captive').replace(/\s*\(.*\)$/, '')}` : `takes ${l.label || 'the reward'}`;
-        return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' ? {x: l.x, y: l.y} : {}), ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(l.kind === 'npc' && vitals(l).hp.cur > 0 ? {say: {x: l.x, y: l.y, t: 'Thank you!'}} : {}), ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
+        return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' ? {x: l.x, y: l.y} : {}), ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(l.kind === 'npc' && vitals(l).hp.cur > 0 ? {say: {x: l.x, y: l.y, by: plainName(l.label), t: 'Thank you!'}} : {}), ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
         if (!isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;

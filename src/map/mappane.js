@@ -204,7 +204,7 @@ export function tellUntold(t, p, quiet = false) {
   const m = st.local; if (!m || !m.people || !m.people[p.id]) return false;
   if (!quiet) {   // MD-208: said where they stand, or stood when they were freed
     const g = t.view().game, f = (g.found || []).find(x => x.kind === 'npc' && x.id === p.id), k = Object.keys(g.npcs || {}).find(k => g.npcs[k].id === p.id && g.pos[k]), at = k ? g.pos[k] : f, w = `${p.name} tells the party: “${p.text}”`;
-    if (!t.submit('g/elog', { text: w, ...(at && Number.isInteger(at.x) ? { say: { x: at.x, y: at.y, t: p.text } } : {}) })) return false;
+    if (!t.submit('g/elog', { text: w, ...(at && Number.isInteger(at.x) ? { say: { x: at.x, y: at.y, by: p.name, t: p.text } } : {}) })) return false;
   }
   m.people = { ...m.people, [p.id]: { ...m.people[p.id], told: true } }; if (!quiet && p.door) { m.secret = m.secret.filter(c => c !== p.door); st.localSig = ''; st.losSig = ''; }
   saveLocal(t, m); return true;
@@ -596,6 +596,12 @@ function middle(g, me, shown) {
   const x = l.reduce((n, p) => n + p.x, 0) / l.length, y = l.reduce((n, p) => n + p.y, 0) / l.length; return l.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0].k;
 }
 /** PD-460: bring a token into the middle of the board (a tap on its party cell). Nothing moves when the whole map is in view. */
+/** MD-212: whoever speaks is brought into sight, unless the map is in the person's hands. */
+export function showSpot(x, y) {
+  const d = st.sc, cv = st.cv; if (!d || !cv || !d.isConnected || mapHeld()) return; const C = cv.getBoundingClientRect().width / +cv.dataset.w, m = cv.getBoundingClientRect(), v = d.getBoundingClientRect(), l = m.left + x * C, t = m.top + y * C;
+  if (l >= v.left && l + C <= v.right && t >= v.top && t + C <= v.bottom) return;
+  d.scrollLeft = (x + .5) * C - d.clientWidth / 2; d.scrollTop = (y + .5) * C - d.clientHeight / 2; st.scroll = { l: d.scrollLeft, t: d.scrollTop };
+}
 export function showToken(t, key) {
   st.hint = ''; st.sel = st.dest = st.peek = st.thing = null; personMoved();
   requestAnimationFrame(() => requestAnimationFrame(() => { const d = st.sc, cv = st.cv, p = st.g && st.g.pos[key]; if (!d || !cv || !d.isConnected || !p) return;

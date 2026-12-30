@@ -64,8 +64,10 @@ export function startFlight(g, at) {
 }
 /** MD-59: "stand": an open vote is settled, and a flight nobody has got away by yet is called off. */
 export const holdFast = g => { const f = g.flight; return f && (f.st === 'ask' || (f.st === 'flee' && !f.out.length)) ? { ...g, flight: { ...f, st: 'stand' } } : g; };
-function decide(g, say = '') {   // say: the last word, whatever the votes
-  const {hold: _h, ...f} = g.flight, c = tallyOf(g), flee = say ? say === 'flee' : c.flee > c.stand, w = f.quiet ? `${flee ? 'creeps by' : 'attacks'}${say ? ' on your word' : ''} (${c.flee} to creep by, ${c.stand} to attack)` : `${flee ? 'flees' : 'stands and fights'}${say ? ' on your word' : ''} (${c.flee} to flee, ${c.stand} to stand)`;
+/** MD-211 (owner, 2026-12-30): everybody has voted, and it is a tie: whoever watches decides it, or else a coin. A majority needs neither. */
+export const tied = g => { const c = tallyOf(g); return !c.open && c.flee === c.stand; };
+function decide(g, say = '', coin = '') {   // say: the word of whoever watches, coin: how it fell; both only for a tie
+  const {hold: _h, ...f} = g.flight, c = tallyOf(g), toss = !say && c.flee === c.stand && !!coin, flee = say || toss ? (say || coin) === 'flee' : c.flee > c.stand, w0 = f.quiet ? `${flee ? 'creeps by' : 'attacks'}${say ? ' on your word' : ''} (${c.flee} to creep by, ${c.stand} to attack)` : `${flee ? 'flees' : 'stands and fights'}${say ? ' on your word' : ''} (${c.flee} to flee, ${c.stand} to stand)`, w = toss ? w0.replace(' (', ' by the toss of a coin (') : w0;
   const o = { ...g, flight: { ...f, st: flee ? 'flee' : 'stand', ...(flee || f.quiet || f.big ? {} : { rally: true }) }, ...(flee ? { npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) } : {}) };
   const back = flee || f.quiet || f.big ? [] : voters(g).filter(k => isSpent(g, k)).map(k => nameOf(g, k)), b = `${names(back)} ${back.length > 1 ? 'go' : 'goes'} back into the fight`;
   const told = tell(o, `The party ${w}${flee && f.at.dir ? `: ${f.at.dir.length > 1 ? wayWords(f.at) : 'out to ' + wayWords(f.at)}` : ''}.`, { k: 'vote', w: `The party ${w}` });
@@ -104,7 +106,7 @@ export function runFlight(was, g, op) {
   if (e.defeat) return f ? drop() : g;
   const on = party(g), up = voters(g).length, downs = downsOf(g), half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
   if (f && f.n === e.n) {
-    if (f.st === 'ask') return !half && !f.big && !f.quiet ? drop() : f.at && !f.hold && !tallyOf(g).open ? decide(g) : g;
+    if (f.st === 'ask') return !half && !f.big && !f.quiet ? drop() : f.at && !f.hold && !tallyOf(g).open && !tied(g) ? decide(g) : g;   // a tie waits for the DM's device, which tosses the coin
     if (downs < f.downs) return { ...g, flight: { ...f, downs } };   // somebody is up again: the next one to fall is a new question
   }
   if (!half || (f && f.n === e.n && downs <= f.downs)) return g;
@@ -140,10 +142,10 @@ export function reduceFlight(g, op, h) {   // h: {dm, owns}
       if (!Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.y < 0 || d.x >= g.map.w || d.y >= g.map.h || !seen(g.map, { x: d.x, y: d.y, sz: 1 })) return g;
       return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, ...(d.hold === true ? { hold: true } : {}) } };
     }
-    case 'g/flightvote': {   // {v, keys}: a player for their own, the DM for the seats; {count: true}: the DM waits for nobody else; {say: v}: the last word of a vote on hold
+    case 'g/flightvote': {   // {v, keys}: a player for their own, the DM for the seats; {count: true, coin}: the DM waits for nobody else, `coin` settles a tie; {say: v}: whoever watches settles a tie
       if (!voteOpen(g)) return g;
-      if (d.count === true) return isDM && f.at && Object.keys(f.votes).length ? decide(g) : g;
-      if (d.say !== undefined) return isDM && f.at && f.hold && ['stand', 'flee'].includes(d.say) ? decide(g, d.say) : g;
+      if (d.count === true) return isDM && f.at && Object.keys(f.votes).length ? decide(g, '', ['stand', 'flee'].includes(d.coin) ? d.coin : '') : g;
+      if (d.say !== undefined) return isDM && f.at && f.hold && tied(g) && ['stand', 'flee'].includes(d.say) ? decide(g, d.say) : g;
       if (!['stand', 'flee'].includes(d.v) || !Array.isArray(d.keys)) return g;
       const up = voters(g), keys = d.keys.slice(0, 12).filter((k, i, l) => up.includes(k) && l.indexOf(k) === i && mayVote(g, h, a, k) && f.votes[k] !== d.v); if (!keys.length) return g;
       const why = typeof d.why === 'string' ? d.why.replace(/\s+/g, ' ').trim().slice(0, 120) : '', o = { ...g, flight: { ...f, votes: { ...f.votes, ...Object.fromEntries(keys.map(k => [k, d.v])) } } };

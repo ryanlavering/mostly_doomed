@@ -50,9 +50,9 @@ test('@quick the vote opens with nobody down, once; only the DM opens it; half d
 });
 
 const pool = PACK_SRD51.monsters;
-async function hall(page, app, w, mode) {
+async function hall(page, app, w, mode, many = 3) {
   await page.setViewportSize({ width: w, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
-  for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  for (let i = 0; i < many; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(m => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, m), mode);
 }
 test('a hard room is laid out: two prizes, many hidden monsters, not a word to the players; an ordinary scene after it forgets it', async ({ app, page }) => {
@@ -67,14 +67,14 @@ test('a hard room is laid out: two prizes, many hidden monsters, not a word to t
   });
   expect(r.got).toBeTruthy(); expect(r.note).toContain('This is a hard room'); expect(r.kept).toEqual({ last: 4, map: r.label }); expect(r.monsters).toBeGreaterThanOrEqual(4); expect(r.loot.map(l => l[0])).toEqual(['reward', 'reward2']); expect(r.loot[1][1]).not.toContain('pouch'); expect(r.loot.map(l => l[2])).toEqual(['a chest', 'a chest']); expect(r.sent).not.toMatch(/hard room|overwhelm|reward2/); expect(r.after).toEqual({ last: 4 }); expect(r.loot2).toEqual(['reward']);
 });
-for (const w of [390, 320]) test(`Full auto: Overwhelmed? is asked as the fight there begins, with the clock and the last word (${w} px)`, async ({ app, page }) => {
-  test.setTimeout(120000); await hall(page, app, w, 'auto');
-  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; window.__pd.nerve = () => 50; Math.random = () => .4;
+for (const w of [390, 320]) test(`Full auto: Overwhelmed? is asked as the fight there begins, and a tie is for whoever watches, with the clock (${w} px)`, async ({ app, page }) => {
+  test.setTimeout(120000); await hall(page, app, w, 'auto', 4);
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; { const seen = []; window.__pd.nerve = id => { if (!seen.includes(id)) seen.push(id); return seen.indexOf(id) % 2 ? -50 : 50; }; } Math.random = () => .4;
     loadMapRecord(t, { enc: encode({ w: 24, h: 6, cells: Array(144).fill('o') }), unrevealed: [], secret: [], name: 'Old hall', entries: [{ x: 1, y: 2, name: 'In' }, { x: 22, y: 2, name: 'Out' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; localStorage.setItem('md.table.hard.' + t.meta.roomId, JSON.stringify({ last: 0, map: t.view().game.map.label }));
     pd.bag.init = { round: 1, turn: 0, rows: [1, 2].map(i => ({ name: 'Goblin ' + i, hp: { cur: 60, max: 60 }, ac: 15, total: 1 })) }; Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 5 + i, y: 2 })); [1, 2].forEach(i => t.submit('g/place', { key: 'm:Goblin ' + i, x: 15, y: 1 + i })); t.submit('g/enc', {}); });
-  const card = page.locator('#tabledrawer [data-question] [data-flight]'); await expect(card).toContainText('Overwhelmed? There are far more enemies here than usual.', { timeout: 15000 }); await expect(card.locator('[data-tie]')).toHaveText(/^Moving on in \d+: $/, { timeout: 20000 }); expect(await page.evaluate(() => Object.entries(window.__pdTable.view().game.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p.x).sort()), 'nobody moves before the vote').toEqual([5, 6, 7]);
+  const card = page.locator('#tabledrawer [data-question] [data-flight]'); await expect(card).toContainText('Overwhelmed? There are far more enemies here than usual.', { timeout: 15000 }); await expect(card.locator('[data-tie]')).toHaveText(/^Moving on in \d+: $/, { timeout: 20000 }); expect(await page.evaluate(() => Object.entries(window.__pdTable.view().game.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p.x).sort()), 'nobody moves before the vote').toEqual([5, 6, 7, 8]);
   for (const b of await card.getByRole('button').all()) await expect.poll(async () => { const r = await b.boundingBox(); return !!r && r.height >= 44 && r.x >= 0 && r.x + r.width <= w; }).toBe(true); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: `test-results/shots/hard-${w}.png` });
   await card.getByRole('button', { name: 'Run' }).click(); await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.flight || {}).st)).toMatch(/flee|gone/); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('md.table.hard.' + window.__pdTable.meta.roomId)))).toEqual({ last: 0 });
 });

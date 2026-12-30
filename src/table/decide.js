@@ -21,6 +21,7 @@ import { isSolo } from './party.js';
 import { guestly } from './owners.js';
 import { partyOver, firstGone } from './over.js';
 import { isGone } from './dead.js';
+import { talking } from './moments.js';   // MD-210
 import { tieOn, tieClock, tieLine, tieRow } from './tiebreak.js';
 import { pickedDecide } from './habits.js';   // MD-178
 import { voteOpen, gotAway } from './flight.js';   // MD-53
@@ -127,6 +128,7 @@ function sync(t, g) {
 }
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
 export function waits(t) {
+  if (talking()) return true;   // MD-210: somebody is speaking
   if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
   if (firstGone(t.view().game)) return true;   // MD-116: the game is over though somebody lives; nothing goes on by itself
