@@ -125,6 +125,17 @@ function turnPlan(g, me, opts) {
   const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
   if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  // MD-196: a priest's weapon of force strikes for the bonus action; the turn it is cast leaves only cantrips and weapons for the action.
+  const busy = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, cast1 = !!(me.blade && me.blade.spell);
+  if (me.blade && !busy.bonus && !(cast1 && (hurt || busy.leveled))) { steps.push({t: 'blade', aim: me.blade}); if (cast1) worded = true; }
+  // MD-196: a healer among the monsters sees to a friend, or itself, at a third of its hit points or less, when it can get there this turn.
+  const cure = !worded && !me.routed && !busy.action && (me.casts || []).find(s => s.kind === 'heal'); if (cure) {
+    const f = k => k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp), beside = k => k === key || gap(here, state.pos[k], distOf(g)) <= cure.range;
+    for (const k of (me.mends || []).filter(k => (k === key || !apart(state, key, k)) && f(k) <= .35).sort((a, b) => f(a) - f(b) || (a < b ? -1 : 1))) {
+      if (!beside(k)) { const p = approach(state, key, k, cure.range, speed, diag); if (!p || p.ft > speed) continue; move(p, speed); if (!beside(k)) continue; }
+      return [...steps, {t: 'foecast', spell: cure, on: [k]}, {t: 'endturn'}];
+    }
+  }
   // MD-194: a friend is dissolving in a cube: whoever can stand the acid gets there and pulls. It takes the action.
   if (key[0] === 'c' && !me.formed && !hurt && !pos.in && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) for (const s of stuckFriends(g, key)) {
     if (me.hp <= Math.ceil(average(s.dmg)) || !(s.down || fraction(state, s.k, opts.hp) <= .75)) continue;
@@ -223,10 +234,10 @@ function turnPlan(g, me, opts) {
     if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), {t: 'breath', spell: c.spell, area: c.area}, {t: 'endturn'}];
   }
   // 2e. MD-167: a monster's spell, the same way. It walks for one only when that is well worth it.
-  if (me.casts && me.casts.length && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) {
-    const look = () => bestSpell(state, key, me.casts, {hp: opts.hp, focus: aimed, immune: opts.immune}), foe = near(), was = [here, state, steps.length], per = a => (average(a.dmg) + (a.plus || []).reduce((n, x) => n + average(x.damage), 0)) * Math.max(.05, Math.min(.95, ((a.bonus || 0) + 5) / 20)), blows = typeof me.multi === 'number' ? me.multi : Array.isArray(me.multi) ? Math.max(...me.multi.map(w => w.length)) : 1;
+  const harm = (me.casts || []).filter(s => !['heal', 'blade'].includes(s.kind) && !(worded && s.level)); if (harm.length && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) {
+    const look = () => bestSpell(state, key, harm, {hp: opts.hp, focus: aimed, immune: opts.immune}), foe = near(), was = [here, state, steps.length], per = a => (average(a.dmg) + (a.plus || []).reduce((n, x) => n + average(x.damage), 0)) * Math.max(.05, Math.min(.95, ((a.bonus || 0) + 5) / 20)), blows = typeof me.multi === 'number' ? me.multi : Array.isArray(me.multi) ? Math.max(...me.multi.map(w => w.length)) : 1;
     const arm = foe && atks.some(a => foe.d <= rangeOf(a) + speed) ? Math.max(...atks.map(per)) * blows : 0; let c = look(), path = null;
-    if (foe && speed > 0) for (const ft of new Set([Math.max(...me.casts.map(s => s.range || s.size)), 30, 5])) {
+    if (foe && speed > 0) for (const ft of new Set([Math.max(...harm.map(s => s.range || s.size)), 30, 5])) {
       const p = approach(state, key, foe.k, ft, speed, diag); if (!p || (p.ft > speed && c)) continue; if (move(p, speed)) { const x = look(); if (x && x.worth > (c ? c.worth : 0) + 2) { c = x; path = steps.at(-1); } } [here, state] = was; steps.length = was[2]; }
     if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), {t: 'foecast', spell: c.spell, on: c.on, ...(c.area ? {area: c.area} : {})}, {t: 'endturn'}];
   }

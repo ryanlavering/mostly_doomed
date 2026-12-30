@@ -4,11 +4,14 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isOut } from './encounter.js';
 import { helpless, condsIn } from './stance.js';
 import { rowOf } from './breath.js';
+import { distOf, gap, clear } from './range.js';
+import { changeHp } from './hppane.js';
+import { healRule } from './allow.js';
 
 const loose = new Map();   // for a creature without a row
 const keep = (key, pd) => { const r = rowOf(key, pd); if (r) return r; if (!loose.has(key)) loose.set(key, {}); return loose.get(key); };
 /** `up` dice more for each level above the spell's own. */
-const higher = (s, n) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(s.dmg || ''), k = (s.up || 0) * n; if (!m || !k) return s.dmg; const plus = +(m[3] || 0) + (s.plus || 0) * k; return `${+m[1] + k}d${m[2]}${plus ? (plus > 0 ? '+' : '') + plus : ''}`; };
+const higher = (s, n) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(s.dmg || ''), k = Math.floor((s.up || 0) * n); if (!m || !k) return s.dmg; const plus = +(m[3] || 0) + (s.plus || 0) * k; return `${+m[1] + k}d${m[2]}${plus ? (plus > 0 ? '+' : '') + plus : ''}`; };
 /** What it can cast now, each with the lowest slot there is for it (`at`) and what that costs (`pay`: '' = nothing). */
 export function foeSpells(g, key, pd) {
   const S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(key.slice(2).replace(/\s+\d+$/, '')); if (!S) return [];
@@ -17,7 +20,7 @@ export function foeSpells(g, key, pd) {
     if (s.conc && row.holds) continue;
     let at = s.level, pay = ''; if (s.day) { if ((used[s.name] | 0) >= s.day) continue; pay = s.name; }
     else if (s.level) { at = Object.keys(S.slots || {}).map(Number).sort((a, b) => a - b).find(n => n >= s.level && (used[n] | 0) < S.slots[n]); if (!at) continue; pay = String(at); }
-    out.push({ ...s, at, pay, ...(s.dmg ? { dmg: higher(s, at - s.level) } : {}), ...(s.kind === 'attack' ? { bonus: S.hit } : s.save ? { dc: S.dc } : {}) });
+    out.push({ ...s, at, pay, ...(s.dmg ? { dmg: higher(s, at - s.level) } : {}), ...(['attack', 'blade'].includes(s.kind) ? { bonus: S.hit } : s.save ? { dc: S.dc } : {}) });
   }
   return out;
 }
@@ -29,6 +32,32 @@ export function spendSpell(g, key, s, pd) {
 }
 /** A spell that rolls to hit, as an attack (botrun.js): no part of a Multiattack. */
 export const asAttack = s => ({ key: 'spell:' + s.name, label: s.name, spell: true, ranged: !s.touch, reach: 5, range: s.touch ? 0 : s.range, long: 0, bonus: s.bonus, dmg: s.dmg, type: s.type, cast: s });
+/** MD-196: Cure Wounds does nothing for undead and constructs. The friends of `key` it helps, itself among them. */
+export const mendable = (g, key, pd) => Object.keys(g.pos).filter(k => isMonsterKey(k) && !isOut(g, k) && !['undead', 'construct'].includes((pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, '')) || {}).kind));
+/** The healing lands: on the DM's device, and told as the house rule on a monster's healing says. */
+export function mendFoe(t, key, on, n, pd) {
+  const line = changeHp(t, t.view().game, on, 'heal', n, pd, true, null, true), number = healRule(t.view().game) === 'number';
+  if (line) t.submit('g/elog', { text: line, ev: { k: 'heal', a: key, t: on, ...(number ? { n } : {}), x: line } });
+}
+/** MD-196: the weapon of force it has in the air ({name, x, y, dmg, type, bonus, fly}), or null. `end` = the last round it strikes in. */
+export function bladeOf(g, key, pd) { const b = keep(key, pd).blade; return b && g.enc && b.fight === (g.combats | 0) && g.enc.round <= b.end ? b : null; }
+const bladeAttack = b => ({ key: 'spell:' + b.name, label: b.name, spell: true, ranged: false, reach: 999, range: 0, long: 0, bonus: b.bonus, dmg: b.dmg, type: b.type });
+const bladeAims = (g, key, foes) => foes.map(k => ({ k, d: gap(g.pos[key], g.pos[k], distOf(g)) })).filter(x => !isOut(g, x.k) && clear(g.map, g.pos[key], g.pos[x.k], distOf(g))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+/** Whom the weapon strikes this turn: {target, spell?: cast it for this}, or null. */
+export function bladeAim(g, key, foes, pd) {
+  const b = bladeOf(g, key, pd), aims = g.pos[key] ? bladeAims(g, key, foes) : [];
+  if (b) { const x = aims.find(x => gap({ x: b.x, y: b.y }, g.pos[x.k], distOf(g)) <= b.fly + 5); return x ? { target: x.k } : null; }
+  const spell = foeSpells(g, key, pd).find(s => s.kind === 'blade'), x = spell && aims.find(x => x.d <= spell.range + 5); return x ? { target: x.k, spell } : null;
+}
+/** Its bonus action: cast it where there is none yet, then strike with it. The attack for botrun.js, or null. */
+export function swingBlade(t, key, aim, pd) {
+  const g = t.view().game, row = keep(key, pd), at = g.pos[aim.target], s = aim.spell; if (!at || isOut(g, aim.target)) return null;
+  if (s) {
+    if (!spendSpell(g, key, s, pd) || !t.submit('g/cast', { key, name: s.name, time: 'bonus', level: s.at, innate: true })) return null;
+    row.blade = { name: s.name, dmg: s.dmg, type: s.type, bonus: s.bonus, fly: s.fly, fight: g.combats | 0, end: g.enc.round + s.lasts - 1 };
+  } else if (!bladeOf(g, key, pd)) return null;
+  Object.assign(row.blade, { x: at.x, y: at.y }); try { pd.save(); } catch {} return bladeAttack(row.blade);
+}
 /** It concentrates from now on. */
 export function holdOn(key, s, on, pd) { const row = keep(key, pd); row.holds = { spell: s.name, cond: s.cond, on, hp: row.hp ? row.hp.cur : 0 }; try { pd.save(); } catch {} }
 /** Concentration, every tick on the DM's device. Over when the caster is down or helpless, or fails a Constitution save (10, or half of what it took); the spell's condition then ends. Over too when nobody is held any more. */
