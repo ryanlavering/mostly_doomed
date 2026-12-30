@@ -13,7 +13,7 @@ import { spellsOn } from './boons.js';
 import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
 import { viewBox } from '../map/layers.js';
-import { nextName, namesInUse } from '../map/newmon.js';
+import { nextName, namesInUse, rowOf } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost, captives } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
@@ -120,7 +120,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
-  picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
+  picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push(rowOf(m, name, houseRule(g, 'mhp') === 'roll')); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, best = hard ? { ...rich, tough: rich.tough * 2, more: true } : rich, what = laid ? prizeOf(entryFor('prize', scene).id, best) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });

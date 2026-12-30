@@ -1,13 +1,20 @@
 // PD-348.33: the DM can put a monster from the packs straight on the map; it gets its tracker row, a free name and its size when it is placed, and joins a running fight.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, on, createMap, placeToken, done } from './helpers/table.mjs';
-import { byDanger, nextName, namesInUse, rowOf } from '../src/map/newmon.js';
+import { byDanger, nextName, namesInUse, rowOf, rollHp } from '../src/map/newmon.js';
 
 test('@quick the list goes from weak to strong, and a name in use is never given again', () => {
   expect(byDanger([{ name: 'Wolf', cr: '1/4' }, { name: 'Lich', cr: '21' }, { name: 'Rat', cr: 0 }, { name: 'Goblin', cr: '1/4' }, { name: 'Ogre', cr: '2' }, { name: 'Wolf', cr: '1/4' }])).toEqual([['0', ['Rat']], ['1/4', ['Goblin', 'Wolf']], ['2', ['Ogre']], ['21', ['Lich']]]);
   const used = namesInUse({ pos: { 'm:Goblin 1': {}, 'c:a': {} }, enc: { down: { 'm:Goblin 4': true }, order: ['c:a', 'm:Goblin 3'] } }, [{ name: 'Goblin 2' }], { 'm:Goblin 5': {} });
   expect(nextName('Goblin', used)).toBe('Goblin 6'); expect(nextName('Orc', used)).toBe('Orc 1'); expect(byDanger(null)).toEqual([]);
   expect(rowOf({ name: 'Orc', ac: 13, hp: 15 }, 'Orc 1')).toEqual({ name: 'Orc 1', total: 0, kind: 'npc', ac: 13, hp: { cur: 15, max: 15 } });
+});
+
+test('@quick MD-221: hit points are rolled from the hit dice, never below 1; a monster without dice keeps its number', () => {
+  const seq = (...v) => () => v.shift(), orc = { name: 'Orc', ac: 13, hp: 15, hpDice: '2d8+6' };
+  expect(rollHp(orc, seq(0, 0))).toBe(8); expect(rollHp(orc, seq(.999, .999))).toBe(22); expect(rollHp({ hp: 1, hpDice: '1d4-1' }, seq(0))).toBe(1); expect(rollHp({ hp: 20 })).toBe(20);
+  expect(rowOf(orc, 'Orc 1').hp).toEqual({ cur: 15, max: 15 });
+  const many = Array.from({ length: 200 }, () => rowOf(orc, 'Orc 1', true).hp); expect(many.every(h => h.cur === h.max && h.max >= 8 && h.max <= 22)).toBe(true); expect(new Set(many.map(h => h.max)).size).toBeGreaterThan(3);
 });
 
 test('on a phone: a dropped pick leaves nothing; a hidden one stays private; a visible one gets its size and joins the fight', async ({ app, page, context }) => {

@@ -64,3 +64,16 @@ test('@quick MD-80: the dead bring no more monsters: two living of four meet wha
   } return sum; };
   const two = met(2, 0); expect(two).toBeGreaterThan(0); expect(met(4, 2)).toBe(two); expect(met(4, 0)).toBeGreaterThan(two);
 });
+
+test('@quick MD-221: the fight is chosen by the fixed hit points, then each monster rolls its own; the house rule gives the fixed number', async () => {
+  const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const { populate } = await import('../src/table/encpane.js'), { loadMapRecord, loadLocal } = await import('../src/map/mappane.js'), orc = { name: 'Orc', cr: '1/2', ac: 13, hp: 15, hpDice: '2d8+6', size: 'Medium' };
+  const rows = allow => { const all = []; for (let seed = 1; seed <= 15; seed++) {
+    const s = SAMPLES[0], t = { meta: { roomId: `h${seed}` }, submit() {}, emit() {}, view: () => ({ me: 'dm', game: g }) }, bag = {}; loadMapRecord(t, { ...sampleExport(s), name: s.name });
+    const m = loadLocal(t), i = m.cells.indexOf('o'), g = { allow, map: { w: m.w, h: m.h, label: s.name, cells: m.cells }, pos: { 'c:a': { x: i % m.w, y: Math.floor(i / m.w), sz: 1 } }, cards: Object.fromEntries(['a', 'b', 'c', 'd'].map(c => ['p' + c, { card: { cid: c, level: 3 } }])), loot: [] };
+    populate(t, g, { bag, save() {}, monsterPool: () => [orc] }, seeded(seed)); all.push(bag.init.rows.filter(r => r.kind === 'npc'));
+  } return all; };
+  const rolled = rows(undefined), fixed = rows({ mhp: 'book' }), hps = rolled.flat().map(r => r.hp.max);
+  expect(rolled.map(r => r.length)).toEqual(fixed.map(r => r.length)); expect(fixed.flat().every(r => r.hp.max === 15 && r.hp.cur === 15)).toBe(true);
+  expect(hps.length).toBeGreaterThan(15); expect(hps.every(h => h >= 8 && h <= 22)).toBe(true); expect(new Set(hps).size).toBeGreaterThan(2); expect(rolled.flat().every(r => r.hp.cur === r.hp.max)).toBe(true);
+});

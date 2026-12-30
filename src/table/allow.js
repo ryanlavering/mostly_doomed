@@ -32,6 +32,7 @@ export const HOUSE = {
   flank: {name: 'Flanking (5e): two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
   lore: {name: 'What players read about a monster', opts: {words: 'a description, no numbers', all: 'its whole stat block', none: 'nothing'}},   // MD-123
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
+  mhp: {name: 'Hit points of monsters', opts: {roll: 'rolled for each one when it appears', book: 'the fixed number of the book'}},   // MD-221
   mill: {name: 'Monsters nobody sees, while the party explores', opts: {on: 'wander about, unless they guard something', off: 'stay where they are'}},   // MD-89
   dark: {name: 'Caves, crypts, mines, sewers and cellars', opts: {on: 'are dark: one needs light or darkvision', off: 'can be seen like any other place'}},   // MD-102
   torch: {name: 'Torches', opts: {doom: 'run out on Doomed: merchants sell more', count: 'always run out', free: 'never run out'}},   // MD-108

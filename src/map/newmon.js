@@ -10,5 +10,10 @@ export function byDanger(pool) {
 export function nextName(base, used) { const u = new Set(used); let n = 1; while (u.has(`${base} ${n}`)) n++; return `${base} ${n}`; }
 /** Every monster name in use: tracker rows, tokens, hidden tokens, and who fell in this fight. */
 export const namesInUse = (g, rows, staged) => [...(rows || []).map(r => r.name), ...[...Object.keys((g && g.pos) || {}), ...Object.keys(staged || {}), ...Object.keys((g && g.enc && g.enc.down) || {}), ...((g && g.enc && g.enc.order) || [])].filter(k => k[0] === 'm').map(k => k.slice(2))];
-/** The tracker row of a monster record. */
-export const rowOf = (m, name) => ({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } });
+/** MD-221: the hit points of one monster, rolled from its hit dice ("2d6", "5d10+10"), 1 at least; without dice in its record the fixed number. */
+export function rollHp(m, rng = Math.random) {
+  const d = /^(\d{1,3})d(\d{1,3})([+-]\d{1,3})?$/.exec(m.hpDice || ''); if (!d) return m.hp;
+  let n = Number(d[3] || 0); for (let i = 0; i < Number(d[1]); i++) n += 1 + Math.floor(rng() * Number(d[2])); return Math.max(1, n);
+}
+/** The tracker row of a monster record; `roll`: its hit points are rolled (house rule `mhp`), not the fixed number of the book. */
+export const rowOf = (m, name, roll = false) => { const hp = roll ? rollHp(m) : m.hp; return { name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: hp, max: hp } }; };

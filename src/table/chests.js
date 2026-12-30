@@ -41,6 +41,6 @@ function spring(t, g, pd, l, seen) {
   const mon = houseRule(g, 'mimic') === 'on' && ((pd && pd.monsterPool && pd.monsterPool()) || []).find(m => m.name === MIMIC), at = mon && chestSpot(t, g, l); if (!at) return false;
   if (!t.submit('g/chest', {id: l.id, mimic: true, ...(seen ? {seen: true} : {})})) return false;
   const I = pd.bag.init || (pd.bag.init = {round: 1, turn: 0, rows: []}), name = nextName(MIMIC, namesInUse(g, I.rows)), fresh = !g.enc || g.enc.phase !== 'combat';
-  I.rows = [...(I.rows || []), {...rowOf(mon, name), total: fresh && !seen ? EDGE + (mon.initMod || 0) : 0}]; try { pd.save(); } catch {}
+  I.rows = [...(I.rows || []), {...rowOf(mon, name, houseRule(g, 'mhp') === 'roll'), total: fresh && !seen ? EDGE + (mon.initMod || 0) : 0}]; try { pd.save(); } catch {}
   chestKeep(t, l.id, {key: 'm:' + name, x: at.x, y: at.y}); standUp(t, g, 'm:' + name, at); return true;
 }

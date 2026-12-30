@@ -111,9 +111,9 @@ const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c
 const MAKE = ' make';   // the choice in the list that opens "Your monsters" (MD-27); no monster's name starts with a space
 const pool = () => { try { return host().monsterPool() || []; } catch { return []; } };
 /** A monster picked from the packs gets its tracker row when it is placed, not before: a pick that is dropped leaves nothing behind (PD-348.33). */
-function rowForNew(key) {
+function rowForNew(t, key) {
   const pd = host(), name = key.slice(2), base = name.replace(/\s+\d+$/, ''), I = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); if ((I.rows || []).some(r => r.name === name)) return;
-  const rec = pool().find(x => x.name === base); if (!rec) return; I.rows = [...(I.rows || []), rowOf(rec, name)]; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {}
+  const rec = pool().find(x => x.name === base); if (!rec) return; I.rows = [...(I.rows || []), rowOf(rec, name, houseRule(t.view().game, 'mhp') === 'roll')]; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {}
 }
 const SIZES = { Large: 2, Huge: 3, Gargantuan: 4 };
 /** Squares a side of a monster takes, from its stat block (run 16, 012: a Large snake got one square). */
@@ -884,7 +884,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       else if (plan.do === 'submit') toDraft(pk, { x: c.x, y: c.y, sz: plan.op.d.sz });
     });
     if (plan.do === 'refuse' || !did) { st.hint = plan.hint || st.hint; return; }
-    if (pk[0] === 'm') rowForNew(pk); if (plan.do === 'stage') st.hidden = false;   // one-shot: the next token is visible again (playtest F9)
+    if (pk[0] === 'm') rowForNew(t, pk); if (plan.do === 'stage') st.hidden = false;   // one-shot: the next token is visible again (playtest F9)
     const taken = draftPos(view.game.pos, m.draft, m), kin = plan.do === 'submit' && pk[0] === 'm' ? freeTokens({ ...g, pos: taken }).find(([k]) => k[0] === 'm' && k !== pk && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === pk.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
     st.placeKey = kin ? kin[0] : ''; st.hint = plan.hint || (kin ? `Next: ${kin[1]}. Tap its square.` : `${keyName(g, pk)} placed${plan.do === 'stage' ? ', hidden' : ''}`);
   };
