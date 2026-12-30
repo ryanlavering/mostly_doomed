@@ -1,6 +1,6 @@
-/* A level for scenes survived (owner, 2026-12-23): the first level takes many scenes at the XP of low monsters. Whoever has survived 5 scenes at level 1 gets the XP of level 2 (300), then 6 scenes at level 2, 7 at level 3 and so on. Pure (no DOM).
-   A scene counts for a character that was in it, is on their feet at the end, and saw a fight there; leaving in the middle of a fight does not count.
-   g.trail = {at: the table's fight count when this place was entered, by: {cid: {lv, n, due?}}}   n scenes at level lv; due = the level the scenes have earned. A level gained in any way starts the count anew.
+/* A level for fights won (owner, 2026-12-23: the first level takes many scenes at the XP of low monsters; 2026-12-29, MD-188: "it should be won; seeing and fleeing a room doesn't help"). Whoever has won 5 fights at level 1 gets the XP of level 2 (300), then 6 at level 2, 7 at level 3 and so on. Pure (no DOM).
+   A fight is won when it ends with the party in the place and at least half of its foes beaten or run off. Fleeing, creeping by, a defeat, and leaving in the middle of it win nothing. It counts for everybody who was there and is not dead.
+   g.trail = {at: the number of the last fight that was counted, by: {cid: {lv, n, due?}}}   n fights won at level lv; due = the level they have earned. A level gained in any way starts the count anew.
    The XP goes out as a g.fx entry with `to`, the total to reach: the device with the sheet adds what is missing. */
 import { SHEETS, DEFAULT_RULES } from '../characters.js';
 import { houseRule } from './allow.js';
@@ -12,23 +12,28 @@ import { rulesetOfTable } from '../rulesets/table.js';
 export const scenesFor = (lv, g = null) => rulesetOfTable(g).reward.scenes(lv);
 const xpOf = card => (SHEETS[card.rules || DEFAULT_RULES] || SHEETS[DEFAULT_RULES]).xp;
 const names = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
-/** What leaving a place brings: `g` before, `n` after. */
+const BACK = new Set(['g/leave', 'g/restore', 'g/unstep', 'g/undo']);
+/** Did `op` end a fight that the party won? `g` before, `n` after. */
+export function wonBy(g, n, op) {
+  const e = g.enc; if (BACK.has(op.k) || !e || e.phase !== 'combat' || e.defeat || (n.enc && (n.enc.phase !== 'free' || n.enc.defeat)) || (n.flight && n.flight.st === 'gone')) return false;
+  const foes = (e.order || []).filter(k => k[0] === 'm'), down = {...e.down, ...((n.enc || {}).down || {})}, beaten = foes.filter(k => down[k]).length; return beaten > 0 && beaten * 2 >= foes.length;
+}
+/** What a fight brings that is over: `g` before, `n` after. */
 export function runTrail(g, n, op) {
-  if (op.k !== 'g/leave' || n === g) return n;
-  const old = g.trail || {at: 0, by: {}}, at = n.combats | 0, seen = at > (old.at | 0) && !(g.enc && g.enc.phase !== 'free');
-  if (!seen || houseRule(g, 'mile') === 'off') return at === (old.at | 0) ? n : {...n, trail: {...old, ...(n.trail || {}), at}};
+  if (n === g || !wonBy(g, n, op) || houseRule(g, 'mile') === 'off') return n;
+  const old = n.trail || {at: 0, by: {}}, at = n.combats | 0; if (at && at === (old.at | 0)) return n;   // taken back and won again: once is enough
   const by = {...old.by}, fx = [], up = [], left = [];
-  for (const c of Object.values(g.cards || {})) {
-    const {cid, name, level} = c.card || {}, k = 'c:' + cid; if (c.away || !cid || !(g.pos || {})[k] || (g.dying || {})[k]) continue;
+  for (const c of Object.values(n.cards || {})) {
+    const {cid, name, level} = c.card || {}, k = 'c:' + cid; if (c.away || !cid || !(n.pos || {})[k] || isGone(n, k)) continue;
     const lv = level || 1, had = by[cid] && by[cid].lv === lv ? by[cid] : {lv, n: 0}, to = xpOf(c.card)[lv], need = scenesFor(lv, g); if (!to || !need || had.due) continue;
     if (had.n + 1 < need) { by[cid] = {lv, n: had.n + 1}; left.push(need - had.n - 1); continue; }
     by[cid] = {lv, n: need, due: lv + 1}; up.push({name: name || 'A character', lv: lv + 1});
-    fx.push({id: `${op.a}:${op.s}:${cid}`, key: k, kind: 'xp', n: 0, to, label: `${name || 'Character'}: ${need} scenes survived, enough for level ${lv + 1}`});
+    fx.push({id: `${op.a}:${op.s}:${cid}`, key: k, kind: 'xp', n: 0, to, label: `${name || 'Character'}: ${need} fights won, enough for level ${lv + 1}`});
   }
   let out = {...n, trail: {...(n.trail || {}), at, by}, ...(fx.length ? {fx: [...(n.fx || []), ...fx].slice(-FX_MAX)} : {})};
-  for (const lv of new Set(up.map(x => x.lv))) { const w = `${names(up.filter(x => x.lv === lv).map(x => x.name))} survived ${scenesFor(lv - 1, g)} scenes: enough for level ${lv}`; out = tell(out, w + '.', {k: 'xp', w}); }
-  if (!up.length && left.length) { const m = Math.min(...left), w = `Scene survived. ${m} more to the next level`; out = tell(out, w + '.', {k: 'xp', w}); }
-  return out;
+  for (const lv of new Set(up.map(x => x.lv))) { const w = `${names(up.filter(x => x.lv === lv).map(x => x.name))} won ${scenesFor(lv - 1, g)} fights: enough for level ${lv}`; out = tell(out, w + '.', {k: 'xp', w}); }
+  if (!up.length && left.length) { const m = Math.min(...left), w = `Fight won. ${m} more to the next level`; out = tell(out, w + '.', {k: 'xp', w}); }
+  return {...out, events: (out.events || []).map((e, i) => e.id ? e : {id: `${op.a}:${op.s}.won${i}`, ...e})};
 }
 
 /* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand}: at most 3 for the whole game, fewer at a higher danger (START_POINTS in deus.js, MD-81). None are earned (owner, 2026-12-29, MD-168): they save a rough start, and a long game goes on without them. */
@@ -52,7 +57,7 @@ export function reduceDeus(g, op, h) {   // h: {dm}
       const key = 'c:' + d.cid, {[key]: _x, ...dying} = g.dying, u = deusOf(g), e = g.enc, w = 'is back from the dead. Do not ask how';
       return tell({...g, dying, trail: {...(g.trail || {at: 0, by: {}}), deus: {...u, n: u.n - 1}}, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down || {}).filter(([k]) => k !== key))}} : {})}, `${name(d.cid)} ${w}.`, {k: 'up', t: key, w});
     }
-    case 'g/recruit': {   // {cid, for}: `cid`, just seated, takes the place of `for`, who is dead and leaves the table; one scene short of the next level
+    case 'g/recruit': {   // {cid, for}: `cid`, just seated, takes the place of `for`, who is dead and leaves the table; one fight short of the next level
       const c = Object.values(g.cards || {}).find(x => !x.away && x.card.cid === d.cid), out = Object.entries(g.cards || {}).find(([, x]) => !x.away && x.seat && x.card.cid === d.for);
       if (op.a !== h.dm || !c || !out || d.cid === d.for || !isGone(g, 'c:' + d.for) || isGone(g, 'c:' + d.cid)) return g;
       const old = 'c:' + d.for, {[out[0]]: _c, ...cards} = g.cards, {[old]: _p, ...pos} = g.pos || {}, {[old]: _d, ...dying} = g.dying, lv = c.card.level || 1, t = g.trail || {at: 0, by: {}}, {[d.for]: _b, ...by} = t.by || {}, w = `comes to take the place of ${out[1].card.name}`;
@@ -61,7 +66,7 @@ export function reduceDeus(g, op, h) {   // h: {dm}
     default: return undefined;
   }
 }
-/** Is a level the scenes have earned still to be taken? */
+/** Is a level the fights won have earned still to be taken? */
 export const dueLevel = (g, cid) => { const x = ((g.trail || {}).by || {})[cid], c = Object.values(g.cards || {}).find(y => !y.away && y.card.cid === cid); return x && x.due && c && (c.card.level || 1) < x.due ? x.due : 0; };
 /** The XP an fx entry brings to a sheet. */
 export const xpGain = (f, ch) => f.to ? Math.max(0, f.to - ((ch && ch.xp) || 0)) : f.n;

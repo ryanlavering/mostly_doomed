@@ -10,10 +10,11 @@ import { encode, makeMap } from '../src/map/grid.js';
 let S = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++S }, { host: 'dm', isActive: () => true });
 const seat = (g, cid, level = 1) => red(g, 'g/seat', { bot: true, card: { cid, name: cid.toUpperCase(), level, hp: { cur: 9, max: 9 }, speed: 30 } });
 const enter = g => { g = red(g, 'g/map', { enc: encode(makeMap(12, 12)), label: 'T' }); Object.values(g.cards).forEach((c, i) => { g = red(g, 'g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i }); }); return red(g, 'g/enc'); };
-const fought = g => ({ ...g, combats: (g.combats | 0) + 1 }), scene = g => red(fought(enter(g)), 'g/leave'), dead = (g, ...cids) => ({ ...g, dying: Object.fromEntries(cids.map(c => ['c:' + c, { s: 0, f: 3, st: 'dead' }])) });
+const won = g => red({ ...g, combats: (g.combats | 0) + 1, pos: { ...g.pos, 'm:Orc': { x: 9, y: 9 } }, enc: { ...g.enc, phase: 'combat', order: [...Object.keys(g.pos).filter(k => k[0] === 'c'), 'm:Orc'], turn: 0, round: 1, init: {}, acts: {}, down: {}, queue: [], stance: {} } }, 'g/down', { key: 'm:Orc' }), scene = g => red(won(enter(g)), 'g/leave'), dead = (g, ...cids) => ({ ...g, dying: Object.fromEntries(cids.map(c => ['c:' + c, { s: 0, f: 3, st: 'dead' }])) });
+const fought = g => ({ ...g, combats: (g.combats | 0) + 1 });
 const start = () => seat(seat(game.init(), 'a'), 'b');
 
-test('@quick MD-168: three points for the whole game: no scene survived ever adds one', () => {
+test('@quick MD-168: three points for the whole game: no fight won ever adds one', () => {
   let g = start(); expect(deusOf(g)).toEqual({ n: 3 }); for (let i = 0; i < 5; i++) g = scene(g); expect(deusOf(g).n).toBe(3);
   g = red(dead(g, 'a'), 'g/deus', { cid: 'a' }); expect(deusOf(g).n).toBe(2); for (let i = 0; i < 11; i++) g = scene(g); expect(deusOf(g).n).toBe(2); expect(g.events.some(e => /deus ex machina/.test(e.w || ''))).toBe(false);
   let old = { ...g, trail: { ...g.trail, deus: { n: 1, s: 4 } } }; old = scene(old); expect(deusOf(old).n, 'a game saved before the change').toBe(1); expect(deusOf(red(dead(old, 'a'), 'g/deus', { cid: 'a' })).n).toBe(0);
@@ -24,10 +25,10 @@ test('@quick a point: the DM alone, between fights, for a dead one, while somebo
   expect(deusWhy(dead(g, 'a', 'b'), 'a')).toBe(null); expect(deusWhy({ ...g, trail: { ...g.trail, deus: { n: 0, s: 3 } } }, 'a')).toBe('No points left.');
   for (const [rule, why] of [['points', ''], ['new', null], ['none', null]]) expect(deusWhy(red(g, 'g/allowset', { on: false, dead: rule }), 'a')).toBe(why);
 });
-test('@quick a newcomer takes the seat of the dead one, a scene short of the next level; when they come, and at what level', () => {
+test('@quick a newcomer takes the seat of the dead one, a fight short of the next level; when they come, and at what level', () => {
   let g = seat(dead(enter(start()), 'a'), 'n', 2); expect(red(g, 'g/recruit', { cid: 'n', for: 'b' }), 'b lives').toBe(g); expect(red(g, 'g/recruit', { cid: 'n', for: 'a' }, 'p')).toBe(g);
   g = red(g, 'g/recruit', { cid: 'n', for: 'a' }); expect(Object.values(g.cards).map(c => c.card.cid)).toEqual(['b', 'n']); expect(g.pos['c:a']).toBeUndefined(); expect(g.dying).toEqual({}); expect(g.trail.by.n).toEqual({ lv: 2, n: 5 }); expect(g.elog.at(-1)).toBe('N comes to take the place of A.');
-  g = red(red(fought(g), 'g/place', { key: 'c:n', x: 3, y: 3 }), 'g/leave'); expect(g.trail.by.n.due).toBe(3);
+  g = won(red(g, 'g/place', { key: 'c:n', x: 3, y: 3 })); expect(g.trail.by.n.due).toBe(3);
   expect([[], [1, 1], [3, 3, 3], [4, 3, 3], [5, 4]].map(newcomerLevel)).toEqual([1, 1, 2, 2, 4]); expect(nearlyXp(1, [0, 300, 900])).toBe(270); expect(nearlyXp(2, [0, 300, 900])).toBe(840); expect(nearlyXp(3, [0, 300, 900])).toBe(900);
   const e = enter(start()), late = { who: ['a'] }, f = (r, x = e) => ({ ...x, enc: { ...x.enc, phase: 'combat', round: r, order: ['c:a'], turn: 0 } }); expect(timeFor(e, late), 'no fight').toBe(false); expect(timeFor(f(1), late)).toBe(false); expect(timeFor(f(2), late)).toBe(true); expect(timeFor({ ...f(2), halt: true }, late)).toBe(false); expect(timeFor(fought(e), late), 'the fight is over').toBe(false); expect(timeFor(dead(f(2), 'a', 'b'), late)).toBe(false);
   const done = { ...late, done: [0, 3] }; expect([2, 3, 4].map(r => timeFor(f(r), done)), 'one roll a round, none again after an undo').toEqual([false, false, true]); expect(timeFor(f(2, fought(e)), done), 'the next fight').toBe(true);

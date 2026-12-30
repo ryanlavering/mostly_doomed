@@ -1,4 +1,4 @@
-// D&D 5e's `reward` (SRD 5.1): XP for the foes of a fight, split between the party; and the game's scenes-survived way to a level, on 5e's XP table.
+// D&D 5e's `reward` (SRD 5.1): XP for the foes of a fight, split between the party; and the game's fights-won way to a level, on 5e's XP table.
 // Pure, no imports (src/rulesets/table.js hands it to the game). The XP a level needs is the sheet's (SHEETS in src/characters.js), a monster's XP its record's.
 
 /** What coins and treasure are worth here, against the prices of this rule set. */
@@ -18,5 +18,5 @@ export function foeXp(foes, pool) {
   for (const f of foes) { const m = by.get(f) || by.get(baseName(f)), x = m && Number.isFinite(m.xp) && m.xp >= 0 ? Math.floor(m.xp) : null; if (x === null) unknown.push(f); else total += x; }
   return { total, unknown };
 }
-/** How many scenes survived at level `lv` earn the next one; 0 = there is no such way. */
+/** How many fights won at level `lv` earn the next one; 0 = there is no such way. */
 export const scenes = lv => 4 + lv;

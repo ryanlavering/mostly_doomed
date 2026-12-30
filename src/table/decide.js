@@ -119,7 +119,7 @@ function sync(t, g) {
     if (['manual', 'turn'].includes(decideMode(t)) && k && botHeld(g, k) && up(g, k) && !helpless(g, k) && !asked(m, turnKey(g))) add({ key: turnKey(g), kind: 'turn', k });
   }
   if (!auto && g.award && !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat || (g.enc.burst || []).length)) && !asked(m, 'fight:' + g.award.id)) add({ key: 'fight:' + g.award.id, kind: 'fight', id: g.award.id, step: 'xp' });   // not over while the last foe's death burst is still to be saved against
-  if (!auto && free(g) && g.map) for (const c of levelRows(g, '', true)) { const lv = dueLevel(g, c.id), key = `level:${c.id}:${lv}`; if (lv && !asked(m, key)) add({ key, kind: 'level', k: 'c:' + c.id }); }   // earned by scenes survived (trail.js)
+  if (!auto && free(g) && g.map) for (const c of levelRows(g, '', true)) { const lv = dueLevel(g, c.id), key = `level:${c.id}:${lv}`; if (lv && !asked(m, key)) add({ key, kind: 'level', k: 'c:' + c.id }); }   // earned by fights won (trail.js)
   if (auto && tieOn() && free(g) && (g.trail || {}).deus && !g.award && !(g.enc.burst || []).length && !Object.values(g.dying || {}).some(d => d.st === 'dying')) for (const c of deadSeats(g)) { const key = 'deus:' + c.cid; if (deusWhy(g, c.cid) === '' && !asked(m, key)) m.open.push({ key, kind: 'deus', k: 'c:' + c.cid }); }   // once the others are seen to
   for (const q of m.open) if (q.kind === 'fight' && q.step === 'xp' && (!g.award || g.award.id !== q.id)) q.step = 'after';   // the XP was taken on its card
     else if (q.kind === 'fight' && q.step === 'after' && g.award && g.award.id === q.id) q.step = 'xp';   // and it was taken back (Undo)

@@ -275,9 +275,9 @@ test('@quick golden rule ops: reward', () => {
   note('share', [0, 1, 3, 7].map(n => share(100, n)));
   note('foes', [foeXp(['Goblin 1', 'Goblin 2', 'Orc', 'Odd 3', 'Bad'], [{ name: 'Goblin', xp: 50 }, { name: 'Orc', xp: 100.9 }, { name: 'Bad', xp: -1 }]), foeXp([], undefined)]);
   note('scenes', [1, 2, 3, 19].map(scenesFor)); note('gain', [xpGain({ n: 5 }), xpGain({ n: 0, to: 300 }, { xp: 120 }), xpGain({ to: 300 }, { xp: 400 }), xpGain({ to: 300 })]);
-  // scenes survived: a level after five, then six
+  // fights won: a level after five, then six
   t.g = { ...base, combats: 0 };
-  for (let i = 0; i < 13; i++) { t.g = { ...t.g, pos: base.pos, map: base.map, combats: i + 1, fx: [], cards: i === 8 ? { ...t.g.cards, p0: { card: { ...t.g.cards.p0.card, level: 2 } } } : t.g.cards }; t.submit('g/leave', {}); }
+  for (let i = 0; i < 13; i++) { t.g = { ...t.g, pos: { ...base.pos, 'm:Last': { x: 1, y: 1 } }, map: base.map, combats: i + 1, fx: [], cards: i === 8 ? { ...t.g.cards, p0: { card: { ...t.g.cards.p0.card, level: 2 } } } : t.g.cards, enc: { phase: 'combat', n: 1, order: ['c:' + t.g.cards.p0.card.cid, 'm:Last'], turn: 0, round: 1, init: {}, acts: {}, down: {}, queue: [], stance: {} } }; t.submit('g/down', { key: 'm:Last' }); t.submit('g/leave', {}); }
   fight(); t.submit('g/enc', { stop: true });
   compare('reward', trace, {});
 });

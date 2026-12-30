@@ -15,5 +15,5 @@ export function foeXp(foes, pool, levels = []) {
   for (const f of foes) { const m = by.get(f) || by.get(baseName(f)); if (!m || !Number.isInteger(m.cr)) unknown.push(f); else if (m.cr - lv >= -4) total += BY_GAP[Math.min(8, m.cr - lv + 4)]; }
   return { total, unknown };
 }
-/** The game's own way to a level, by scenes survived at level `lv`. */
+/** The game's own way to a level, by fights won at level `lv`. */
 export const scenes = lv => 4 + lv;
