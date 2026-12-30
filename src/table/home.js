@@ -279,7 +279,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
 export function dropHome() { row.sel = ''; homeSheets(); }
 
 export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + BUG_CSS + `
-#tabledrawer .hdoor{display:none}#tabledrawer [data-mapview]{margin-bottom:8px}#tabledrawer .hsheet [data-mapview] button.small{min-height:44px}
+#tabledrawer .hdoor{display:none}#tabledrawer [data-mapview]{margin-bottom:8px}#tabledrawer .hsheet [data-mapview] button.small{min-height:44px;font-size:15px}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}

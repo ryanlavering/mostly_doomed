@@ -15,7 +15,7 @@ test('Fit shows the whole map in the board on a phone; Zoom − goes below the o
   const dims = () => page.evaluate(() => { const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement; return { cell: cv.width / +cv.dataset.w, cw: cv.width, ch: cv.height, sw: sc.clientWidth, sh: sc.clientHeight }; });
   await expect.poll(async () => (await dims()).cw).toBeLessThanOrEqual(390);   // it opens whole (PD-348.17)
   await openMore(page, 'zoom'); await expect(page.locator('[data-sheet="maptools"] [data-mapview] button')).toHaveText(['Zoom −', 'Zoom +', 'Fit', 'Describe']); await expect(page.locator('[data-sheet="maptools"] .menulist [data-go="edit"]')).toBeVisible();   // MD-215: with the rest of the map's tools, not in Settings
-  for (const b of await page.locator('[data-mapview] button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zoom.png` });
+  for (const b of await page.locator('[data-mapview] button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.locator('[data-mapview] button').first().evaluate(b => parseFloat(getComputedStyle(b).fontSize))).toBeGreaterThanOrEqual(14); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zoom.png` });
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom +' }).click();
   expect((await dims()).cw, 'a 30x30 map zoomed in does not fit').toBeGreaterThan(390);
   await page.getByRole('button', { name: 'Fit' }).click();
