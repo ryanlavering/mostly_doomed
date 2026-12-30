@@ -115,9 +115,9 @@ test('at the table: Edit in the party row, the menu, swap, remove, add, random, 
   const edit = page.locator('#tabledrawer [data-mem="add"]'); await expect(edit).toHaveText('Edit');
   await expect.poll(async () => (await page.locator('#tabledrawer .hparty').boundingBox() || { height: 999 }).height).toBeLessThan(75);   // four and Edit in one line
   await page.screenshot({ path: 'test-results/shots/flow-table-390x780.png' });
-  await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer [data-sheet="menu"] .menulist button')).toHaveText([/Party/, /New scene/, /Story/, /Map and time/, /Ask or offer/, /People/, /Settings/, /Help/]);
+  await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer [data-sheet="menu"] .menulist button')).toHaveText([/Party/, /Story/, /Map and time/, /Ask or offer/, /People/, /Settings/, /Help/]);
   await look(page, 'menu', '.menulist');
-  await page.locator('#tabledrawer [data-go="maptools"]').click(); await expect(page.locator('#tabledrawer [data-sheet="maptools"] button')).toHaveText([/Edit the map/, /What is shown/, /Go back in time/]); await closeSheet(page);
+  await page.locator('#tabledrawer [data-go="maptools"]').click(); await expect(page.locator('#tabledrawer [data-sheet="maptools"] button')).toHaveText([/Edit the map/, /What is shown/, /Go back in time/, /New scene/]); await closeSheet(page);
   await edit.click(); await expect(party(page)).toBeVisible(); await expect(head(page).locator('h2')).toHaveText('Party'); await expect(back(page)).toHaveAttribute('data-back', 'Table');
   await make(page, 'Mira'); await make(page, 'Olga', { death: { s: 0, f: 3 } }); await page.evaluate(() => window.__pdTable.emit('state'));
   const [first, second] = await cards(page);
@@ -152,11 +152,11 @@ test('during a fight: the party screen says why it waits; New scene ends the fig
   for (const name of ['Add from my characters', 'Random hero', 'Make one']) await expect(party(page).getByRole('button', { name })).toBeDisabled();
   await look(page, 'party-fight', '.pscreen, .shead', [[390, 780]]);
   await closeSheet(page);
-  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page)).toContainText('Begin ends this fight');
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="maptools"]').click(); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page)).toContainText('Begin ends this fight');
   await look(page, 'newscene', '[data-key=sceneroll], .shead', [[390, 780]]);
   await back(page).click(); expect(await page.evaluate(() => window.__pdTable.view().game.enc.phase)).toBe('combat');
   const were = await names(page), label = await page.evaluate(() => window.__pdTable.view().game.map.label);
-  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page).locator('[data-scenerow="place"] select')).toHaveValue('');
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="maptools"]').click(); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page).locator('[data-scenerow="place"] select')).toHaveValue('');
   for (const [id, n] of Object.entries({ ...SCENE, place: 3 })) await scene(page).locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
   await scene(page).locator('[data-begin]').click(); await until(page, l => { const g = window.__pdTable.view().game; return !!g.map && !!g.enc && g.map.label !== l && !g.pos['m:Ogre'] && !g.halt; }, label); expect(await names(page)).toEqual(were);
   await fight(page);
@@ -192,7 +192,7 @@ test('after a total defeat, and after a reload: New scene and New game both go o
   await page.evaluate(all => { const t = window.__pdTable; t.submit('g/pause', { on: false }); all.forEach((c, i) => t.submit('g/down', { key: 'c:' + c.cid, ...(i < 2 ? { dead: true } : {}) })); }, all);
   await until(page, () => !!window.__pdTable.view().game.enc.defeat);
   await page.reload(); await ready(page); await until(page, () => window.__pdTable.view().ready && !!window.__pdTable.view().game.enc);
-  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page)).toBeVisible();
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="maptools"]').click(); await page.locator('#tabledrawer [data-go="newscene"]').click(); await expect(scene(page)).toBeVisible();
   for (const [id, n] of Object.entries(SCENE)) await scene(page).locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
   await scene(page).locator('[data-begin]').click(); await count(page, 2); await until(page, () => !!window.__pdTable.view().game.enc && !window.__pdTable.view().game.enc.defeat && Object.keys(window.__pdTable.view().game.pos).filter(k => k[0] === 'c').length === 2);
   expect((await names(page))).toEqual([all[2].name, all[3].name].sort()); expect(await sheetDead(page, all[0].cid)).toBe(true);

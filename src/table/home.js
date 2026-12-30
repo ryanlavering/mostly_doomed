@@ -9,6 +9,7 @@ import { offerOf } from './undo.js';
 import { exploreOn } from './wrap.js';
 import { nowParts, nameOf } from './nowpane.js';
 import { logBox, fullLog } from './logview.js';
+import { moveOn } from './onward.js';   // MD-199
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw, foldSheet, sheetFolded } from './sheets.js';
 import { foldBar, swipe, awayForm, FOLD_CSS } from './fold.js';
 import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
@@ -46,8 +47,8 @@ import { isSolo } from './party.js';
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
-const MENU = [['party', 'Party', 'party'], ['newscene', 'New scene', 'map', 'flow'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'dm'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help']];
-const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap']];
+const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'dm'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help']];
+const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
 const TITLE = { story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
@@ -183,7 +184,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   } else if (stage === 'party' && !handEntry(g, me)) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
   const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
   if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
-  else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
+  else if (B.next && canRoll && !setup) buttons = [g.enc && g.enc.defeat ? b('Next adventure', () => openSheet('roll')) : b('Move on', () => { moveOn(t, g); }, { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
   if (firstCard && !g.map && firstCard.classList.contains('tostart')) for (const x of buttons) x.classList.remove('primary');   // MD-23: the card's row has the one gold button
   const foe = !sel && aim && !aim.thing && (aim.peek || aim.sel), book = foe && foe[0] === 'm' ? bookOf(g, isDM, foe) : null;   // MD-123: beside the words, so it takes no place from the four buttons
   const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, ...giLabel('book', 'Read')) : null;

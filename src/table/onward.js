@@ -34,6 +34,8 @@ const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c
 /** MD-156: is the party on its way out, everybody with it? Then the walk of a hero somebody plays by hand needs no tap either. */
 export const leaving = t => mem.room === String((t.meta && t.meta.roomId) || 'x') && !!mem.plan && !!going(t);
 const TO = /^to:(\w+)\|/;   // likewise: the way somebody picked
+/** MD-199: the party walks on to the next place by a way out, as after "Move on" to the question (not the scene tables, which start somewhere else). */
+export const moveOn = (t, g) => { setGoing(t, placeKey(g)); t.emit('state'); };
 /** The known ways the party can walk to from where it stands. */
 function openWays(t, g) {
   const l = loadLocal(t) || {}, key = party(g).find(k => !(g.dying && g.dying[k]) && !isOut(g, k)), sideOf = e => wayDir(g.map, (l.entries || []).find(x => x.x === e.x && x.y === e.y) || e);

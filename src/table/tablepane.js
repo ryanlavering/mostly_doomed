@@ -19,7 +19,7 @@ import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.j
 import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
 import { tickStory, exportStory, importStory } from './story.js';   // MD-33
-import { tickOnward, leaving } from './onward.js';
+import { tickOnward, leaving, moveOn } from './onward.js';
 import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
@@ -58,7 +58,7 @@ import { startState, startCard } from './tostartpane.js';   // MD-23
 import { connNote, CONN_CSS } from './connsay.js';
 import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself, speakUp } from './decide.js';
 import { DSAVE_CSS } from './partyrow.js';   // PD-466
-import { sheetId, openSheet, pushSheet } from './sheets.js';
+import { sheetId, openSheet, pushSheet, homeSheets } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
@@ -335,7 +335,7 @@ function renderGame({ table: t, view, $ }) {
   B.wrapOn = wrap; B.wrap = [];
   if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
     if (isDM) { parts.offer = renderRestOffer({ table: t, g, isDM, $ });
-      parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => pushSheet('roll') }, 'Next adventure')] : nextMapRow({ t, g, $ }))); }
+      parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => { moveOn(t, g); homeSheets(); } }, 'Move on')] : nextMapRow({ t, g, $ }))); }
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
   if (isDM && isSolo(t, view)) B.device.push(doorCard({ t, $, lan: isLocalHost(location.hostname) && !savedLan() }));   // MD-129

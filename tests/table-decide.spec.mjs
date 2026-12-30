@@ -179,9 +179,9 @@ test('a rolled scene with its questions answered runs to an end', async ({ app, 
     await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat' && e.round > 6) for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); });
     const told = page.locator('#tabledrawer [data-now] [data-question]').getByRole('button', { name: 'Dismiss', exact: true }); if (await told.count()) await told.first().click({ timeout: 2000 }).catch(() => {});   // a word about a bot's natural 20: it stands where the buttons are
     const q = ask(page); if (await q.count()) { seen.push(await q.first().getAttribute('data-decide')); await q.getByRole('button').first().click({ timeout: 2000 }).catch(() => {}); }
-    const wrap = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }), next = page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Next adventure' });   // PD-465: the next adventure is in Wrap up
+    const wrap = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }), next = page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Move on' });   // PD-465, MD-199: the way on is in Wrap up
     if (!(await next.isVisible()) && await wrap.isVisible()) await wrap.click({ timeout: 2000 }).catch(() => {});
-    const done = (await next.count()) + (await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Next adventure' }).count());
+    const done = (await next.count()) + (await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Move on' }).count());
     if (!done) await closeSheet(page);
     expect(done).toBeGreaterThan(0);
   }).toPass({ timeout: 250000, intervals: [1500] });

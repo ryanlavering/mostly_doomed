@@ -65,6 +65,13 @@ test('Big moments: Move on goes, also when the page was reloaded with the questi
   await page.reload(); await app.ready();
   await expect(ask(page)).toBeVisible({ timeout: 40000 }); await ask(page).getByRole('button', { name: 'Move on' }).click(); await arrived(page);
 });
+test('MD-199: after a fight the first button walks on to the next place; nothing offers to start somewhere else', async ({ app, page }) => {
+  test.setTimeout(150000); await table(app, page, 'manual'); await page.evaluate(() => { const t = window.__pdTable, k = Object.keys(t.view().game.pos)[0]; t.submit('g/place', { key: 'm:Rat', x: 6, y: 5 }); t.submit('g/init', { rolls: [{ key: k, total: 20 }, { key: 'm:Rat', total: 1 }] }); t.submit('g/down', { key: 'm:Rat' }); });
+  const row = page.locator('#tabledrawer [data-now]'), go = row.getByRole('button', { name: 'Move on', exact: true });
+  await until(page, () => !!window.__pdTable.view().game.award); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/award', { id: t.view().game.award.id, total: 0 }); });
+  await expect(async () => { const x = row.getByRole('button', { name: 'Explore on', exact: true }); if (await x.count()) await x.click({ timeout: 1000 }).catch(() => {}); await expect(go).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 40000 });
+  await expect(go).toHaveClass(/primary/); await expect(page.getByRole('button', { name: 'Next adventure' })).toHaveCount(0); await shot(page, 'moveon-390x700'); await go.click(); await arrived(page); expect(await page.evaluate(() => window.__right)).toBeGreaterThanOrEqual(20);
+});
 for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the danger slider on the scene card: starts at Hard, stays where it is put, is not rolled`, async ({ app, page }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
