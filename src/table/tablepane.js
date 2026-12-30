@@ -73,6 +73,7 @@ import { initials, lettersFor } from './initials.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { plays, elsewhere } from './now.js';
+import { legendCards } from './legendpane.js';   // MD-185
 import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
 import { ownRoll, after, dropMat, deathMeans } from './ownroll.js';   // MD-16
 import { showCover } from './passcover.js';
@@ -229,6 +230,7 @@ function renderGame({ table: t, view, $ }) {
       isDM && elsewhere(g, me, o.reactor) ? null : $('button', { class: 'small primary', 'aria-label': `Strike${oaWith(o.reactor, o.mover) ? ` with ${oaWith(o.reactor, o.mover)}` : ''}`, onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
         if (!takeOA(t, g, o, pd(), { own: true, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, 'Strike', oaWith(o.reactor, o.mover) ? $('small', {}, oaWith(o.reactor, o.mover)) : null),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Let it go'))))); }
+  if (isDM && !g.halt) B.needs.push(...legendCards({ t, g, pd: pd(), state: last.bots, $, opts: { own: true, say: (n, own, ev) => { mapNote(n); if (g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } }));
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
   const allMine = ((pd() && pd().bag && pd().bag.characters) || []).filter(c => !c.temporary), goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet

@@ -7,7 +7,7 @@ import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
 import { offturn } from '../src/rulesets/5e/threat.js';
 import { playTurn, tickBots, meOf, baseName } from '../src/table/botrun.js';
-import { parryOf, legendLeft } from '../src/table/offturn.js';
+import { parryOf, legendLeft, legendChoices } from '../src/table/offturn.js';
 import { monsterInfo } from '../src/hooks.js';
 
 const mon = n => P.monsters.find(m => m.name === n);
@@ -19,10 +19,10 @@ function table(foe, at, { ac = 15 } = {}) {
   red('g/place', { key, x: 8, y: 4 }); red('g/enc'); red('g/init', { rolls: [...at.map((_, i) => ({ key: 'c:h' + i, total: 20 - i })), { key, total: 2 }] });
   T.row = { name: key.slice(2), ac, total: 9, hp: { cur: 200, max: 200 } };
   T.pd = { bag: { characters: [], init: { rows: [T.row] } }, save() {}, monsterInfo: x => monsterInfo(mon(baseName(x))), attacksOf: () => [] };
-  T.t = { meta: { roomId: 'o' + foe }, emit() {}, view: () => ({ me: 'dm', host: 'dm', game: T.g, members: [] }), submit: (k, d = {}) => red(k, d) }; T.red = red;
+  T.t = { meta: { roomId: 'o' + foe }, emit() {}, view: () => ({ me: 'dm', host: 'dm', game: T.g, members: [] }), submit: (k, d = {}) => red(k, d) }; T.red = red; T.state = {};
   /** Hero 0 swings: the die shows `d`, `bonus` on top. */
   T.swing = async (d, bonus, more = {}) => { T.said.length = 0; const was = T.row.hp.cur, a = { key: 'x', label: 'Longsword', type: 'slashing', how: {}, reach: 5, bonus, dmg: '1d8', ...more }; await playTurn(T.t, T.g, 'c:h0', T.pd, { rng: () => (d - .5) / 20, say: x => T.said.push(x), steps: [{ t: 'attack', target: key, attack: 'x', at: a }], reaction: true }); return was - T.row.hp.cur > 0; };
-  const state = {}; T.tick = (o = {}) => tickBots(T.t, T.g, T.pd, state, { autoMonsters: true, delay: 0, rng: () => .9, say: x => T.said.push(x), ...o }); return T;
+  const state = T.state; T.tick = (o = {}) => tickBots(T.t, T.g, T.pd, state, { autoMonsters: true, delay: 0, rng: () => .9, say: x => T.said.push(x), ...o }); return T;
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -88,4 +88,13 @@ test('@quick MD-184: a mummy lord\'s word stuns until the end of its next turn, 
   T.red('g/tpl', { shape: 'cube', x: 7, y: 4, dir: 0, size: 15, by: T.key, spell: 'Blinding Dust', save: 'con', dc: 16, cond: 'blinded', lasts: 'own', among: ['c:h1'] }); expect(T.g.tpl[0].hits).toEqual(['c:h1']); fail();
   expect(has('c:h1', 'blinded')).toBe(true); T.red('g/endturn', {}); expect(has('c:h1', 'blinded')).toBe(true); T.red('g/endturn', {}); expect(has('c:h1', 'blinded')).toBe(false);
   expect(T.red('g/legend', { key: T.key, cost: 1, name: 'Wing Attack' })).toBe(false);
+});
+test('@quick MD-185: monsters by hand: the bots wait while the DM is asked, once after each turn, with all that is in reach', async () => {
+  const T = table('Adult Red Dragon', [[7, 4], [7, 5], [20, 4]]), by = { autoMonsters: false }, ask = () => legendChoices(T.g, T.state.legAsk.ended, () => [{ key: 't', label: 'Tail', reach: 15 }], () => ['c:h0', 'c:h1', 'c:h2']); T.red('g/place', { key: 'm:Kobold 1', x: 9, y: 4 });
+  for (const i of [0, 1, 2]) T.red('g/autoplay', { cid: 'h' + i, on: true }, 'p' + i);
+  T.tick(by); expect(T.state.legAsk).toBeFalsy(); T.red('g/endturn', {}); T.tick(by); expect(T.state.legAsk.ended).toBe('c:h0');
+  expect(ask()).toMatchObject([{ key: T.key, left: 3, list: [{ on: ['c:h0', 'c:h1'], cost: 1 }, { area: { name: 'Wing Attack' }, on: ['c:h0', 'c:h1', 'm:Kobold 1'], cost: 2 }] }]);   // the DM may, over a friend too
+  expect(T.said).toEqual([]); expect(T.red('g/legend', { key: T.key, cost: 1 })).toBe(true); T.tick(by); expect(T.state.legAsk).toBeNull(); T.tick(by); expect(T.state.legAsk).toBeNull();   // answered
+  T.red('g/endturn', {}); T.tick(by); expect(T.state.legAsk.ended).toBe('c:h1'); T.tick(); expect(T.state.legAsk).toBeNull();   // on autopilot again: nobody is asked
+  const Z = table('Lich', [[7, 4]]); Z.red('g/place', { key: 'm:Zombie 1', x: 9, y: 4 }); Z.red('g/endturn', {}); expect(legendChoices(Z.g, 'c:h0', () => [], () => ['c:h0'], () => 'undead')[0].list.map(c => [c.area.name, c.on])).toEqual([['Disrupt Life', ['c:h0']], ['Frightening Gaze', ['c:h0']]]);
 });

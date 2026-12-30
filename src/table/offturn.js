@@ -47,6 +47,18 @@ export function legendDue(g, ended, attacksOf, foesOf, kindOf = () => '') {
   }
   return null;
 }
+/** MD-185: all that can be done now, for a DM who chooses: [{key, left, list: [{at, on, cost} | {area, on, cost}]}], `on` = whom it reaches. An area that strikes everybody names friends and the fallen too. */
+export function legendChoices(g, ended, attacksOf, foesOf, kindOf = () => '') {
+  if (!fighting(g) || g.enc.defeat) return [];
+  return g.enc.order.map(key => {
+    const left = key !== ended && legendLeft(g, key); if (!left) return null;
+    const me = g.pos[key], D = distOf(g), dist = k => gap(me, g.pos[k], D), sort = l => l.sort((a, b) => (b === ended) - (a === ended) || dist(a) - dist(b)), foes = sort(foesOf(g, key)), L = has(g, key).legend;
+    const all = sort(Object.keys(g.pos).filter(k => k !== key && !(isMonsterKey(k) && (g.enc.down || {})[k]) && ((g.dying || {})[k] || {}).st !== 'dead'));
+    const list = [...L.at.map(([name, cost]) => { const at = attacksOf(key).find(a => String(a.label).startsWith(name)); return at && { at, cost, on: foes.filter(k => dist(k) <= (at.reach || 5) && clear(g.map, me, g.pos[k], D)) }; }),
+      ...(L.areas || []).map(A => { const on = caught(g, key, { ...A, min: 1, picks: 99 }, (A.picks ? foes : all.filter(k => !(A.living && isMonsterKey(k) && kindOf(k) === 'undead'))).map(k => ({ k })), kindOf); return { area: A, cost: A.cost, on: A.picks > 1 ? on.slice(0, A.picks) : on }; })].filter(c => c && c.cost <= left && c.on.length);
+    return list.length ? { key, left, list } : null;
+  }).filter(Boolean);
+}
 export function reduceOffturn(g, op, ctx, h) {   // h: {dm, owns}
   if (op.k !== 'g/parry' && op.k !== 'g/legend') return undefined;
   const d = op.d && typeof op.d === 'object' ? op.d : {}; if (typeof d.key !== 'string' || !fighting(g)) return g;

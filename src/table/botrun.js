@@ -28,7 +28,7 @@ import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js
 import { spellDie, spellsOn, auraPlus } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
-import { parryOf, legendDue } from './offturn.js';   // MD-181, MD-182
+import { parryOf, legendDue, legendChoices } from './offturn.js';   // MD-181, MD-182
 import { fleePlan } from './fleebot.js';
 import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
@@ -554,8 +554,13 @@ export function tickBots(t, g, pd, state, opts = {}) {
     const was = state.legWas, gone = (g.undone || {}).id || ''; state.legAt = id; state.legWas = { k, line: lineOf(g), gone };
     const L = was && was.line === lineOf(g) && was.gone === gone && opts.autoMonsters && t.view().me === (g.dm || t.view().host) ? legendDue(g, was.k, m => meOf(g, m, pd).attacks, foesOf, m => kindSeen(pd, m)) : null;
     if (L && t.submit('g/legend', { key: L.key, cost: L.cost, ...(L.area ? { name: L.area.name } : {}) })) { state.legHold = Date.now() + (opts.delay ?? paceOf(g).start); if (L.area) { layLegend(t, L, opts.rng); return; } playTurn(t, t.view().game, L.key, pd, { ...opts, steps: [{ t: 'attack', target: L.target, attack: L.at.key, at: L.at }], reaction: true, legend: true }); return; }
+    state.legAsk = null; if (was && was.line === lineOf(g) && was.gone === gone && !opts.autoMonsters && t.view().me === (g.dm || t.view().host) && legendChoices(g, was.k, m => meOf(g, m, pd).attacks, foesOf, m => kindSeen(pd, m)).length) { state.legAsk = { id, ended: was.k }; t.emit('state'); }
   }
   if (Date.now() < (state.legHold || 0)) return;
+  if (state.legAsk) {   // MD-185: the DM is asked (legendpane.js); used, or no longer possible, and the turns go on
+    if (state.legAsk.id === id && !opts.autoMonsters && !(g.enc.leg && Object.values(g.enc.leg).some(x => x.tid === tidOf(g))) && legendChoices(g, state.legAsk.ended, m => meOf(g, m, pd).attacks, foesOf, m => kindSeen(pd, m)).length) return;
+    state.legAsk = null; t.emit('state');
+  }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
