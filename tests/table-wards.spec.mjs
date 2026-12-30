@@ -51,3 +51,7 @@ test('@quick MD-162: only the DM can say that a monster shrugs it off, and only 
   const T = table('Vampire'); T.red('g/tpl', { shape: 'cube', x: 4, y: 3, dir: 0, size: 5, by: 'c:a', spell: 'Test', save: 'con', dc: 15, on: T.key }); const id = T.g.tpl[0].id;
   T.red('g/tplsave', { id, key: T.key, ok: true, sure: true }, 'p1'); expect(T.told()).toBe(0); T.red('g/tplsave', { id, key: T.key, ok: true, sure: true }); T.red('g/tplsave', { id, key: T.key, ok: true, sure: true }); expect(T.told()).toBe(1);
 });
+test('@quick MD-192: a ghast lends its ghouls advantage against being turned, within 30 feet and while it stands', () => {
+  const x = { by: 'c:a', save: 'wis', boon: 'turned' }, at = (dx, down = {}) => warded({ pos: { 'm:Ghast 1': { x: 0, y: 0 }, 'm:Ghoul 1': { x: dx, y: 0 }, 'm:Zombie 1': { x: 1, y: 1 } }, enc: { phase: 'combat', down } }, 'm:Ghoul 1', x);
+  expect([at(6), at(8), at(6, { 'm:Ghast 1': true })]).toEqual([true, false, false]); expect(warded({ pos: { 'm:Ghast 1': { x: 0, y: 0 }, 'm:Zombie 1': { x: 1, y: 1 } } }, 'm:Zombie 1', x)).toBe(false);
+});

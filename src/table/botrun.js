@@ -2,7 +2,7 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { cuts, splitUp } from './split.js';
 import { layAuras } from './aura.js';   // MD-166
-import { marks, stands, tellStands, sear } from './hardy.js';   // MD-155
+import { marks, stands, tellStands, sear, lops, tellLops, headsOf } from './hardy.js';   // MD-155
 import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { undoPending } from './undo.js';
@@ -87,7 +87,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {}, K = rulesetOfTable(g).threat.knacks(baseName(key.slice(2))) || {};   // MD-163
     const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save, ...(K.sneak ? { sneak: K.sneak } : {}) }));
-    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: K.frenzy || K.first ? { ...info.tactics, ...(K.frenzy ? { frenzy: true } : { first: true }) } : info.tactics, ...(K.reckless ? { reckless: true } : {}), ...(K.rampage ? { rampage: K.rampage } : {}), ...(K.quick ? { powers: [{ id: 'quick', kind: 'quick', acts: K.quick }] } : {}), ...(info.multi ? { multi: info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), ...(rulesetOfTable(g).threat.spells(baseName(key.slice(2))) ? { casts: foeSpells(g, key, pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
+    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: K.frenzy || K.first ? { ...info.tactics, ...(K.frenzy ? { frenzy: true } : { first: true }) } : info.tactics, ...(K.reckless ? { reckless: true } : {}), ...(K.rampage ? { rampage: K.rampage } : {}), ...(K.quick ? { powers: [{ id: 'quick', kind: 'quick', acts: K.quick }] } : {}), ...(info.multi ? { multi: headsOf(g, key, row) ? info.multi.map(m => Array(headsOf(g, key, row)).fill(m[0])) : info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), ...(rulesetOfTable(g).threat.spells(baseName(key.slice(2))) ? { casts: foeSpells(g, key, pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -144,7 +144,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false, bane = undefined) {  
     t.submit('g/dfail', { key: k, n: blow.n, ...(blow.dead ? { dead: true } : {}) }); return { down: false, note: blow.dead ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
-  if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { if (isDM && stands(g, k, dmg, r, bane, pd)) { r.hp.cur = 1; pd.save(); return { down: false, stood: true }; } r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
+  if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { if (isDM && stands(g, k, dmg, r, bane, pd)) { r.hp.cur = 1; pd.save(); return { down: false, stood: true }; } r.hp.cur = Math.max(0, r.hp.cur - dmg); if (isDM && lops(g, k, dmg, r, bane)) r.hp.cur = 0; if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
   if (mine && ch && ch.hp && (mine[1].seat ? isDM : isMine(g, t.view().me, mine[1]))) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
     const from = ch.hp.cur ?? ch.hp.max;
@@ -224,7 +224,7 @@ export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null,
   noted(t, own, () => say(text || resText(x, nameIn(g), was, h.note || ''), hitEvent(x, h.note, text, was)));
   if (far && (x.n > 0 || x.cut || x.sear)) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.cut ? { cut: true } : {}), ...(x.bane ? { bane: true } : {}), ...(x.sear ? { sear: true } : {}), ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
   if (ally) hurt(g, tt, x.n, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
-  toss(); if (h.stood) tellStands(t, tt); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
+  toss(); if (h.stood) tellStands(t, tt); tellLops(t, tt); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
   if (h.down && isDM) t.submit('g/down', { key: tt, ...(h.dead ? { dead: true } : {}), ...(x.crit && tt[0] === 'c' && rulesetOfTable(g).down.critFalls ? { crit: true } : {}), ...(x.oa ? { by: x.key } : {}) });
   else if (!h.down && !(isDM && after && after()) && x.rider) t.submit('g/rider', { key: x.key, target: tt, spell: x.rider });   // slowed, no reactions, ... (PD-418); the fallen are past caring
   if (isDM && x.sear) sear(t, x, pd); if (isDM && isMonsterKey(tt)) gutHurt(g, x.key, tt, x.n, pd);
@@ -473,7 +473,7 @@ export function tickHits(t, g, isDM, pd) {
   for (const x of g.hits || []) {
     if (!t.submit('g/hitdone', { id: x.id }) || !g.enc || g.enc.down[x.target] || !(g.pos[x.target] || isLost(g.enc, x.target))) continue;
     const h = x.n > 0 ? hurt(g, x.target, x.n, pd, t, true, false, x.bane === true) : {}; if (h.down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) }); else if (x.cut) splitUp(t, x.target, pd);
-    if (h.stood) tellStands(t, x.target); if (x.sear) sear(t, x, pd); gutHurt(g, x.key, x.target, x.n, pd);
+    if (h.stood) tellStands(t, x.target); tellLops(t, x.target); if (x.sear) sear(t, x, pd); gutHurt(g, x.key, x.target, x.n, pd);
   }
 }
 /** For a card laid by hand; one that resolves itself is castrun.js's. P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */

@@ -4,10 +4,10 @@ import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { monsterInfo, damageTaken, resistancesOf } from '../src/hooks.js';
-import { playTurn, tickHits, baseName } from '../src/table/botrun.js';
+import { playTurn, tickHits, baseName, meOf } from '../src/table/botrun.js';
 import { applyHit } from '../src/table/castrun.js';
 import { changeHp } from '../src/table/hppane.js';
-import { marks, tickHardy } from '../src/table/hardy.js';
+import { marks, tickHardy, headsOf } from '../src/table/hardy.js';
 import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
 import { hardy as hardy5e } from '../src/rulesets/5e/threat.js';
 import { hardy as hardyPf } from '../src/rulesets/pf2/threat.js';
@@ -66,4 +66,28 @@ test('@quick MD-155: every name in the list is a monster of the book, each rule 
   for (const n of ['Zombie', 'Ogre Zombie', 'Boar', 'Giant Boar', 'Wereboar', 'Oni', 'Shield Guardian', 'Troll', 'Vampire', 'Vampire Spawn', 'Azer', 'Salamander', 'Remorhaz', 'Fire Elemental', 'Black Pudding']) { expect(hardy5e(n), n).toBeTruthy(); expect(P.monsters.some(m => m.name === n || m.name.startsWith(n + ',')), n).toBe(true); }
   expect([hardy5e('Goblin'), hardy5e('constructor'), hardyPf('Zombie')]).toEqual([null, null, null]); for (const R of [...Object.values(TABLE_RULES), UNKNOWN_TABLE]) expect(typeof R.threat.hardy).toBe('function');
   expect(cleanRow({ name: 'Troll 1', total: 9, grit: { spent: true, quelled: true, at: '1|2' } }).grit).toEqual({ spent: true, quelled: true, at: '1|2' });
+});
+const hurtIt = (T, n, bane = false) => changeHp(T.t, T.g, T.key, 'damage', n, T.pd, true, null, true, bane), tickIt = T => tickHardy(T.t, T.g, T.pd, () => .5), heads = T => headsOf(T.g, T.key, T.row());
+test('@quick MD-192: a hydra loses a head with 25 damage in one turn, once a turn, and bites with what it has left', () => {
+  const T = table({ foe: 'Hydra', hp: 172, max: 172 }), bites = () => meOf(T.g, T.key, T.pd).multi[0].length; expect([heads(T), bites()]).toEqual([5, 5]);
+  hurtIt(T, 24); expect(heads(T)).toBe(5); hurtIt(T, 1); expect([heads(T), bites()]).toEqual([4, 4]); hurtIt(T, 30); expect(heads(T), 'one a turn').toBe(4); expect(T.told(/loses a head: 4 left/)).toBe(1); expect(cleanRow(T.row()).grit).toEqual(T.row().grit);
+  T.red('g/endturn'); hurtIt(T, 24); expect(heads(T), 'a new turn counts anew').toBe(4);
+});
+test('@quick MD-192: at the end of its turn two heads grow for each one lost, with 10 HP each; not after fire', () => {
+  for (const [bane, want, hp] of [[false, 6, 172 - 30 + 20], [true, 4, 172 - 30]]) {
+    const T = table({ foe: 'Hydra', hp: 172, max: 172 }); hurtIt(T, 30, bane); tickIt(T); T.red('g/endturn'); tickIt(T); tickIt(T); expect(heads(T), 'not before its turn is over').toBe(4); T.red('g/endturn'); tickIt(T); tickIt(T); expect([heads(T), T.row().hp.cur]).toEqual([want, hp]); expect(T.told(/grows 2 new heads: 6 now/)).toBe(bane ? 0 : 1);
+    if (bane) { hurtIt(T, 5); T.red('g/endturn'); tickIt(T); T.red('g/endturn'); tickIt(T); expect(heads(T), 'a head burned off stays off').toBe(4); }
+  }
+  expect(marks(table({ foe: 'Hydra' }).g, 'm:Hydra 1', ['fire'])).toEqual({ bane: true });
+});
+test('@quick MD-192: with its last head the hydra dies, whatever it had left', () => {
+  const T = table({ foe: 'Hydra', hp: 100, max: 172 }); T.row().grit = { heads: 1 }; hurtIt(T, 25); expect(T.row()).toMatchObject({ dead: true, hp: { cur: 0 } }); expect(T.g.enc.down[T.key]).toBeTruthy();
+});
+test('@quick MD-192: a balor burns whoever is within 5 feet as its turn begins, once; not from farther off', () => {
+  const T = table({ foe: 'Balor', hp: 262, max: 262, first: 'm', whose: 'dm' }), hp = X => X.pd.bag.characters[0].hp.cur; tickIt(T); tickIt(T); expect(T.told(/from the Fire Aura of Balor 1/)).toBe(1); expect(hp(T)).toBeLessThan(30);
+  const F = table({ foe: 'Balor', hp: 262, max: 262, first: 'm', whose: 'dm', at: 6 }); tickIt(F); expect(hp(F)).toBe(30);
+  const O = table({ foe: 'Balor', hp: 262, max: 262, whose: 'dm' }); tickIt(O); expect(hp(O), 'not in the turn of another').toBe(30);
+});
+test('@quick MD-192: the lost head is told after the blow that took it', async () => {
+  const T = table({ foe: 'Hydra', hp: 172, max: 172, dmg: 30 }); await T.swing(); const e = T.g.events, hit = e.findIndex(x => /hits Hydra 1/.test(JSON.stringify(x))), off = e.findIndex(x => /loses a head/.test(x.w || '')); expect(hit).toBeGreaterThanOrEqual(0); expect(off).toBeGreaterThan(hit);
 });
