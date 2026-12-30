@@ -2,6 +2,7 @@
    A turn is six seconds of the game's time: at normal pace in a fight a full move takes about 4 s, an action about 2.7 s, with a breath before each turn. A walk's path is a list of [x, y] squares, the start first. */
 import { seen, kindAt } from './grid.js';
 import { outOfSight } from './los.js';
+import { FLASH_MS } from './shots.js';
 import { isDark, outOfLight } from '../table/lamps.js';   // MD-102
 
 export const PACE_K = { ludicrous: .1, faster: .25, fast: .5, normal: 1, slow: 1.5 };
@@ -48,8 +49,8 @@ export function strikeAt(s, now) {
   return { phase: s.far ? 'recoil' : 'lunge', dx: 0, dy: 0, lx: s.dir[0] * reach, ly: s.dir[1] * reach, glow: Math.max(0, 1 - u * 1.5) };
 }
 /** When the blow arrives: the badge, the miss and the target's new HP bar wait for this. Infinity while the dice roll. */
-export const impactAt = s => s.land == null ? Infinity : s.land + LUNGE_MS * (s.k || 1) / 2;
-export const strikeEnd = s => s.land == null ? Infinity : s.land + LUNGE_MS * (s.k || 1);
+export const impactAt = s => s.land == null ? Infinity : s.land + (s.fly || LUNGE_MS * (s.k || 1) / 2);   // MD-198: `fly` = ms something is in the air
+export const strikeEnd = s => s.land == null ? Infinity : s.land + Math.max(LUNGE_MS * (s.k || 1), s.fly ? s.fly + FLASH_MS * (s.k || 1) : 0);
 
 /** Whether the players see a token of `sz` squares with its corner at x, y: not all of it in the fog, and, on a map played by sight, some of it in view of a character (`eyes`). */
 export function lit(map, x, y, sz, gone) {

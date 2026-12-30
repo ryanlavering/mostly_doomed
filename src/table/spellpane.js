@@ -1,4 +1,5 @@
 /* PD-413: the form a spell opens in the palette (whom, which slot, what it does), and the damage buttons on a spell's card. Rules: src/table/spells.js. */
+import { lookOfSpell } from '../map/shots.js';
 import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText, manyAt, unitOf } from './spells.js';
 import { payActs } from './powers.js';
@@ -40,9 +41,9 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const castNow = (g, n) => {   // with the table as it is when the DM has allowed it
     const got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(acts ? { acts } : {}), ...(on && !several && s.boon !== 'blessing' ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
-    else if (s.kind === 'boon') { if (!s.save) t.submit('g/boon', { key, name: s.boon, on: ons }); else for (const k of ons) castTemplate(t, { ...areaFor(g.pos[k], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on: k, boon: s.boon }); }
-    else if (several) castAt(t, { by: key, spell: s.name, save: s.save, dc: s.dc, dmg: dice, type: s.type, half: !!s.half }, ons, n);
-    else if (s.kind !== 'other') castOwn(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}), ...(s.leaves ? { leaves: s.leaves } : {}) }); };
+    else if (s.kind === 'boon') { if (!s.save) t.submit('g/boon', { key, name: s.boon, on: ons }); else for (const k of ons) castTemplate(t, { ...areaFor(g.pos[k], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on: k, boon: s.boon, look: 'hex' }); }
+    else if (several) castAt(t, { by: key, spell: s.name, save: s.save, dc: s.dc, dmg: dice, type: s.type, half: !!s.half, ...lookOfSpell(s) }, ons, n);
+    else if (s.kind !== 'other') castOwn(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}), ...(s.leaves ? { leaves: s.leaves } : {}), ...lookOfSpell(s) }); };
   return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
     several ? $('div', { class: 'row', role: 'group', 'aria-label': `Cast ${s.name} on` }, $('span', {}, `On up to ${most}`), ...list.map(x => { const yes = ons.includes(x.k); return $('button', { class: 'small' + (yes ? ' primary' : ''), 'aria-pressed': String(yes), onclick: () => { mem.cast = { ...pick, ons: yes ? ons.filter(k => k !== x.k) : [...ons, x.k].slice(-most) }; t.emit('state'); } }, `${x.k === key ? 'yourself' : nameOf(g, x.k)}, ${x.d} ft${has(x) ? ' (has it)' : ''}`); })) : null,
     list.length && !several ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,

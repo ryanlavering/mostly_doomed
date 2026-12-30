@@ -50,6 +50,7 @@ import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 import { noted, lineText, logNamer } from './events.js';
 import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
+import { shotOf, lookOfSpell } from '../map/shots.js';
 import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
 import { isMine, guestly } from './owners.js';
 import { blindHere, seesIn, lampChoices } from './lamps.js';
@@ -359,7 +360,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       function* roll(k, o) { if (!real) return pd.rollAttack(key.slice(2), k, o); const tid = tidOf(g), tag = key + '|' + tid; throwing.add(tag); try { return yield pd.throwAttack(key.slice(2), k, o); } finally { throwing.delete(tag); g = t.view().game; } }
       if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
       const far = !!(at.ranged || at.spell || (g.pos[s.target] && gap(pos, g.pos[s.target], distOf(g)) > (at.reach || 5)));
-      const strike = miss => { t.submit('g/strike', { key, target: s.target, ...(far ? { far: true } : {}), ...(miss ? { miss: true } : {}) }); noteMotion(t, t.view().game); };   // PD-455: every device shows the blow
+      const strike = miss => { t.submit('g/strike', { key, target: s.target, ...(far ? { far: true } : {}), ...(miss ? { miss: true } : {}), ...(g.pos[s.target] ? shotOf(at, gap(pos, g.pos[s.target], distOf(g))) : {}) }); noteMotion(t, t.view().game); };   // PD-455: every device shows the blow
       const thrownAt = Date.now(), dice = miss => { diced = Date.now() - thrownAt > 1000; landed(key, miss); };   // dice that landed at once (the mat could not be seen) were not the action
       diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
       if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = pre || (yield* roll(at.key, swing)); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = R.crits && r && r.nat20; nat1 = r && r.nat1; }
@@ -443,7 +444,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const now = t.view().game, on = s.area ? null : spellTargets(now, key, s.spell).map(x => x.k).filter(k => s.on.includes(k)); if (acted() || (on && !on.length) || !payActs(now, key, s.acts)) continue;
       const r = pd.castNow(key.slice(2), s.spell.id, s.at || undefined); if (!r || !r.ok) continue;
       t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 && s.spell.kind !== 'boon' ? { on: on[0] } : {}) });
-      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, ...(s.dmg ? { dmg: s.dmg, type: s.spell.type, half: !!s.spell.half } : {}), ...(s.spell.leaves ? { leaves: s.spell.leaves } : {}) };
+      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, ...(s.dmg ? { dmg: s.dmg, type: s.spell.type, half: !!s.spell.half } : {}), ...(s.spell.leaves ? { leaves: s.spell.leaves } : {}), ...lookOfSpell(s.spell) };
       if (s.spell.kind === 'boon') t.submit('g/boon', { key, name: s.spell.boon, on }); else if (on) castAt(t, d, on, s.dmg ? rollDice(s.dmg, rng) : undefined); else castTemplate(t, { ...s.area, ...d }, rng);
     } else if (s.t === 'blade') {   // MD-196
       const now = t.view().game, at = !isOut(now, key) && !(((now.enc || {}).acts || {})[key] || {}).bonus && swingBlade(t, key, s.aim, pd); if (at) steps.splice(i + 1, 0, { t: 'attack', target: s.aim.target, at, off: true });
@@ -452,7 +453,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (c.kind === 'attack') { steps.splice(i + 1, 0, { t: 'attack', target: on[0], at: asAttack(c) }); continue; }
       if (!spendSpell(now, key, c, pd) || !t.submit('g/cast', { key, name: c.name, time: 'action', level: c.at, innate: true, ...(on.length ? { on: on[0] } : {}) })) continue;
       if (c.kind === 'heal') { mendFoe(t, key, on[0], rollDice(c.dmg, rng), pd); continue; }   // MD-196
-      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}) };
+      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...lookOfSpell(c) };
       if (s.area) castTemplate(t, { ...s.area, ...d }, rng); else { if (c.conc) holdOn(key, c, on[0], pd); castAt(t, d, on, c.dmg ? rollDice(c.dmg, rng) : undefined); }
     } else if (s.t === 'breath') {   // MD-150
       if (!acted() && useArea(t, key, s.spell, pd)) castTemplate(t, { ...s.area, ...areaSpell(key, s.spell) }, rng);

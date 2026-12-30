@@ -1,6 +1,7 @@
 /* PD-455: this device playing what walk.js works out. Reads the public walk and strike records, keeps who is moving, and redraws the board only while something does.
    Off in a hidden tab and under automated tests (localStorage md.table.motion = '1' turns it on there, '0' off anywhere); with reduced motion a walk is a jump and a strike only a glow. */
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, paceK, lit, goneFrom, SHAKE_MS } from './walk.js';
+import { flyMs, FLASH_MS } from './shots.js';
 
 const KEY = 'md.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
 export function motionMode() {
@@ -37,11 +38,12 @@ export function note(t, g) {
   }
   for (const s of strikes) {
     if (s.n <= reg.strikeTop) continue;
-    const a = g.pos[s.key], b = g.pos[s.target], held = reg.held.get(s.key); reg.held.delete(s.key);
+    const a = g.pos[s.key], b = s.to ? { ...s.to, sz: 0 } : g.pos[s.target], held = reg.held.get(s.key); reg.held.delete(s.key);
     if (mode === 'off' || !a || !b) continue;
-    const dx = b.x + (b.sz || 1) / 2 - a.x - (a.sz || 1) / 2, dy = b.y + (b.sz || 1) / 2 - a.y - (a.sz || 1) / 2, d = Math.hypot(dx, dy) || 1, start = Math.max(now, walkEnd(s.key), walkEnd(s.target));
-    const x = { key: s.key, target: s.target, far: !!s.far, k, dir: [dx / d, dy / d], start, land: held && held.dice ? null : start + SHAKE_MS * k, at: { x: b.x, y: b.y, sz: b.sz || 1 }, miss: !!s.miss };
-    reg.strikes.set(s.key, x);
+    const half = (b.sz ?? 1) / 2, dx = b.x + half - a.x - (a.sz || 1) / 2, dy = b.y + half - a.y - (a.sz || 1) / 2, d = Math.hypot(dx, dy) || 1, start = Math.max(now, walkEnd(s.key), walkEnd(s.target));
+    const x = { key: s.key, target: s.target, far: !!s.far, k, dir: [dx / d, dy / d], start, land: held && held.dice ? null : start + SHAKE_MS * k, at: { x: b.x, y: b.y, sz: b.sz || 1 }, miss: !!s.miss, ...(s.hits ? { hits: s.hits } : {}) };
+    if (s.look) { const r = (a.sz || 1) * .45, cx = a.x + (a.sz || 1) / 2, cy = a.y + (a.sz || 1) / 2; Object.assign(x, { look: s.look, tint: s.tint, fly: Math.max(70, flyMs(s.look, d) * k), from: [cx + dx / d * r, cy + dy / d * r], to: [b.x + half, b.y + half] }); }   // MD-198
+    const was = reg.strikes.get(s.key); reg.strikes.set(was && was.look && x.look && Math.abs(was.start - x.start) < 300 ? `${s.key}|${s.n}` : s.key, x);   // a spell on several: all of them fly
     if (x.miss) tellMiss(x);
   }
   reg.walkTop = Math.max(reg.walkTop, wTop); reg.strikeTop = Math.max(reg.strikeTop, sTop);
@@ -59,16 +61,17 @@ export function landed(key, miss = false) {
 export function busyMs(t, key = null) {
   note(t, t.view().game); const now = clock(); prune(now); let end = now;
   for (const k of key ? [key] : reg.walks.keys()) end = Math.max(end, walkEnd(k));
-  for (const [k, s] of reg.strikes) if ((!key || k === key) && s.land != null) end = Math.max(end, strikeEnd(s));
+  for (const [k, s] of reg.strikes) if ((!key || s.key === key) && s.land != null) end = Math.max(end, strikeEnd(s));
   return Math.ceil(end - now);
 }
 /** How long before a number may pop over `key`: after the blow that causes it and after its walk. */
 export function newsIn(t, g, key) {
   note(t, g); const now = clock(); prune(now); let at = walkEnd(key);
-  for (const s of reg.strikes.values()) if (s.target === key && s.land != null && impactAt(s) > at) at = impactAt(s);
+  for (const s of reg.strikes.values()) if (aims(s, key) && s.land != null && impactAt(s) > at) at = impactAt(s);
   return Math.max(0, Math.ceil(at - now));
 }
-const struck = (key, now) => [...reg.strikes.values()].some(s => s.target === key && impactAt(s) > now);
+const aims = (s, key) => s.target === key || !!(s.hits && s.hits.includes(key));
+const struck = (key, now) => [...reg.strikes.values()].some(s => aims(s, key) && impactAt(s) > now);
 const FALL_MS = 650;
 /** The tokens to draw: those on the board, plus one that has just fallen and whose killing blow has not arrived yet. */
 export function withStruck(tokens, map, pos, bodies = [], g = null) {
@@ -121,6 +124,12 @@ export function look(key, p) {
     if (motionMode() === 'still') out.glow = 1; else { out.x += a.dx * (p.sz || 1) + a.lx; out.y += a.dy * (p.sz || 1) + a.ly; }
   }
   return out;
+}
+
+/** MD-198: what is in the air now, for shots.js drawShot: [{look, tint, from, to, miss, u}]; `u` from 1 to 2 is the flash where it struck. */
+export function inTheAir() {
+  if (motionMode() !== 'full') return []; const now = clock();
+  return [...reg.strikes.values()].filter(s => s.look && s.land != null && now >= s.land).map(s => { const t = now - s.land; return { ...s, u: t < s.fly ? t / s.fly : 1 + (t - s.fly) / (FLASH_MS * s.k) }; }).filter(s => s.u < 2);
 }
 
 /* One loop for the whole board: it runs only while something is under way, at about 30 frames a second, and follows whichever canvas was drawn last. */

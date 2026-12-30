@@ -39,6 +39,7 @@ import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLai
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { noteWalk, lit, goneFrom } from '../map/walk.js';
+import { cleanShot } from '../map/shots.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 import { tell, stamp } from './events.js';
 import { moodPart } from '../map/scenetables.js';
@@ -266,7 +267,7 @@ export const game = {
       case 'g/strike': {   // PD-455: an attack is starting, for every device to show: who at whom, never a number. Only between tokens the players see
         const t = g.pos[d.target], s = g.pos[d.key];
         if (!keyOk(d.key) || !keyOk(d.target) || !s || !t || !(a === dm || owns(g, a, d.key)) || (d.key[0] === 'm' && !(g.map && lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g))))) return g;
-        return {...g, strikes: [...(g.strikes || []), {n: op.s, key: d.key, target: d.target, ...(d.far === true ? {far: true} : {}), ...(d.miss === true ? {miss: true} : {})}].slice(-8)};
+        return {...g, strikes: [...(g.strikes || []), {n: op.s, key: d.key, target: d.target, ...(d.far === true ? {far: true} : {}), ...(d.miss === true ? {miss: true} : {}), ...cleanShot(d)}].slice(-8)};
       }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
@@ -448,6 +449,7 @@ export const game = {
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
         if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : e.aura ? auraMet(g, e, tidOf(g)) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
+        { const shot = by ? cleanShot(d) : {}, s = shot.look && g.pos[by]; if (s && e.on !== by && (by[0] !== 'm' || lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g)))) laid = {...laid, strikes: [...(g.strikes || []), {n: op.s, key: by, target: e.on || '', far: true, ...shot, ...(e.on ? {} : {to: {x: t.x, y: t.y}, hits: e.hits})}].slice(-8)}; }   // MD-198: a spell on its way, for every device to show
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${e.type} damage rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
       }
