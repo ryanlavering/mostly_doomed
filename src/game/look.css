@@ -158,8 +158,13 @@ body.tablepage #tabledrawer.page:not(:has([data-home]))>:not(.startscreen){width
 body.tablepage .hbrand{display:none}
 
 /* desktop: the map on the left as large as fits; turn, actions, party and log down the right */
+body.tablepage #tabledrawer .tdgrip{display:none}
 @media (min-width:900px){
-  body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto clamp(220px,36dvh,320px) auto minmax(0,1fr) auto}
+  /* MD-216 (owner, 2026-12-30): the side's left edge drags (widthGrip in tablepane.js); never narrower than a small phone, and the map keeps 420 px */
+  body.tablepage #tabledrawer{--sw:clamp(320px,var(--side,380px),calc(100vw - 420px))}
+  body.tablepage #tabledrawer.page:not(.atstart):has([data-home]):not(:has([data-editmap])) .tdgrip{display:block;right:calc(var(--sw) - 5px);z-index:60}
+  body.tablepage #tabledrawer .tdgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 24px);width:4px;height:48px;border-radius:2px;background:var(--dim);opacity:.7}
+  body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) var(--sw);grid-template-rows:auto clamp(220px,36dvh,320px) auto minmax(0,1fr) auto}
   body.tablepage #tabledrawer :is(.hbody,.hdeck,.hmid){display:contents}
   body.tablepage #tabledrawer .home .hbrand{display:flex;grid-area:1/1;align-items:center;justify-content:flex-start;gap:10px;min-height:64px;padding:0 20px;border:0;border-radius:0;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
   body.tablepage .hbrand b{font-size:36px;line-height:1;white-space:nowrap}
@@ -175,8 +180,8 @@ body.tablepage .hbrand{display:none}
   body.tablepage #tabledrawer .hrowslot{grid-area:3/2;border-left:1px solid var(--gt-line);padding:2px 8px}
   body.tablepage #tabledrawer .home .hmid .hlog{grid-area:4/2;height:auto;min-height:0;margin:6px 12px 12px;padding:4px 6px;border-radius:12px;background:var(--card)}
   body.tablepage #tabledrawer .home>[data-folded]{grid-area:5/2}
-  body.tablepage #tabledrawer .home .hsheet{left:auto;width:380px;top:0}
-  body.tablepage #tabledrawer .home .hveil{right:380px;top:0}
+  body.tablepage #tabledrawer .home .hsheet{left:auto;width:var(--sw);top:0}
+  body.tablepage #tabledrawer .home .hveil{right:var(--sw);top:0}
   /* editing the map: the whole window, with the tools in a band above the map (owner, 2026-12-23) */
   body.tablepage #tabledrawer [data-editmap]{left:0;width:auto;border-left:0;display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,560px);grid-template-rows:auto auto minmax(0,1fr) auto}
   body.tablepage #tabledrawer [data-editmap] .eunfurl{display:contents}
@@ -189,7 +194,7 @@ body.tablepage .hbrand{display:none}
   body.tablepage #tabledrawer [data-editmap] .epal.opts .o{flex:0 1 460px}
   body.tablepage #tabledrawer [data-editmap] .emap{grid-area:3/1/4/3}
   body.tablepage #tabledrawer [data-editmap] .ebar{grid-area:4/1/5/3;padding-inline:20px 16px}
-  body.tablepage #tabledrawer [data-editmap] .esheet{left:auto;top:0;width:380px;max-height:none;border:0;border-left:1px solid #4a5468;border-radius:0}
+  body.tablepage #tabledrawer [data-editmap] .esheet{left:auto;top:0;width:var(--sw);max-height:none;border:0;border-left:1px solid #4a5468;border-radius:0}
   body.tablepage #tabledrawer [data-editmap] button.everveil{display:none}
   body.tablepage #tabledrawer [data-editmap]>[data-folded]{grid-area:4/1/5/3}
 }

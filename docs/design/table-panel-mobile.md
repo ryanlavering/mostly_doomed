@@ -153,7 +153,7 @@ This picks up **PD-348.15** (still open: "I'd like to pick terrain types and ove
 | Movement mode, Advanced table rules, Reveal by sight, autopilot, bot speed | Settings: they are rules of play |
 | Layers, Player view (PD-454) | Menu, *What is shown*: they look, they do not edit. If a layer is off, the top line says so |
 | Describe | dropped on the phone: a tap on a thing says what it is. Hover stays on desktop |
-| Zoom −, +, Fit | Settings, for those who cannot pinch. Two fingers and the wheel do it |
+| Zoom −, +, Fit | Map and time (MD-215), for those who cannot pinch. Two fingers and the wheel do it |
 
 ## 6. Every other control today
 

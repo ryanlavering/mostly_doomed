@@ -105,7 +105,7 @@ test('monster rows stay private until the token stands visible; New map keeps th
   // the board's scroll position survives a re-render
   await page.setViewportSize({ width: 390, height: 780 });
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
+  await openMore(page, 'zoom'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
   await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.scrollLeft = 150; d.scrollTop = 120; });
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Imp', total: 3, kind: 'monster', hp: { cur: 5, max: 5 }, ac: 12 }); window.__pdTable.submit('g/mode', { move: 'any' }); });
@@ -127,7 +127,7 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   await createMap(page, '20');
   await page.waitForFunction(() => window.__pdTable.view().game.map);
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
+  await openMore(page, 'zoom'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
   await ink(page, 's');
   const r = await page.evaluate(async () => {
     const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement, b = cv.getBoundingClientRect();

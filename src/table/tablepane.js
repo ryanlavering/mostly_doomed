@@ -161,7 +161,7 @@ function renderGame({ table: t, view, $ }) {
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
   const B = { tracker: [], needs: [], later: [], enc: [], doors: [], roll: [], idle: [], party: [], held: [], rolls: [], device: [], ask: [], snaps: [], maps: [], rules: [] };   // PD-460: every card goes into the band it belongs to; home.js places the bands
-  let board = null, tools = [], shown = [];
+  let board = null, tools = [], shown = [], zoom = null;
   if (isDM && isEditing(t)) { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); if (mp.board) return mp.board; }   // PD-458: edit mode is the whole drawer
   /* tracker strip (the DM's projection) */
   if (g.proj && g.proj.rows.length) {
@@ -171,7 +171,7 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
-  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; }
+  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; zoom = mp.zoom || null; }
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   const wrap = toWrap(t, g) && (isDM || levelRows(g, me, false).length > 0), parts = {};   // PD-465: after a fight these are in Wrap up, not in the line of questions
   { const xp = !(isDM && (asksAward(t) || (manual(t) && !wrap))) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else if (!playsItself(t)) B.later.push(xp); }   // in Full auto it is given out a moment later
@@ -348,7 +348,7 @@ function renderGame({ table: t, view, $ }) {
   }
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
   if (page && page.scene) { B.roll = B.roll.map(card => page.flow.scene(page.scene.card(card, { t, g, view, editParty: page.flow.editParty }), { t, g, maps: B.maps })); B.maps = []; }   // PD-476: play.html lays the scene out its own way
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { invite: drawer.invite, flow: page && page.flow, newGame: () => { setStart(true); drawer.start.newGame(); }, start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], zoom: g.map ? zoom : null, shown, nowOpts: { invite: drawer.invite, flow: page && page.flow, newGame: () => { setStart(true); drawer.start.newGame(); }, start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -505,20 +505,22 @@ export function inviteBase(loc = location, saved = '') {
 const LAN_KEY = 'md.table.lan';
 const savedLan = () => { try { const m = /[?&]lan=([^&]+)/.exec(location.search); if (m) localStorage.setItem(LAN_KEY, decodeURIComponent(m[1])); return localStorage.getItem(LAN_KEY) || ''; } catch { return ''; } };
 
-const WIDTH_KEY = 'md.table.width', clampW = w => Math.round(Math.max(320, Math.min(innerWidth * 0.9, w)));
+/* the pane beside the dice, and (MD-216) the side of the game's own page, where the map keeps 420 px (look.css) */
+const PANE = { key: 'md.table.width', prop: '--tablew', usual: 420, most: () => innerWidth * 0.9, name: 'Resize the table pane' }, SIDE = { key: 'md.table.side', prop: '--side', usual: 380, most: () => innerWidth - 420, name: 'Resize the side panel' };
 /** Desktop: the left edge of the pane drags to make it wider or narrower; arrow keys do the same, a double click goes back to the usual width. Kept on this device. */
-function widthGrip(d) {
+function widthGrip(d, { key, prop, usual, most, name }) {
+  const clampW = w => Math.round(Math.max(320, Math.min(most(), w)));
   const grip = document.createElement('div'); grip.className = 'tdgrip'; grip.tabIndex = 0; grip.title = 'Drag to resize; double-click for the usual width';
-  for (const [k, v] of Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize the table pane', 'aria-valuemin': 320 })) grip.setAttribute(k, v);
-  let w = 420; const show = n => { w = clampW(n); document.documentElement.style.setProperty('--tablew', w + 'px'); grip.setAttribute('aria-valuenow', w); grip.setAttribute('aria-valuemax', clampW(1e5)); };
-  const done = () => { try { localStorage.setItem(WIDTH_KEY, String(w)); } catch {} refitMap(); if (table && table.active) table.emit('state'); };
-  { let n = 420; try { n = +localStorage.getItem(WIDTH_KEY) || 420; } catch {} show(n); }
+  for (const [k, v] of Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': name, 'aria-valuemin': 320 })) grip.setAttribute(k, v);
+  let w = usual; const show = n => { w = n; document.documentElement.style.setProperty(prop, w + 'px'); grip.setAttribute('aria-valuenow', clampW(w)); grip.setAttribute('aria-valuemax', clampW(1e5)); };
+  const done = () => { try { localStorage.setItem(key, String(w)); } catch {} refitMap(true); if (table && table.active) table.emit('state'); };
+  { let n = usual; try { n = +localStorage.getItem(key) || usual; } catch {} show(n); }   // as it was kept: a window too small for it now only shows it narrower (the CSS holds the limits)
   let from = null;
-  grip.onpointerdown = e => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: d.getBoundingClientRect().width }; grip.setPointerCapture(e.pointerId); grip.classList.add('on'); };
-  grip.onpointermove = e => { if (from) show(from.w + from.x - e.clientX); };
+  grip.onpointerdown = e => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: clampW(w) }; grip.setPointerCapture(e.pointerId); grip.classList.add('on'); };
+  grip.onpointermove = e => { if (from) show(clampW(from.w + from.x - e.clientX)); };
   grip.onpointerup = grip.onpointercancel = e => { if (!from) return; const moved = e.clientX !== from.x; from = null; grip.classList.remove('on'); if (moved) done(); };
-  grip.ondblclick = () => { show(420); done(); };
-  grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(w + n); done(); } };
+  grip.ondblclick = () => { show(usual); done(); };
+  grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(clampW(clampW(w) + n)); done(); } };
   return grip;
 }
 let page = null;   // PD-475, play.html: {el, title, start, scene} = the table is the whole page, with no way to close it
@@ -552,7 +554,7 @@ export function toggleTable(force) {
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); if (!page) head.append(x);
-    const root = document.createElement('div'); root.className = 'tdroot'; if (page) { drawer.classList.add('page'); drawer.append(head); } else drawer.append(head, widthGrip(drawer));
+    const root = document.createElement('div'); root.className = 'tdroot'; if (page) { drawer.classList.add('page'); drawer.append(head, widthGrip(drawer, SIDE)); } else drawer.append(head, widthGrip(drawer, PANE));
     if (isLocalHost(location.hostname)) {   // invite links built from localhost do not work on other devices
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';

@@ -1,6 +1,6 @@
 // PD-476: the new game's look on play.html: the start screen and Continue, each menu choice, the scene screen, characters and the sheet, the desktop map, narrow phones, the way back.
 import { test, expect } from './helpers/app.mjs';
-import { until, openSheet, closeSheet } from './helpers/table.mjs';
+import { until, openSheet, closeSheet, justMe, createMap } from './helpers/table.mjs';
 
 const PLAY = '/index.html?tablenet=loopback&libs=local';
 const SIZES = [[390, 700], [320, 640], [1280, 800]];
@@ -116,4 +116,18 @@ test('editing the map on a desktop takes the main area', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
   await page.locator('[data-tool="whole"]').click(); await expect.poll(() => area('.esheet')).toEqual([900, 0, 380, 800]); await page.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
   await page.locator('.esheet [aria-label="Close"]').click(); await page.locator('[data-editmap] .done').click(); await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
+});
+
+test('MD-216 on a desktop: the side panel drags wider and narrower within its limits, by mouse and by keys, is kept over a reload, and a phone has none of it', async ({ app, page }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY); await ready(page); const grip = page.locator('#tabledrawer .tdgrip'); await expect(grip).toBeHidden();
+  await justMe(page); await createMap(page); await until(page, () => !!window.__pdTable.view().game.map); await expect(grip).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 }); await expect(grip).toBeVisible();
+  const at = () => page.evaluate(() => { const w = s => Math.round(document.querySelector('#tabledrawer ' + s).getBoundingClientRect().width), c = document.querySelector('#tabledrawer canvas[data-map]').getBoundingClientRect(), m = document.querySelector('#tabledrawer .hmap').getBoundingClientRect(); return { side: w('.htop'), map: w('.hmap'), whole: c.width <= m.width + 1 && c.height <= m.height + 1, sideways: document.documentElement.scrollWidth > innerWidth }; }), drag = async dx => { const r = await grip.boundingBox(), x = r.x + r.width / 2; await page.mouse.move(x, 600); await page.mouse.down(); await page.mouse.move(x + dx / 2, 600); await page.mouse.move(x + dx, 600); await page.mouse.up(); };
+  await expect.poll(at).toEqual({ side: 380, map: 900, whole: true, sideways: false });
+  await drag(-170); await expect.poll(at).toEqual({ side: 550, map: 730, whole: true, sideways: false }); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/side-550.png` });
+  await openSheet(page, 'menu'); expect(Math.round((await page.locator('#tabledrawer .hsheet').boundingBox()).width)).toBe(550); await closeSheet(page);
+  await page.reload(); await ready(page); await expect.poll(async () => (await at()).side).toBe(550);
+  await drag(-900); await expect.poll(async () => (await at()).map).toBe(420); await page.setViewportSize({ width: 1000, height: 700 }); await expect.poll(at).toMatchObject({ side: 580, map: 420, sideways: false }); await page.setViewportSize({ width: 1280, height: 800 });
+  await drag(900); await expect.poll(at).toMatchObject({ side: 320, map: 960, whole: true, sideways: false }); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/side-320.png` });
+  await grip.focus(); await page.keyboard.press('ArrowLeft'); await expect.poll(async () => (await at()).side).toBe(360); await grip.dblclick({ position: { x: 5, y: 600 } }); await expect.poll(async () => (await at()).side).toBe(380);
 });

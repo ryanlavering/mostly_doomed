@@ -117,7 +117,7 @@ test('at the table: Edit in the party row, the menu, swap, remove, add, random, 
   await page.screenshot({ path: 'test-results/shots/flow-table-390x780.png' });
   await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer [data-sheet="menu"] .menulist button')).toHaveText([/Party/, /Story/, /Map and time/, /Ask or offer/, /People/, /Settings/, /Help/, /Report a bug/]);
   await look(page, 'menu', '.menulist');
-  await page.locator('#tabledrawer [data-go="maptools"]').click(); await expect(page.locator('#tabledrawer [data-sheet="maptools"] button')).toHaveText([/Edit the map/, /What is shown/, /Go back in time/, /New scene/]); await closeSheet(page);
+  await page.locator('#tabledrawer [data-go="maptools"]').click(); await expect(page.locator('#tabledrawer [data-sheet="maptools"] .menulist button')).toHaveText([/Edit the map/, /What is shown/, /Go back in time/, /New scene/]); await closeSheet(page);
   await edit.click(); await expect(party(page)).toBeVisible(); await expect(head(page).locator('h2')).toHaveText('Party'); await expect(back(page)).toHaveAttribute('data-back', 'Table');
   await make(page, 'Mira'); await make(page, 'Olga', { death: { s: 0, f: 3 } }); await page.evaluate(() => window.__pdTable.emit('state'));
   const [first, second] = await cards(page);

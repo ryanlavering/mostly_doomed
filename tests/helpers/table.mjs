@@ -37,9 +37,9 @@ export async function extraPlayer(page, context, name, charName) {
 }
 
 /* PD-460: what was folded under the board is in sheets over the home screen. These open and close them the way a person does. */
-const SHEET_OF = { tools: 'settings', device: 'people', rolls: 'log', tracker: 'party' };
+const SHEET_OF = { zoom: 'maptools', tools: 'settings', device: 'people', rolls: 'log', tracker: 'party' };
 const GROUP = { edit: 'maptools', shown: 'maptools', snaps: 'maptools', log: 'story' };
-const INMENU = ['party', 'log', 'shown', 'snaps', 'ask', 'people', 'settings'];
+const INMENU = ['maptools', 'party', 'log', 'shown', 'snaps', 'ask', 'people', 'settings'];
 export const sheetBody = (page, id) => page.locator(`#tabledrawer [data-sheet="${id}"]`);
 /** Open a sheet by its id (menu, party, log, shown, snaps, ask, people, settings, turns) and return its body. */
 export async function openSheet(page, id) {

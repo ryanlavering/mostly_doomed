@@ -40,7 +40,7 @@ test('one finger paints a stroke, Undo edit takes it back and Redo edit repeats 
   await open(app, page, '10'); const t = await touch(page, context), cv = page.locator('#tabledrawer canvas[data-map]');
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 8, y: 8 }));
   const at = async (x, y) => { const c = (await dims(page)).cell, r = await cv.boundingBox(); return [r.x + (x + .5) * c, r.y + (y + .5) * c]; };
-  await openMore(page, 'tools'); await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await openMore(page, 'zoom'); await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect.poll(async () => (await dims(page)).cw <= (await dims(page)).sw).toBe(true);
   await ink(page, 's');
   await t('touchStart', await at(1, 1)); await t('touchMove', await at(4, 1)); await t('touchEnd');
