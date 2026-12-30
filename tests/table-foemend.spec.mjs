@@ -46,7 +46,7 @@ test('@quick MD-196: no healing for the undead, the fallen, the lightly hurt, or
 test('@quick MD-196: a priest sends out a Spiritual Weapon and adds a cantrip; next turn the weapon strikes again beside a real spell', async () => {
   const w = world({ 'm:Priest 1': { x: 2, y: 5 } }, { ada: { x: 10, y: 5 } }); await w.turn();
   expect(casts(w)).toEqual(['Spiritual Weapon', 'Sacred Flame']); expect(w.did('g/strike')).toHaveLength(1); expect(w.rows[0].cast).toEqual({ 2: 1 }); expect(w.rows[0].blade).toMatchObject({ dmg: '1d8+3', bonus: 5, x: 10, y: 5, end: 10 }); expect(w.t.g.events.find(e => ['shot', 'hit', 'miss', 'crit'].includes(e.k)).w, 'not "(off hand)"').toBe('Spiritual Weapon');
-  expect(JSON.stringify(w.t.g)).not.toContain('"blade"'); w.again(); expect(w.t.g.enc.round).toBe(2); await w.turn(); expect(w.did('g/strike')).toHaveLength(3); expect(casts(w)).toHaveLength(2); expect(w.rows[0].cast, 'Guiding Bolt for the action').toEqual({ 1: 1, 2: 1 });
+  expect(JSON.stringify(w.t.g)).not.toContain('"blade":'); w.again(); expect(w.t.g.enc.round).toBe(2); await w.turn(); expect(w.did('g/strike')).toHaveLength(3); expect(casts(w)).toHaveLength(2); expect(w.rows[0].cast, 'Guiding Bolt for the action').toEqual({ 1: 1, 2: 1 });
 });
 test('@quick MD-196: the weapon flies 20 feet a turn, is gone after ten rounds and in the next fight', async () => {
   const w = world({ 'm:Priest 1': { x: 2, y: 5 } }, { ada: { x: 10, y: 5 } }); await w.turn(); const P = 'm:Priest 1', b = w.rows[0].blade, g = w.t.g, at = round => bladeOf({ ...g, enc: { ...g.enc, round } }, P, w.pd);

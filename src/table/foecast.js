@@ -50,7 +50,7 @@ function ownBlade(key, pd) {
 }
 /** Whom the weapon strikes this turn: {target, spell?: cast it for this}, or null. */
 export function bladeAim(g, key, foes, pd, focus = '') {
-  const b = bladeOf(g, key, pd), aims = g.pos[key] ? bladeAims(g, key, foes, focus) : [];
+  const b = bladeOf(g, key, pd), aims = g.map && g.pos[key] ? bladeAims(g, key, foes, focus) : [];
   if (b) { const x = aims.find(x => gap({ x: b.x, y: b.y }, g.pos[x.k], distOf(g)) <= b.fly + 5); return x ? { target: x.k } : null; }
   const spell = foeSpells(g, key, pd).find(s => s.kind === 'blade') || ownBlade(key, pd), x = spell && aims.find(x => x.d <= spell.range + 5); return x ? { target: x.k, spell } : null;
 }
