@@ -1,4 +1,4 @@
-/* MD-208 (owner, 2026-12-30): what somebody says stands in a bubble over them, and a coin is tossed over whoever buys, sells or finds money. On every device, from the public events alone:
+/* MD-208 (owner, 2026-12-30): what somebody says stands in a bubble over them, and a coin is tossed over whoever gets the money (MD-223): the hero who finds it or sells, the trader when a hero buys. On every device, from the public events alone:
    `say` = {x, y, t?, by?} on an event (events.js): who stands there speaks, `by` name; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
 import { newsIn } from '../map/motion.js';
 import { showSpot } from '../map/mappane.js';
@@ -7,11 +7,11 @@ import { moneyOf } from './events.js';
 
 /** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. */
 export const coinOf = e => (moneyOf(e) || {}).coin || '';
-/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal}]}. Two for one purse: the latest. MD-222: money that comes with words to read waits for them, as `coin` of the words; a trader's does not. */
+/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal, at?: the trader's square, when they are paid}]}. Two for one purse: the latest. MD-222: money that comes with words to read waits for them, as `coin` of the words; a trader's does not. */
 export function newMoments(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
   const deal = e => /^(buys|sells|pays) /.test(e.w || ''), after = e => e.say && !deal(e) && coinOf(e);
-  return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(deal(e) ? { deal: true } : {}), ...(after(e) ? { coin: after(e) } : {}) })), coins: [...new Map(fresh.filter(e => !after(e)).map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
+  return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(deal(e) ? { deal: true } : {}), ...(after(e) ? { coin: after(e) } : {}) })), coins: [...new Map(fresh.filter(e => !after(e)).map(e => { const at = e.say && /^(buys|pays) /.test(e.w || '') ? { x: e.say.x, y: e.say.y } : null; return [at ? `${at.x},${at.y}` : e.a, { key: e.a, metal: coinOf(e), ...(at ? { at } : {}) }]; }).filter(([, c]) => c.metal)).values()] };
 }
 /** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). MD-218: `k` = the game's speed (waitK): a quick game does not stand still for words. */
 export const sayMs = (s, k = 1) => Math.max(600, Math.round((s ? 2600 + 55 * s.length : 1800) * k));
@@ -24,8 +24,10 @@ export function showMoments(t, g) {
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
   const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) }), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
+  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => (s.deal ? inTurn : now => now())(() => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) })), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, c.at || t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
+/** A deal: the coin first, then the trader's word, so that the one does not cover the other. */
+const inTurn = f => { const place = kept.map; due++; setTimeout(() => { due--; if (kept.map === place) f(); }, Math.max(500, 1200 * (kept.k || 1))); };
 /** The words stand above the speaker, or below when there is more room there, and stay inside what is seen of the map; the tail runs from them to the speaker (MD-212). In pixels from the middle of the speaker's square. */
 function settle(d, L) {
   const b = d.querySelector('.npcword'), tail = d.querySelector('.npctail path'), v = L.view.getBoundingClientRect(), m = L.l.getBoundingClientRect(), o = d.getBoundingClientRect(), C = m.width / L.w; if (!C) return;
@@ -69,9 +71,9 @@ function bubble(s) {
   left = setTimeout(() => me.end(), sayMs(s.t, kept.k));
 }
 const FACE = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" class="rim"/><circle cx="20" cy="20" r="15" class="in"/>', SKULL = FACE + '<path class="cut" d="M20 9c-6 0-9.500 4-9.500 9 0 3.500 1.700 5.500 3.500 6.700V29h12v-4.300c1.800-1.200 3.500-3.200 3.500-6.700 0-5-3.500-9-9.500-9z"/><circle cx="16" cy="19" r="2.400" class="in"/><circle cx="24" cy="19" r="2.400" class="in"/></svg>', STAR = FACE + '<path class="cut" d="M20 9l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L20 25.900l-6.800 4 1.700-7.700L9 17l7.800-.8z"/></svg>';
-/** Over the purse when it is on the screen (it covers the map on a phone), else over the hero. */
+/** Over the purse, or the trader's name when they are paid, if the shop is open (it covers the map on a phone); else over whoever gets it on the map. */
 function toss(c, p) {
-  const purse = [...document.querySelectorAll('#tabledrawer [data-purse]')].find(x => x.offsetParent && x.dataset.purse === c.key), d = document.createElement('div'), L = purse ? null : p && layerNow(); if (!purse && !L) return;
+  const purse = [...document.querySelectorAll(`#tabledrawer [data-${c.at ? 'till' : 'purse'}]`)].find(x => x.offsetParent && (c.at ? x.dataset.till === `${c.at.x},${c.at.y}` : x.dataset.purse === c.key)), d = document.createElement('div'), L = purse ? null : p && layerNow(); if (!purse && !L) return;
   d.className = 'cointoss ' + c.metal; d.setAttribute('aria-hidden', 'true'); d.innerHTML = `<div class="coin3d"><i>${SKULL}</i><i>${STAR}</i></div>`;
   if (purse) { const r = purse.getBoundingClientRect(); d.classList.add('onpurse'); d.style.left = r.left + r.width / 2 + 'px'; d.style.top = Math.max(70, r.top) + 'px'; document.body.append(d); }
   else { const sz = p.sz || 1; d.style.left = (p.x + sz / 2) / L.w * 100 + '%'; d.style.top = (p.y + .35) / L.h * 100 + '%'; if (p.y < 2) d.classList.add('low'); d.style.setProperty('--tok', sz / L.w * 100 + 'cqw'); L.l.append(d); }

@@ -49,7 +49,8 @@ test('@quick MD-222: money found while looking comes after the words; a price on
   expect(m.coins).toEqual([]); expect(m.says).toEqual([expect.objectContaining({ to: 'c:a', coin: 'gp', on: 'plaque' })]); expect(foundNumber(e)).toEqual({ text: '+65 gp', tone: 'coin', say: '' });
   expect(coinOf(sign)).toBe(''); expect(foundNumber(sign)).toBe(null); expect(coinOf(look({ text: 'It is worth a look.', loot: '1,040 sp' }))).toBe('sp');
   expect(foundNumber({ k: 'loot', a: 'c:a', w: 'searches Orc 1: 12 gp and a comb' }).text).toBe('+12 gp'); expect(foundNumber({ k: 'loot', a: 'c:a', w: 'buys a Rope for 1 gp' })).toBe(null);
-  const deal = { id: 'z', k: 'loot', a: 'c:a', w: 'buys a Rope from Bo for 1 gp', say: { x: 1, y: 1, t: 'Fine!' } }; expect(newMoments([{ id: '0' }, deal], '0')).toMatchObject({ says: [{ deal: true }], coins: [{ key: 'c:a', metal: 'gp' }] });
+  const deal = { id: 'z', k: 'loot', a: 'c:a', w: 'buys a Rope from Bo for 1 gp', say: { x: 1, y: 1, t: 'Fine!' } }; expect(newMoments([{ id: '0' }, deal], '0')).toMatchObject({ says: [{ deal: true }], coins: [{ key: 'c:a', metal: 'gp', at: { x: 1, y: 1 } }] });   // MD-223: the trader is paid
+  const sold = { ...deal, w: 'sells a Rope to Bo for 1 gp' }, bed = { ...deal, w: "pays Bo 2 gp for a night's rest" }; expect(newMoments([{ id: '0' }, sold], '0').coins).toEqual([{ key: 'c:a', metal: 'gp' }]); expect(newMoments([{ id: '0' }, bed], '0').coins[0].at).toEqual({ x: 1, y: 1 });
 });
 
 test('MD-222: a bot finds a pouch: it is in the purse; the note goes, a beat, the coin is tossed, and only then play goes on', async ({ page, app }) => {
@@ -64,6 +65,13 @@ test('MD-222: a bot finds a pouch: it is in the purse; the note goes, a beat, th
   const bare = seen.findIndex(([s], i) => i > note && s === 'waits'); expect(bare).toBeGreaterThan(note); expect(bare).toBeLessThan(coin); expect(seen[coin][1] - seen[bare][1]).toBeGreaterThan(200); expect(seen[coin][0]).toContain('waits');
   await expect(page.locator('#tabledrawer .ev .n.coin').first()).toHaveText('+65 gp');
   await page.evaluate(() => window.__pdTable.submit('g/loot', { id: 'q', x: 4, y: 5, kind: 'loot', label: 'a pouch of 65 gp' })); await page.evaluate(() => window.__pdTable.submit('g/take', { id: 'q', key: 'c:' + window.__cid })); await expect.poll(gold).toBe(was + 65);
+});
+
+test('MD-223: the coin is tossed over whoever gets the money: the trader when a hero buys, the hero when it sells; the word comes after it', async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable, id = window.__cid = window.__pd.charOps.create('Wren'); t.submit('g/seat', { bot: false, card: { cid: id, name: 'Wren', cls: 'Cleric', level: 1, hp: { max: 8, cur: 8 }, speed: 30 } }); t.submit('g/place', { key: 'c:' + id, x: 2, y: 4 }); }); await page.waitForTimeout(900);
+  const deal = w => page.evaluate(w => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'loot', a: 'c:' + window.__cid, w, say: { x: 6, y: 4, by: 'Bo', t: 'Fine!' } } }), w), over = async () => { const c = page.locator('.hpops .cointoss'); await expect(c).toHaveCount(1); expect(await page.locator('.npcword').count()).toBe(0); const x = await c.evaluate(d => Math.floor(parseFloat(d.style.left) / 100 * +document.querySelector('#tabledrawer canvas[data-map]').dataset.w)); if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/paid-${x}.png` }); } await expect(page.locator('.npcword')).toHaveCount(1); await page.locator('.npcword').click(); await expect(c).toHaveCount(0); return x; };
+  await deal('buys a Rope from Bo for 1 gp'); expect(await over()).toBe(6); await deal('sells a Rope to Bo for 5 sp'); expect(await over()).toBe(2);
 });
 
 test('MD-210: nothing goes on by itself while somebody speaks; the end of the time or a tap lets it', async ({ page, app }) => {

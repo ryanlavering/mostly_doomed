@@ -30,7 +30,7 @@ export function deal(t, f, key, d, bot = false) {   // bot: nobody tapped, so th
 /** The sheet's content for the trader `id`. */
 export function tradeSheet({ t, g, me, isDM, $, id }) {
   const f = openFeats(g).find(x => x.id === id), pd = host(), p = (s, a = {}) => $('p', a, s); if (!f || !f.trade) return [p('Nobody is trading here.')];
-  const who = dealers(g, f, me, isDM), lead = p(`${capFirst(f.name)}. ${f.text}`, { class: 'muted' }); if (!who.length) return [lead, p('Nobody of yours stands next to them.')];
+  const who = dealers(g, f, me, isDM), lead = p(`${capFirst(f.name)}. ${f.text}`, { class: 'muted', 'data-till': f.x + ',' + f.y }); if (!who.length) return [lead, p('Nobody of yours stands next to them.')];
   const key = who.includes(mem.key) ? mem.key : (mem.key = who[0]), cid = cidOf(key), purse = pd.purseOf(cid), sells = f.trade === 'inn' ? [] : pd.sellable(cid), tab = f.trade !== 'inn' && mem.tab === 'sell' ? 'sell' : 'buy', beds = bedsAt(g, f);
   const act = d => () => { mem.note = deal(t, f, key, d) || ({ buy: `Bought: ${d.name}.`, sell: `Sold: ${d.name}.`, bed: '' })[d.act]; if (d.act === 'bed' && !mem.note) { backSheet(); return; } t.emit('state'); };
   const row = (name, sub, label, d, why = '') => $('div', { class: 'trow', 'data-ware': name }, $('div', { class: 'tnm' }, name, $('small', {}, sub)), $('button', Object.assign({ type: 'button', 'aria-label': `${label} ${name}`, onclick: act(d) }, why ? { disabled: '', title: why } : { class: 'primary' }), label));
