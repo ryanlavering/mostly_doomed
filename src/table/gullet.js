@@ -36,6 +36,8 @@ export function sweepOf(g, by) {
 }
 /** Who is inside a body within 5 ft that they can be pulled out of: [keys]. */
 export const pullable = (g, key) => Object.keys(g.pos).filter(k => { const by = g.pos[k].in, S = by && swallowsOf(g, by); return k !== key && !!S && !!S.pull && !isMonsterKey(key) && !(g.pos[key] || {}).in && !!g.pos[key] && !!g.pos[by] && gap(g.pos[key], g.pos[by], distOf(g)) <= 5; });
+/** MD-194: friends of `key` in a body that somebody can pull them out of, wherever it is, the ones worst off first: [{k, by, dmg: what it costs, down}]. */
+export const stuckFriends = (g, key) => Object.keys(g.pos).filter(k => k !== key && !isMonsterKey(k) && g.pos[k].in && ((g.dying || {})[k] || {}).st !== 'dead' && (swallowsOf(g, g.pos[k].in) || {}).pull).map(k => ({ k, by: g.pos[k].in, dmg: swallowsOf(g, g.pos[k].in).pull.dmg, down: isOut(g, k) })).sort((a, b) => b.down - a.down || (a.k < b.k ? -1 : 1));
 function swallow(g, by, k) {
   if (!canSwallow(g, by, k)) return g; const m = g.pos[by], S = swallowsOf(g, by), w = S.sweep || S.twice ? 'engulfs' : 'swallows';
   g = dropStance(dropAll(g, k), k); const { [k]: _c, ...carry } = g.carry || {}, pos = { ...g.pos };

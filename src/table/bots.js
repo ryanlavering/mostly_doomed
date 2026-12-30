@@ -1,7 +1,7 @@
 /* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
-   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'door', x, y} (open it), {t:'on', x, y} (it is open: think again from here), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'pull', target} (out of a cube), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'door', x, y} (open it), {t:'on', x, y} (it is open: think again from here), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { edges, mayReckless } from './stance.js';
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
@@ -11,6 +11,7 @@ import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy, flanking } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
+import { stuckFriends } from './gullet.js';
 import { bestCast, bestArea, bestSpell, average, strikeWorth } from './castplan.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -124,6 +125,12 @@ function turnPlan(g, me, opts) {
   const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
   if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  // MD-194: a friend is dissolving in a cube: whoever can stand the acid gets there and pulls. It takes the action.
+  if (key[0] === 'c' && !me.formed && !hurt && !pos.in && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) for (const s of stuckFriends(g, key)) {
+    if (me.hp <= Math.ceil(average(s.dmg)) || !(s.down || fraction(state, s.k, opts.hp) <= .75)) continue;
+    const beside = () => gap(here, state.pos[s.by], distOf(g)) <= 5; if (!beside()) { const p = approach(state, key, s.by, 5, speed, diag); if (!p || p.ft > speed) continue; move(p, speed); if (!beside()) continue; }
+    return [...steps, {t: 'pull', target: s.k}, {t: 'endturn'}];
+  }
   // 0b. MD-28: what the class can do. One of them takes the bonus action.
   const power = kind => (me.powers || []).find(p => p.kind === kind && !powerWhy(g, key, p)), quick = p => { if (!p || worded) return false; const nf = nearest(g, key, foes);
     if (p.kind === 'rage') { if (hurt || !nf || nf.d > (me.speed ?? 30) + 5) return false; steps.push({t: 'power', power: p.id}); return true; }

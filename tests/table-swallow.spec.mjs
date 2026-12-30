@@ -116,3 +116,11 @@ test('@quick MD-187: a mound engulfs whom both its slams hit; they can still be 
   X.turn(); X.turn(); X.tick(); X.tick();   // its own turn ended with the slams
   expect(X.g.tpl.filter(x => x.spell === 'Engulf').map(x => [x.on, x.save, x.dc, x.dmg, x.half])).toEqual([[k, 'con', 14, '2d8+4', false]]);
 });
+test('@quick MD-194: a bot walks up and pulls a friend out of a cube, and pays with acid; not when it could not stand that, nor for one hardly hurt', async () => {
+  const go = ({ left = 30, own = 90, at = [12, 4], d = .95 } = {}) => {
+    const T = table('Gelatinous Cube', [[7, 4], at]); expect(T.lone('c:h0')).toBe(true); T.sheets[0].hp.cur = left; T.sheets[1].hp.cur = own; T.turn(); T.turn(); T.rng = () => d; T.run = () => playTurn(T.t, T.g, 'c:h1', T.pd, { rng: T.rng, say() {} }); return T;
+  };
+  const T = go(); await T.run(); expect(inside(T)).toEqual([]); expect(T.log()).toContain('pulls out'); expect(T.g.enc.acts['c:h1'] || {}).toBeTruthy(); expect(T.g.tpl.filter(x => x.spell === 'Acid').map(x => [x.on, x.type, x.save])).toEqual([['c:h1', 'acid', null]]);
+  const M = go({ d: .05 }); await M.run(); expect(inside(M)).toEqual(['c:h0']); expect(M.log()).toContain('cannot pull out'); expect(M.g.tpl.some(x => x.spell === 'Acid'), 'the acid burns all the same').toBe(true);
+  for (const o of [{ own: 10 }, { left: 90 }, { at: [20, 10] }]) { const N = go(o); await N.run(); expect(inside(N), JSON.stringify(o)).toEqual(['c:h0']); expect(N.log()).not.toMatch(/pull/); }
+});

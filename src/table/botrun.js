@@ -397,6 +397,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       sayRoll(dmgAsk, thrownDmg, lineText(hitEvent(x), logNamer(g)));
       if (me.rampage && !reaction && !at.ranged && !isOut(t.view().game, s.target)) { const tag = sneakTurn(t, t.view().game), was = downing.get(key); downing.set(key, { tag, on: [...(was && was.tag === tag ? was.on : []), s.target] }); }   // MD-189
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
+    } else if (s.t === 'pull') {   // MD-194: a friend out of a cube, and the acid for it
+      const P = (swallowsOf(g, (g.pos[s.target] || {}).in) || {}).pull; if (!P || acted()) continue; const { total, d20: die } = rollCheck(pd.bag, key, 'strength', rng);
+      if (botCheck(t, { op: 'g/pull', base: { key, on: s.target }, key, r: { total, d20: die, skill: 'strength' } }, rng)) castAt(t, { by: key, spell: 'Acid', dmg: P.dmg, type: 'acid' }, [key], rollDice(P.dmg, rng));
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
       t.submit('g/eact', { key, act: 'action' });
       let level = 1, how = ''; const sheet = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), cls = ((entryOf(g, key) || [0, {}])[1].card || {}).cls;
