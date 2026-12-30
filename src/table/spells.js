@@ -47,6 +47,8 @@ export function diceAt(expr, s, at) {
 export function originOk(p, s, x, y) {
   const n = p.sz || 1, dx = Math.max(p.x - x, 0, x - (p.x + n)), dy = Math.max(p.y - y, 0, y - (p.y + n)); return Math.max(dx, dy) * 5 <= s.range;
 }
+/** What the dice of a spell are: "fire damage", or the hit points Sleep reaches (MD-206). */
+export const harmWord = x => x.boon === 'sleep' ? 'hit points of sleep' : `${x.type} damage`;
 export const costText = s => `${s.level ? (s.innate ? 'once per long rest' : `${unitOf(s)} ${s.level}`) : 'cantrip'}${s.ways ? `, ${s.ways[0].acts} to ${s.ways.at(-1).acts} actions` : s.acts ? `, ${s.acts} actions` : ''}${s.time === 'bonus' ? ', bonus action' : ''}${s.conc ? ', concentration' : ''}`;
 
 export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
@@ -70,7 +72,7 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
     }
     case 'g/tpldmg': {   // the damage of a spell on the table, rolled once by its caster or the DM
       const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.dmg || x.n !== undefined || !Number.isInteger(d.n) || d.n < 0 || d.n > 999 || !(op.a === h.dm || op.a === x.a || (x.by && h.owns(g, op.a, x.by)))) return g;
-      return tell({...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t)}, `${x.spell}: ${d.n} ${x.type} damage rolled (${x.dmg}).`, {k: 'roll', ...(x.by ? {a: x.by} : {}), n: d.n, w: `${x.spell} damage`, x: `${x.dmg} ${x.type}`});
+      return tell({...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t)}, `${x.spell}: ${d.n} ${harmWord(x)} rolled (${x.dmg}).`, {k: 'roll', ...(x.by ? {a: x.by} : {}), n: d.n, w: x.boon === 'sleep' ? x.spell : `${x.spell} damage`, x: `${x.dmg} ${x.type}`});
     }
     default: return undefined;
   }
@@ -78,6 +80,7 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
 /** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
 export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
+  if (d.on === undefined && ['entangle', 'faerie-fire'].includes(d.boon) && !o.dmg) o.boon = d.boon; if (d.on === undefined && d.boon === 'sleep' && o.dmg) Object.assign(o, {boon: 'sleep', half: false});   // MD-206
   if (d.mend === true && o.dmg) o.mend = true;   // MD-140: a living foe inside a Heal for everybody
   if (typeof d.burst === 'string' && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
   if (a === 'dm' && d.on === undefined && typeof d.by === 'string' && d.by[0] === 'm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true, ...(['own', 'by'].includes(d.lasts) ? {lasts: d.lasts} : {})});   // MD-150: a breath that blinds or paralyses

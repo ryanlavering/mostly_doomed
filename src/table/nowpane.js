@@ -29,6 +29,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { playTurn, rampageOf, paceOf, baseName, rollDice } from './botrun.js';
 import { castAt, laySweep } from './castrun.js';
 import { gripOf, swallowsOf } from './conds.js';
+import { sleepersBy } from './boons.js';   // MD-206
 import { sweepOf } from './gullet.js';   // MD-187
 import { rollInitiative } from './encpane.js';
 import { dmCall } from './allow.js';
@@ -142,6 +143,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (id === 'reckless') t.submit('g/stance', { key: act, act: 'reckless' });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
+    else if (a.shake) t.submit('g/stance', { key: act, act: 'shake', on: a.shake });   // MD-206
     else if (a.pull) ownCheck(t, pd0 && pd0.bag, act, 'strength', 'Strength', r => { const p = (swallowsOf(g, (g.pos[a.pull] || {}).in) || {}).pull; handCheck(t, { op: 'g/pull', base: { key: act, on: a.pull }, key: act, r, label: 'Strength' }); if (p) castAt(t, { by: act, spell: 'Acid', dmg: p.dmg, type: 'acid' }, [act], rollDice(p.dmg)); });   // MD-187
     else if (a.id === 'escape') { const str = !!(gripOf(g, act) || {}).str, skill = str ? 'strength' : escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng, str)); }
     else if (a.id === 'out') t.submit('g/out', { key: act });
@@ -155,6 +157,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.door && a.door.act === 'unlock') pickLock(t, act, a.door, lockBonus(pd0 && pd0.bag, act));
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
+  run.shake = a => { t.submit('g/stance', { key: act, act: 'shake', on: a.on }); t.emit('state'); };
+  run.tear = () => { const d20 = rollDice('1d20'); t.submit('g/stance', { key: act, act: 'escape', total: d20 + (((pd0.monsterInfo(act.slice(2).replace(/\s+\d+$/, '')) || {}).mods || {}).str || 0), d20, skill: 'strength' }); t.emit('state'); };
   run.reckless = () => { t.submit('g/stance', { key: act, act: 'reckless' }); t.emit('state'); };
   run.rampage = () => { undoPoint(t, 'rampage', 'rampage', act); playTurn(t, t.view().game, act, pd0, { say: note, own: true, steps: [{ t: 'rampage' }] }); };   // Undo takes the run back too
   run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
@@ -198,6 +202,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (monMine && !used.action) { regain(g, act, pd0); const at = now.actions.findIndex(a => a.id === 'attack') + 1; now.actions.splice(at, 0, ...areasOf(act, pd0).map((s, i) => ({ id: 'breath' + i, label: s.name, reason: 'Point it on the map', area: s }))); if (sweepOf(g, act).length) now.actions.splice(at, 0, { id: 'engulf', label: `Engulf ${sweepOf(g, act).length}`, reason: `Flow over ${sweepOf(g, act).map(k => nameOf(g, k)).join(', ')}` }); }   // MD-150, MD-187
     if (monMine) {   // MD-202: what is in its nature, played by hand
       const at = () => now.actions.findIndex(a => a.id === 'attack') + 1, wild = rampageOf(t, act, pd0); if (mayReckless(g, act)) now.actions.splice(at(), 0, { id: 'reckless', label: 'Reckless', reason: 'Advantage on its melee attacks this turn; attacks on it have advantage until its next turn' });
+      if (!used.action && (gripOf(g, act) || {}).spell) now.actions.splice(at(), 0, { id: 'tear', label: 'Break free', reason: 'A Strength check against the vines' }); for (const k of used.action ? [] : sleepersBy(g, act)) now.actions.splice(at(), 0, { id: 'shake', on: k, label: `Shake ${nameOf(g, k)} awake`, reason: 'A magic sleep' });   // MD-206
       if (wild) now.text = 'Its blow dropped somebody: it may go on a rampage.';
       if (wild) now.actions.splice(at(), 0, { id: 'rampage', label: 'Rampage', reason: `${wild.length > 1 ? 'Runs up to half its speed and bites' : 'Bites'} ${nameOf(g, wild.at(-1).target)}, for the bonus action` });
     }

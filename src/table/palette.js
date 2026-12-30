@@ -9,6 +9,7 @@ import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed, stanceOf, mayReckless } from './stance.js';
 import { shieldFor } from './botrun.js';
 import { gripOf } from './conds.js';
+import { sleepersBy } from './boons.js';
 import { pullable } from './gullet.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { houseRule } from './allow.js';
@@ -40,7 +41,8 @@ export function legalActions(g, key, pd, want = {}) {
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   const nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
   const grip = gripOf(g, key); for (const k of pullable(g, key)) add('action', 'pull:' + k, `Pull ${nm(k)} out`, { why: act(), weight: 92, data: { pull: k, hint: 'A Strength check. It burns.' } });   // MD-187
-  if (grip) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}${grip.str ? 'Strength' : 'Athletics or Acrobatics'}${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
+  for (const k of sleepersBy(g, key)) add('action', 'shake:' + k, `Shake ${nm(k)} awake`, { why: act(), weight: 91, data: { shake: k, hint: 'They are in a magic sleep' } });   // MD-206
+  if (grip) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : grip.spell ? 'Vines hold you. ' : ''}${grip.str ? 'Strength' : 'Athletics or Acrobatics'}${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
   if (T.MOVES.disengage) add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', S.dash, { why: act(use.dash ? S.dashed : ''), weight: a.why && !close ? 70 : 10, data: { hint: S.dashHint } });
   if (T.MOVES.step) add('action', 'step', 'Step', { why: act(use.step ? 'Tap a square next to you.' : ''), weight: close ? 40 : 3, data: { hint: 'One square, and nobody may strike at you for it' } });

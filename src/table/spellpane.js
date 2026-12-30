@@ -1,7 +1,7 @@
 /* PD-413: the form a spell opens in the palette (whom, which slot, what it does), and the damage buttons on a spell's card. Rules: src/table/spells.js. */
 import { lookOfSpell } from '../map/shots.js';
 import { undoPoint } from './undo.js';
-import { spellTargets, diceAt, costText, manyAt, unitOf } from './spells.js';
+import { spellTargets, diceAt, costText, manyAt, unitOf, harmWord } from './spells.js';
 import { payActs } from './powers.js';
 import { spellsOn, markMoves } from './boons.js';
 import { takes, areaFor } from './burst.js';
@@ -59,7 +59,7 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
 /** The damage buttons on a spell's card (x = its g.tpl entry): roll it, then the DM applies it by the saves. Empty for a spell without damage. */
 export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
   if (!x.dmg || !x.hits.length) return [];
-  if (self && x.n !== undefined) return [$('p', { class: 'muted' }, `${x.n} ${x.type} damage: each gets their share when their save is in.`)];   // PD-465
+  if (self && x.n !== undefined) return [$('p', { class: 'muted' }, `${x.n} ${harmWord(x)}: each gets their share when their save is in.`)];   // PD-465
   if (x.save && !x.half && x.hits.every(k => x.saves[k] === true)) return [$('p', { class: 'muted' }, `${x.spell} has no effect: ${x.hits.length > 1 ? 'everyone' : nameOf(g, x.hits[0])} saved.`)];   // nothing to roll
   const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me && !putAway(g, me, x.by);
   const inp = isDM && x.n !== undefined ? $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(x.n), style: 'width:5em', 'aria-label': `Damage of ${x.spell}, before the saves`, 'data-keep': 'tpln:' + x.id }) : null;   // PD-425: the DM may change it
@@ -69,6 +69,6 @@ export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
     for (const k of cur.hits.filter(k => g1.pos[k] && !(cur.done || []).includes(k))) parts.push(applyHit(t, g1, cur, k, all, pd));
     if (g1.enc) t.submit('g/elog', { text: `${cur.spell}: ${parts.join(', ')} damage.`.slice(0, 240), ev: false }); };
   return [$('div', { class: 'row' }, x.n === undefined ? (mine || isDM ? $('button', { class: 'small primary', onclick: () => throwDamage(t, x) }, `Roll ${x.dmg} ${x.type}`) : $('span', { class: 'muted' }, 'The caster rolls the damage.'))
-    : isDM ? inp : null, x.n === undefined ? null : isDM ? $('button', Object.assign({ class: 'small primary', 'data-apply': '', onclick: apply }, left ? { disabled: '' } : {}), label(typed ? typed.value : '')) : $('span', {}, `${x.n} ${x.type} damage: the DM applies it.`)),
+    : isDM ? inp : null, x.n === undefined ? null : isDM ? $('button', Object.assign({ class: 'small primary', 'data-apply': '', onclick: apply }, left ? { disabled: '' } : {}), label(typed ? typed.value : '')) : $('span', {}, `${x.n} ${harmWord(x)}: the DM applies it.`)),
     left && x.n !== undefined && isDM ? $('small', { class: 'muted' }, `Roll the saves first: ${left} to go.`) : null].filter(Boolean);
 }

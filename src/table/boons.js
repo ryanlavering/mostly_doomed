@@ -11,12 +11,27 @@ export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: tr
   // MD-203: `ac` for whoever has it, `dice` more with every weapon hit (on the marked one only, with `mark`), all added by the table; `mark` = on one foe, without a save, and it moves on when that one falls
   'shield-of-faith': {name: 'Shield of Faith', word: 'shielded by faith, +2 AC', sign: 0, fight: true, table: true, ac: 2}, 'divine-favor': {name: 'Divine Favor', word: 'divine favor, +1d4 with weapons', sign: 0, fight: true, table: true, self: true, dice: '1d4', type: 'radiant', says: 'calls on divine favor'},
   'hunters-mark': {name: "Hunter's Mark", word: 'marked by a hunter', sign: 0, fight: true, table: true, mark: true, dice: '1d6'},
+  // MD-206: on whoever an area caught. `conds` come with it (conds.js namesOn), `esc` = a Strength check against its DC ends it, `glows` = attacks on it have advantage and it cannot be unseen, `wakes` = damage or a shake ends it, `pool` = no save: the DM's device says whom the dice reach
+  entangle: {name: 'Entangle', word: 'held by vines', sign: 0, fight: true, foe: true, table: true, conds: ['restrained'], esc: true, says: 'is caught in the vines: restrained'}, 'faerie-fire': {name: 'Faerie Fire', word: 'outlined in light', sign: 0, fight: true, foe: true, table: true, glows: true, says: 'is outlined in light: attacks on it have advantage'},
+  sleep: {name: 'Sleep', word: 'asleep', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['unconscious'], wakes: true, pool: true, says: 'falls asleep'},
   blessing: {name: 'Bless', word: 'blessing all within 15 ft', sign: 0, fight: true, free: true, self: true, table: true, says: 'blesses everybody near'}};   // `table`: no switch on the sheet, the table adds it (auraPlus)
 const ROUNDS = 10;   // a minute
 export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
 export const boonWords = (g, k) => Object.keys(spellsOn(g, k)).map(n => BOONS[n].word);
-export const lay = (g, k, name, by) => give(g, k, {spells: {...spellsOn(g, k), [name]: {by, ...(g.enc && g.enc.phase === 'combat' ? {until: g.enc.round + ROUNDS} : {})}}});
-const lift = (g, k, name) => { const {[name]: _x, ...left} = spellsOn(g, k); return Object.keys(left).length ? give(g, k, {spells: left}) : without(g, k, 'spells'); };
+export const lay = (g, k, name, by, dc = 0) => give(g, k, {spells: {...spellsOn(g, k), [name]: {by, ...(BOONS[name].esc && dc ? {dc} : {}), ...(g.enc && g.enc.phase === 'combat' ? {until: g.enc.round + ROUNDS} : {})}}});
+export const lift = (g, k, name) => { const {[name]: _x, ...left} = spellsOn(g, k); return Object.keys(left).length ? give(g, k, {spells: left}) : without(g, k, 'spells'); };
+
+/** MD-206: the conditions that come with the spells on somebody. */
+export const spellConds = (g, k) => Object.keys(spellsOn(g, k)).flatMap(n => (BOONS[n] || {}).conds || []);
+/** The spell that lights somebody up for every attack, or ''. */
+export const glowOn = (g, k) => (BOONS[Object.keys(spellsOn(g, k)).find(n => (BOONS[n] || {}).glows)] || {}).name || '';
+/** What damage ends: the names of the spells on `k` that go with the first blow. */
+export const wakesOn = (g, k) => Object.keys(spellsOn(g, k)).filter(n => n === 'turned' || (BOONS[n] || {}).wakes);
+/** Friends asleep within 5 ft that `key` can shake awake. */
+export const sleepersBy = (g, key) => g.pos[key] ? Object.keys(g.pos).filter(k => k !== key && (k[0] === 'm') === (key[0] === 'm') && !out(g, k) && spellsOn(g, k).sleep && gap(g.pos[key], g.pos[k], distOf(g)) <= 5) : [];
+/** Whom a pool of `n` hit points puts to sleep, the weakest first: `list` = [{k, hp}] of those it can work on. */
+export function drowsy(list, n) { const on = []; for (const x of [...list].sort((a, b) => a.hp - b.hp || (a.k < b.k ? -1 : 1))) { if (x.hp > n) break; n -= x.hp; on.push(x.k); } return on; }
+const lieDown = (g, k) => ({...g, enc: {...g.enc, stance: {...g.enc.stance, [k]: {...((g.enc.stance || {})[k] || {}), prone: true}}}});
 
 const marksBy = (g, key, name = 'hunters-mark') => Object.keys(g.boons || {}).filter(k => (spellsOn(g, k)[name] || {}).by === key);
 /** MD-203: the one it marked has fallen: the mark goes on to another foe for a bonus action, without a slot. */
@@ -37,6 +52,10 @@ function setBoon(g, op, h) {
     const hit = on.filter(k => spellsOn(g, k)[d.name] && (isDM || h.owns(g, op.a, k) || h.owns(g, op.a, spellsOn(g, k)[d.name].by))); if (!hit.length) return g;
     const who = hit.map(k => nameOf(g, k)).join(', '); return tell(hit.reduce((x, k) => lift(x, k, d.name), g), `${b.name} ends for ${who}.`, {k: 'power', a: hit[0], w: `${b.name} ends`, x: who});
   }
+  if (b.pool) {   // MD-206: the DM's device has counted hit points; asleep, they lie on the ground
+    const to = on.filter(k => g.pos[k] && !out(g, k) && !spellsOn(g, k)[d.name]); if (!isDM || !to.length || !g.enc || g.enc.phase !== 'combat') return g;
+    return to.reduce((x, k) => tell(lieDown(lay(x, k, d.name, typeof d.by === 'string' ? d.by.slice(0, 40) : ''), k), `${nameOf(g, k)} ${b.says}.`, {k: 'cond', t: k, w: b.says}), g);
+  }
   if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
   if (b.self && on.join() !== d.key) return g;
   if (b.mark) {
@@ -50,7 +69,7 @@ function setBoon(g, op, h) {
 /** The save against a spell on the table (g/tpl with `boon`): a failure lays it, a corrected result takes it back. */
 export function failedBoon(g, k, e, ok, was) {
   if (!e.boon || was === ok || !g.pos[k]) return g; const mine = (spellsOn(g, k)[e.boon] || {}).by === e.by;
-  return ok ? (mine ? lift(g, k, e.boon) : g) : out(g, k) ? g : lay(g, k, e.boon, e.by || '');
+  return ok ? (mine ? lift(g, k, e.boon) : g) : out(g, k) ? g : (o => BOONS[e.boon].says && !mine ? tell(o, `${nameOf(g, k)} ${BOONS[e.boon].says}.`, {k: 'cond', t: k, w: BOONS[e.boon].says}) : o)(lay(g, k, e.boon, e.by || '', e.dc));
 }
 /** MD-141: the +1 of the second edition's Bless on an attack: for its caster and every friend within 15 ft of them, wherever they stand now. Two do not add up. */
 export function auraPlus(g, k) {

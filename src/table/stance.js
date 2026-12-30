@@ -12,7 +12,7 @@ import { marksOn, namesOn, holds, gripOf, swallowsOf } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { boonWords } from './boons.js';
+import { boonWords, glowOn, lift, sleepersBy } from './boons.js';
 import { houseRule } from './allow.js';
 import { darkEdges } from './lamps.js';
 
@@ -124,7 +124,8 @@ export function edges(g, key, target, why = '') {
   const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target], distOf(g)) <= 5 : null;
   if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
   if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
-  const mine = condsIn(g, key), its = condsIn(g, target);   // PD-421: what the sheet or the tracker says counts too
+  const glow = glowOn(g, target); if (glow) adv.push(`${nameOf(g, target)} is outlined by ${glow}`);   // MD-206: and being invisible is no help
+  const mine = condsIn(g, key), its = condsIn(g, target).filter(c => !(glow && c === 'invisible'));   // PD-421: what the sheet or the tracker says counts too
   const cond = C.edges({name: nameOf(g, key), conds: mine, prone: me.prone || mine.includes('prone'), exh: tired(g, key), tight: tight(g, key)}, {name: nameOf(g, target), conds: its, tight: tight(g, target), prone: it.prone || (!out(g, target) && its.includes('prone'))}, near);
   adv.push(...cond.adv); dis.push(...cond.dis);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
@@ -193,7 +194,7 @@ function leave(g, k, e, ok, was, deg) {
 }
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
 export function afterSave(g, k, e, ok, was, deg) {
-  if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || 'prone'; return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
+  if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || (e.boon === 'entangle' ? 'restrained' : 'prone'); return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
   const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond); if (e.aura && e.spares && ok) g = auraMet(g, e, 'spared');
   const x = (g.tpl || []).find(y => y.id === e.id), roll = ((x && x.rolls) || {})[k], turns = e.then && !ok && was !== ok && (e.ends || (e.fast && Number.isInteger(roll) && roll <= e.dc - e.fast));   // MD-166: the second failure, or one bad enough
   const begun = m => m && (e.aura && e.again && !e.then && g.enc && g.enc.order[g.enc.turn] === k ? {...m[1], on: true} : m[1]);   // frightened as its turn began: the end of this one is the first new save. A gaze waits for the next
@@ -242,8 +243,12 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       }
       const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
-        const c = gripOf(g, key); if (!c || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = !free ? g : c.gut ? (({in: _i, ...rest}) => ({...g, pos: {...g.pos, [key]: rest}}))(g.pos[key]) : setCond(g, key, 'grappled', null), S = {athletics: 'Athletics', acrobatics: 'Acrobatics', strength: 'Strength'};   // gullet.js finds the place
+        const c = gripOf(g, key); if (!c || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = !free ? g : c.gut ? (({in: _i, ...rest}) => ({...g, pos: {...g.pos, [key]: rest}}))(g.pos[key]) : c.spell ? lift(g, key, c.spell) : setCond(g, key, 'grappled', null), S = {athletics: 'Athletics', acrobatics: 'Acrobatics', strength: 'Strength'};   // gullet.js finds the place
         return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${Object.hasOwn(S, d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${S[d.skill]}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${Object.hasOwn(S, d.skill) ? S[d.skill] : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+      }
+      if (d.act === 'shake') {   // MD-206: a friend out of a magic sleep
+        if (!sleepersBy(g, key).includes(d.on) || helpless(g, key)) return g; const o = say(lift(g, d.on, 'sleep'), `${nm} shakes ${nameOf(g, d.on)} awake.`, {k: 'guard', a: key, t: d.on, w: 'shakes awake'});
+        return {...o, enc: {...o.enc, acts: {...e.acts, [key]: next}}};
       }
       const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: next}}}; };
       if (d.act === 'raise') return !cur.raise && [1, 2].includes(d.n) && T.raises({foe: monster(key), name: nm, shield: 'shield'}) ? act({raise: d.n}, `${nm} raises a shield: +${d.n} AC until their next turn.`, 'raises a shield', {x: `+${d.n} AC until their next turn`}) : g;

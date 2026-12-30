@@ -37,7 +37,7 @@ import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, spellsOn } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, auraMet, spotted, walkPays, keepWounds } from './stance.js';
 import { runOf } from './conds.js';
-import { reduceSpells, cleanSpell } from './spells.js';
+import { reduceSpells, cleanSpell, harmWord } from './spells.js';
 import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { cleanShot } from '../map/shots.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
@@ -450,7 +450,7 @@ export const game = {
         if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : e.aura ? auraMet(g, e, tidOf(g)) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
         { const shot = by ? cleanShot(d) : {}, s = shot.look && g.pos[by]; if (s && e.on !== by && (by[0] !== 'm' || lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g)))) laid = {...laid, strikes: [...(g.strikes || []), {n: op.s, key: by, target: e.on || '', far: true, ...shot, ...(e.on ? {} : {to: {x: t.x, y: t.y}, hits: e.hits})}].slice(-8)}; }   // MD-198: a spell on its way, for every device to show
-        if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${e.type} damage rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
+        if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${harmWord(e)} rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: e.boon === 'sleep' ? e.spell : `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
       }
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log); the party's own come with `n`, the total rolled
@@ -461,12 +461,12 @@ export const game = {
         const {[d.key]: _d, ...degs} = e.degs || {}; if (d.deg === (d.ok ? 2 : -1) && rulesetOfTable(g).check.outcome(99, 1).deg) degs[d.key] = d.deg;   // MD-76: a critical save, where the rules know one
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.degs || Object.keys(degs).length ? {degs} : {}), ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
         const kept = a === dm && d.spared === true && d.key[0] === 'm' ? {...e, spared: true} : e;   // MD-148: the condition does not take to this monster; said only once it would have
-        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok || kept !== e, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
         // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news
         const evs = e.auto || (e.dmg && (e.half || e.hits.some(k => !e2.saves[k]))) ? false :   // PD-465: one that resolves itself tells each creature as it gets its share
            e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, d: (e2.rolls || {})[k], ...(e2.saves[k] ? {} : {w: 'failed'}), x: e.spell || 'Spell area'}));
-        return failedBoon(afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok, e.saves[d.key]);
+        return failedBoon(afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, kept, d.ok, e.saves[d.key], degs[d.key]), d.key, e, d.ok || kept !== e, e.saves[d.key]);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

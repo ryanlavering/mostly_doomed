@@ -4,21 +4,22 @@
 import { gap, distOf } from './range.js';
 import { houseRule } from './allow.js';
 import { rulesetOfTable } from '../rulesets/table.js';
+import { spellConds, spellsOn } from './boons.js';
 
 /** 5e's list, for the screens. Who checks a mark asks the table's rules (rulesetOfTable(g).conditions, MD-15). */
 export const TABLE_CONDS = rulesetOfTable(null).conditions.LIST;
 const raw = (g, k) => ((((g.enc || {}).stance || {})[k] || {}).conds) || {};
 const up = (g, k) => !!g.pos[k] && !((g.enc.down || {})[k]) && !(g.dying && g.dying[k]);
 /** Does this mark still hold? Only a grapple by somebody can end by itself. */
-export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name, c, ft => up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by], distOf(g)) <= ft, () => Object.keys(raw(g, c.by)));
+export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name, c, ft => up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by], distOf(g)) <= ft, () => [...Object.keys(raw(g, c.by)), ...spellConds(g, c.by)]);
 /** The marks that hold on a creature: {name: mark}. */
 export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).filter(([n, c]) => holds(g, k, n, c)));
 /** Their names, with what comes along (grappled and restrained). */
-export const namesOn = (g, k) => [...new Set([...((g.pos[k] || {}).in ? (swallowsOf(g, g.pos[k].in) || {}).conds || rulesetOfTable(g).conditions.INSIDE : []), ...Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])])])];   // MD-186: and what comes of being swallowed
+export const namesOn = (g, k) => [...new Set([...((g.pos[k] || {}).in ? (swallowsOf(g, g.pos[k].in) || {}).conds || rulesetOfTable(g).conditions.INSIDE : []), ...Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])]), ...spellConds(g, k)])];   // MD-186: and what comes of being swallowed
 /** MD-186: what the monster swallows or engulfs and how (threat.swallows), or null. */
 export const swallowsOf = (g, by) => (String(by)[0] === 'm' && rulesetOfTable(g).threat.swallows(by.slice(2).replace(/\s+\d+$/, ''))) || null;
 /** What somebody can break out of with an action: {by, dc}, `gut` when it is a monster's body (MD-187), `str` when only Strength counts. Null for none. */
-export function gripOf(g, k) { const c = marksOn(g, k).grappled; if (c && c.dc) return c; const by = (g.pos[k] || {}).in, S = by && swallowsOf(g, by); return S && S.esc ? { by, dc: S.esc, gut: true, str: !!S.str, dire: !S.open } : null; }
+export function gripOf(g, k) { const c = marksOn(g, k).grappled; if (c && c.dc) return c; const V = spellsOn(g, k).entangle; if (V && V.dc) return { dc: V.dc, str: true, spell: 'entangle' }; const by = (g.pos[k] || {}).in, S = by && swallowsOf(g, by); return S && S.esc ? { by, dc: S.esc, gut: true, str: !!S.str, dire: !S.open } : null; }
 /** Whoever `by` holds in a grapple. */
 export const heldBy = (g, by) => Object.keys((g.enc || {}).stance || {}).filter(k => (marksOn(g, k).grappled || {}).by === by);
 /** Why this attack cannot be made on `target`, or '': "the snake can't constrict another target" while its grapple holds somebody (P26-1). Its other attacks stay open; one whose text only limits the grapple (a crab's two claws) does too. */

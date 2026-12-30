@@ -59,7 +59,7 @@ export const dyingEdges = (name, far) => ({ adv: [`${name} is unconscious`], dis
 export function edges(me, it, near) {
   const adv = [], dis = [], of = (list, c, name, why) => { if (list.includes(c)) why.push(`${name} is ${c}`); };
   for (const c of ['blinded', 'poisoned', 'restrained', 'frightened']) of(me.conds, c, me.name, dis); of(me.conds, 'invisible', me.name, adv);
-  for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(it.conds, c, it.name, adv); of(it.conds, 'invisible', it.name, dis);
+  for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious']) of(it.conds, c, it.name, adv); of(it.conds, 'invisible', it.name, dis);
   if (it.prone && near !== null) (near ? adv : dis).push(`${it.name} is prone${near ? '' : ', and not next to you'}`);
   if (me.prone) dis.push(`${me.name} is prone`);
   if (it.tight) adv.push(`${it.name} is squeezed in`); if (me.tight) dis.push(`${me.name} is squeezed in`);

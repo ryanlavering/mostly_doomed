@@ -10,7 +10,7 @@ import { takes, savedAs, areaFor } from './burst.js';
 import { soakOf, boostSave, payActs } from './powers.js';
 import { swallowsOf } from './conds.js';
 import { sweepOf } from './gullet.js';
-import { spellDie } from './boons.js';
+import { spellDie, spellsOn, drowsy, BOONS } from './boons.js';
 import { crNum } from '../map/scene.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
@@ -24,6 +24,7 @@ import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 import { inHand } from './hand.js';
 import { ownRoll, sayRoll, throwsOwn } from './ownroll.js';
+import { harmWord } from './spells.js';
 import { lineText, logNamer } from './events.js';
 import { sidesOfRoll, throwable } from './owndice.js';
 
@@ -50,7 +51,7 @@ export function castOwn(t, d) {
   if (!d.dmg || !throwsOwn(t, t.view().game, d.by) || !throwable(sidesOfRoll(d.dmg))) return castTemplate(t, d);
   const had = new Set((t.view().game.tpl || []).map(x => x.id)); if (!t.submit('g/tpl', { ...d, auto: true })) return; const x = (t.view().game.tpl || []).find(y => !had.has(y.id) && y.spell === d.spell); if (x) throwDamage(t, x);
 }
-export const throwDamage = (t, x) => ownRoll(t, { key: x.by || '', title: `${x.by ? nameOf(t.view().game, x.by) + ': ' : ''}${x.spell}`, sub: `${x.dmg} ${x.type} damage`, means: n => `${x.spell}, ${n} ${x.type} damage`, dice: sidesOfRoll(x.dmg), back: true, anyTurn: true,
+export const throwDamage = (t, x) => ownRoll(t, { key: x.by || '', title: `${x.by ? nameOf(t.view().game, x.by) + ': ' : ''}${x.spell}`, sub: `${x.dmg} ${harmWord(x)}`, means: n => `${x.spell}, ${n} ${harmWord(x)}`, dice: sidesOfRoll(x.dmg), back: true, anyTurn: true,
   alive: now => (now.tpl || []).some(y => y.id === x.id && y.n === undefined) }, rng => { const n = rollDice(x.dmg, rng); t.submit('g/tpldmg', { id: x.id, n }); return n; });
 /** The DM's own area with a name (a monster's or a bot's spell, set up by hand): the same path, and its own Undo point. */
 export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); castTemplate(t, d); }
@@ -76,9 +77,20 @@ async function plainSave(g, pd, x, k, t) {
   if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
   return r;
 }
+/** MD-206: whom Sleep puts to sleep, worked out once for each cast on the DM's device: not the undead, whoever cannot be charmed or put to sleep, an elf, or somebody asleep already. */
+const slept = new Map();
+function sleepers(g, x, all, pd) {
+  if (slept.has(x.id)) return slept.get(x.id);
+  const list = x.hits.map(k => {
+    const id = k.slice(2), info = k[0] === 'm' ? (pd.monsterInfo && pd.monsterInfo(id.replace(/\s+\d+$/, ''))) || {} : {}, ch = k[0] === 'c' && (pd.bag.characters || []).find(c => c.id === id), card = k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1] || {}).card || {} : {};
+    if (spellsOn(g, k).sleep || (g.dying || {})[k] || /undead/.test(info.kind || '') || (info.ignores || []).some(c => ['charmed', 'unconscious'].includes(c)) || /elf/i.test(String((ch && ch.species) || card.species || (k[0] === 'm' ? id : '')))) return null;
+    const hp = k[0] === 'm' ? (((pd.bag.init || {}).rows || []).find(r => r.name === id) || {}).hp : k[0] === 'n' ? ((g.npcs || {})[k] || {}).hp : (ch && ch.hp) || card.hp; return hp ? { k, hp: hp.cur ?? hp.max } : null;
+  }).filter(y => y && y.hp > 0), on = drowsy(list, all); slept.set(x.id, on); return on;
+}
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
   if (x.mend) { if (all) changeHp(t, g, k, 'heal', all, pd, true, null, true); t.submit('g/elog', { text: `${x.spell} reaches ${nameOf(g, k)} too.`, ev: false }); return `${nameOf(g, k)} is healed`; }   // MD-140: how much is not said (healRule)
+  if (x.boon === 'sleep') { const yes = sleepers(g, x, all, pd).includes(k); if (yes) t.submit('g/boon', { by: x.by || '', name: 'sleep', on: [k] }); else t.submit('g/elog', { text: `${nameOf(g, k)} stays awake.`, ev: { k: 'save', t: k, w: 'stays awake', x: x.spell } }); return `${nameOf(g, k)} ${yes ? 'falls asleep' : 'stays awake'}`; }
   const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k], k) : undefined, why = '';
   const slips = n !== undefined && n !== takes(x, all, saved, g, (x.degs || {})[k]) ? ' (Evasion)' : '';   // MD-191
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { if (r.why === 'immune') shrugged(k, x.type); n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
@@ -133,6 +145,9 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
     for (const k of x.hits) {
       if ((x.done || []).includes(k) || (x.save && x.saves[k] === undefined)) continue;
       if (t.submit('g/tplhit', { id: x.id, key: k }) && t.view().game.pos[k]) applyHit(t, t.view().game, x, k, x.n ?? 0, pd);
+    }
+    if (x.save && BOONS[x.boon] && BOONS[x.boon].table && x.hits.every(k => x.saves[k] === true) && pd.charOps && x.by) {   // MD-206: everybody got out of the way: nothing left to concentrate on
+      const ch = ((pd.bag || {}).characters || []).find(c => c.id === x.by.slice(2)); if (ch && Object.keys(ch.active || {}).some(a => a.toLowerCase() === 'conc:' + BOONS[x.boon].name.toLowerCase())) { pd.charOps.setConcentration(ch.id, ''); pd.save(); }
     }
   }
 }

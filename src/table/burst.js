@@ -1,6 +1,7 @@
 /* PD-371: monsters that do something when they die. Pure (no DOM). The pack carries no trait text, so the effects are listed here, from the SRD 5.1 stat blocks.
    {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond, mark} instead of damage: the words, and the condition the table keeps. */
 import { rulesetOfTable } from '../rulesets/table.js';
+import { BOONS } from './boons.js';
 export const DEATHS = {
   'Magmin': {name: 'Death Burst', r: 10, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
   'Dust Mephit': {name: 'Death Burst', r: 5, save: 'con', dc: 10, cond: 'blinded for 1 minute (a new save at the end of each of its turns)', mark: 'blinded'},
@@ -40,6 +41,6 @@ export const takes = (e, n, saved, g = null, deg = undefined, key = '') => rules
 export function savedAs(g, r, dc, e) {
   if (r.sure) return { ok: true, n: r.total, sure: true };   // MD-162: failed, and shrugged off
   const die = r.die, o = Number.isInteger(dc) && Number.isInteger(r.total) ? rulesetOfTable(g).check.outcome(r.total, dc, r.nat20 === true || die === 20, r.nat1 === true || die === 1) : { pass: r.pass };
-  const left = e && Array.isArray(r.ignores) && [e.cond, e.leaves, e.prone && 'prone'].filter(Boolean);   // MD-148: a monster that a condition does not take to
+  const left = e && Array.isArray(r.ignores) && [e.cond, e.leaves, e.prone && 'prone', ...((BOONS[e.boon] || {}).conds || [])].filter(Boolean);   // MD-148: a monster that a condition does not take to
   return { ok: o.pass, n: r.total, ...(o.deg ? { deg: o.deg } : {}), ...(left && left.some(c => r.ignores.includes(c)) ? { spared: true } : {}) };
 }
