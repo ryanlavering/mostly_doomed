@@ -1,5 +1,5 @@
 /* MD-53: the vote to stand or flee, on screen and by itself (the rules: flight.js; the bots: fleebot.js). The DM's device names the way out, because only it knows where the ways are; the op carries none the party has not seen. */
-import { voteOpen, gotAway, voters, tallyOf, wayWords, names, nameOf } from './flight.js';
+import { voteOpen, gotAway, voters, tallyOf, wayWords, names, nameOf, halfWords } from './flight.js';
 import { castVote, nearestWay } from './fleebot.js';
 import { decides, playsItself } from './decide.js';
 import { dmCall } from './allow.js';
@@ -41,7 +41,7 @@ export function renderFlight({ t, g, me, isDM, $ }) {
   if (!voteOpen(g)) return null;
   const f = g.flight, c = tallyOf(g), ask = f.at ? mineToAsk(t, g, me, isDM) : [], open = ask.filter(k => !f.votes[k]), said = ask.length > open.length && f.votes[ask[0]];
   const vote = v => () => t.submit('g/flightvote', { v, keys: open.length ? open : ask }), b = (v, label) => $('button', { type: 'button', class: said === v ? 'primary' : '', 'data-flightvote': v, 'aria-pressed': String(said === v), onclick: vote(v) }, label);
-  const big = !!f.big, quiet = !!f.quiet, asks = quiet ? 'They have not noticed you. Creep by, or attack?' : big ? 'Overwhelmed? There are far more enemies here than usual. Run now, or try their luck?' : 'Half the party is down. Stand, or flee?', STAND = quiet ? 'Attack' : big ? 'Try their luck' : 'Stand', FLEE = quiet ? 'Creep by' : big ? 'Run' : 'Flee', qk = `flight:${sort(f)}${f.n}:${f.downs}`;   // MD-170
+  const big = !!f.big, quiet = !!f.quiet, asks = quiet ? 'They have not noticed you. Creep by, or attack?' : big ? 'Overwhelmed? There are far more enemies here than usual. Run now, or try their luck?' : `${halfWords(f.hurt)}. Stand, or flee?`, STAND = quiet ? 'Attack' : big ? 'Try their luck' : 'Stand', FLEE = quiet ? 'Creep by' : big ? 'Run' : 'Flee', qk = `flight:${sort(f)}${f.n}:${f.downs}`;   // MD-170
   if (isDM && f.hold && !ask.length && f.at && playsItself(t)) {   // MD-169
     const v = leans(g), say = v => () => t.submit('g/flightvote', { say: v });
     return $('div', { class: 'card', 'data-qk': qk, 'data-flight': '' }, $('p', { class: 'qline' }, `${asks} You have the last word.`), $('div', { class: 'st' }, `Way out: ${wayWords(f.at)}. The party so far: ${c.stand} to ${quiet ? 'attack' : 'stand'}, ${c.flee} to ${quiet ? 'creep by' : 'flee'}.`),

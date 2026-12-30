@@ -22,6 +22,16 @@ const fighting = g => !!(g.enc && g.enc.phase === 'combat');
 const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c' && cardOf(g, k));
 /** Who votes: the party's characters on the map who are up. */
 export const voters = g => party(g).filter(k => !isOut(g, k));
+const hpOf = (g, k) => ((cardOf(g, k) || [0, { card: {} }])[1].card || {}).hp;
+/** MD-205 (owner): a bot who is up, but too hurt to fight and with nobody to heal it (its device says so, g/spent; enc.spent), counts as down for the vote. Until it has more than a quarter of its hit points again. */
+export const isSpent = (g, k) => { const hp = hpOf(g, k); return !!(g.enc && g.enc.spent && g.enc.spent[k]) && !isOut(g, k) && !(hp && hp.max && (hp.cur ?? hp.max) > Math.ceil(hp.max / 4)); };
+/** Who can still fight. */
+export const fitOnes = g => voters(g).filter(k => !isSpent(g, k));
+const downsOf = g => party(g).length - fitOnes(g).length;
+/** Does nobody hold back any longer? The vote was to stand (or there is no way out), an order says so, or half are out and nobody is asked. */
+export const rallied = g => !!(fighting(g) && ((g.flight && g.flight.st === 'stand' && g.flight.n === g.enc.n && g.flight.rally) || (g.orders && g.orders.will === 'stand') || (houseRule(g, 'flee') !== 'vote' && party(g).length > 1 && downsOf(g) * 2 >= party(g).length)));
+/** How the question begins. */
+export const halfWords = hurt => `Half the party is down${hurt ? ' or too hurt to fight' : ''}`;
 /** Is the vote open? No person moves or ends a turn meanwhile, and no bot plays. */
 export const voteOpen = g => !!(g.flight && g.flight.st === 'ask' && fighting(g) && !g.enc.defeat);
 export const fleeing = (g, k) => !!(g.flight && g.flight.st === 'flee' && fighting(g) && k[0] === 'c');
@@ -50,14 +60,16 @@ function runCarry(was, g, op) {
 /** MD-59: by order, without a vote: the party runs for `at` now. */
 export function startFlight(g, at) {
   if (!fighting(g) || !voters(g).length || (g.flight && ['flee', 'gone'].includes(g.flight.st))) return g;
-  return { ...g, flight: { n: g.enc.n, st: 'flee', ...(g.flight && g.flight.quiet && g.flight.st === 'ask' ? { quiet: true } : {}), downs: party(g).length - voters(g).length, votes: {}, at, out: [], left: [] }, npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) };
+  return { ...g, flight: { n: g.enc.n, st: 'flee', ...(g.flight && g.flight.quiet && g.flight.st === 'ask' ? { quiet: true } : {}), downs: downsOf(g), votes: {}, at, out: [], left: [] }, npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) };
 }
 /** MD-59: "stand": an open vote is settled, and a flight nobody has got away by yet is called off. */
 export const holdFast = g => { const f = g.flight; return f && (f.st === 'ask' || (f.st === 'flee' && !f.out.length)) ? { ...g, flight: { ...f, st: 'stand' } } : g; };
 function decide(g, say = '') {   // say: the last word, whatever the votes
   const {hold: _h, ...f} = g.flight, c = tallyOf(g), flee = say ? say === 'flee' : c.flee > c.stand, w = f.quiet ? `${flee ? 'creeps by' : 'attacks'}${say ? ' on your word' : ''} (${c.flee} to creep by, ${c.stand} to attack)` : `${flee ? 'flees' : 'stands and fights'}${say ? ' on your word' : ''} (${c.flee} to flee, ${c.stand} to stand)`;
-  const o = { ...g, flight: { ...f, st: flee ? 'flee' : 'stand' }, ...(flee ? { npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) } : {}) };
-  return tell(o, `The party ${w}${flee && f.at.dir ? `: ${f.at.dir.length > 1 ? wayWords(f.at) : 'out to ' + wayWords(f.at)}` : ''}.`, { k: 'vote', w: `The party ${w}` });
+  const o = { ...g, flight: { ...f, st: flee ? 'flee' : 'stand', ...(flee || f.quiet || f.big ? {} : { rally: true }) }, ...(flee ? { npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) } : {}) };
+  const back = flee || f.quiet || f.big ? [] : voters(g).filter(k => isSpent(g, k)).map(k => nameOf(g, k)), b = `${names(back)} ${back.length > 1 ? 'go' : 'goes'} back into the fight`;
+  const told = tell(o, `The party ${w}${flee && f.at.dir ? `: ${f.at.dir.length > 1 ? wayWords(f.at) : 'out to ' + wayWords(f.at)}` : ''}.`, { k: 'vote', w: `The party ${w}` });
+  return back.length ? tell(told, `${b}.`, { k: 'vote', w: b }) : told;
 }
 /** Whoever was up is out: the fight is over, and who lies there uncarried is lost. */
 function escaped(g) {
@@ -88,15 +100,15 @@ export function runFlight(was, g, op) {
   if (creeping(g) && struck(was, g)) return noticed(g, 'The enemies are alarmed');
   if (f && f.st === 'flee') return f.out.length && !voters(g).length ? escaped(g) : g;
   if (e === was.enc && g.dying === was.dying && f === was.flight && g.pos === was.pos) return g;
-  if (!fighting(was) && op.k === 'g/init') { const n0 = party(g).length - voters(g).length; return n0 ? { ...g, flight: { n: e.n, st: 'stand', downs: n0, votes: {}, at: null, out: [], left: [] } } : drop(); }   // whoever was already out cold when it began did not fall in this fight
+  if (!fighting(was) && op.k === 'g/init') { const n0 = downsOf(g); return n0 ? { ...g, flight: { n: e.n, st: 'stand', downs: n0, votes: {}, at: null, out: [], left: [] } } : drop(); }   // whoever was already out cold when it began did not fall in this fight
   if (e.defeat) return f ? drop() : g;
-  const on = party(g), up = voters(g).length, downs = on.length - up, half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
+  const on = party(g), up = voters(g).length, downs = downsOf(g), half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
   if (f && f.n === e.n) {
     if (f.st === 'ask') return !half && !f.big && !f.quiet ? drop() : f.at && !f.hold && !tallyOf(g).open ? decide(g) : g;
     if (downs < f.downs) return { ...g, flight: { ...f, downs } };   // somebody is up again: the next one to fall is a new question
   }
   if (!half || (f && f.n === e.n && downs <= f.downs)) return g;
-  return tell({ ...g, flight: { n: e.n, st: 'ask', downs, votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: 'Half the party is down: stand or flee?' });
+  return tell({ ...g, flight: { n: e.n, st: 'ask', downs, ...(downs > on.length - up ? { hurt: true } : {}), votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: `${halfWords(downs > on.length - up)}: stand or flee?` });
 }
 const mayVote = (g, h, a, k) => { const c = cardOf(g, k); return !!c && (isMine(g, a, c[1]) || (a === h.dm && (c[1].seat || guestly(g, c[1])))); };
 
@@ -105,12 +117,17 @@ export function reduceFlight(g, op, h) {   // h: {dm, owns}
   switch (op.k) {
     case 'g/overwhelm': {   // MD-170: the fight in a hard room begins: run at once, or try their luck
       if (!isDM || !fighting(g) || e.defeat || (f && (f.st !== 'stand' || f.big)) || !voters(g).length || houseRule(g, 'hard') === 'off' || (g.orders && g.orders.will === 'stand')) return g;
-      return tell({ ...g, flight: { n: e.n, st: 'ask', big: true, downs: party(g).length - voters(g).length, votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: 'Far more enemies than usual: run, or try their luck?' });
+      return tell({ ...g, flight: { n: e.n, st: 'ask', big: true, downs: downsOf(g), votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: 'Far more enemies than usual: run, or try their luck?' });
     }
     case 'g/quiet': {   // MD-171: the enemies of a sneak room come into view, and have noticed nobody
       if (!isDM || !fighting(g) || e.defeat || (f && (f.st !== 'stand' || f.big || f.quiet)) || !voters(g).length || houseRule(g, 'sneak') === 'off') return g;
       const st = g.orders && g.orders.will === 'stand' ? 'stand' : 'ask', w = 'The enemies have not noticed the party';
-      return tell({ ...g, flight: { n: e.n, st, quiet: true, downs: party(g).length - voters(g).length, votes: {}, at: null, out: [], left: [] } }, `${w}.`, { k: 'vote', w: st === 'ask' ? `${w}: creep by, or attack?` : w });
+      return tell({ ...g, flight: { n: e.n, st, quiet: true, downs: downsOf(g), votes: {}, at: null, out: [], left: [] } }, `${w}.`, { k: 'vote', w: st === 'ask' ? `${w}: creep by, or attack?` : w });
+    }
+    case 'g/spent': {   // MD-205: {key}: this bot is too hurt to fight and nobody can heal it; {key, end: true}: it can go on
+      const k = d.key; if (!fighting(g) || e.defeat || typeof k !== 'string' || !voters(g).includes(k) || !mayVote(g, h, a, k) || !(cardOf(g, k)[1].bot || guestly(g, cardOf(g, k)[1])) || !!(e.spent || {})[k] === (d.end !== true)) return g;
+      if (d.end === true) { const { [k]: _x, ...spent } = e.spent; return { ...g, enc: { ...e, spent } }; }
+      const w = 'is too hurt to go on, and nobody can heal them'; return tell({ ...g, enc: { ...e, spent: { ...e.spent, [k]: true } } }, `${nameOf(g, k)} ${w}.`, { k: 'guard', a: k, w });
     }
     case 'g/creep': {   // {key, total, ok}: how quiet one of them is. A group check: they are heard once more than half have failed
       if (!isDM || !fighting(g) || !creeping(g) || !voters(g).includes(d.key) || (f.crept || {})[d.key] !== undefined || !Number.isInteger(d.total) || typeof d.ok !== 'boolean') return g;
@@ -119,7 +136,7 @@ export function reduceFlight(g, op, h) {   // h: {dm, owns}
     }
     case 'g/flightway': {   // the DM's device knows the ways out: the nearest one the party has seen, or none
       if (!isDM || !voteOpen(g) || f.at) return g;
-      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand' } }, ...(f.quiet ? ['There is no way past them: the party attacks.', { k: 'vote', w: 'There is no way past them: the party attacks' }] : [`${f.big ? 'There are far more enemies than usual' : 'Half the party is down'}, and there is no way out they know of.`, { k: 'vote', w: 'There is no way out they know of: the party stands' }]));
+      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand', ...(f.quiet || f.big ? {} : { rally: true }) } }, ...(f.quiet ? ['There is no way past them: the party attacks.', { k: 'vote', w: 'There is no way past them: the party attacks' }] : [`${f.big ? 'There are far more enemies than usual' : halfWords(f.hurt)}, and there is no way out they know of.`, { k: 'vote', w: 'There is no way out they know of: the party stands' }]));
       if (!Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.y < 0 || d.x >= g.map.w || d.y >= g.map.h || !seen(g.map, { x: d.x, y: d.y, sz: 1 })) return g;
       return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, ...(d.hold === true ? { hold: true } : {}) } };
     }

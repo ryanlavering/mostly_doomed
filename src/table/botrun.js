@@ -29,7 +29,7 @@ import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
 import { spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves } from './boons.js';
 import { heroHarm } from './castplan.js';
-import { fleeing, voteOpen } from './flight.js';   // MD-53
+import { fleeing, voteOpen, rallied, voters } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
 import { parryOf, legendDue, legendChoices } from './offturn.js';   // MD-181, MD-182
 import { fleePlan } from './fleebot.js';
@@ -304,7 +304,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
   { const kind = forced || flee ? '' : strikesLight(g, key, pd); if (kind && lightUp(t, key, kind)) { if (acted()) { t.submit('g/endturn', {}); return; } g = t.view().game; me = { ...meOf(g, key, pd), speed: me.speed }; } }
   const prey = !forced && !me.flee && !me.routed && isMonsterKey(key) && preyOf(g, key, me.attacks);   // MD-186
-  const steps = forced || (prey && [{ t: 'attack', ...prey, gulp: true }, { t: 'endturn' }]) || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), tough: k => ((((pd.bag.init || {}).rows || []).find(r => 'm:' + r.name === k) || {}).hp || {}).max >= 20, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const steps = forced || (prey && [{ t: 'attack', ...prey, gulp: true }, { t: 'endturn' }]) || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee || (rallied(g) && spentNow(g, key, pd, me)) ? { retreat: false } : {}), hp: hpFractions(g, pd), tough: k => ((((pd.bag.init || {}).rows || []).find(r => 'm:' + r.name === k) || {}).hp || {}).max >= 20, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   const grip = !forced && key[0] === 'c' && gripOf(g, key); if (grip && ((grip.gut && (grip.dire || me.hp <= me.maxHp / 2)) || !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t)))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng, grip.str) }, rng); t.submit('g/endturn', {}); return;
   }
@@ -540,6 +540,12 @@ function joinLate(t, g, pd, state, opts) {
 const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.enc.down[m] && gap(g.pos[k], g.pos[m], distOf(g)) <= 40 && clear(g.map, g.pos[k], g.pos[m], distOf(g)));
 /** One turn of one fight on one line of time: going back to a round gives its turns a new name, so what was played before the rewind does not count as played (P24-1). */
 const lineOf = g => (g.combats | 0) + '|' + (g.restored ? g.restored.at : ''), turnId = g => g.enc ? `${g.enc.round}:${g.enc.turn}:${activeKey(g)}|${lineOf(g)}` : '';
+/** MD-205: is this hero too hurt to fight (bots.js: it would hold back), with nobody left who can heal it? A healer whose sheet is on another device may have something left. */
+export function spentNow(g, key, pd, me = meOf(g, key, pd)) {
+  if (key[0] !== 'c' || me.formed || !(me.hp > 0) || me.hp > Math.ceil(me.maxHp / 4)) return false;
+  const left = (m, kinds) => (m.powers || []).some(p => kinds.includes(p.kind) && (p.left === undefined || p.left > 0) && (p.pool === undefined || p.pool > 0)), local = k => ((pd.bag && pd.bag.characters) || []).some(c => c.id === k.slice(2));
+  return !voters(g).some(k => { if (k !== key && !local(k)) return /cleric|druid|bard|paladin/i.test((((entryOf(g, k) || [0, {}])[1].card) || {}).cls || ''); const m = k === key ? me : meOf(g, k, pd); return !!m.potion || !!m.heal || !!m.mass || (k !== key && !!m.word) || left(m, ['touch', 'mend', 'share', ...(k === key ? ['heal'] : [])]); });
+}
 export function tickBots(t, g, pd, state, opts = {}) {
   if (!rulesetOfTable(g).known) return;   // rules this version does not know: nobody is played here
   { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
@@ -607,6 +613,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
+  if (k[0] === 'c' && state.spentAt !== id && !fleeing(g, k)) { state.spentAt = id; const s = spentNow(g, k, pd); if (s !== !!(g.enc.spent || {})[k] && t.submit('g/spent', { key: k, ...(s ? {} : { end: true }) })) return; }   // MD-205: told before its turn, which waits for the vote this may open
   state.done = id;
   if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board
     setTimeout(() => { const g1 = t.view().game; if (turnId(g1) !== id) return; if (waits(t)) { state.done = ''; return; } if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? 0); return;   // at once: a pause here would tell the players that something moves in the dark (MD-146)

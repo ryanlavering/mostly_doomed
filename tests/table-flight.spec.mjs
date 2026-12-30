@@ -5,9 +5,9 @@ import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { nerveOf } from '../src/rulesets/5e/nerve.js';
 import { standChance, castVote, nearestWay, fleePlan, toFetch } from '../src/table/fleebot.js';
-import { voteOpen, gotAway, voters } from '../src/table/flight.js';
+import { voteOpen, gotAway, voters, rallied } from '../src/table/flight.js';
 import { dragOf } from '../src/table/npc.js';
-import { playTurn, meOf } from '../src/table/botrun.js';
+import { playTurn, meOf, spentNow, tickBots } from '../src/table/botrun.js';
 import { legalActions } from '../src/table/palette.js';
 import { handsFor } from '../src/table/hands.js';
 
@@ -153,4 +153,31 @@ test('MD-115: a party that fled into a quiet place rests there, once; with somet
   const tick = hush => page.evaluate(async hush => { const O = await import('/src/table/onward.js'), M = await import('/src/map/mappane.js'), t = window.__pdTable; if (hush) M.leaveHidden(t); localStorage.setItem('md.table.decide.' + t.meta.roomId, 'big'); const g = t.view().game; O.tickOnward(t, { ...g, enc: { ...g.enc, phase: 'free', idle: 99, queue: [] } }, false); const r = t.view().game.rest; return [M.hiddenLeft(t), !!r, localStorage.getItem('md.table.ran.' + t.meta.roomId), JSON.stringify(t.view().game.elog)]; }, hush);
   const hid = await tick(false); expect(hid[0]).toBeGreaterThan(0); expect(hid[1]).toBe(false); expect(hid[2]).toBeTruthy(); const now = await tick(true); expect(now.slice(0, 3)).toEqual([0, true, null]);
   expect(now[3], 'read at once: the table keeps eight lines, and the rests push it out').toContain('It is quiet here.'); expect(await page.evaluate(() => window.__pdTable.view().game.fx.filter(f => f.kind === 'rest').length + window.__pdTable.view().game.rest.rows.filter(r => r.st === 'taken').length)).toBeGreaterThan(0);
+});
+/* MD-205 (owner, 2026-12-30): a bot too hurt to fight, whom nobody can heal, counts as down for the vote; if the party stands, it goes back in. */
+const worn = (g, k, cur = 2) => ({ ...g, cards: Object.fromEntries(Object.entries(g.cards).map(([s, c]) => [s, c.card.cid === k ? { ...c, card: { ...c.card, hp: { cur, max: 10 } } } : c])) });
+const spent = (g, k, a) => red(worn(g, k), 'g/spent', { key: 'c:' + k }, a);
+test('@quick MD-205: one down and one spent out of four open the vote; the spent one votes too, and a vote to stand calls it back', () => {
+  const one = spent(fight(), 'b'); expect(one.enc.spent).toEqual({ 'c:b': true }); expect(one.flight).toBe(null); expect(log(one)).toContain('B is too hurt to go on, and nobody can heal them.');
+  expect(red(one, 'g/spent', { key: 'c:b' })).toBe(one); const g0 = fight(); expect(red(g0, 'g/spent', { key: 'c:b' }, 'ann')).toBe(g0); expect(red(g0, 'g/spent', { key: 'c:a' }, 'ann')).toBe(g0); expect(red(g0, 'g/spent', { key: 'm:Orc 1' })).toBe(g0);   // not another's, not a person's own hero, not a monster
+  let g = down(one, 'd'); expect(voteOpen(g)).toBe(true); expect(g.flight).toMatchObject({ downs: 2, hurt: true }); expect(g.events.at(-1).w).toBe('Half the party is down or too hurt to fight: stand or flee?'); expect(rallied(g)).toBe(false); expect(voters(g)).toEqual(['c:a', 'c:b', 'c:c']);
+  g = red(red(way(g), 'g/flightvote', { v: 'stand', keys: ['c:a'] }, 'ann'), 'g/flightvote', { v: 'stand', keys: ['c:b', 'c:c'] }); expect(g.flight).toMatchObject({ st: 'stand', rally: true }); expect(rallied(g)).toBe(true); expect(log(g)).toContain('B goes back into the fight.');
+  expect(voteOpen(down(g, 'b'))).toBe(false); expect(voteOpen(down(g, 'c'))).toBe(true);   // it was counted already; another one falling is a new question
+  const fell = spent(down(fight(), 'd'), 'b'); expect(voteOpen(fell)).toBe(true); expect(voteOpen(worn(red(fell, 'g/spent', { key: 'c:b', end: true }), 'b', 9))).toBe(false);   // healed: no question any more
+  expect(rallied(red(down(fight(), 'c', 'd'), 'g/flightway', { none: true }))).toBe(true); expect(rallied(spent(down(red(fight(), 'g/allowset', { flee: 'off' }), 'd'), 'b'))).toBe(true); expect(rallied(fight())).toBe(false);
+});
+test('@quick MD-205: spent is who is at a quarter or less with nobody to heal them; told before the turn, and back in the fight after the vote', async () => {
+  const chars = 'abcd'.split('').map(id => ({ id, name: id.toUpperCase(), class: 'Fighter', level: 1, hp: { cur: id === 'b' ? 2 : 10, max: 10 }, items: [] })), AXE = { key: 'atk:x', label: 'Axe', reach: 5, bonus: 5, dmg: '1d8' };
+  const make = (o = {}) => ({ bag: { characters: chars, init: { rows: [{ name: 'Orc 1', hp: { cur: 15, max: 15 }, ac: 13 }] } }, attacksOf: () => [AXE], healFor: () => ({ kind: 'none' }), save() {}, monsterInfo: () => ({ speed: 30, attacks: [{ name: 'Claw', reach: 5, toHit: 3, damage: '1d6' }] }), ...o });
+  const g0 = turn(worn(fight([['Orc 1', 7, 4]]), 'b'), 'c:b'), pd = make(); expect(spentNow(g0, 'c:b', pd)).toBe(true); expect(spentNow(g0, 'c:c', pd)).toBe(false); expect(spentNow(g0, 'c:b', make({ hasPotion: id => id === 'c' }))).toBe(false); expect(spentNow(g0, 'c:b', make({ powersOf: id => id === 'b' ? [{ id: 'w', kind: 'heal', left: 1 }] : [] }))).toBe(false); expect(spentNow(g0, 'c:b', make({ powersOf: id => id === 'c' ? [{ id: 'l', kind: 'touch', left: 0 }] : [] }))).toBe(true);
+  const cleric = { ...pd, bag: { ...pd.bag, characters: chars.map(c => c.id === 'c' ? { ...c, class: 'Cleric' } : c) } }, gc = { ...g0, cards: { ...g0.cards, sc: { ...g0.cards.sc, card: { ...g0.cards.sc.card, cls: 'Cleric' } } } }; expect(spentNow(gc, 'c:b', { ...cleric, healFor: id => id === 'c' ? { kind: 'slot', left: 1 } : { kind: 'none' } })).toBe(false); expect(spentNow(gc, 'c:b', { ...cleric, healFor: id => id === 'c' ? { kind: 'slot', left: 0 } : { kind: 'none' } })).toBe(true); expect(spentNow(down(gc, 'c'), 'c:b', { ...cleric, healFor: id => id === 'c' ? { kind: 'slot', left: 1 } : { kind: 'none' } })).toBe(true);   // the healer has fallen
+  let g = g0; const did = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), emit() {}, submit: (k, d) => { const o = g; g = red(g, k, d); if (g !== o) did.push(k); return g !== o; } };
+  await playTurn(t, g, 'c:b', pd, { rng: () => .5 }); expect(did).not.toContain('g/strike');   // on its own it holds back
+  g = red(red(way(turn(spent(down(g0, 'd'), 'b'), 'c:b')), 'g/flightvote', { v: 'stand', keys: ['c:a'] }, 'ann'), 'g/flightvote', { v: 'stand', keys: ['c:b', 'c:c'] }); expect(g.flight.rally).toBe(true); did.length = 0;
+  await playTurn(t, g, 'c:b', pd, { rng: () => .5 }); expect(did).toContain('g/strike');
+});
+test('@quick MD-205: the bot says so by itself as its turn comes, and does not move while the others vote', async () => {
+  const chars = 'abcd'.split('').map(id => ({ id, name: id.toUpperCase(), class: 'Fighter', level: 1, hp: { cur: id === 'b' ? 2 : id === 'd' ? 0 : 10, max: 10 }, items: [] })), pd = { bag: { characters: chars, init: { rows: [{ name: 'Orc 1', hp: { cur: 15, max: 15 }, ac: 13 }] } }, attacksOf: () => [], healFor: () => ({ kind: 'none' }), save() {}, monsterInfo: () => null };
+  let g = turn(down(worn(fight(), 'b'), 'd'), 'c:b'); const did = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), emit() {}, submit: (k, d) => { const o = g; g = red(g, k, d); if (g !== o) did.push(k); return g !== o; } }, state = {};
+  tickBots(t, g, pd, state, { delay: 0 }); expect(did).toEqual(['g/spent']); expect(voteOpen(g)).toBe(true); tickBots(t, g, pd, state, { delay: 0 }); await new Promise(r => setTimeout(r, 30)); expect(did).toEqual(['g/spent']);
 });
