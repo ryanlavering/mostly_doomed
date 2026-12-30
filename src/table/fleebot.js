@@ -31,7 +31,7 @@ export function nearestWay(g, entries = [], out = false) {
 /** Who fetches whom: each of the fallen by the nearest who still has a hand for it. [keys] for `key`, nearest first. */
 export function toFetch(g, key, cap) {
   const up = voters(g), room = Object.fromEntries(up.map(k => [k, cap(k)])), mine = [];
-  const lying = Object.entries(g.dying || {}).filter(([k, x]) => x.st !== 'dead' && g.pos[k] && !(g.carry || {})[k]).map(([k]) => k);
+  const lying = Object.entries(g.dying || {}).filter(([k, x]) => x.st !== 'dead' && g.pos[k] && !g.pos[k].in && !(g.carry || {})[k]).map(([k]) => k);
   const pairs = lying.flatMap(w => up.map(k => ({ w, k, d: gap(g.pos[k], g.pos[w], distOf(g)) }))).sort((a, b) => a.d - b.d || (a.k + a.w < b.k + b.w ? -1 : 1)), done = new Set();
   for (const p of pairs) if (!done.has(p.w) && room[p.k] > 0) { done.add(p.w); room[p.k]--; if (p.k === key) mine.push(p.w); }
   return mine;

@@ -9,14 +9,16 @@ import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
 import { swallows } from '../src/rulesets/5e/threat.js';
 import { playTurn, meOf, baseName, riderCard } from '../src/table/botrun.js';
 import { foesOf, patientsOf } from '../src/table/bots.js';
-import { insideOf, canSwallow, preyOf } from '../src/table/gullet.js';
+import { insideOf, canSwallow, preyOf, sweepOf, pullable } from '../src/table/gullet.js';
+import { dyingBy } from '../src/table/npc.js';
 import { tickGut } from '../src/table/gutrun.js';
 import { condsIn, stanceWords } from '../src/table/stance.js';
 import { clear, whyNot } from '../src/table/range.js';
-import { heldBy } from '../src/table/conds.js';
+import { heldBy, gripOf } from '../src/table/conds.js';
+import { legalActions } from '../src/table/palette.js';
 import { monsterInfo } from '../src/hooks.js';
 
-const mon = n => P.monsters.find(m => m.name === n), SIZE = { Behir: 3, Remorhaz: 3, Tarrasque: 4, Kraken: 4, 'Purple Worm': 4, 'Giant Frog': 1, 'Giant Toad': 2, Ogre: 2 };
+const mon = n => P.monsters.find(m => m.name === n), SIZE = { Behir: 3, Remorhaz: 3, Tarrasque: 4, Kraken: 4, 'Purple Worm': 4, 'Giant Frog': 1, 'Giant Toad': 2, Ogre: 2, 'Gelatinous Cube': 2, 'Shambling Mound': 2 };
 /** `foe` at (8, 4), its turn; heroes at `at`. */
 function table(foe, at = [[7, 4], [7, 5]], { species = 'Human', pass = false } = {}) {
   let n = 0; const key = `m:${foe} 1`, T = { key, said: [], saves: [] }, red = (k, d = {}, a = 'dm') => { const was = T.g; T.g = game.reduce(was, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }); return T.g !== was; };
@@ -26,7 +28,7 @@ function table(foe, at = [[7, 4], [7, 5]], { species = 'Human', pass = false } =
   T.row = { name: key.slice(2), ac: 10, total: 30, hp: { cur: 300, max: 300 } }; T.sheets = at.map((_, i) => ({ id: 'h' + i, hp: { cur: 90, max: 90 } }));
   T.pd = { bag: { characters: T.sheets, init: { rows: [T.row] } }, save() {}, monsterInfo: x => monsterInfo(mon(baseName(x))), attacksOf: () => [], rollSave: (who, ab, o) => { T.saves.push([who, ab, o.dc]); return { ok: true, total: 1, pass }; } };
   T.t = { meta: { roomId: 's' + foe }, emit() {}, view: () => ({ me: 'dm', host: 'dm', game: T.g, members: [] }), submit: (k, d = {}) => red(k, d) }; T.red = red;
-  T.hold = (k = 'c:h0') => red('g/cond', { key: k, name: 'grappled', on: true, by: key, src: 'x', dc: 15, ft: 30, also: ['restrained'] });
+  T.lone = k => red('g/swallow', { key, target: k }); T.hold = (k = 'c:h0') => red('g/cond', { key: k, name: 'grappled', on: true, by: key, src: 'x', dc: 15, ft: 30, also: ['restrained'] });
   T.tick = () => tickGut(T.t, T.g, T.pd, () => .5); T.turn = () => red('g/endturn', {}); T.log = () => T.g.events.map(e => e.w || e.x || '').join(' | ');
   T.play = o => playTurn(T.t, T.g, key, T.pd, { rng: () => .7, say: x => T.said.push(x), ...o }); return T;
 }
@@ -80,6 +82,37 @@ test('@quick MD-186: whoever is inside goes where the monster goes and cannot wa
   T.turn(); expect(T.red('g/move', { key: 'c:h0', from: { x: 10, y: 4 }, path: [{ x: 9, y: 4 }] })).toBe(false);
   for (const [k, d] of [['g/down', { key: T.key }], ['g/unplace', { key: T.key }], ['g/enc', { end: true }], ['g/move', { key: 'c:h0', forced: true, path: [{ x: 3, y: 3 }] }]]) { const X = eaten('Behir'); expect(X.red(k, d), k).toBe(true); if (k === 'g/down') expect(X.log()).toContain('crawls out of Behir 1'); const p = X.g.pos['c:h0']; expect(p, k).toBeTruthy(); expect(p.in, k).toBeUndefined(); expect(Object.values(X.g.pos).some(q => q.maw), k).toBe(false); }
 });
+test('@quick MD-187: nobody tends or picks up the dying through the wall of a belly', () => {
+  for (const swallowed of [false, true]) { const T = swallowed ? eaten('Behir') : table('Behir'); T.red('g/down', { key: 'c:h0' }); expect(inside(T).length).toBe(+swallowed); T.turn(); while (T.g.enc.order[T.g.enc.turn] !== 'c:h1') T.turn();
+    expect(dyingBy(T.g, 'c:h1').length, String(swallowed)).toBe(+!swallowed); expect(T.red('g/carry', { key: 'c:h0', by: 'c:h1' })).toBe(!swallowed); }
+});
 test('@quick MD-186: a saved place keeps who is inside', () => {
   const T = eaten('Behir'), g = JSON.parse(JSON.stringify(T.g)); expect(T.red('g/restore', { label: 'x', pub: { ...g, map: { enc: encode(makeMap(24, 12)), label: 'T' } } })).toBe(true); expect(T.g.pos['c:h0']).toEqual(g.pos['c:h0']); expect(inside(T)).toEqual(['c:h0']);
+});
+
+test('@quick MD-187: the cube and the mound say what their stat blocks say', () => {
+  const act = n => TEXT[n].actions.find(x => x[0] === 'Engulf')[1], C = swallows('Gelatinous Cube'), M = swallows('Shambling Mound'), trait = TEXT['Gelatinous Cube'].traits[0][1];
+  for (const x of [`DC ${C.sweep.dc} Dexterity`, `(${C.sweep.dmg}) acid damage and is engulfed`, `takes 21 (${C.dmg}) ${C.type} damage at the start`, `DC ${C.esc} Strength check`]) expect(act('Gelatinous Cube')).toContain(x); expect(trait).toContain(`DC ${C.pull.dc} Strength check`); expect(trait).toContain(`takes 10 (${C.pull.dmg}) acid`); expect(trait).toContain('up to four');  expect(C.room).toBe(4);
+  expect(act('Shambling Mound')).toContain(`DC ${M.start.dc} Constitution saving throw at the start`); expect(act('Shambling Mound').replace(/ \+ /g, '+')).toContain(`(${M.dmg}) ${M.type}`); expect(TEXT['Shambling Mound'].actions[0][1]).toContain(`escape DC ${M.esc}`);
+});
+test('@quick MD-187: a cube flows over everybody in its way with its action: a save each, and who fails is inside, restrained but not blinded', async () => {
+  const T = table('Gelatinous Cube', [[7, 4], [7, 5], [14, 4]]); expect(sweepOf(T.g, T.key)).toEqual(['c:h0', 'c:h1']); await T.play();
+  expect(T.g.tpl.map(x => [x.on, x.spell, x.save, x.dc, x.dmg, x.half])).toEqual([['c:h0', 'Engulf', 'dex', 12, '3d6', false], ['c:h1', 'Engulf', 'dex', 12, '3d6', false]]); expect(T.said.filter(x => /Pseudopod/i.test(x))).toEqual([]);
+  T.red('g/tplsave', { id: T.g.tpl[0].id, key: 'c:h0', ok: false }); T.red('g/tplsave', { id: T.g.tpl[1].id, key: 'c:h1', ok: true }); expect(inside(T)).toEqual(['c:h0']); const c = condsIn(T.g, 'c:h0'); expect(c).toContain('restrained'); expect(c).not.toContain('blinded'); expect(stanceWords(T.g, 'c:h0')).toContain('engulfed by Gelatinous Cube 1'); expect(T.log()).toContain('engulfs');
+  const far = table('Gelatinous Cube', [[5, 4], [5, 5]]); await far.play(); expect(far.g.pos[far.key].x).toBeLessThan(8); expect(far.g.tpl.length).toBeGreaterThan(0); expect(far.g.tpl.every(x => x.spell === 'Engulf')).toBe(true);   // a walk first, the last step is into them
+});
+test('@quick MD-187: out of a cube: by a Strength check of their own, or pulled by a friend beside it, never from afar', async () => {
+  const go = () => { const T = table('Gelatinous Cube', [[7, 4], [7, 5], [14, 4]]); expect(T.lone('c:h0')).toBe(true); return T; };
+  const T = go(); T.turn(); expect(gripOf(T.g, 'c:h0')).toMatchObject({ dc: 12, str: true }); expect(legalActions(T.g, 'c:h0', T.pd).find(a => a.id === 'escape').hint).toContain('Strength'); T.red('g/stance', { key: 'c:h0', act: 'escape', total: 11, d20: 11, skill: 'strength' }); expect(inside(T)).toEqual(['c:h0']);
+  const F = go(); F.turn(); F.red('g/stance', { key: 'c:h0', act: 'escape', total: 12, d20: 12, skill: 'strength' }); expect(inside(F)).toEqual([]); const p = F.g.pos['c:h0']; expect(p.at).toBeUndefined(); expect(p.x >= 8 && p.x < 10 && p.y >= 4 && p.y < 6).toBe(false); expect(F.g.pos[F.key].maw).toBeUndefined(); expect(F.g.enc.acts['c:h0'].action).toBe(true);
+  const P = go(); expect(pullable(P.g, 'c:h1')).toEqual(['c:h0']); expect(pullable(P.g, 'c:h2')).toEqual([]); expect(P.red('g/pull', { key: 'c:h1', on: 'c:h0', total: 15 })).toBe(false); P.turn(); P.turn(); expect(legalActions(P.g, 'c:h1', P.pd).some(a => a.id === 'pull:c:h0')).toBe(true); expect(P.red('g/pull', { key: 'c:h1', on: 'c:h0', total: 15 }, 'stranger')).toBe(false); expect(P.red('g/pull', { key: 'c:h1', on: 'c:h0', total: 15 })).toBe(true); expect(inside(P)).toEqual([]); expect(P.g.enc.acts['c:h1'].action).toBe(true);
+  const B = go(); B.turn(); await playTurn(B.t, B.g, 'c:h0', B.pd, { rng: () => .95, say() {} }); expect(inside(B)).toEqual([]); expect(B.log()).toContain('breaks free');   // a bot does not stay in there
+});
+test('@quick MD-187: a mound engulfs whom both its slams hit; they can still be reached, and save against its grip each turn', async () => {
+  const T = table('Shambling Mound'), at = meOf(T.g, T.key, T.pd).attacks[0], slam = (k, d, made) => playTurn(T.t, T.g, T.key, T.pd, { own: true, rng: () => (d - .5) / 20, say() {}, steps: [{ t: 'attack', target: k, attack: at.key, ...(made ? { made } : {}) }] });
+  await slam('c:h0', 15); expect(inside(T)).toEqual([]); await slam('c:h1', 15, [at.key]); expect(inside(T)).toEqual([]);
+  const X = table('Shambling Mound'); await X.play();
+  expect(inside(X).length).toBe(1); const k = inside(X)[0], o = k === 'c:h0' ? 'c:h1' : 'c:h0'; expect(clear(X.g.map, X.g.pos[o], X.g.pos[k])).toBe(true); expect(foesOf(X.g, X.key)).toContain(k); expect(condsIn(X.g, k)).toEqual(expect.arrayContaining(['blinded', 'restrained'])); expect(canSwallow(X.g, X.key, o)).toBe(false);
+  X.turn(); X.turn(); X.tick(); X.tick();   // its own turn ended with the slams
+  expect(X.g.tpl.filter(x => x.spell === 'Engulf').map(x => [x.on, x.save, x.dc, x.dmg, x.half])).toEqual([[k, 'con', 14, '2d8+4', false]]);
 });

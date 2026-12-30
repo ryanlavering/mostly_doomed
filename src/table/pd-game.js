@@ -146,7 +146,7 @@ export const game = {
     if (rs !== undefined) return rs;
     const tr = reduceTries(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-413
     if (tr !== undefined) return tr;
-    const gt = reduceGut(g, op, g.dm || ctx.host); if (gt !== undefined) return gt;   // MD-186
+    const gt = reduceGut(g, op, g.dm || ctx.host, owns); if (gt !== undefined) return gt;   // MD-186
     const ot = reduceOffturn(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (ot !== undefined) return ot;   // MD-181, MD-182
     const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf, use: freshUse});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;

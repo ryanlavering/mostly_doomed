@@ -1,6 +1,6 @@
 /* PD-348 F11: looking over a captive or reward. A character within reach examines it; the DM calls for a check (skill and DC); the player rolls; pass or fail is worked out
    from the DM's DC. A pass lets the DM tell what it showed (the item becomes "known"); a failure leaves its condition unknown. Ops: g/exam, g/check, g/checkres, g/know, g/exdone. */
-import { skillBonus } from '../characters.js';
+import { skillBonus, modOf } from '../characters.js';
 import { CHECK_SKILLS } from './pd-game.js';
 import { vitals } from './npc.js';
 import { deadTag } from './dead.js';
@@ -31,7 +31,8 @@ export function pickLock(t, key, door, mod) {
 }
 export function rollCheck(bag, key, skill, rng = Math.random, peek = false) {
   const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2));
-  let bonus = 0; try { bonus = ch ? skillBonus(ch, skill) || 0 : 0; } catch {}
+  let bonus = 0; try { bonus = !ch ? 0 : skill === 'strength' ? modOf(ch, 'str') || 0 : skillBonus(ch, skill) || 0;   // a bare Strength check (MD-187)
+   } catch {}
   const one = () => 1 + Math.floor(rng() * 20), first = one(), d20 = clumsy(ch) ? Math.min(first, one()) : first;
   const guided = ch && ch.active && ch.active.guidance && !peek ? 1 + Math.floor(rng() * 4) : 0;   // MD-50: Guidance, used up by this check
   if (guided) { const pd = host(), a = { ...ch.active }; delete a.guidance; if (pd && pd.charOps) { pd.charOps.edit(ch.id, { active: a }); pd.save(); } else ch.active = a; }
@@ -40,7 +41,7 @@ export function rollCheck(bag, key, skill, rng = Math.random, peek = false) {
 
 /** Breaking out of a grapple: Athletics or Acrobatics, whichever is better on the sheet. */
 export const escapeSkill = (bag, key) => { const [a, b] = ['athletics', 'acrobatics'].map(s => rollCheck(bag, key, s, () => 0, true).bonus); return b > a ? 'acrobatics' : 'athletics'; };
-export function rollEscape(bag, key, rng = Math.random) { const skill = escapeSkill(bag, key), {total, d20} = rollCheck(bag, key, skill, rng); return {total, d20, skill}; }
+export function rollEscape(bag, key, rng = Math.random, str = false) { const skill = str ? 'strength' : escapeSkill(bag, key), {total, d20} = rollCheck(bag, key, skill, rng); return {total, d20, skill}; }
 
 /** The open looks that wait on this person, for the Needs band and the Now strip: the DM rules on each; a player rolls their own. */
 export function examsFor(g, me, isDM) {

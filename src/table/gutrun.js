@@ -5,7 +5,9 @@ import { soakOf } from './powers.js';
 import { rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { nameOf } from './now.js';
-import { swallowsOf, insideOf } from './gullet.js';
+import { insideOf } from './gullet.js';
+import { swallowsOf } from './conds.js';
+import { castAt } from './castrun.js';
 
 const rowOf = (k, pd) => (((pd && pd.bag && pd.bag.init) || {}).rows || []).find(r => 'm:' + r.name === k);
 const now = g => `${g.combats | 0}|${tidOf(g)}`;
@@ -27,6 +29,7 @@ export function tickGut(t, g, pd, rng = Math.random) {
     row.gut = { ...row.gut, acid: now(g) }; pd.save();
     for (const k of insideOf(g, by)) {
       if (g.pos[k].at === tidOf(g) || ((g.dying || {})[k] || {}).st === 'dead') continue;
+      if (S.start) { castAt(t, { by, spell: 'Engulf', save: S.start.save, dc: S.start.dc, dmg: S.dmg, type: S.type, half: false }, [k], rollDice(S.dmg, rng)); continue; }   // MD-187
       let n = rollDice(S.dmg, rng); const r = pd.damageFor && k[0] === 'c' ? pd.damageFor(soakOf(g, k), n, S.type, {}) : null; if (r) n = r.applied;
       const x = `${nameOf(g, k)} takes ${n} ${S.type}${r && r.why ? ` (${r.why})` : ''} inside ${by.slice(2)}`;
       t.submit('g/elog', { text: `${x}.`, ev: { k: 'hurt', a: by, t: k, n, x } }); if (n > 0) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, true);

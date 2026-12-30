@@ -66,8 +66,10 @@ export const SPARE = 50;
 /** What a fight of that worth brings each of n. */
 export const each = (total, n) => total / n;
 /** MD-186: whom a creature swallows (SRD 5.1), by its name in the book, or null: `dmg` = the acid at the start of each of its turns; `out` = so much damage from inside in one turn, and it saves (Constitution, `dc`) or gives them back; `one` = no more than one at a time;
-    `alone` = swallowing is all it does that turn; `save` = a bite is enough, and the save it calls for decides (else it must hold them already); `fits(species)` = small enough. */
+    `alone` = swallowing is all it does that turn; `save` = a bite is enough, and the save it calls for decides (else it must hold them already); `fits(species)` = small enough.
+    MD-187, those that engulf: `conds` = what it does when not blinded and restrained; `esc` = the number to break free, `str` when only Strength counts; `open` = wrapped up, not shut in; `start` = a save against the damage; `twice` = both slams of a turn on one target; `sweep` = its action: it flows over whoever is in the way ({save, dc, dmg}), `room` for so many; `pull` = a friend can pull them out. */
 const LITTLE = /halfling|gnome|kobold|goblin(?!oid)/i, ANY = () => true, gut = (dmg, n, dc, more) => ({ dmg, type: 'acid', ...(n ? { out: { n, dc } } : {}), fits: ANY, ...more });
 const GUTS = { Behir: gut('6d6', 30, 14, { one: true, alone: true }), Remorhaz: gut('6d6', 30, 15, { alone: true }), Kraken: gut('12d6', 50, 25, { alone: true }), 'Purple Worm': gut('6d6', 30, 21, { save: true }), Tarrasque: gut('16d6', 60, 20),
-  'Giant Frog': gut('2d4', 0, 0, { one: true, alone: true, fits: s => LITTLE.test(String(s || '')) }), 'Giant Toad': gut('3d6', 0, 0, { one: true, alone: true }) };
+  'Giant Frog': gut('2d4', 0, 0, { one: true, alone: true, fits: s => LITTLE.test(String(s || '')) }), 'Giant Toad': gut('3d6', 0, 0, { one: true, alone: true }),
+  'Gelatinous Cube': gut('6d6', 0, 0, { conds: ['restrained'], esc: 12, str: true, room: 4, save: true, sweep: { save: 'dex', dc: 12, dmg: '3d6' }, pull: { dc: 12, dmg: '3d6' } }), 'Shambling Mound': gut('2d8+4', 0, 0, { type: 'bludgeoning', one: true, twice: true, open: true, esc: 14, start: { save: 'con', dc: 14 } }) };
 export const swallows = name => Object.hasOwn(GUTS, name) ? GUTS[name] : null;

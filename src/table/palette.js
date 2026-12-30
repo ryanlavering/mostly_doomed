@@ -8,7 +8,8 @@ import { gap, rangeOf, distOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed, stanceOf } from './stance.js';
 import { shieldFor } from './botrun.js';
-import { marksOn } from './conds.js';
+import { gripOf } from './conds.js';
+import { pullable } from './gullet.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { houseRule } from './allow.js';
 import { foesOf } from './bots.js';
@@ -37,7 +38,9 @@ export function legalActions(g, key, pd, want = {}) {
   for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: `Medicine against DC ${rulesetOfTable(g).down.TEND_DC}: no more ${rulesetOfTable(g).down.saveName}s` } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
-  const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
+  const nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
+  const grip = gripOf(g, key); for (const k of pullable(g, key)) add('action', 'pull:' + k, `Pull ${nm(k)} out`, { why: act(), weight: 92, data: { pull: k, hint: 'A Strength check. It burns.' } });   // MD-187
+  if (grip) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}${grip.str ? 'Strength' : 'Athletics or Acrobatics'}${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
   if (T.MOVES.disengage) add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', S.dash, { why: act(use.dash ? S.dashed : ''), weight: a.why && !close ? 70 : 10, data: { hint: S.dashHint } });
   if (T.MOVES.step) add('action', 'step', 'Step', { why: act(use.step ? 'Tap a square next to you.' : ''), weight: close ? 40 : 3, data: { hint: 'One square, and nobody may strike at you for it' } });
@@ -63,9 +66,9 @@ export function legalActions(g, key, pd, want = {}) {
   if (T.standSpends() && (stanceOf(g, key).prone || sheetProne(g, key))) add('action', 'stand', 'Stand up', { why: act(), weight: 102, data: { hint: S.stand } });
   else if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
   if (key[0] === 'c') {   // MD-53: the wounded, and the way out
-    const run = fleeing(g, key), nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
+    const run = fleeing(g, key);
     if (run && atWay(g, key)) add('free', 'out', 'Leave by the way out', { weight: 99, data: { hint: loadOf(g, key) ? 'With whoever you carry' : 'Off the map: your part in this fight is over' } });
-    for (const [w, x] of Object.entries(g.dying || {})) if (w !== key && x.st !== 'dead' && g.pos[w] && !(g.carry || {})[w] && near(p, g.pos[w])) add('free', 'lift:' + w, `Carry ${nm(w)}`, { why: pd && pd.handsOf && !handsFor(g, key, pd).now ? 'Free a hand first.' : '', weight: run ? 98 : 25, data: { lift: w, hint: 'Takes a hand, and each step costs more' } });
+    for (const [w, x] of Object.entries(g.dying || {})) if (w !== key && x.st !== 'dead' && g.pos[w] && !g.pos[w].in && !(g.carry || {})[w] && near(p, g.pos[w])) add('free', 'lift:' + w, `Carry ${nm(w)}`, { why: pd && pd.handsOf && !handsFor(g, key, pd).now ? 'Free a hand first.' : '', weight: run ? 98 : 25, data: { lift: w, hint: 'Takes a hand, and each step costs more' } });
     for (const w of Object.keys(g.carry || {})) if (g.carry[w] === key) add('free', 'drop:' + w, `Put ${nm(w)} down`, { weight: run ? 1 : 30, data: { lay: w } });
   }
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, l.chest ? 'Open the chest' : `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });

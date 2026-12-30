@@ -26,7 +26,10 @@ import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { playTurn, paceOf, baseName } from './botrun.js';
+import { playTurn, paceOf, baseName, rollDice } from './botrun.js';
+import { castAt, laySweep } from './castrun.js';
+import { gripOf, swallowsOf } from './conds.js';
+import { sweepOf } from './gullet.js';   // MD-187
 import { rollInitiative } from './encpane.js';
 import { dmCall } from './allow.js';
 import { askFirst, renderAllow, offWhy } from './allowpane.js';
@@ -138,7 +141,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (id === 'raise') t.submit('g/stance', { key: act, act: 'raise', n: a.n });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
-    else if (a.id === 'escape') { const skill = escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng)); }
+    else if (a.pull) ownCheck(t, pd0 && pd0.bag, act, 'strength', 'Strength', r => { const p = (swallowsOf(g, (g.pos[a.pull] || {}).in) || {}).pull; handCheck(t, { op: 'g/pull', base: { key: act, on: a.pull }, key: act, r, label: 'Strength' }); if (p) castAt(t, { by: act, spell: 'Acid', dmg: p.dmg, type: 'acid' }, [act], rollDice(p.dmg)); });   // MD-187
+    else if (a.id === 'escape') { const str = !!(gripOf(g, act) || {}).str, skill = str ? 'strength' : escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng, str)); }
     else if (a.id === 'out') t.submit('g/out', { key: act });
     else if (a.lamp) lightUp(t, act, a.lamp);   // MD-102
     else if (a.lift || a.lay) t.submit('g/carry', { key: a.lift || a.lay, by: a.lift ? act : null });   // MD-53
@@ -188,7 +192,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
       }
     } else if (used.action && !again && !off) now.text = tapped ? `${nameOf(g, tapped)}${aim.foeSays(tapped) ? `: ${aim.foeSays(tapped)}` : ''}.` : feetLeft ? 'You can still move.' : 'That is all for this turn.';
     else if (off) now.text = p.why || `Off-hand attack on ${name}, bonus action`;
-    if (monMine && !used.action) { regain(g, act, pd0); const at = now.actions.findIndex(a => a.id === 'attack') + 1; now.actions.splice(at, 0, ...areasOf(act, pd0).map((s, i) => ({ id: 'breath' + i, label: s.name, reason: 'Point it on the map', area: s }))); }   // MD-150
+    if (monMine && !used.action) { regain(g, act, pd0); const at = now.actions.findIndex(a => a.id === 'attack') + 1; now.actions.splice(at, 0, ...areasOf(act, pd0).map((s, i) => ({ id: 'breath' + i, label: s.name, reason: 'Point it on the map', area: s }))); if (sweepOf(g, act).length) now.actions.splice(at, 0, { id: 'engulf', label: `Engulf ${sweepOf(g, act).length}`, reason: `Flow over ${sweepOf(g, act).map(k => nameOf(g, k)).join(', ')}` }); }   // MD-150, MD-187
     if (monMine) { if (weapons) now.actions.splice(now.actions.findIndex(a => a.id === 'end-turn'), 0, { id: 'more', label: 'More…' }); if (isDM && used.action && tapped) now.actions.unshift({ id: 'foecard', label: 'HP and more' }); }
     else if (isDM && used.action && tapped && tapped[0] === 'm') now.actions.unshift({ id: 'foecard', label: 'HP and more' });
   }
@@ -198,6 +202,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   run.lookover = a => { const f = openFeats(g).find(x => x.id === a.fid); if (f) lookDo(t, g, f, a.key, isDM).run(); };   // MD-24
   { const free = !call && !g.halt && e && e.phase === 'free' && !e.defeat, key = free ? handKey(g, me) : null, L = key && offerLamp(g, key);   // MD-102: a person lights their own
     if (L && L.needed) now.actions.unshift({ id: 'lamp', label: L.kind === 'light' ? 'Cast Light' : `Light ${L.name}`, reason: 'It is dark here', key, kind: L.kind }); run.lamp = a => lightUp(t, a.key, a.kind); }
+  run.engulf = () => { undoPoint(t, 'spell', 'Engulf', act); laySweep(t, act); };
   run.foecard = () => openFoe(tapped);
   for (const a of now.actions) if (a.area) run[a.id] = () => aimSpell(t, { ...a.area, key: act, go: () => { undoPoint(t, 'spell', a.area.name, act); return useArea(t, act, a.area, pd0); } });
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)

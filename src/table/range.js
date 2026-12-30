@@ -37,7 +37,7 @@ export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(a
 export const longOf = at => at.ranged || at.thrown ? Math.max(rangeOf(at), at.long || 0) : rangeOf(at);
 /** null when the attack can be made from `a` to `b`, else why not. `far` also allows long range. */
 export function whyNot(map, a, b, at, far = false, D = FIVE) {
-  if (sealed(a, b)) return a.in ? 'there is a monster around you' : 'they are inside a monster';   // MD-186
+  if (sealed(a, b)) return a.in && !a.open ? 'there is a monster around you' : 'they are inside a monster';   // MD-186
   const d = gap(a, b, D), max = far ? longOf(at) : rangeOf(at);
   if (d > max) return `${d} ft away, and ${at.label || 'the attack'} reaches ${max} ft`;
   if (map && d > aimsOn(map) * 5) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
@@ -55,7 +55,7 @@ const HIDES = {h: 2, t: 5, H: 2, T: 5};
 /** Cover (SRD) for a target at `b` against an attack from `a`: {ac: 0|2|5, by}. The clearest open line counts. Another creature standing in the line (`bodies`: [{x, y, sz, name}]) and a half-cover square give +2, a three-quarters square +5;
    the target's own square counts too, unless the attacker is right next to it. The best cover counts, not the sum (PD-372). */
 export function coverOf(map, a, b, bodies = [], D = FIVE) {
-  if (!map || a.in) return {ac: 0, by: ''};
+  if (!map || a.in || (b.in && b.in === a.maw)) return {ac: 0, by: ''};
   let best = null; const close = gap(a, b, D) <= 5;
   const look = l => {
     const mid = l.slice(1, -1); if (mid.some(([x, y]) => BLOCK.has(kindAt(map, x, y)))) return;

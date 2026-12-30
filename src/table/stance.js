@@ -7,7 +7,7 @@
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear, distOf, coverOf } from './range.js';
-import { marksOn, namesOn, holds } from './conds.js';
+import { marksOn, namesOn, holds, gripOf, swallowsOf } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -81,7 +81,7 @@ export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && 
 /** The condition that leaves a creature without actions, or ''. */
 export const helpless = (g, k) => rulesetOfTable(g).conditions.helpless(condsIn(g, k));
 /** What such a creature cannot do in a fight, whoever plays it (P19-1). Ending its turn, saves and a forced move by the DM still go through. */
-const NEEDS_BODY = new Set(['g/power', 'g/boon', 'g/search', 'g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry', 'g/out']);
+const NEEDS_BODY = new Set(['g/power', 'g/pull', 'g/boon', 'g/search', 'g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry', 'g/out']);
 export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && d.end !== true && (!!helpless(g, d.key) || (SHUT.has(op.k) && !!(g.pos[d.key] || {}).in)); };
 /** And not from inside a monster (MD-186). */
 const SHUT = new Set(['g/move', 'g/out', 'g/carry', 'g/take', 'g/search']);
@@ -145,7 +145,7 @@ export function saveCover(g, x, k) {
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
-  return [(g.pos[k] || {}).in && `swallowed by ${g.pos[k].in.slice(2)}`, s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
+  return [(g.pos[k] || {}).in && `${(swallowsOf(g, g.pos[k].in) || {}).esc ? 'engulfed' : 'swallowed'} by ${g.pos[k].in.slice(2)}`, s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover], distOf(g)) <= r.ft && clear(g.map, g.pos[k], g.pos[mover], distOf(g)); }) || null;
@@ -232,8 +232,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       }
       const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
-        const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
-        return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+        const c = gripOf(g, key); if (!c || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = !free ? g : c.gut ? (({in: _i, ...rest}) => ({...g, pos: {...g.pos, [key]: rest}}))(g.pos[key]) : setCond(g, key, 'grappled', null), S = {athletics: 'Athletics', acrobatics: 'Acrobatics', strength: 'Strength'};   // gullet.js finds the place
+        return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${Object.hasOwn(S, d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${S[d.skill]}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${Object.hasOwn(S, d.skill) ? S[d.skill] : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
       const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: next}}}; };
       if (d.act === 'raise') return !cur.raise && [1, 2].includes(d.n) && T.raises({foe: monster(key), name: nm, shield: 'shield'}) ? act({raise: d.n}, `${nm} raises a shield: +${d.n} AC until their next turn.`, 'raises a shield', {x: `+${d.n} AC until their next turn`}) : g;

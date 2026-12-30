@@ -5,6 +5,7 @@
    enc.join = [{key, total}]: joined with a higher roll than the creature now acting, so they act from the next round on (the order is never shifted under a running turn). */
 import { lieProne } from './stance.js';
 import { tell } from './events.js';
+import { sealed } from '../map/path.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -44,7 +45,8 @@ export function capSaves(g) {
 }
 /** Whoever lies dying next to `key`, for Stabilise: [{on, name}]. */
 export function dyingBy(g, key) {
-  const p = g.pos[key]; if (!p) return []; const by = q => q && near(p, q, p.sz || 1);
+  const p = g.pos[key]; if (!p) return []; const by = q => q && near(p, q, p.sz || 1) && !sealed(p, q);   // MD-187: not through the wall of a belly
+ 
   return [...Object.entries(g.dying || {}).filter(([k, x]) => k !== key && x.st === 'dying' && by(g.pos[k])).map(([k]) => ({on: k, name: cname(g, k)})), ...Object.entries(g.npcs || {}).filter(([k, x]) => ((g.enc || {}).down || {})[k] && (x.ds || DS).st === 'dying' && by(g.pos[k])).map(([k]) => ({on: k, name: k.slice(2)})),
     ...(g.loot || []).filter(l => l.kind === 'npc' && (vitals(l).ds || {}).st === 'dying' && by(l)).map(l => ({on: 'l:' + l.id, name: plainName(l.label)}))];
 }
@@ -155,7 +157,7 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
         const w = d.key, x = (g.dying || {})[w], has = (g.carry || {})[w], by = d.by === null ? has : d.by, c = typeof by === 'string' && by[0] === 'c' && g.pos[by];
         if (!fight || !c || !x || !g.pos[w] || w === by || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by]) return g;
         if (d.by === null) { const {[w]: _w, ...carry} = g.carry, at = besideSpot(g, c, h.free); return say({...g, carry, pos: {...g.pos, [w]: {...g.pos[w], ...at}}}, `${cname(g, by)} puts ${cname(g, w)} down.`, {k: 'guard', a: by, t: w, w: 'puts down'}); }
-        if (has || x.st === 'dead' || loadOf(g, by) >= 2 || !near(c, g.pos[w], c.sz || 1)) return g;
+        if (has || x.st === 'dead' || g.pos[w].in || loadOf(g, by) >= 2 || !near(c, g.pos[w], c.sz || 1)) return g;
         return say({...g, carry: {...(g.carry || {}), [w]: by}, pos: {...g.pos, [w]: {...g.pos[w], x: c.x, y: c.y}}}, `${cname(g, by)} picks up ${cname(g, w)} and is slower for it.`, {k: 'guard', a: by, t: w, w: 'picks up'});
       }
       const n = (g.npcs || {})[d.key]; if (!n || !fight) return g;

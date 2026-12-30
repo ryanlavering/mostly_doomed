@@ -7,7 +7,9 @@ import { saveHow, saveCover, tollOn } from './stance.js';
 import { botKey, entryOf, rollDice, shrugged } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { takes, savedAs, areaFor } from './burst.js';
-import { soakOf, boostSave } from './powers.js';
+import { soakOf, boostSave, payActs } from './powers.js';
+import { swallowsOf } from './conds.js';
+import { sweepOf } from './gullet.js';
 import { spellDie } from './boons.js';
 import { crNum } from '../map/scene.js';
 import { resultOn } from './result.js';
@@ -37,6 +39,11 @@ export function castAt(t, d, on, n) { for (const k of on) { const p = t.view().g
 export function layLegend(t, { key, area: A, on }, rng = Math.random) {
   const d = { by: key, spell: A.name, save: A.save, dc: A.dc, ...(A.dmg ? { dmg: A.dmg, type: A.type, half: !!A.half } : {}), ...(A.prone ? { prone: true } : {}), ...(A.cond ? { cond: A.cond, again: !!A.again, ...(A.lasts ? { lasts: A.lasts } : {}) } : {}) };
   if (A.picks && A.picks < 9) castAt(t, { ...d, ...(A.once ? { aura: `${A.name}|${key}`, spares: true } : {}) }, on, A.dmg ? rollDice(A.dmg, rng) : undefined); else castTemplate(t, { ...areaFor(t.view().game.pos[key], { r: A.r }), ...d, among: on }, rng);
+}
+/** MD-187: a cube flows over whoever is in its way: its action, and a save for each. True when it did. */
+export function laySweep(t, key, rng = Math.random) {
+  const g = t.view().game, W = (swallowsOf(g, key) || {}).sweep, on = W ? sweepOf(g, key) : []; if (!on.length || !payActs(g, key, 1) || !t.submit('g/cast', { key, name: 'Engulf', time: 'action', level: 0, breath: true })) return false;
+  castAt(t, { by: key, spell: 'Engulf', save: W.save, dc: W.dc, dmg: W.dmg, type: 'acid', half: false, swallow: true }, on, rollDice(W.dmg, rng)); return true;
 }
 /** MD-88: a person's own spell: laid down first, then its damage dice are thrown. Taken back, or the mat gone, the card keeps offering the roll; the spell is never lost. Rolled for you: as castTemplate. */
 export function castOwn(t, d) {
