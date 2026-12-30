@@ -74,6 +74,15 @@ test('MD-223: the coin is tossed over whoever gets the money: the trader when a 
   await deal('buys a Rope from Bo for 1 gp'); expect(await over()).toBe(6); await deal('sells a Rope to Bo for 5 sp'); expect(await over()).toBe(2);
 });
 
+test('MD-224: whose words stand there stays until they are gone, a mere description too; the others may walk', async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable; window.__k = ['Wren', 'Bo'].map((name, i) => { const id = window.__pd.charOps.create(name); t.submit('g/seat', { bot: true, card: { cid: id, name, cls: 'Cleric', level: 1, hp: { max: 8, cur: 8 }, speed: 30 } }); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 + 3 * i }); return 'c:' + id; }); t.submit('g/enc', {}); }); await page.waitForTimeout(900);
+  const at = i => page.evaluate(i => { const p = window.__pdTable.view().game.pos[window.__k[i]]; return p.x + ',' + p.y; }, i), a0 = await at(0), b0 = await at(1);
+  await page.evaluate(() => { const t = window.__pdTable, [a, b] = window.__k, go = k => { const p = t.view().game.pos[k]; (t.view().game.enc.queue || []).filter(q => q.key === k).forEach(q => t.submit('g/unqueue', { id: q.id })); t.submit('g/queue', { key: k, path: [{ x: p.x + 1, y: p.y }, { x: p.x + 2, y: p.y }] }); }; t.submit('g/elog', { text: 'x', ev: { k: 'check', a, n: 4, w: 'looks over the well', say: { x: 0, y: 0, by: 'A well', t: 'Deep, and older than the house that stands beside it by a long way.', on: 'plaque', soft: true } } }); go(a); go(b); });
+  await expect(page.locator('.npcword')).toHaveCount(1); await expect.poll(() => at(1)).not.toBe(b0); expect(await at(0)).toBe(a0); await page.waitForTimeout(1200); await expect(page.locator('.npcword')).toHaveCount(1); expect(await at(0)).toBe(a0);
+  await page.locator('.npcword').click(); await expect.poll(() => at(0), { timeout: 8000 }).not.toBe(a0);
+});
+
 test('MD-210: nothing goes on by itself while somebody speaks; the end of the time or a tap lets it', async ({ page, app }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map); await page.waitForTimeout(900);
   const waits = () => page.evaluate(async () => (await import('/src/table/decide.js')).waits(window.__pdTable)), say = t => page.evaluate(t => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'x', say: { x: 4, y: 4, ...(t ? { t } : {}) } } }), t);

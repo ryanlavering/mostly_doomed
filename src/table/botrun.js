@@ -8,6 +8,7 @@ import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { undoPending } from './undo.js';
 import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-466
+import { readers } from './moments.js';   // MD-224
 import { rollCheck, rollEscape } from './exam.js';
 import { ownRoll, sayRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
@@ -565,7 +566,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!rulesetOfTable(g).known) return;   // rules this version does not know: nobody is played here
   { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
   if (throwing.size) return;   // PD-436: dice are in the air
-  if (g.halt || dmCall(g, g.dm || t.view().host) || waits(t)) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make, or (PD-466) the player a decision; what was waiting keeps the time it had left
+  if (g.halt || dmCall(g, g.dm || t.view().host) || waits(t) || (g.enc && g.enc.phase === 'combat' && readers(t).has(activeKey(g)))) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make, or (PD-466) the player a decision; what was waiting keeps the time it had left
   const vote = voteOpen(g); if (vote) state.halted = state.halted || Date.now();   // MD-53: the turns wait for the vote; who falls or is healed meanwhile is still seen to
   if (state.halted && !vote) { const gone = Date.now() - state.halted; state.halted = 0; state.quiet = Date.now(); for (const h of held.values()) { h.at += gone; h.due += gone; } }
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
@@ -691,14 +692,14 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
   playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target, ...(best.power ? { power: best.power } : {}), ...(best.acts ? { acts: best.acts } : {}) }] }); return true;
 }
 /** MD-40: one round of the search after a fight: all go at once. Whatever one of them finds brings the rest there, then they fan out again. */
-function tickSweep(t, g, pd, state, mine, opts, now) {
+function tickSweep(t, g, pd, state, mine, opts, now, held = false) {
   const id = [(t.meta && t.meta.roomId) || 'x', (g.map && g.map.label) || '', g.combats | 0].join('|'), s = state.sweep && state.sweep.id === id ? state.sweep : (state.sweep = { id, round: 0, seenAt: {}, been: new Set(), known: null, rally: null, last: 0, looked: 0, next: 0 });
   if (!g.map || !mine.length || g.enc.queue.length || (g.dreq || []).length || now < s.next || (motionMode() === 'full' && busyMs(t) > 0)) return;
   s.round++; g.map.cells.forEach((c, i) => { if (c !== 'u' && s.seenAt[i] === undefined) s.seenAt[i] = s.known ? s.round : -9; });
   for (const k of mine) { const p = g.pos[k]; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s.been.add((p.x + x) + ',' + (p.y + y)); }
   const skip = new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1).split('>')[0]), ...leftCaptives(t)]), meFor = k => meOf(g, k, pd), prizes = (g.loot || []).filter(l => !(l.kind === 'npc' && (l.known || skip.has(l.id))));
   const fresh = s.known && prizes.find(l => !s.known.has(l.id)); s.known = new Set([...(s.known || []), ...prizes.map(l => l.id)]); if (fresh) s.rally = { x: fresh.x, y: fresh.y, n: 2 };
-  const over = () => t.submit('g/idle', { done: true }), enough = !prizes.length && opts.share && opts.share(g) >= SEEN_ENOUGH;
+  const over = () => held || t.submit('g/idle', { done: true }), enough = !prizes.length && opts.share && opts.share(g) >= SEEN_ENOUGH;
   if (enough && s.last >= LAST_MOVES) return over();
   const how = { seenAt: s.seenAt, round: s.round, been: s.been, skip, shut: heldLocks(g, state) }; let plan = [];
   if (s.rally && s.rally.n-- > 0) { const all = rallyPlan(g, mine, meFor, s.rally), one = prizes.length ? sweepPlan(g, [[...mine].sort((a, b) => Math.hypot(g.pos[a].x - s.rally.x, g.pos[a].y - s.rally.y) - Math.hypot(g.pos[b].x - s.rally.x, g.pos[b].y - s.rally.y))[0]], meFor, how) : []; const e = one[0] && one[0].path.at(-1); plan = [...one, ...all.filter(p => !one.some(o => o.key === p.key) && !(e && p.path.at(-1).x === e.x && p.path.at(-1).y === e.y))]; }
@@ -735,34 +736,34 @@ function toPin(t, g, pd, state, mine, now) {
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
-  const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && botKey(g, k, false, v.me, isDM));   // an unconscious bot does nothing
+  const all = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && botKey(g, k, false, v.me, isDM)), stay = readers(t), mine = all.filter(k => !stay.has(k)), held = mine.length < all.length;   // an unconscious bot does nothing; MD-224: one who reads stays
   for (const k of mine) {   // a reward within reach is picked up (once per reward); a captive is looked over first, and freed only by the DM or a player (F11: the DM has a say)
     for (const l of g.loot || []) { const p = g.pos[k], tag = [k, l.id, l.x, l.y, l.label, (g.map && g.map.label) || ''].join('>'); if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { if (l.kind === 'npc' && opts.solo && isDM && decides(t) && !isDead(l)) { askCaptive(t, l.id, k); continue; }   /* PD-466: the player says what becomes of a captive */ state.took[tag] = 1; if (l.kind === 'npc' && opts.solo && isDM) { t.submit('g/take', { id: l.id, key: k }); continue; }   /* PD-452: nobody to ask at a Just me table: whoever reaches a captive frees them */ t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
     for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; botCheck(t, { op: 'g/checkres', base: { id: x.id }, key: k, r: rollCheck(pd && pd.bag, k, x.skill, rng) }, rng); }   // a bot rolls its own check
   }
   if (waits(t)) return;   // PD-466: asked just now
   if (tendFallen(t, g, pd, state, mine, opts, now, rng, isDM)) return;   // MD-41: whoever is down first
-  if (toPin(t, g, pd, state, mine, now)) return;   // MD-59
+  if (toPin(t, g, pd, state, all, now)) return;   // MD-59
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c));   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
   const stop = settled(g); if (state.stopped && !stop) { state.asked = {}; state.picks = {}; state.sweep = null; }   // told to keep exploring: every spot may be searched again
   state.stopped = stop;
-  const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || mine.includes(k));   // MD-40: a party of bots that has fought here
+  const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || all.includes(k));   // MD-40: a party of bots that has fought here
   if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (!humans && lookAbout(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now)) return;   // MD-24
   if (!humans && isDM && opts.solo && shopAbout(t, g, pd, state, mine, k => meOf(g, k, pd), now)) return;   // MD-32
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
-  if (alone) return tickSweep(t, g, pd, state, mine, opts, now);
+  if (alone) return tickSweep(t, g, pd, state, mine, opts, now, held);
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? (decides(t) ? 2500 : 900) * waitK(g)) && !state.exploring && !(motionMode() === 'full' && busyMs(t) > 0)) {   // in Full auto nobody is about to step in: a shorter pause
     const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), heldLocks(g, state)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
-    if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
+    if (!plan2 && isDM && !held && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; if (plan2.door.act === 'unlock') { const at = lockAt(g, plan2.door.x, plan2.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } state.quiet = now; botCheck(t, { op: 'g/dreq', base: { key: k, ...plan2.door }, key: k }, rng); } }   // a door in the way: ask to open it or try the lock
     else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } else if ((asked[tag] || 0) >= 3 && isDM && !(g.dreq || []).length) t.submit('g/idle', { done: true }); }   // nowhere left to go: look for a secret door (three tries a spot)
     else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path, way: true }); } catch (e) { console.warn('explore', e); } }, (300 + Math.floor(rng() * 600)) * waitK(g)); }
   }
   for (const k of mine) {   // with nobody playing, the first bot explores (above) and the others follow it
-    if (!humans && k === mine[0]) continue;
+    if (!humans && k === all[0]) continue;
     const mem = free[k] || (free[k] = { mem: newMem(rng), busy: false });
     if (mem.busy) continue;
     const me = meOf(g, k, pd), path = freeMove(g, k, me, mem.mem, rng);   // observes, decides, and re-rolls its private initiative when it goes

@@ -1,6 +1,7 @@
 /* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about after a fight, or five where they met nobody, brought nothing new, the party walks to a way out,
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
+import { readers } from './moments.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { guestly } from './owners.js';
 import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
@@ -91,7 +92,7 @@ const ranTo = t => { try { return localStorage.getItem(RAN(t)) || ''; } catch { 
 export const quietHere = (g, hidden) => !!g.enc && g.enc.phase === 'free' && !g.enc.defeat && !g.halt && !hidden && quietRounds(g) >= 1 && !(g.enc.queue || []).length && !Object.keys(g.pos || {}).some(k => k[0] === 'm' && !isOut(g, k));
 function restHere(t, g) {
   const at = ranTo(t); if (!at || !g.map || !g.enc) return; if (at !== hereNow(t, g)) { setRan(t, ''); return; }
-  if (g.rest || manual(t) || waits(t) || undoPending() || !quietHere(g, hiddenLeft(t))) return;
+  if (g.rest || manual(t) || waits(t) || readers(t).size || undoPending() || !quietHere(g, hiddenLeft(t))) return;
   const r = restFor(g, host()); setRan(t, ''); t.submit('g/elog', { text: `It is quiet here. ${r.why || `The party takes ${rulesetOfTable(g).rest.WORDS.short[1]}.`}` }); t.submit('g/rest', { kind: r.kind });
 }
 /** Which side to leave by, when nobody said: any of the sides worth it that can be walked to, by chance. The nearest one was nearly always straight ahead, and the world grew in a line (owner, 2026-12-24). */
@@ -135,11 +136,11 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays
-    if (g.halt || waits(t) || undoPending()) return;
+    if (g.halt || waits(t) || readers(t).size || undoPending()) return;   // MD-224: nobody is left behind reading
     const to = (on.match(TO) || [])[1] || ''; if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on.replace(TO, '')) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); return; }   // something new on the way out: that comes first
     return walk(t, g, now, rngFor, to);
   }
-  if (!done(t, g, now) || waits(t)) return;
+  if (!done(t, g, now) || waits(t) || readers(t).size) return;
   if (askDeus(t, g)) return;   // MD-51
   if (head) return setGoing(t, (unasked(t, g) ? AUTO : '') + key);   // where to has been said: no question
   if (decides(t)) return askOnward(t, key, party(g)[0], openWays(t, g));

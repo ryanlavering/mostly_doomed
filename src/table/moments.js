@@ -23,8 +23,8 @@ export function showMoments(t, g) {
   const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; kept.map = ''; }
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
-  const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => (s.deal ? inTurn : now => now())(() => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) })), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, c.at || t.view().game.pos[c.key]))); }));   // after the board has been redrawn
+  says.forEach(s => coming.push(s.to)); const map = g.map, arrived = s => { const i = coming.indexOf(s.to); if (i >= 0) coming.splice(i, 1); }, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => (s.deal ? inTurn : now => now())(() => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) })), () => { due -= n; if (!s.deal) arrived(s); else setTimeout(() => arrived(s), Math.max(500, 1200 * (kept.k || 1))); }); }); coins.forEach(c => later(c.key, () => toss(c, c.at || t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
 /** A deal: the coin first, then the trader's word, so that the one does not cover the other. */
 const inTurn = f => { const place = kept.map; due++; setTimeout(() => { due--; if (kept.map === place) f(); }, Math.max(500, 1200 * (kept.k || 1))); };
@@ -43,9 +43,15 @@ const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x 
    A deal's word takes the place of the last one from the same trader; everything else is heard in turn. */
 const line = []; let now = null;
 const MOST = 6;
+const coming = [];   // whose words are on their way, held up or not
 let due = 0;   // on its way: the walker is not there yet
 /* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty. */
 export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
+/** MD-224 (owner, 2026-12-30): who has to stay where they are: whoever looks at something and has not heard yet what it is, and whoever the words on the map (now, or still to come) belong to, until they are gone. The others may walk. A Set of keys. */
+export function readers(t) {
+  const g = t.view().game, ev = g.events || [], here = kept.room === String((t.meta && t.meta.roomId) || '') && kept.last !== null, at = here ? ev.findIndex(e => e.id === kept.last) : -1;
+  return new Set([...(g.feats || []).map(f => f.ask && f.ask.key), now && now.s.to, ...line.map(s => s.to), ...coming, ...(at < 0 && !(here && kept.last === '') ? [] : ev.slice(at + 1).filter(e => e.say).map(e => e.a))].filter(Boolean));
+}
 const hush = () => { line.length = 0; if (now) now.end(true); };
 function speak(s) {
   if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }

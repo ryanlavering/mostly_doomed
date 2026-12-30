@@ -125,6 +125,14 @@ test('bots look over what they pass, two at most at each thing, and then go on',
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.idle >= 6; });
 });
 
+test('MD-224: who looks something over stays there until the words about it are gone', async ({ app, page }) => {
+  test.setTimeout(60000); await altars(app, page, true); await page.waitForTimeout(900);
+  await page.evaluate(() => { const t = window.__pdTable, F = window.__frames = []; const tick = () => { const g = t.view().game; F.push({ pos: Object.fromEntries(window.__cids.map(c => ['c:' + c, g.pos['c:' + c] && `${g.pos['c:' + c].x},${g.pos['c:' + c].y}`])), by: Object.fromEntries((g.feats || []).map(f => [f.x + ',' + f.y, Object.keys(f.by || {})])), says: (g.events || []).filter(e => e.say).map(e => [e.id, e.a, e.say.x + ',' + e.say.y]), on: [...document.querySelectorAll('.npcsay')].map(d => d.dataset.spot) }); requestAnimationFrame(tick); }; tick(); });
+  await start(page); await until(page, () => new Set(window.__frames.flatMap(f => f.on)).size >= 1); await page.waitForTimeout(15000);
+  const r = await page.evaluate(() => { const F = window.__frames, out = []; for (const [, k, spot] of new Map(F.flatMap(f => f.says).map(x => [x[0], x])).values()) { const from = F.findIndex(f => (f.by[spot] || []).includes(k)), said = F.findIndex(f => f.says.some(x => x[1] === k && x[2] === spot)), shown = F.findIndex((f, i) => i >= said && f.on.includes(spot)); if (from < 0 || shown < 0) continue; let end = shown; while (end + 1 < F.length && F[end + 1].on.includes(spot)) end++; out.push({ k, spot, frames: end - from, places: [...new Set(F.slice(from, end + 1).map(f => f.pos[k]))] }); } return out; });
+  expect(r.length).toBeGreaterThan(0); for (const x of r) { expect(x.frames).toBeGreaterThan(5); expect(x.places, JSON.stringify(r)).toHaveLength(1); }
+});
+
 /* ---- step 4: the DM puts them down, changes them and takes them away ---- */
 test('map editor at 320 px: put one down, rename it, give it a prize, undo; the party sees it at Done and never what it hides; removing takes it off the board', async ({ app, page }) => {
   test.setTimeout(90000); await altars(app, page, false); await start(page); await page.setViewportSize({ width: 320, height: 640 }); const tap = async (x, y) => { const r = await page.evaluate(([x, y]) => { const r = document.querySelector('#tabledrawer canvas[data-map]').getBoundingClientRect(); return [r.x + (x + .5) * r.width / 14, r.y + (y + .5) * r.height / 12]; }, [x, y]); await page.mouse.click(...r); };
