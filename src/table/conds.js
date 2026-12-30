@@ -63,6 +63,7 @@ export function tacticsFor(g, key, target, at, tactics, run, able = () => true) 
   const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5);
   if (pal && tactics.pack) o.adv.push('Pack Tactics'); if (pal && tactics.martial) o.plus.push({ damage: tactics.martial, type: at.type || 'weapon', why: 'Martial Advantage' });
   if (tactics.frenzy && !at.ranged && gap(p, q, distOf(g)) <= (at.reach || 5) && wounded(g, target)) o.adv.push('Blood Frenzy');   // MD-163
+  if (tactics.first && g.enc && g.enc.phase === 'combat' && g.enc.round === 1 && g.enc.order[g.enc.turn] === key && g.enc.order.indexOf(target) > g.enc.turn) o.adv.push('Assassinate');   // MD-191
   const c = tactics.charge; if (!c || !run || run.ft < c.ft || !String(at.label || '').toLowerCase().includes(c.with.replace(/s$/, ''))) return o;
   const n = c.ft / 5, back = { ...p, x: p.x - run.dx * n, y: p.y - run.dy * n }; if (gap(back, q, distOf(g)) - gap(p, q, distOf(g)) < c.ft) return o;   // straight toward it
   if (c.damage) o.plus.push({ damage: c.damage, type: c.type, why: c.name }); o.charge = c; return o;

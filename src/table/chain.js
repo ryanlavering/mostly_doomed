@@ -61,8 +61,8 @@ export function chainOf(g, x = {}) {
       if (a.save) line({ id: save, from: area, kind: 'save', key: k, who: name(k), does: `${SAVES[a.save] || a.save} save, DC ${a.dc}${coverWords(g, a, k)}`, needs: 'roll', state: st !== undefined ? 'done' : byPerson(g, k) ? 'waiting' : 'due', result: st === undefined ? '' : `${rolled === undefined ? '' : `rolled ${rolled}: `}${st ? 'safe' : 'fails'}`, why: WHY.save, local: local(k) });
       if (!a.auto) continue;   // a hand-made area: its damage is applied on its own card
       const id = `hit:${a.id}|${k}`, from = a.save ? save : area;
-      if (!known) { line({ id, from, kind: 'hit', key: k, who: name(k), does: `if it fails: ${a.dmg ? `${a.dmg} ${a.type} damage` : a.cond || 'the effect'}`, state: 'would', why: WHY.hit }); would(k, a.n === undefined ? 0 : takes(a, a.n, false), id); continue; }
-      const raw = a.dmg && a.n !== undefined ? takes(a, a.n, saved, g, (a.degs || {})[k]) : undefined, n = raw && x.takes ? x.takes(k, raw, a.type) : raw;
+      if (!known) { line({ id, from, kind: 'hit', key: k, who: name(k), does: `if it fails: ${a.dmg ? `${a.dmg} ${a.type} damage` : a.cond || 'the effect'}`, state: 'would', why: WHY.hit }); would(k, a.n === undefined ? 0 : takes(a, a.n, false, g, undefined, k), id); continue; }
+      const raw = a.dmg && a.n !== undefined ? takes(a, a.n, saved, g, (a.degs || {})[k], k) : undefined, n = raw && x.takes ? x.takes(k, raw, a.type) : raw;
       line({ id, from, kind: 'hit', key: k, who: name(k), does: a.dmg ? n === 0 ? 'takes no damage' : `takes ${n === undefined ? a.dmg : n} ${a.type} damage` : saved ? 'is not affected' : `is ${a.cond || 'affected'}`, state: done ? 'done' : a.dmg && a.n === undefined ? 'would' : 'due', zero: a.dmg ? n === 0 : saved, why: WHY.hit });
       if (!done) would(k, n, id);
     }

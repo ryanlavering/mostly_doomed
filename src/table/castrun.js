@@ -79,8 +79,10 @@ async function plainSave(g, pd, x, k, t) {
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
   if (x.mend) { if (all) changeHp(t, g, k, 'heal', all, pd, true, null, true); t.submit('g/elog', { text: `${x.spell} reaches ${nameOf(g, k)} too.`, ev: false }); return `${nameOf(g, k)} is healed`; }   // MD-140: how much is not said (healRule)
-  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k]) : undefined, why = '';
+  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k], k) : undefined, why = '';
+  const slips = n !== undefined && n !== takes(x, all, saved, g, (x.degs || {})[k]) ? ' (Evasion)' : '';   // MD-191
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { if (r.why === 'immune') shrugged(k, x.type); n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+  why = slips + why;
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   gutHurt(g, x.by, k, n, pd); if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto, !!marks(g, k, [x.type]).bane);

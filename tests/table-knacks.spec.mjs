@@ -12,6 +12,9 @@ import { edges, stanceWords } from '../src/table/stance.js';
 import { legalActions } from '../src/table/palette.js';
 import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
 import { knacks } from '../src/rulesets/5e/threat.js';
+import { evades } from '../src/rulesets/5e/check.js';
+import { evasive, takes } from '../src/table/burst.js';
+import { applyHit } from '../src/table/castrun.js';
 import { knacks as knacksPf } from '../src/rulesets/pf2/threat.js';
 
 const mon = n => P.monsters.find(m => m.name === n);
@@ -30,7 +33,7 @@ const types = s => s.map(x => x.t + (x.bonus ? '+' : ''));
 
 test('@quick MD-163: every name in the list has the trait in the book, and the other way round; every rule set answers', () => {
   const say = (n, f) => expect(P.monsters.map(m => m.name).filter(x => f(knacks(x) || {})).sort(), n).toEqual(Object.entries(TEXT).filter(([, t]) => (t.traits || []).some(x => x[0].replace(/\s*\(.*/, '') === n)).map(x => x[0]).sort());
-  say('Nimble Escape', k => (k.quick || []).join() === 'disengage'); say('Aggressive', k => (k.quick || []).join() === 'dash'); say('Cunning Action', k => (k.quick || []).length === 2); say('Sneak Attack', k => k.sneak); say('Blood Frenzy', k => k.frenzy); say('Flyby', k => k.flyby); say('Reckless', k => k.reckless); say('Rampage', k => k.rampage);
+  say('Nimble Escape', k => (k.quick || []).join() === 'disengage'); say('Aggressive', k => (k.quick || []).join() === 'dash'); say('Cunning Action', k => (k.quick || []).length === 2); say('Sneak Attack', k => k.sneak); say('Blood Frenzy', k => k.frenzy); say('Flyby', k => k.flyby); say('Reckless', k => k.reckless); say('Rampage', k => k.rampage); say('Assassinate', k => k.first);
   expect([knacks('Zombie'), knacks('constructor'), knacksPf('Goblin')]).toEqual([null, null, null]); for (const R of [...Object.values(TABLE_RULES), UNKNOWN_TABLE]) expect(typeof R.threat.knacks).toBe('function');
 });
 test('@quick MD-163: an orc far off runs with its bonus action and still strikes; a zombie only runs', async () => {
@@ -78,4 +81,18 @@ test('@quick MD-189: a gnoll that drops somebody runs half its speed and bites t
   };
   const N = await go(false); expect(N.said.join(' ')).not.toMatch(/rampage/); expect(N.acts).toEqual(['action']);
   const D = await go(true); expect(D.said.filter(x => /goes on a rampage/.test(x))).toHaveLength(1); expect(D.acts).toEqual(['action', 'bonus']); expect(far(D, D.key, 'c:h1')).toBe(1); expect(D.said.some(x => /bite/i.test(x) && /Hero1/.test(x))).toBe(true); expect(D.said.join(' ')).not.toMatch(/off hand/);
+});
+test('@quick MD-191: Evasion: a Dexterity save for half is for nothing, a failed one for half; who has it is in the book; every rule set answers', () => {
+  expect(P.monsters.map(m => m.name).filter(name => evades({ name })).sort()).toEqual(Object.entries(TEXT).filter(([, t]) => (t.traits || []).some(x => x[0] === 'Evasion')).map(x => x[0]).sort());
+  expect([['Rogue', 7], ['Monk', 9], ['Rogue', 6], ['Fighter', 20], [undefined, undefined]].map(([cls, level]) => evades({ cls, level }))).toEqual([true, true, false, false, false]); for (const R of [...Object.values(TABLE_RULES), UNKNOWN_TABLE]) expect(typeof R.check.evades({ name: 'Zombie' })).toBe('boolean');
+  const T = table('Assassin', [[7, 4]]), k = T.key, all = (e, who) => [true, false].map(ok => takes(e, 21, ok, T.g, undefined, who)), dex = { save: 'dex', half: true }; expect(evasive(T.g, 'c:h0')).toBe(false);
+  expect(all(dex, k)).toEqual([0, 10]); expect(all(dex, 'c:h0')).toEqual([10, 21]); expect(all({ save: 'con', half: true }, k)).toEqual([10, 21]); expect(all({ save: 'dex' }, k)).toEqual([0, 21]);
+  T.red('g/card', { card: { cid: 'h0', name: 'Hero0', cls: 'Rogue', level: 7, hp: { cur: 30, max: 30 }, speed: 30, ac: 10, conds: [] } }, 'p0'); expect(all(dex, 'c:h0')).toEqual([0, 10]);
+  const hit = ok => { applyHit(T.t, T.g, { spell: 'Fireball', dmg: '8d6', type: 'fire', ...dex, saves: { [k]: ok }, auto: true }, k, 21, T.pd); return T.pd.bag.init.rows[0].hp.cur; }; expect([hit(true), hit(false)]).toEqual([40, 30]); expect(T.g.elog.slice(-3).join()).toMatch(/Assassin 1 fails, 10 \(Evasion\)/);
+});
+test('@quick MD-191: an assassin has advantage in its first turn on whoever has not had one, and so its Sneak Attack', async () => {
+  const T = table('Assassin', [[7, 4]]), adv = () => tacticsFor(T.g, T.key, 'c:h0', { reach: 5, label: 'Shortsword' }, T.me().tactics, null).adv; expect(adv()).toEqual(['Assassinate']);
+  T.red('g/endturn'); expect(adv(), 'not off its turn').toEqual([]); T.red('g/endturn'); expect(adv(), 'not in round 2').toEqual([]);
+  const B = table('Assassin', [[7, 4]]); await B.play(() => .8); expect(B.said.join()).toMatch(/advantage: Assassinate/); expect(B.said.concat(B.g.events.map(e => e.x || '')).join()).toMatch(/Sneak Attack/);
+  const L = table('Assassin', [[7, 4]]); L.g = { ...L.g, enc: { ...L.g.enc, order: ['c:h0', L.key], turn: 1 } }; expect(tacticsFor(L.g, L.key, 'c:h0', { reach: 5, label: 'Shortsword' }, L.me().tactics, null).adv, 'the hero went first').toEqual([]);
 });

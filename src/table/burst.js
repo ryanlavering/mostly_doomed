@@ -32,8 +32,10 @@ export function newDeaths(rows, seen) {
   for (const n of Object.keys(seen)) if (!names.has(n)) delete seen[n];
   return out;
 }
-/** What one target takes from the rolled damage. */
-export const takes = (e, n, saved, g = null, deg = undefined) => rulesetOfTable(g).check.takes(e, n, saved, deg);
+/** MD-191: does this creature slip out of the way of such things (Evasion)? */
+export const evasive = (g, k) => { if (!g || !k || (k[0] !== 'm' && k[0] !== 'c')) return false; const c = k[0] === 'c' && (Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)) || {}).card; return !!rulesetOfTable(g).check.evades(k[0] === 'm' ? { name: baseName(k.slice(2)) } : { cls: (c || {}).cls, level: (c || {}).level }); };
+/** What one target (`key`) takes from the rolled damage. */
+export const takes = (e, n, saved, g = null, deg = undefined, key = '') => rulesetOfTable(g).check.takes(e, n, saved, deg, evasive(g, key));
 /** A rolled save (pd.rollSave's answer) as g/tplsave wants it: {ok, n, deg}; `deg` only where the rules know more than passed and failed. */
 export function savedAs(g, r, dc, e) {
   if (r.sure) return { ok: true, n: r.total, sure: true };   // MD-162: failed, and shrugged off

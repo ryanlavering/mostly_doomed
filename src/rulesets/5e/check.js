@@ -33,7 +33,9 @@ export function save(mod, dc, adv = false, rng = Math.random) {
 }
 /** The unconscious fail Strength and Dexterity saves by themselves. */
 export const autoFails = ability => ability === 'str' || ability === 'dex';
-/** What one target takes from an area's damage: on a success half where the area says so, else nothing. */
-export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;
+/** MD-191: Evasion (SRD): a rogue or a monk from level 7, and the Assassin. `who`: {cls, level} or {name}. */
+export const evades = who => who.name !== undefined ? who.name === 'Assassin' : /^(rogue|monk)$/i.test(String(who.cls || '').trim()) && who.level >= 7;
+/** What one target takes from an area's damage: on a success half where the area says so, else nothing. With Evasion a Dexterity save for half is for nothing, and a failed one for half. */
+export const takes = (e, n, saved, deg, evasive) => { const slips = !!evasive && !!e.half && e.save === 'dex'; return saved ? (e.half && !slips ? Math.floor(n / 2) : 0) : slips ? Math.floor(n / 2) : n; };
 /** How a save came out: passed or not, nothing beyond. */
 export const outcome = (total, dc) => ({ pass: meets(total, dc) });

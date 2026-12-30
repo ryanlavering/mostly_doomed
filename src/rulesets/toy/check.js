@@ -14,6 +14,7 @@ export function save(mod, dc, adv = false, rng = Math.random) {
   return { ok: true, die, total, pass: meets(total, dc) };
 }
 export const autoFails = () => false;
+export const evades = () => false;
 export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;
 /** How a save came out: passed or not, nothing beyond. */
 export const outcome = (total, dc) => ({ pass: meets(total, dc) });
