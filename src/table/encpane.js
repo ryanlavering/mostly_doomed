@@ -112,11 +112,11 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
     hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
   }
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
-  const due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
+  const hp = full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0, due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp }) : [];   // MD-60
   const hard = !!scene && !moved && !boss.length && !tale.villain && hardNow(t, g, rng);   // MD-170
   const sneak = !!scene && !moved && !boss.length && !tale.villain && !hard && sneakNow(t, g, rng);   // MD-171
-  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
-  const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough });
+  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, hp, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
+  const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough, hp });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself

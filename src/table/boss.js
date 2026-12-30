@@ -20,11 +20,12 @@ export function bossDue(g, { left = () => null, fight = 0, had = {} } = {}) {
   return l.length > 0 && l.filter(near).length * 2 >= l.length;
 }
 export const bossNow = (t, g, pd, fight) => bossDue(g, { left: cid => pd && pd.xpLeft ? pd.xpLeft(cid) : null, fight, had: load(t).had || {} });
-/** It stands in the scene, still unseen: `key` is its token. */
-export function bossLaid(t, g, key) { const r = load(t); keep(t, { had: { ...r.had, ...Object.fromEntries(living(g).map(c => [c.cid, c.level || 1])) }, key }); }
-/** The party sees it: the log says so, once. */
+/** It stands in the scene, still unseen: `key` is its token. Only one the party has seen counts as theirs (MD-201): who left before that meets another. */
+export function bossLaid(t, g, key) { keep(t, { had: load(t).had || {}, key }); }
+export const LEADS = 'leads the enemies here';
+/** The party sees it: the log says so, once, and a banner on every device (cheer.js). */
 export function tickBoss(t, g) {
   if (!g.enc) return; const r = load(t); if (!r.key || !(g.pos || {})[r.key]) return;
-  keep(t, { had: r.had }); const w = 'leads the enemies here';
+  keep(t, { had: { ...r.had, ...Object.fromEntries(living(g).map(c => [c.cid, c.level || 1])) } }); const w = LEADS;
   t.submit('g/elog', { text: `${r.key.slice(2)} ${w}.`, ev: { k: 'cond', t: r.key, w } });
 }

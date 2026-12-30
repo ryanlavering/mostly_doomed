@@ -55,7 +55,8 @@ test('@quick monsters mostly come as a pack of one kind, and stand together', ()
   const like = n => pool.find(m => m.name === n); expect(['Goblin', 'Hobgoblin', 'Worg'].map(n => bandOf(like(n)))).toEqual(['goblins', 'goblins', 'goblins']); expect(bandOf(like('Giant Wolf Spider'))).toBe('spiders'); expect(bandOf(like('Owlbear'))).toBe('only:Owlbear'); expect(bandOf({ name: 'Grell', band: 'fey' })).toBe('fey');
   const rng = seeded(7); let packs = 0, mixed = 0, n = 0;
   for (const p of S.PLACES) for (let i = 0; i < 50; i++) { const l = pickMonsters(S.poolFor(pool, p.id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= 2), [1, 1, 1, 1], rng, { share: TOUGH.hard }); n++; if (l.length > 1) new Set(l.map(bandOf)).size === 1 ? packs++ : mixed++; }
-  expect(packs / n).toBeGreaterThan(.7); expect(mixed).toBeGreaterThan(0);
+  expect(packs / n).toBeGreaterThan(.6);   // MD-201: more leaders with helpers, now and then of another kind
+  expect(mixed).toBeGreaterThan(0);
   const open = makeMap(30, 20), at = place(open, [{}, {}, {}, {}], { x: 1, y: 1 }, rng, { together: true }); for (const s of at.slice(1)) expect(Math.max(Math.abs(s.x - at[0].x), Math.abs(s.y - at[0].y))).toBeLessThanOrEqual(4);
 });
 test('@quick a scene is hard by default, and the danger slider turns it down or up', () => {

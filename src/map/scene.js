@@ -16,10 +16,14 @@ export const LIVESTOCK = /^(draft horse|riding horse|mule|pony|donkey|camel|cow|
 
 /** How tough the monsters of a scene are, as a part of the medium budget (owner, 2026-12-23: tougher, now that characters start with gear): 5e's hard is one and a half times medium, its deadly twice, its easy half; doomed is ours. */
 export const TOUGH = {easy: .5, medium: 1, hard: 1.5, deadly: 2, doomed: 3};
-/** How often a scene's monsters are a pack of one kind (bands.js) and not a random mix. */
+/** MD-201 (owner, 2026-12-30: four to six of the same feel like a slog): how often an ordinary fight is one bigger foe with up to three weaker ones beside it. */
+export const MINI = .45;
+/** Its part of the budget: helpers count without the multiplier for groups, so the whole of it would be harder than a pack. */
+const MINI_SHARE = .8;
+/** Of the others, how many are a pack of one band (bands.js) and not a random mix. */
 export const PACK = .7;
-/** Of the scenes that are no pack, how many have one bigger foe with little beside it (MD-60). */
-export const LONE = .5;
+/** Of those, how many may be a horde: more than four, or more than three of one kind. The rest are fewer and stronger. */
+export const HORDE = .2;
 /** The damage of a creature's hardest hit, on average. */
 export const hitOf = m => Math.max(0, ...((m && m.attacks) || []).map(a => { const d = /^(\d+)d(\d+)\s*([+-]\s*\d+)?/.exec(String(a.damage || '')); return d ? d[1] * (+d[2] + 1) / 2 + (d[3] ? +d[3].replace(/\s/g, '') : 0) : 0; }));
 /** MD-60: one large enemy and a few small helpers of its band, the enemy first; [] when nothing in the pool is big enough. It takes 40 to 85 of 100 parts of the budget alone where the pool has such a one, at most `over` CR above the party.
@@ -27,7 +31,7 @@ export const hitOf = m => Math.max(0, ...((m && m.attacks) || []).map(a => { con
 export function pickBoss(pool, levels, rng = Math.random, {avoid = [], share = 1, over = 2, helpers = 4, hp = 0, T = FIVE} = {}) {
   const xpOf = cr => T.worth(crNum(cr), levels), top = Math.max(...levels, 1), budget = T.budget(levels) * share, foes = pool.filter(m => xpOf(m.cr) > 0 && T.foe(crNum(m.cr)) && !LIVESTOCK.test(m.name || ''));
   const fair = foes.filter(m => T.leads(crNum(m.cr)) && crNum(m.cr) <= top + over && !(hp && top <= 2 && hitOf(m) >= hp)), part = (lo, hi) => fair.filter(m => { const x = xpOf(m.cr) / budget; return x >= lo && x <= hi; });
-  let big = part(.4, .85); if (!big.length) big = part(.4, 1); if (!big.length) { big = part(.1, .4); helpers += 2; }   // a place without one so big: its biggest, with more about it
+  let big = part(.4, .85); if (!big.length) big = part(.4, 1); if (!big.length) { big = part(.1, .4); if (helpers > 3) helpers += 2; }   // a place without one so big: its biggest, with more about it
   if (!big.length) return [];
   const best = Math.max(...big.map(m => xpOf(m.cr))); big = big.filter(m => xpOf(m.cr) >= best * .6);
   const any = l => l[Math.floor(rng() * l.length)], small = b => foes.filter(m => m.name !== b.name && xpOf(m.cr) <= xpOf(b.cr) / 3 && bandOf(m) === bandOf(b)), fresh = l => { const f = l.filter(m => !avoid.includes(m.name)); return f.length ? f : l; };
@@ -37,26 +41,28 @@ export function pickBoss(pool, levels, rng = Math.random, {avoid = [], share = 1
   return out;
 }
 /** Pick monsters that fit the budget, out of the pool within reach of the party's level. Most often a pack: one creature, then more of it or of its band; otherwise a random mix. */
-export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6, avoid = [], share = 1, many = false, pack = PACK, least = 0, T = FIVE} = {}) {   // least (MD-170): only creatures of which that many fit the budget, when there are any; share: that part of the budget; many: one kind of creature, three or more, when the budget allows (PD-450)
+export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6, avoid = [], share = 1, many = false, pack = PACK, mini = MINI, hp = 0, least = 0, T = FIVE} = {}) {   // least (MD-170): only creatures of which that many fit the budget, when there are any; share: that part of the budget; many: one kind of creature, three or more, when the budget allows (PD-450)
   const xpOf = cr => T.worth(crNum(cr), levels), top = Math.max(...levels, 1), budget = T.budget(levels) * share, small = m => xpOf(m.cr) * least * T.crowd(least) <= budget * 1.1, all = pool.filter(m => { const c = crNum(m.cr); return xpOf(m.cr) > 0 && c <= top + 1 && T.foe(c) && !LIVESTOCK.test(m.name || ''); });
   const crowd = least ? all.filter(small) : [], cands = crowd.length ? crowd : all;
   if (!cands.length) return [];
   const fresh = cands.filter(m => !avoid.includes(m.name)), from = fresh.length >= 3 ? fresh : cands;   // vary between runs when there is room to
   const any = l => l[Math.floor(rng() * l.length)], total = l => l.reduce((n, m) => n + xpOf(m.cr), 0) * T.crowd(l.length), within = l => total(l) <= budget * 1.1;
   if (many) { const n = c => { let k = 0; while (k < maxCount && within(Array(k + 1).fill(c))) k++; return k; }, small = from.filter(c => n(c) >= 3); if (small.length) { const c = any(small); return Array(n(c)).fill(c); } }
+  if (!least && rng() < mini) { const l = pickBoss(from, levels, rng, {share: share * MINI_SHARE, over: 1, helpers: Math.min(3, maxCount - 1), hp, T}); if (l.reduce((n, m) => n + xpOf(m.cr), 0) >= budget * .35) return l; }   // too weak for this party: something else
+  const horde = !!least || rng() < HORDE, most = l => l.length < maxCount && (horde || l.length < 4 || total(l) < budget * .5), room = (l, m) => horde || l.filter(o => o.name === m.name).length < 3 || total(l) < budget * .5;
   if (rng() < pack) {
     let best = null;
     for (let tries = 0; tries < 12; tries++) {   // a few packs, until one is a match for the party; else the strongest of them
       const first = any(from); if (!within([first, first])) continue;
       const kin = cands.filter(m => bandOf(m) === bandOf(first)), out = [first];
-      while (out.length < maxCount) { const ok = kin.filter(m => within([...out, m])); if (!ok.length) break; const last = out[out.length - 1]; out.push(ok.includes(last) && rng() < .5 ? last : any(ok)); if (total(out) >= budget * .9) break; }
+      while (most(out)) { const ok = kin.filter(m => within([...out, m]) && room(out, m)); if (!ok.length) break; const last = out[out.length - 1]; out.push(ok.includes(last) && rng() < .5 ? last : any(ok)); if (total(out) >= budget * .9) break; }
       if (out.length > 1 && (!best || total(out) > total(best))) best = out; if (best && total(best) >= budget * .7) break;
     }
     if (best) return best;
-  } else if (!least && rng() < LONE) { const l = pickBoss(from, levels, rng, {share, over: 1, helpers: 1, T}); if (l.length) return l; }
+  }
   const pick = [];
-  for (let guard = 0; guard < 40 && pick.length < maxCount; guard++) {
-    const m = any(from);
+  for (let guard = 0; guard < 40 && most(pick); guard++) {
+    const m = any(from); if (!room(pick, m)) continue;
     if (!within([...pick, m])) { if (pick.length) break; else continue; }
     pick.push(m); if (total(pick) >= budget * 0.8) break;
   }
@@ -137,15 +143,15 @@ export function entrySpots(map, keys, taken = []) {
 
 /** PD-450: what the rolled trouble does with a scene. Pure: `pool` already fits the place. Returns {picks, spots, posts, reward: {x, y}|null, npc: {x, y, hurt}|null}; spots and posts line up with picks (spots: null = no room; posts: it guards something, or lies in wait, and does not wander: MD-89).
     ambush: close by; guards: around the prize; nest: many of one small kind; captive: around the captive; race: half way to the prize; wounded: a survivor near the way in; two groups: one near, one at the prize; quiet: far off, by the prize. */
-export function layScene(map, start, pool, levels, rng, trouble, {taken = [], avoid = [], tough = TOUGH.hard, boss = null, least = 0, most = 0, T = FIVE} = {}) {   // least, most: how many monsters a hard room aims for (MD-170)
-  const sizeOf = m => ({sz: CELLS[m.size] || 1}), opt = {avoid, share: tough, T, ...(least ? {least, maxCount: most} : {})}, half = least ? {least: Math.ceil(least / 2), maxCount: Math.ceil(most / 2)} : {maxCount: 4}, reward = rewardSpot(map, start, taken), busy = reward ? [...taken, reward] : [...taken];
+export function layScene(map, start, pool, levels, rng, trouble, {taken = [], avoid = [], tough = TOUGH.hard, boss = null, hp = 0, least = 0, most = 0, T = FIVE} = {}) {   // least, most: how many monsters a hard room aims for (MD-170)
+  const sizeOf = m => ({sz: CELLS[m.size] || 1}), opt = {avoid, share: tough, hp, T, ...(least ? {least, maxCount: most} : {})}, half = least ? {least: Math.ceil(least / 2), maxCount: Math.ceil(most / 2)} : {maxCount: 4}, reward = rewardSpot(map, start, taken), busy = reward ? [...taken, reward] : [...taken];
   const lay = (picks, o) => { const at = place(map, picks.map(sizeOf), start, rng, {taken: busy, together: true, ...o}); picks.forEach((p, i) => { if (!at[i]) at[i] = place(map, [sizeOf(p)], start, rng, {taken: busy.concat(at.filter(Boolean)), minFar: 3})[0]; if (at[i]) busy.push({...at[i], ...sizeOf(p)}); }); return at; };   // no room where they belong: anywhere away from the party
   if (trouble === 'welcome') return {picks: [], spots: [], posts: [], reward: null, npc: null};   // MD-32: only people (traders.js)
   let npc = null; const spot = o => { const p = place(map, [{}], start, rng, {taken: busy, ...o})[0] || place(map, [{}], start, rng, {taken: busy, minFar: 2})[0]; if (p) busy.push(p); return p; };
   if (trouble === 'captive') npc = spot({minFar: 9}); if (trouble === 'wounded') { npc = spot({minFar: 2, maxFar: 5}); if (npc) npc = {...npc, hurt: true}; }
   if (boss && boss.length) return {picks: boss, spots: lay(boss, reward ? {near: reward} : {minFar: 10}), posts: boss.map(() => true), reward, npc};   // MD-60: it guards the prize, whatever else goes on
   if (trouble === 'two-groups') {
-    const a = pickMonsters(pool, levels, rng, {...opt, share: tough / 2, ...half}), theirs = new Set(a.map(bandOf)), b = pickMonsters(pool, levels, rng, {avoid: [...avoid, ...pool.filter(m => theirs.has(bandOf(m))).map(m => m.name)], share: tough / 2, ...half, T}), one = a.length + b.length ? [a, b] : [pickMonsters(pool, levels, rng, opt), []];   // too small a party for two groups: one
+    const a = pickMonsters(pool, levels, rng, {...opt, share: tough / 2, ...half}), theirs = new Set(a.map(bandOf)), b = pickMonsters(pool, levels, rng, {avoid: [...avoid, ...pool.filter(m => theirs.has(bandOf(m))).map(m => m.name)], share: tough / 2, mini: 0, ...half, T}), one = a.length + b.length ? [a, b] : [pickMonsters(pool, levels, rng, opt), []];   // too small a party for two groups: one
     return {picks: one.flat(), spots: [...lay(one[0], {minFar: 6}), ...lay(one[1], reward ? {near: reward} : {minFar: 10})], posts: [...one[0].map(() => false), ...one[1].map(() => !!reward)], reward, npc};
   }
   const picks = pickMonsters(pool, levels, rng, trouble === 'nest' ? {...opt, many: true, maxCount: Math.max(8, most)} : opt);
