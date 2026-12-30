@@ -21,5 +21,5 @@ Owner, 2026-12-30: "Do we always use stat block fixed amount for moster HP, or r
 
 <!-- SECTION:NOTES:BEGIN -->
 Until now always the fixed number. Now a 5e monster rolls its hit dice when it appears (scenes, a monster the DM puts on the map, mimics), 1 at least. Which monsters come is still decided before, by the fixed numbers. The rolled number is only on the DM device, like all HP of monsters. Monsters without hit dice in their record (second edition, own ones with a plain number) keep it. House rule `mhp`: the fixed number of the book.
-Tests: `tests/table-newmon.spec.mjs`, `tests/table-populate.spec.mjs`.
+Tests: `tests/table-newmon.spec.mjs`, `tests/table-populate.spec.mjs`, `tests/table-chests.spec.mjs`.
 <!-- SECTION:NOTES:END -->
