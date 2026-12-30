@@ -7,7 +7,7 @@ import { atBody } from './bodies.js';
 import { isOut } from './encounter.js';
 import { reduceRest } from './rest.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { coinWords } from '../map/traders.js';
+import { coinWords, traderLine } from '../map/traders.js';
 
 /** What a thing costs there now, friendlier once the trader likes the party. */
 export const priceAt = (f, cp) => Math.max(1, cp - Math.floor(cp * (f.off || 0) / 100));
@@ -25,7 +25,7 @@ export function reduceTrade(g, op, ctx, h) {   // h: {dm, owns}
     case 'g/trade': {
       const d = op.d && typeof op.d === 'object' ? op.d : {}, a = op.a, key = typeof d.key === 'string' ? d.key : '', f = (g.feats || []).find(x => x.id === d.id), name = typeof d.name === 'string' ? d.name.trim().slice(0, 60) : '';
       if (!f || !(a === h.dm || h.owns(g, a, key)) || tradeWhy(g, f, key) !== '' || !Number.isInteger(d.cp) || d.cp < 1 || d.cp > 1e7) return g;
-      const who = f.name.split(',')[0], say = (o, w) => tell(o, null, { k: 'loot', a: key, w });
+      const who = f.name.split(',')[0], say = (o, w) => tell(o, null, { k: 'loot', a: key, w, say: { x: f.x, y: f.y, t: traderLine(d.act, op.s) } });
       if (d.act === 'buy') {
         const w = f.wares.find(x => x.name === name); if (!w || w.q < 1 || d.cp !== priceAt(f, w.cp)) return g;
         return say({ ...g, feats: g.feats.map(x => x === f ? { ...f, wares: f.wares.map(y => y === w ? { ...w, q: w.q - 1 } : y) } : x) }, `buys ${w.name} from ${who} for ${coinWords(d.cp)}`);

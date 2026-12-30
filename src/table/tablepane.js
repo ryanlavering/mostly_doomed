@@ -79,6 +79,7 @@ import { ownRoll, after, dropMat, deathMeans } from './ownroll.js';   // MD-16
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
+import { showMoments, MOMENTS_CSS } from './moments.js';
 import { tickPops, forgetPops, showPops, showDice, POP_CSS } from './pops.js';
 import { calmDue, activeKey, tidOf } from './encounter.js';
 import { standoff, quitters } from './standoff.js';
@@ -473,7 +474,7 @@ function tick() {
   }
   if (dm === me) { tickTracker(table, g); watchStandIn(table, table.view().game); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
-  showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me && !playerViewOn(table));
+  showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me && !playerViewOn(table)); showMoments(table, table.view().game);
   if (dm === me) noteRest(table, table.view().game);   // MD-31
   if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me && !g.halt && tickChests(table, table.view().game, pd())) table.emit('state');   // MD-175: what an opened chest held
@@ -546,7 +547,7 @@ function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.que
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS + CONN_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + POP_CSS + MOMENTS_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS + CONN_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';

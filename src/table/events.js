@@ -24,6 +24,7 @@ export function cleanEvent(g, ev) {
   if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
   if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(['save', 'burn'].includes(ev.k) && !(out.t && out.t[0] !== 'm')) && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
   const x = text(ev.x, 300), w = text(ev.w, 300); if (x) out.x = x; if (w) out.w = w;
+  const s = ev.say; if (s && typeof s === 'object' && [s.x, s.y].every(v => Number.isInteger(v) && v >= 0 && v < 1000)) { const t = text(s.t, 220); out.say = {x: s.x, y: s.y, ...(t ? {t} : {})}; }   // MD-208: a bubble over whoever stands there (moments.js)
   if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
     const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }
   }

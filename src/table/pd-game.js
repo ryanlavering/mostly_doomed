@@ -273,7 +273,7 @@ export const game = {
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
         const own = keyOk(d.key) && owns(g, a, d.key) && !!g.enc;   // P17-1: a player's own attack is told by the device that rolled it
         // PD-459: `ev` says what kind of thing it was (events.js); a player's device only speaks for its own creature
-        const given = d.ev === false || d.ev === undefined ? d.ev : (Array.isArray(d.ev) ? d.ev : [d.ev]).filter(isObj).slice(0, 12).map(e => a === dm ? e : {...e, a: d.key});
+        const given = d.ev === undefined && isObj(d.say) && a === dm && text ? {k: 'talk', w: text, say: d.say} : d.ev === false || d.ev === undefined ? d.ev : (Array.isArray(d.ev) ? d.ev : [d.ev]).filter(isObj).slice(0, 12).map(e => a === dm ? e : {...e, a: d.key});
         return (a === dm || own) && (text || (a === dm && given)) ? tell(g, text || null, given) : g;
       }
       case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)
@@ -294,7 +294,7 @@ export const game = {
         if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
         const what = l.kind === 'npc' ? `frees ${String(l.label || 'a captive').replace(/\s*\(.*\)$/, '')}` : `takes ${l.label || 'the reward'}`;
-        return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
+        return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' ? {x: l.x, y: l.y} : {}), ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(l.kind === 'npc' && vitals(l).hp.cur > 0 ? {say: {x: l.x, y: l.y, t: 'Thank you!'}} : {}), ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
         if (!isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;

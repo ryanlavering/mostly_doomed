@@ -79,7 +79,7 @@ export function freeInFight(g, l, key) {
   for (let i = 2; g.pos[nk] || (g.npcs || {})[nk]; i++) nk = 'n:' + plainName(l.label) + ' ' + i;
   const {hp, ds} = vitals(l), awake = hp.cur > 0, npc = {id: l.id, label: l.label, hp, ...(ds ? {ds: ds.r ? ds : {...ds, r: roundTag(g)}} : {}), ac: kind.ac, mod: kind.mod, fights: !!l.fights, mode: l.fights && hp.cur !== 1 ? 'fight' : 'flee', by: null};   // at 1 HP they make for safety; the DM can say otherwise
   return say({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), pos: {...g.pos, [nk]: {x: l.x, y: l.y, sz: 1, reach: 5}}, npcs: {...(g.npcs || {}), [nk]: npc},
-    enc: {...e, acts: {...e.acts, [key]: {...acts, action: true}}, down: awake ? e.down : {...e.down, [nk]: true}}}, `${cname(g, key)} frees ${nk.slice(2)}${awake ? hp.cur < hp.max ? `, who has ${hp.cur} of ${hp.max} HP` : '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}.`, {k: 'loot', a: key, w: `frees ${nk.slice(2)}${awake ? '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}`});
+    enc: {...e, acts: {...e.acts, [key]: {...acts, action: true}}, down: awake ? e.down : {...e.down, [nk]: true}}}, `${cname(g, key)} frees ${nk.slice(2)}${awake ? hp.cur < hp.max ? `, who has ${hp.cur} of ${hp.max} HP` : '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}.`, {k: 'loot', a: key, ...(awake ? {say: {x: l.x, y: l.y, t: 'Thank you!'}} : {}), w: `frees ${nk.slice(2)}${awake ? '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}`});
 }
 const slot = (e, total) => { const i = e.order.findIndex(k => (e.init[k] ?? 0) < total); return i < 0 ? e.order.length : i; };
 const insert = (e, key, total) => { const i = slot(e, total); return {...e, order: [...e.order.slice(0, i), key, ...e.order.slice(i)], init: {...e.init, [key]: total}}; };
@@ -104,7 +104,7 @@ export function putDown(g, nk, free, at = null) {
 export function rescued(g, left = false) {
   const all = Object.entries(g.npcs || {}); if (!all.length) return g;
   const out = k => !!(g.enc && g.enc.down[k]), safe = all.filter(([, n]) => !isDead(n)).filter(([k, n]) => !left || n.by || !out(k));
-  return {...g, npcs: {}, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !isAlly(k))), found: [...(g.found || []), ...safe.map(([, n]) => ({id: n.id, kind: 'npc', label: n.label, by: n.by ? cname(g, n.by) : 'The party', ...(n.hp.cur < 1 ? {out: true} : {})}))].slice(-20)};
+  return {...g, npcs: {}, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !isAlly(k))), found: [...(g.found || []), ...safe.map(([k, n]) => ({id: n.id, kind: 'npc', label: n.label, ...(g.pos[k] ? {x: g.pos[k].x, y: g.pos[k].y} : {}), by: n.by ? cname(g, n.by) : 'The party', ...(n.hp.cur < 1 ? {out: true} : {})}))].slice(-20)};
 }
 
 export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}

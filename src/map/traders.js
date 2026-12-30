@@ -7,6 +7,9 @@ export const TRADES = { inn: 'the innkeeper', arms: 'the armorer', goods: 'the m
 export const WARES_MAX = 10;
 /** An amount of copper in words: "2 gp 5 sp". */
 export const coinWords = cp => [[100, 'gp'], [10, 'sp'], [1, 'cp']].map(([n, w], i, l) => [Math.floor((i ? cp % l[i - 1][0] : cp) / n), w]).filter(([n]) => n).map(([n, w]) => `${n.toLocaleString('en-US')} ${w}`).join(' ') || '0 cp';
+/** MD-208: what a trader says to it, the same on every device (`n` = the number of the op). */
+const LINES = { buy: ['A fine choice!', 'No refunds.', 'It has hardly been used.', 'Mind the sharp end.', 'You will want two of those.', 'The last owner loved it.'], sell: ['I know somebody who wants that.', 'I will not ask where you got it.', 'There is a stain. Never mind.', 'Pleasure doing business.'], bed: ['Sleep well!', 'Breakfast is at dawn.', 'Boots off the blankets, please.'] };
+export const traderLine = (act, n) => { const l = LINES[act] || LINES.sell; return l[Math.abs(n | 0) % l.length]; };
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '', whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 /** The public trading part of a feature, checked; nothing when it is no trader. */
 export function tradePart(f) {

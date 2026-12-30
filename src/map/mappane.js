@@ -202,7 +202,10 @@ export function secretsOf(t, l) { if (!st.local) st.local = loadLocal(t); const 
 /** They tell the party (`quiet`: they never will). A hidden door they point out opens to everybody. */
 export function tellUntold(t, p, quiet = false) {
   const m = st.local; if (!m || !m.people || !m.people[p.id]) return false;
-  if (!quiet && !t.submit('g/elog', { text: `${p.name} tells the party: “${p.text}”` })) return false;
+  if (!quiet) {   // MD-208: said where they stand, or stood when they were freed
+    const g = t.view().game, f = (g.found || []).find(x => x.kind === 'npc' && x.id === p.id), k = Object.keys(g.npcs || {}).find(k => g.npcs[k].id === p.id && g.pos[k]), at = k ? g.pos[k] : f, w = `${p.name} tells the party: “${p.text}”`;
+    if (!t.submit('g/elog', { text: w, ...(at && Number.isInteger(at.x) ? { say: { x: at.x, y: at.y, t: p.text } } : {}) })) return false;
+  }
   m.people = { ...m.people, [p.id]: { ...m.people[p.id], told: true } }; if (!quiet && p.door) { m.secret = m.secret.filter(c => c !== p.door); st.localSig = ''; st.losSig = ''; }
   saveLocal(t, m); return true;
 }
