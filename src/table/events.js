@@ -1,6 +1,7 @@
 /* PD-459: what happened, as facts instead of sentences. Pure (the DM's notes alone touch localStorage).
    g.events (last 60) = [{id, k, a, t, n, d, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, what was rolled (to hit; for save and burn the total of the save by `t`, never a monster's), round, turn, the dice in words, free text.
    Everything here is public: only these fields are kept, no HP, AC or DC, nothing about a creature the players cannot see. The DM's extra stays on the DM's device, by event id. */
+import { WRITTEN } from './writing.js';
 import { healRule, houseRule } from './allow.js';
 
 export const EVENTS_MAX = 60;
@@ -24,7 +25,7 @@ export function cleanEvent(g, ev) {
   if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
   if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(['save', 'burn'].includes(ev.k) && !(out.t && out.t[0] !== 'm')) && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
   const x = text(ev.x, 300), w = text(ev.w, 300); if (x) out.x = x; if (w) out.w = w;
-  const s = ev.say; if (s && typeof s === 'object' && [s.x, s.y].every(v => Number.isInteger(v) && v >= 0 && v < 1000)) { const t = text(s.t, 220), by = text(s.by, 40); out.say = {x: s.x, y: s.y, ...(t ? {t} : {}), ...(by ? {by} : {})}; }   // MD-208: a bubble over whoever stands there (moments.js)
+  const s = ev.say; if (s && typeof s === 'object' && [s.x, s.y].every(v => Number.isInteger(v) && v >= 0 && v < 1000)) { const t = text(s.t, 220), by = text(s.by, 40); out.say = {x: s.x, y: s.y, ...(t ? {t} : {}), ...(by ? {by} : {}), ...(t && WRITTEN.includes(s.on) ? {on: s.on} : {})}; }   // MD-208: a bubble over whoever stands there (moments.js); on: written on that (MD-214)
   if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
     const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }
   }

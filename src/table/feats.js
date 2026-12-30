@@ -5,6 +5,7 @@ import { houseRule } from './allow.js';
 import { tell } from './events.js';
 import { activeKey, isOut } from './encounter.js';
 import { atBody } from './bodies.js';
+import { writtenOn } from './writing.js';
 import { plainFeat, FEATS_MAX } from '../map/features.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -29,6 +30,12 @@ export function lookWhy(g, f, key) {
   return (e.acts[key] || {}).action ? 'Your action is used this turn.' : '';
 }
 
+/** MD-214: what the look showed, over the thing itself. Nothing found: what anybody sees there, for the first who looks; the next one has nothing new to read. */
+function plaque(f, key, text, loot) {
+  const first = !Object.keys(f.by || {}).some(k => k !== key), t = text ? text + (loot ? ` There is also ${loot}.` : '') : first ? f.text : '';
+  return t ? { say: { x: f.x, y: f.y, by: capFirst(f.name), t, on: writtenOn(f.name, t) } } : {};
+}
+
 export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
   const d = isObj(op.d) ? op.d : {}, a = op.a, had = g.feats || [];
   switch (op.k) {
@@ -50,7 +57,7 @@ export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
       const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g;
       const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key;
       const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text, ...(f.trade ? { off: 10 } : {}) } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
-      return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), ...(f.who ? { say: { x: f.x, y: f.y, by: f.name.split(',')[0], t: text.replace(/^“([^“”]*)”$/, '$1') } } : {}), w: f.who ? `talks to ${f.name}: ${text ? `“${text}”` : 'nothing worth hearing'}${loot ? ` ${f.name} hands over ${loot}.` : ''}` : `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });
+      return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), ...(f.who ? { say: { x: f.x, y: f.y, by: f.name.split(',')[0], t: text.replace(/^“([^“”]*)”$/, '$1') } } : plaque(f, key, text, loot)), w: f.who ? `talks to ${f.name}: ${text ? `“${text}”` : 'nothing worth hearing'}${loot ? ` ${f.name} hands over ${loot}.` : ''}` : `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });
     }
     default: return undefined;
   }

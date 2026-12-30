@@ -5,15 +5,17 @@ import { coinOf, newMoments, sayMs } from '../src/table/moments.js';
 import { cleanEvent } from '../src/table/events.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
+import { writtenOn } from '../src/table/writing.js';
+import { FEATURES } from '../src/map/features.js';
 
 let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 const world = () => { let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(10, 10)), label: 'T' }); g = red(g, 'g/card', { card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, speed: 30 } }, 'pa'); return red(red(g, 'g/place', { key: 'c:a', x: 2, y: 3 }), 'g/enc', {}); };
 const last = g => g.events.at(-1), WHO = { id: 'h1', x: 3, y: 3, who: true, name: 'Mira', text: 'A cook: muddy.' };
 
-test('@quick MD-208: somebody talked to says it over their own square; with nothing to say, three dots; a thing says nothing', () => {
+test('@quick MD-208: somebody talked to says it over their own square; with nothing to say, three dots; a thing does not speak', () => {
   const ask = red(red(world(), 'g/feats', { list: [WHO] }), 'g/featlook', { id: 'h1', key: 'c:a', total: 12 }, 'pa'), req = ask.feats[0].ask.id, tell = d => last(red(ask, 'g/feattold', { id: 'h1', req, ...d }));
   expect(tell({ text: 'They stole my bell!' }).say).toEqual({ x: 3, y: 3, by: 'Mira', t: 'They stole my bell!' }); expect(tell({}).say).toEqual({ x: 3, y: 3, by: 'Mira' }); expect(coinOf(tell({ text: 'Here.', loot: '20 gp' }))).toBe('gp'); expect(coinOf(tell({ text: 'He owed 400 gp.' }))).toBe('');
-  const { who: _w, ...desk } = WHO, thing = red(red(world(), 'g/feats', { list: [desk] }), 'g/featlook', { id: 'h1', key: 'c:a', total: 12 }, 'pa'); expect(last(red(thing, 'g/feattold', { id: 'h1', req: thing.feats[0].ask.id, text: 'Dust.' })).say).toBeUndefined();
+  const { who: _w, ...desk } = WHO, thing = red(red(world(), 'g/feats', { list: [desk] }), 'g/featlook', { id: 'h1', key: 'c:a', total: 12 }, 'pa'); expect(last(red(thing, 'g/feattold', { id: 'h1', req: thing.feats[0].ask.id, text: 'Dust.' })).say).toEqual({ x: 3, y: 3, by: 'Mira', t: 'Dust.', on: 'plaque' });   // MD-214
 });
 
 test('@quick MD-208: a trader has a word for every deal, and a freed captive for the rescuer, unless they are out cold', () => {
@@ -54,4 +56,29 @@ test('MD-212: whoever was just freed has left the map, and is still to be seen f
   await page.evaluate(() => window.__pdTable.submit('g/take', { id: 'k', key: 'c:' + window.__cid })); await expect(page.locator('.npcword b')).toHaveText('Bo'); await expect(page.locator('.npcword span')).toHaveText('Thank you!'); await expect(page.locator('.npcring.who')).toHaveText('B'); await page.waitForTimeout(500); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/freed.png` });
   await page.locator('.npcword').click(); await expect(page.locator('.npcring')).toHaveCount(0);
   await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'x', say: { x: 4, y: 4, by: 'Wren', t: 'Hm.' } } })); await expect(page.locator('.npcring')).toHaveCount(1); await expect(page.locator('.npcring.who')).toHaveCount(0);
+});
+
+test('@quick MD-214: what a look shows stands on what it was written on; with nothing found, what anybody sees, and only for the first who looks', () => {
+  const at = (name, text) => writtenOn(name, text), row = (name, i) => { const r = Object.values(FEATURES).flat().find(r => r[0] === name); return at(name, r[i]); };
+  expect(['a book of the dead', 'an old campfire', 'a bookcase', 'a clerk\'s desk', 'a pie stand'].map(n => row(n, 2))).toEqual(Array(5).fill('book')); expect(['a stone hearth', 'a foreman\'s stool', 'a wanted poster', 'a lost caravan wagon'].map(n => row(n, 2))).toEqual(Array(4).fill('scroll'));
+  expect(['a sagging prop', 'a public well', 'a cluster of crystals', 'a four-poster bed', 'a boiler', 'a swamp'].filter(n => n !== 'a swamp').map(n => row(n, 2))).toEqual(Array(5).fill('plaque')); expect(row('a statue of a hero', 1)).toBe('plaque'); expect(row('a rusted grate', 1)).toBe('plaque');
+  expect([at('a torn ledger page', 'x'), at('a last reminder', 'You asked about my books.'), at('a menu', 'Soup.'), at('a wet ribbon', 'Stitched on it: “no”')]).toEqual(['scroll', 'scroll', 'scroll', 'plaque']);
+  const WELL = { id: 'f1', x: 3, y: 3, name: 'an old well', text: 'Deep.' }, look = (g, key, by, d = {}) => { const a = red(g, 'g/featlook', { id: 'f1', key, total: 4 }, by); return red(a, 'g/feattold', { id: 'f1', req: a.feats[0].ask.id, ...d }); };
+  let g = red(world(), 'g/feats', { list: [WELL] }); g = red(red(g, 'g/card', { card: { cid: 'b', name: 'Bo', hp: { cur: 9, max: 9 }, speed: 30 } }, 'pb'), 'g/place', { key: 'c:b', x: 4, y: 3 });
+  const one = look(g, 'c:a', 'pa'); expect(last(one).say).toEqual({ x: 3, y: 3, by: 'An old well', t: 'Deep.', on: 'plaque' }); const two = look(one, 'c:b', 'pb'); expect(two.feats[0].by).toHaveProperty(['c:b']); expect(last(two).say).toBeUndefined();
+  expect(last(look(one, 'c:b', 'pb', { text: 'A note: “Went out.”', loot: 'a dagger' })).say).toEqual({ x: 3, y: 3, by: 'An old well', t: 'A note: “Went out.” There is also a dagger.', on: 'scroll' });
+  const ev = on => cleanEvent({}, { k: 'talk', w: 'x', say: { x: 1, y: 2, t: 'a', on } }).say; expect(ev('book')).toEqual({ x: 1, y: 2, t: 'a', on: 'book' }); expect(ev('x" onload=')).toEqual({ x: 1, y: 2, t: 'a' });
+});
+
+for (const width of [390, 320]) test(`MD-214 on a ${width} px phone: a plaque, a book and a scroll are readable, inside the map, without a tail, and play waits for them`, async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => window.__pdTable.submit('g/feats', { list: [[0, 0], [4, 4], [9, 6]].map(([x, y], i) => ({ id: 'w' + i, x, y, name: 'a thing', text: 'Odd.' })) })); await page.waitForTimeout(900);
+  const LONG = 'I measured the river twice. Then somebody rubbed it out. What the Mapmaker draws comes true, and what is erased was never there. There is also a silver cup.', words = page.locator('.npcword');
+  await page.evaluate(t => [['plaque', 0, 0], ['book', 4, 4], ['scroll', 9, 6]].forEach(([on, x, y]) => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'x', say: { x, y, by: 'An out-of-tune harpsichord', t, on } } })), LONG);
+  for (const on of ['plaque', 'book', 'scroll']) {
+    await expect(page.locator(`.npcsay.${on}`)).toHaveCount(1); await expect(words).toHaveCount(1); await expect(page.locator('.npctail')).toHaveCount(0); await expect(page.locator('.npcring:not(.who)')).toHaveCount(1); await page.waitForTimeout(700); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${on}-${width}.png` });
+    expect(await page.evaluate(async () => { const m = document.querySelector('#tabledrawer .mapscroll').getBoundingClientRect(), b = document.querySelector('.npcword'), r = b.getBoundingClientRect(), s = b.querySelector('span'), parts = [...b.querySelectorAll('b,span')]; return { in: r.left >= m.left - 1 && r.right <= m.right + 1 && r.top >= m.top - 1 && r.bottom <= m.bottom + 1, fits: b.scrollWidth <= b.clientWidth + 8 && parts.every(p => { const q = p.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.bottom <= r.bottom; }), px: parseFloat(getComputedStyle(s).fontSize) >= 14, tall: r.height >= 44, waits: (await import('/src/table/decide.js')).waits(window.__pdTable) }; })).toEqual({ in: true, fits: true, px: true, tall: true, waits: true });
+    await words.click();
+  }
+  await expect(words).toHaveCount(0); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
