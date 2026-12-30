@@ -176,6 +176,7 @@ test('MD-73, Full auto: a foe nobody can get at, and that can get at nobody, giv
   for (let i = 0; i < 2; i++) { await randomIntoParty(page); await page.waitForFunction(k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'manual'); t.submit('g/mode', { pace: 'ludicrous' }); S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 8, place: 1 }); });
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length === 2; });
+  await page.evaluate(() => { const pd = window.__pd; for (const c of pd.charOps.list()) pd.charOps.edit(c.id, { hp: { cur: 300, max: 300 } }); pd.save(); });   // whoever else is in the scene is not to win: a party that flees never sees the foe give up (MD-204)
   // a square in sight with rock all round it: nothing to walk through, nothing to shoot through
   await page.evaluate(async () => {
     const P = await import('/src/map/mappane.js'), G = await import('/src/map/grid.js'), t = window.__pdTable, g = () => t.view().game; localStorage.setItem('md.table.los', '0');   // with sight on, a walled-in foe would go into hiding instead
