@@ -10,6 +10,8 @@ import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-
 import { rollCheck, rollEscape } from './exam.js';
 import { ownRoll, sayRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
+import { swallowsOf, canSwallow, isBite, preyOf } from './gullet.js';
+import { gutHurt } from './gutrun.js';
 import { fromRider, spared, tacticsFor, heldBy, marksOn, gripWhy, palBeside } from './conds.js';
 import { modOf } from '../characters.js';
 import { plan, foesOf, others, opensDoors } from './bots.js';
@@ -111,7 +113,7 @@ const bareAc = (g, k, pd) => { if (formOn(g, k)) return formOn(g, k).ac; if (isA
 export function coverFor(g, key, from, target) {
   if (!g.map || !g.pos[target] || !rulesetOfTable(g).check.armour) return { ac: 0, by: '' };
   const name = k => k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1].card || {}).name : k.slice(2);
-  const c = coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k)).map(k => ({ ...g.pos[k], name: name(k) })), distOf(g)); return { ...c, ac: rulesetOfTable(g).check.coverAc(c.ac) };
+  const c = coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k) && !g.pos[k].in).map(k => ({ ...g.pos[k], name: name(k) })), distOf(g)); return { ...c, ac: rulesetOfTable(g).check.coverAc(c.ac) };
 }
 /** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
 export function applyEffect(t, g, target, eff, pd, text, say0, isDM, by = '') {
@@ -185,10 +187,11 @@ export function takeOA(t, g, o, pd, opts = {}) {
 export const BITE_WAIT = 20000;   // ms the bots leave for the save against a monster's hit
 /** What a monster's hit brings besides damage: a save is laid on the table and resolves itself like an area's (castrun.js: a bot's is rolled, a person is asked, the damage follows; owner, 2026-12-24: poison still asked for a tap in Full auto), and the words of the stat block are in the event list. */
 export function riderCard(t, g, key, target, at, say, pd = null) {
+  const gulp = isBite(swallowsOf(g, key), at) ? swallowsOf(g, key) : null; if (gulp && at.save && !gulp.save) return;   // MD-186: the save in these words is the monster's own
   const card = target[0] === 'c' ? (entryOf(g, target) || [0, {}])[1].card || {} : null, foe = isMonsterKey(target) && pd && pd.monsterInfo && pd.monsterInfo(baseName(target.slice(2)));
   if ((card || foe) && spared(at.rider, card ? { kind: 'humanoid', species: card.species, size: 'Medium' } : { kind: foe.kind, size: foe.size }, g)) { say(`${at.label} on ${card ? card.name || '?' : target.slice(2)}: nothing more than the wound. ${card ? 'Their kind is' : 'It is'} immune to the rest.`); return; }
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || ''), more = fromRider(text, !!s, g), gr = more.grapple, has = heldBy(t.view().game, key);
-  if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, auto: true, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half, n: rollDice(s.damage) } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
+  if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, auto: true, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half, n: rollDice(s.damage) } : {}), ...(gulp && canSwallow(t.view().game, key, target) ? { swallow: true } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
   if (text) say(`${at.label} on ${who}: ${text.replace(/\bDC \d+ (?=\w+ (?:saving throw|save)\b)/gi, '').replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
 }
@@ -224,7 +227,7 @@ export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null,
   toss(); if (h.stood) tellStands(t, tt); if (isDM && x.cut && !h.down) splitUp(t, tt, pd);   // MD-149
   if (h.down && isDM) t.submit('g/down', { key: tt, ...(h.dead ? { dead: true } : {}), ...(x.crit && tt[0] === 'c' && rulesetOfTable(g).down.critFalls ? { crit: true } : {}), ...(x.oa ? { by: x.key } : {}) });
   else if (!h.down && !(isDM && after && after()) && x.rider) t.submit('g/rider', { key: x.key, target: tt, spell: x.rider });   // slowed, no reactions, ... (PD-418); the fallen are past caring
-  if (isDM && x.sear) sear(t, x, pd);
+  if (isDM && x.sear) sear(t, x, pd); if (isDM && isMonsterKey(tt)) gutHurt(g, x.key, tt, x.n, pd);
 }
 /** The DM sends a result (or the asker's device does, when the DM's is gone): f = what the DM changed, {hit, n, rider, text}. */
 export function sendResult(t, x, f, pd, isDM) {
@@ -285,7 +288,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   const flee = !forced && fleeing(g, key) && !lingers(g, key);
   if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
   { const kind = forced || flee ? '' : strikesLight(g, key, pd); if (kind && lightUp(t, key, kind)) { if (acted()) { t.submit('g/endturn', {}); return; } g = t.view().game; me = { ...meOf(g, key, pd), speed: me.speed }; } }
-  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), tough: k => ((((pd.bag.init || {}).rows || []).find(r => 'm:' + r.name === k) || {}).hp || {}).max >= 20, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const prey = !forced && !me.flee && !me.routed && isMonsterKey(key) && preyOf(g, key, me.attacks);   // MD-186
+  const steps = forced || (prey && [{ t: 'attack', ...prey, gulp: true }, { t: 'endturn' }]) || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), tough: k => ((((pd.bag.init || {}).rows || []).find(r => 'm:' + r.name === k) || {}).hp || {}).max >= 20, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng) }, rng); t.submit('g/endturn', {}); return;
   }
@@ -339,7 +343,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
         if (pre === null) { if (onBack) onBack(); return; }
       } else if (before) before();
       const made = [...(s.made || []), at.key], next = reaction || s.off ? { n: 0 } : rulesetOfTable(g).turn.blows(me, made);   // MD-86: Multiattack, Extra Attack
-      if (next.n && !own) steps.splice(i + 1, 0, { t: 'more', target: s.target, attack: at.key, made });
+      if (next.n && !own && !s.gulp) steps.splice(i + 1, 0, { t: 'more', target: s.target, attack: at.key, made });
       if (s.made) t.submit('g/eact', { key, act: 'action', next: true, atk: at.key, more: next.n });
       else if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...(next.n ? { atk: at.key, more: next.n } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}), ...(at.acts ? { acts: at.acts } : {}) });   // an opportunity attack costs the reaction, not the action
       if (!reaction && !own && !s.off && !at.acts && T.strikesOn(((t.view().game.enc || {}).acts || {})[key])) steps.splice(i + 1, 0, { t: 'again', target: s.target, attack: at.key });   // MD-114: another Strike for another action
@@ -364,6 +368,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready && !legend, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
         if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say, pd);
+        { const now = t.view().game, S = swallowsOf(now, key); if (isBite(S, at) && !S.save && !(S.alone && (s.made || reaction)) && canSwallow(now, key, s.target) && t.submit('g/swallow', { key, target: s.target })) return true; }   // MD-186
         if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say, pd); return true; };
       // under the mat, the line the log will have; a miss the DM may still change is not told
       sayRoll(hitAsk, total, hit ? lineText({ ...hitEvent(x), n: undefined }, logNamer(g)) : resultOn(t.view().game, key, isDM) ? `Rolled ${total} to hit, and the DM has the last word` : lineText(missEvent(x), logNamer(g)).replace(/, a miss$/, ''));
@@ -456,7 +461,7 @@ export function tickHits(t, g, isDM, pd) {
   for (const x of g.hits || []) {
     if (!t.submit('g/hitdone', { id: x.id }) || !g.enc || g.enc.down[x.target] || !(g.pos[x.target] || isLost(g.enc, x.target))) continue;
     const h = x.n > 0 ? hurt(g, x.target, x.n, pd, t, true, false, x.bane === true) : {}; if (h.down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) }); else if (x.cut) splitUp(t, x.target, pd);
-    if (h.stood) tellStands(t, x.target); if (x.sear) sear(t, x, pd);
+    if (h.stood) tellStands(t, x.target); if (x.sear) sear(t, x, pd); gutHurt(g, x.key, x.target, x.n, pd);
   }
 }
 /** For a card laid by hand; one that resolves itself is castrun.js's. P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */

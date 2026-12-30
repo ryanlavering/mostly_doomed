@@ -16,6 +16,7 @@ import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps, landed } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
 import { reduceOffturn } from './offturn.js';
+import { runGut, reduceGut, gutOf } from './gullet.js';   // MD-186
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './npc.js';
@@ -108,7 +109,7 @@ export const game = {
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({trail: {at: 0, by: {}}, tally: null, lamps: {}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(keepWounds(g, out, op)), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runGut(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(keepWounds(g, out, op)), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -145,6 +146,7 @@ export const game = {
     if (rs !== undefined) return rs;
     const tr = reduceTries(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-413
     if (tr !== undefined) return tr;
+    const gt = reduceGut(g, op, g.dm || ctx.host); if (gt !== undefined) return gt;   // MD-186
     const ot = reduceOffturn(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (ot !== undefined) return ot;   // MD-181, MD-182
     const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf, use: freshUse});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;
@@ -377,7 +379,7 @@ export const game = {
         const b = m && p.map.bg && typeof p.map.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(p.map.bg.hash) ? {hash: p.map.bg.hash, w: Math.min(4000, Math.max(1, p.map.bg.w | 0)), h: Math.min(4000, Math.max(1, p.map.bg.h | 0))} : null;
         const e = p.enc === null ? null : isObj(p.enc) && ['free', 'rolling', 'combat'].includes(p.enc.phase) && Array.isArray(p.enc.order) ? {...p.enc, queue: arr(p.enc.queue, 12), order: arr(p.enc.order, 60), init: obj(p.enc.init), acts: obj(p.enc.acts), dropped: obj(p.enc.dropped), down: obj(p.enc.down), turn: p.enc.turn | 0, round: p.enc.round | 0} : undefined;
         if (e === undefined) return g;
-        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, ...bigOf(q, q.sz || 1), reach: q.reach || 5, ...sightOf(q)}])) : {};
+        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, ...bigOf(q, q.sz || 1), reach: q.reach || 5, ...sightOf(q), ...gutOf(q)}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
         const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
@@ -441,7 +443,7 @@ export const game = {
         if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
         const boom = a === dm && typeof d.burst === 'string' && ((g.enc && g.enc.burst) || []).find(b => b.name === d.burst);   // a death effect: who was there when it happened
-        const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos).filter(k => !(a === dm && Array.isArray(d.among)) || d.among.includes(k))).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
+        const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets({...t, by}, g.pos).filter(k => !(a === dm && Array.isArray(d.among)) || d.among.includes(k))).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         if (a === dm && typeof d.burst === 'string' && d.burst) e.burst = d.burst.slice(0, 40);
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
         if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)

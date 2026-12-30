@@ -14,7 +14,7 @@ export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name,
 /** The marks that hold on a creature: {name: mark}. */
 export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).filter(([n, c]) => holds(g, k, n, c)));
 /** Their names, with what comes along (grappled and restrained). */
-export const namesOn = (g, k) => [...new Set(Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])]))];
+export const namesOn = (g, k) => [...new Set([...((g.pos[k] || {}).in ? rulesetOfTable(g).conditions.INSIDE : []), ...Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])])])];   // MD-186: and what comes of being swallowed
 /** Whoever `by` holds in a grapple. */
 export const heldBy = (g, by) => Object.keys((g.enc || {}).stance || {}).filter(k => (marksOn(g, k).grappled || {}).by === by);
 /** Why this attack cannot be made on `target`, or '': "the snake can't constrict another target" while its grapple holds somebody (P26-1). Its other attacks stay open; one whose text only limits the grapple (a crab's two claws) does too. */

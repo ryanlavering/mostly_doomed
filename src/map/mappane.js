@@ -486,6 +486,8 @@ function dimCells(g, eyes = partyOn(g)) {
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).pace ?? 30; } catch { return 30; } };   // MD-148: a flier flies
 /** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
+/** MD-186: whoever was swallowed is drawn small in the monster, above its HP bar, side by side: how far in from its corner. */
+const inGut = (g, key, p) => { const all = Object.keys(g.pos).filter(k => g.pos[k].in === p.in), n = (g.pos[p.in] || {}).sz || 1; return { x: Math.min(n - .55, n * .2 + all.indexOf(key) * .5), y: n - .8 }; };
 const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === g.carry[key]).indexOf(key) === 1;
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' ? monsterSpeed(key) : 30)) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
@@ -698,7 +700,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   /* MD-107: one character's view: the light and the sight of that one only; monsters it does not see are not there, companions it does not see are faint */
   const one = preview && preview.eyes && g.cards[preview.eyes] && g.pos[keyOf(g.cards[preview.eyes])] ? keyOf(g.cards[preview.eyes]) : '', oneSees = one && (g.map.sight || isDark(g)) ? seenFrom(g, g.map, [{ key: one, ...g.pos[one] }]) : null;
   const inView = (key, p) => !oneSees || key === one || Array.from({ length: (p.sz || 1) ** 2 }, (_, n) => `${p.x + n % (p.sz || 1)},${p.y + Math.floor(n / (p.sz || 1))}`).some(c => oneSees.has(c));
-  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || of(k, eyes) || seen(g.map, p) && (k[0] !== 'm' || inView(k, p))).sort(([a], [b]) => !!(g.carry || {})[a] - !!(g.carry || {})[b]);   // players do not see tokens standing in unknown fog
+  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || of(k, eyes) || seen(g.map, p) && (k[0] !== 'm' || inView(k, p))).sort(([a, p], [b, q]) => !!((g.carry || {})[a] || p.in) - !!((g.carry || {})[b] || q.in));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
   const unseenFeats = isDM && featsOn(g) ? (m.feats || []).filter(f => !(g.feats || []).some(o => o.id === f.id)) : [], featNotes = isDM && featsOn(g) ? m.feats || [] : [];
@@ -742,7 +744,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), band = bandOf(at.x, at.y, p.sz); for (const [i, j] of band.at) { const k = shownAt(i, j), c = i + ',' + j; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, {pic: [liftCover(cv, k, i, j, C, kit, cv.width / W, shownAt), i * C, j * C, C, C], bands: []}); fronts.get(c).bands.push(band); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
-      const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class
+      const tk = tokenFor(g, key), gut = !!p.in && inGut(g, key, p), up = !gut && (g.carry || {})[key], fit = up || gut ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (gut ? gut.x * C : up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (gut ? gut.y * C : up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip(); if (at.lean) { x.translate(cx, cy); x.rotate(at.lean); x.translate(-cx, -cy); }
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }

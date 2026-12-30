@@ -82,7 +82,9 @@ export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && 
 export const helpless = (g, k) => rulesetOfTable(g).conditions.helpless(condsIn(g, k));
 /** What such a creature cannot do in a fight, whoever plays it (P19-1). Ending its turn, saves and a forced move by the DM still go through. */
 const NEEDS_BODY = new Set(['g/power', 'g/boon', 'g/search', 'g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry', 'g/out']);
-export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && d.end !== true && !!helpless(g, d.key); };
+export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && d.end !== true && (!!helpless(g, d.key) || (SHUT.has(op.k) && !!(g.pos[d.key] || {}).in)); };
+/** And not from inside a monster (MD-186). */
+const SHUT = new Set(['g/move', 'g/out', 'g/carry', 'g/take', 'g/search']);
 /** Feet of speed a creature has lost: all of it when it is held. */
 export const slowed = (g, k) => rulesetOfTable(g).conditions.speedLost(condsIn(g, k), tired(g, k), cardOf(g, k).speed, stanceOf(g, k).slow);
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
@@ -143,7 +145,7 @@ export function saveCover(g, x, k) {
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
-  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
+  return [(g.pos[k] || {}).in && `swallowed by ${g.pos[k].in.slice(2)}`, s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover], distOf(g)) <= r.ft && clear(g.map, g.pos[k], g.pos[mover], distOf(g)); }) || null;

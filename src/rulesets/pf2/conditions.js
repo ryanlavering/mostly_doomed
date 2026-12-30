@@ -4,6 +4,7 @@
 export const LIST = ['blinded', 'clumsy', 'confused', 'dazzled', 'deafened', 'doomed', 'drained', 'enfeebled', 'fascinated', 'fleeing', 'frightened', 'grabbed', 'immobilized', 'invisible', 'off-guard', 'paralyzed', 'petrified', 'prone', 'restrained', 'sickened', 'slowed', 'stunned', 'stupefied', 'unconscious', 'wounded'];
 const LOST = ['paralyzed', 'petrified', 'unconscious'], HELD = ['grabbed', 'immobilized', 'restrained', ...LOST], OPEN = ['blinded', 'grabbed', 'off-guard', 'paralyzed', 'prone', 'restrained', 'unconscious'];
 /** These have a value: frightened 2. */
+export const INSIDE = [];
 export const VALUED = ['clumsy', 'doomed', 'drained', 'enfeebled', 'frightened', 'sickened', 'slowed', 'stunned', 'stupefied', 'wounded'];
 export function clean(d) {
   const name = String(d.name || '').toLowerCase(); if (!LIST.includes(name)) return null; const c = {};

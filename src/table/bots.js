@@ -4,7 +4,7 @@
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'door', x, y} (open it), {t:'on', x, y} (it is open: think again from here), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
-import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
+import { findPath, overlaps, sealed, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot, distOf, coverOf } from './range.js';
 import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy, flanking } from './conds.js';
@@ -15,12 +15,12 @@ import { isMonsterKey, isOut, captives } from './encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
-const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
+const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]), apart = (g, a, b) => sealed(g.pos[a] || {}, g.pos[b] || {});   // MD-186: somebody was swallowed
 
-export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
+export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k) && !apart(g, key, k)); }
 export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && live(g)(k)); }
 /** Friends who can still be saved: hurt ones on their feet and the fallen who are not dead (run 8 friction 008: healers ignored the dying). */
-export const patientsOf = (g, key) => Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && (live(g)(k) || (k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') || (k[0] === 'n' && (g.npcs || {})[k])));
+export const patientsOf = (g, key) => Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !apart(g, key, k) && (live(g)(k) || (k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') || (k[0] === 'n' && (g.npcs || {})[k])));
 const fraction = (g, k, hp) => !live(g)(k) ? 0 : (hp && hp[k]) ?? 1;
 const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k], distOf(g))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
 export const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
@@ -163,7 +163,7 @@ function turnPlan(g, me, opts) {
     if (role === 'support' && me.heal && !worded && !me.routed && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
       const f = k => k === key ? me.hp / me.maxHp : isOut(state, k) ? 0 : (opts.hp && opts.hp[k]) ?? 1;
       const pick = [key, ...Object.keys(state.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !(state.dying && state.dying[k] && state.dying[k].st === 'dead'))]
-        .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k], distOf(g)) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
+        .filter(k => state.pos[k] && !apart(state, key, k) && f(k) <= 0.35 && gap(here, state.pos[k], distOf(g)) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
       if (pick) return [...steps, {t: 'heal', target: pick, heal: me.heal.key}, {t: 'endturn'}];
     }
     // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits; cornered, it fights on below.

@@ -17,6 +17,7 @@ export const hardy = () => null;
 export const wards = () => null;
 export const knacks = () => null;
 export const offturn = () => null;
+export const swallows = () => null;
 export const auras = () => null;
 export const spells = () => null;
 export const MORALE = { save: 'wis', dc: 15, half: 2 };

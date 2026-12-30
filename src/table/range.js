@@ -2,6 +2,7 @@
    An attack is {reach, ranged, thrown, range}: melee uses `reach`; ranged uses `range`; a thrown weapon uses either. `range` is the normal range and `long` the long one, which is allowed with disadvantage (PD-370). Walls and closed doors stop every attack. */
 import { line } from '../map/los.js';   // for the cover on the way only
 import { kindAt } from '../map/grid.js';
+import { sealed } from '../map/path.js';
 import { aimsOn } from '../map/scenetables.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
@@ -28,7 +29,7 @@ function cornerClear(map, ax, ay, bx, by) {
   }
   return false;
 }
-export const clear = (map, a, b, D = FIVE) => gap(a, b, D) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
+export const clear = (map, a, b, D = FIVE) => !sealed(a, b) && gap(a, b, D) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
 const open = (map, a, b) => cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
 /** The farthest an attack goes, in feet. */
 export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(at.reach || 5, at.range || 20) : at.reach || 5;
@@ -36,6 +37,7 @@ export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(a
 export const longOf = at => at.ranged || at.thrown ? Math.max(rangeOf(at), at.long || 0) : rangeOf(at);
 /** null when the attack can be made from `a` to `b`, else why not. `far` also allows long range. */
 export function whyNot(map, a, b, at, far = false, D = FIVE) {
+  if (sealed(a, b)) return a.in ? 'there is a monster around you' : 'they are inside a monster';   // MD-186
   const d = gap(a, b, D), max = far ? longOf(at) : rangeOf(at);
   if (d > max) return `${d} ft away, and ${at.label || 'the attack'} reaches ${max} ft`;
   if (map && d > aimsOn(map) * 5) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
@@ -53,7 +55,7 @@ const HIDES = {h: 2, t: 5, H: 2, T: 5};
 /** Cover (SRD) for a target at `b` against an attack from `a`: {ac: 0|2|5, by}. The clearest open line counts. Another creature standing in the line (`bodies`: [{x, y, sz, name}]) and a half-cover square give +2, a three-quarters square +5;
    the target's own square counts too, unless the attacker is right next to it. The best cover counts, not the sum (PD-372). */
 export function coverOf(map, a, b, bodies = [], D = FIVE) {
-  if (!map) return {ac: 0, by: ''};
+  if (!map || a.in) return {ac: 0, by: ''};
   let best = null; const close = gap(a, b, D) <= 5;
   const look = l => {
     const mid = l.slice(1, -1); if (mid.some(([x, y]) => BLOCK.has(kindAt(map, x, y)))) return;

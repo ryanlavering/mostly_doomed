@@ -119,7 +119,7 @@ const rescueAfter = (was, g) => {
   const r = rescued({...g, enc: was.enc}), helper = Object.keys(g.pos).find(k => k[0] === 'c' && !isOut({...g, enc: was.enc}, k)), lying = Object.keys(g.npcs || {}).filter(k => was.enc.down[k]);
   return lying.reduce((x, k) => say(x, isDead(g.npcs[k]) ? `${k.slice(2)} did not survive.` : `${g.npcs[k].by ? cname(g, g.npcs[k].by) : 'The party'} carries ${k.slice(2)}, still unconscious, out of danger.`, isDead(g.npcs[k]) ? {k: 'down', t: k, w: 'did not survive'} : {k: 'loot', ...(g.npcs[k].by ? {a: g.npcs[k].by, w: `carries ${k.slice(2)} out of danger`} : {w: `The party carries ${k.slice(2)} out of danger`})}), {...r, enc: g.enc});   // run 10: an unconscious captive left the board without a word
 };
-const dropAll = (g, key) => Object.keys(g.npcs || {}).filter(n => g.npcs[n].by === key).reduce((x, n) => putDown(x, n, openCell), g);
+export const dropAll = (g, key) => Object.keys(g.npcs || {}).filter(n => g.npcs[n].by === key).reduce((x, n) => putDown(x, n, openCell), g);
 /** Who a death effect catches: those in its area at the moment of the death. Whoever walks in or out before the DM deals with it changes nothing (run 12 friction 033). */
 const caught = (g, key, name) => { const a = cleanTpl(areaFor(g.pos[key], deathOf(name)), g.map.w, g.map.h); return a ? targets(a, g.pos).filter(k => k !== key && !(isMonsterKey(k) && g.enc.down[k])) : []; };
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */

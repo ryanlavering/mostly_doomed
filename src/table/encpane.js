@@ -30,6 +30,7 @@ import { sneakNow, sneakLaid } from './sneak.js';   // MD-171
 import { hardNow, hardLaid, hardShare, HARD_LEAST, HARD_MOST } from './hard.js';   // MD-170
 import { tickMorale } from './morale.js';
 import { tickHardy } from './hardy.js';
+import { tickGut } from './gutrun.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
@@ -189,7 +190,7 @@ function putIn(t, g, e) {
   e.tried = Date.now(); e.n = (e.n || 0) + 1; return !missing().length;
 }
 export function tickEntry(t, g) {
-  tickBoss(t, g); tickMorale(t, g, host(), autopilotOn(g)); tickHardy(t, g, host());
+  tickBoss(t, g); tickMorale(t, g, host(), autopilotOn(g)); tickHardy(t, g, host()); tickGut(t, t.view().game, host());
   const e = state.entering; if (!e || !g.map) return;
   if (g.map.label !== e.label) return;
   if (!putIn(t, g, e) && e.n < TRIES) return;   // a square lost to somebody else is no reason to stay outside: they were left out for good, and with nobody in no scene began

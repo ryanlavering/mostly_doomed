@@ -67,5 +67,7 @@ export function edges(me, it, near) {
   return { adv, dis };
 }
 /** No condition has a value here. */
+/** What being swallowed does (MD-186). */
+export const INSIDE = ['blinded', 'restrained'];
 export const VALUED = [], toll = () => 0, turnStart = () => null;
 export const leaves = () => ({});

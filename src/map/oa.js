@@ -21,7 +21,7 @@ export function provokes(mover, path, reactors, {disengaged = false} = {}) {
   for (const p of path) {
     const nxt = {x: p.x, y: p.y, sz: sizeAt(mover, p)};
     for (const r of reactors) {
-      if (seen.has(r.key) || !r.hostile || r.reacted || (r.conds || []).some(c => NO_REACT.includes(String(c).toLowerCase()))) continue;
+      if (r.in || seen.has(r.key) || !r.hostile || r.reacted || (r.conds || []).some(c => NO_REACT.includes(String(c).toLowerCase()))) continue;
       const cells = Math.max(1, Math.floor((r.reach || 5) / 5));
       if (gap(cur, r) <= cells && (r.any || gap(nxt, r) > cells)) { seen.add(r.key); out.push(r.key); }
     }
