@@ -2,6 +2,7 @@
    `say` = {x, y, t?, by?} on an event (events.js): who stands there speaks, `by` name; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
 import { newsIn } from '../map/motion.js';
 import { showSpot } from '../map/mappane.js';
+import { waitK } from '../map/walk.js';
 
 const MONEY = /\b\d[\d,]* ?(cp|sp|ep|gp|pp)\b/i;
 /** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. A gem "worth 50 gp" is no coin. */
@@ -14,15 +15,15 @@ export function newMoments(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
   return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(/^(buys|sells|pays) /.test(e.w || '') ? { deal: true } : {}) })), coins: [...new Map(fresh.map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
 }
-/** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). */
-export const sayMs = s => s ? 2600 + 55 * s.length : 1800;
+/** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). MD-218: `k` = the game's speed (waitK): a quick game does not stand still for words. */
+export const sayMs = (s, k = 1) => Math.max(600, Math.round((s ? 2600 + 55 * s.length : 1800) * k));
 
 const kept = { room: null, last: null };
 const layerNow = () => { const cv = document.querySelector('#tabledrawer canvas[data-map]'), l = cv && cv.offsetParent && cv.parentElement.querySelector('.hpops'); return l ? { l, w: +cv.dataset.w, h: +cv.dataset.h, view: cv.parentElement } : null; };
 /** Every tick, on every device. */
 export function showMoments(t, g) {
   const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; kept.map = ''; }
-  const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
+  kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
   const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
   requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { due++; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s) }), () => { due--; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
@@ -61,7 +62,7 @@ function bubble(s) {
   b.addEventListener('click', e => { e.stopPropagation(); me.end(); });
   d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = (s.y + .5) / L.h * 100 + '%'; L.l.append(d); showSpot(s.x, s.y);
   settle(d, L); d.classList.add('on'); again = setInterval(() => { if (d.isConnected) settle(d, L); }, 450);   // the map may move or be zoomed under it
-  left = setTimeout(me.end, sayMs(s.t));
+  left = setTimeout(me.end, sayMs(s.t, kept.k));
 }
 const FACE = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" class="rim"/><circle cx="20" cy="20" r="15" class="in"/>', SKULL = FACE + '<path class="cut" d="M20 9c-6 0-9.500 4-9.500 9 0 3.500 1.700 5.500 3.500 6.700V29h12v-4.300c1.800-1.200 3.500-3.200 3.500-6.700 0-5-3.500-9-9.500-9z"/><circle cx="16" cy="19" r="2.400" class="in"/><circle cx="24" cy="19" r="2.400" class="in"/></svg>', STAR = FACE + '<path class="cut" d="M20 9l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L20 25.900l-6.800 4 1.700-7.700L9 17l7.800-.8z"/></svg>';
 /** Over the purse when it is on the screen (it covers the map on a phone), else over the hero. */
