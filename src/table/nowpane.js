@@ -156,7 +156,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
   run.reckless = () => { t.submit('g/stance', { key: act, act: 'reckless' }); t.emit('state'); };
-  run.rampage = () => playTurn(t, t.view().game, act, pd0, { say: note, own: true, before: () => undoPoint(t, 'attack', 'rampage', act), steps: [{ t: 'rampage' }] });
+  run.rampage = () => { undoPoint(t, 'rampage', 'rampage', act); playTurn(t, t.view().game, act, pd0, { say: note, own: true, steps: [{ t: 'rampage' }] }); };   // Undo takes the run back too
   run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
   run.spells = () => { run.more(); requestAnimationFrame(() => { const el = document.querySelector('#tabledrawer [data-sheet="more"] [data-group="spell"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); };
   const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); homeSheets(); t.emit('state'); };

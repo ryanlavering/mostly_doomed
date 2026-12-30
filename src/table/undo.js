@@ -38,10 +38,11 @@ export function undoPoint(t, kind, label, key = null) {
 /** Which log rows are this point's, and whether somebody else has acted since. */
 function follows(g, p) {
   const fresh = (g.events || []).filter(e => !p.known.has(e.id) && !e.gone && e.k !== 'back');
-  let own = [], stale = false;
+  let own = [], stale = false, running = p.kind === 'rampage';   // MD-202: its run belongs to it, up to the bite; what it does after that is a later step
   for (const e of fresh) {
     if (ACTING.has(e.k) && e.a && p.key && e.a !== p.key) { stale = true; break; }
-    if (own.length && (e.k === 'move' || e.k === 'guard' || e.k === 'turn') && !REWIND.has(p.kind)) { stale = true; break; }   // a later step comes first
+    if (own.length && (e.k === 'move' || e.k === 'guard' || e.k === 'turn') && !REWIND.has(p.kind) && !running) { stale = true; break; }   // a later step comes first
+    if (['hit', 'crit', 'miss', 'shot'].includes(e.k)) running = false;
     if (ACTING.has(e.k) && e.a && !p.key && own.length && e.k !== 'turn') { stale = true; break; }
     own.push(e.id);
   }
