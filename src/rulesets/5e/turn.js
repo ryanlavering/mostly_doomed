@@ -27,6 +27,8 @@ export const stanceCost = (act, bonus) => bonus === true && ['dodge', 'hide'].in
 /** Dodge: an attacker the dodger can see has disadvantage, and Dexterity saves have advantage. */
 export const dodgeHinders = (dodging, unseen) => !!dodging && !unseen;
 export const dodgeHelpsSave = (dodging, ability) => ability === 'dex' && !!dodging;
+/** MD-190: may a hero of this class and level attack recklessly (SRD: a barbarian from level 2)? */
+export const reckless = (cls, level) => /^barbarian$/i.test(String(cls || '').trim()) && level >= 2;
 /** Squeezed into a small space: disadvantage on Dexterity saves. */
 export const tightHurtsSave = (tight, ability) => ability === 'dex' && !!tight;
 /** What cover worth `ac` adds to a save (SRD: the same on Dexterity saves). */

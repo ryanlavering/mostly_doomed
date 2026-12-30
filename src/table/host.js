@@ -29,7 +29,7 @@ export const HOST_MEMBERS = {
   throwDice:       { group: 'dice',       doc: 'Throw loose dice ("1d12+3d6") on the mat for the table; resolves with {ok, faces: {sides: [values]}}, or {ok: false} where the mat is not free or not seen (PD-450).' },
   throwAttack:     { group: 'dice',       doc: 'Throw a bot character\'s attack or damage dice on the mat and resolve with the landed result; canThrow() says whether the mat is free (PD-436).' },
   rollSave:        { group: 'rules',      doc: 'Roll a saving throw for a target (character or monster) against a DC ({dc, adv, dis, why}).' },
-  attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, range, long, thrown, spell, slot, damageKey, flat}] (flat = the damage of a hit that rolls no dice).' },
+  attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, range, long, thrown, spell, slot, str, damageKey, flat}] (str = made with Strength; flat = the damage of a hit that rolls no dice).' },
   refreshSheet:    { group: 'characters', doc: 'Redraw the open character sheet after the table changed the character under it (not while someone types in it).' },
   defenseOf:       { group: 'rules',      doc: 'What the sheet shows for a character id: {ac, speed}, with armor, shield and features counted.' },
   gearGain:        { group: 'rules',      doc: 'How much a found item would help a character over what it uses now; 0 = not at all.' },

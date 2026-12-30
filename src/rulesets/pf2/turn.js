@@ -31,6 +31,7 @@ export const moveCost = () => 'action';
 export const stanceCost = act => act === 'raise' ? 'action' : null;
 export const dodgeHinders = () => false;
 export const dodgeHelpsSave = () => false;
+export const reckless = () => false;
 export const tightHurtsSave = () => false;
 /** Cover helps on Reflex saves: +2, greater cover +4. */
 export const coverSave = (ac, ability) => ability !== 'dex' ? 0 : ac >= 5 ? 4 : ac;

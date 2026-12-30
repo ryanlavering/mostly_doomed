@@ -1,6 +1,6 @@
 /* PD-413, step 3: Dodge, Help, Hide and Ready: what each does until it ends (SRD 5.1), in one place. Pure (no DOM, no dice).
    g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}, prone: true, given: {on}}}; it lives in the fight, so it ends with it.
-   Reckless (MD-189, a berserker): advantage on its melee attacks this turn, and on every attack against it until its next turn.
+   Reckless (MD-189, a berserker; MD-190, a barbarian from level 2, with Strength only): advantage on its melee attacks this turn, and on every attack against it until its next turn.
    Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a foe has it in clear view. Falling ends all of them.
    Mocked (a failed save against Vicious Mockery): disadvantage on its next attack, until the end of its next turn (`on`: that turn has begun).
    Prone (PD-416: back up from 0 HP in a fight): until it stands, which costs half its speed (`act: 'stand'`, or by itself with the first move). Attacks from within 5 ft have advantage, from farther off disadvantage, and so has everything it attacks with.
@@ -27,8 +27,10 @@ const say = (g, text, ev) => tell(g, text, ev);   // PD-459
 export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, k) && (g.enc.stance || {})[k]) || {};
 const put = (g, k, v) => ({...g, enc: {...g.enc, stance: v && Object.keys(v).length ? {...g.enc.stance, [k]: v} : without(g.enc.stance, k)}});
 const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) && !out(g, o));
-/** MD-189: can this monster still choose to fight recklessly this turn (before it has struck)? */
-export const mayReckless = (g, k) => monster(k) && !!g.enc && g.enc.phase === 'combat' && !out(g, k) && !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).reckless && !stanceOf(g, k).reckless && !((g.enc.acts || {})[k] || {}).action;
+/** Does this creature know how to fight recklessly: a monster by its traits, a hero by class and level (MD-190)? */
+const daring = (g, k) => monster(k) ? !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).reckless : k[0] === 'c' && !((g.boons || {})[k] || {}).form && rulesetOfTable(g).turn.reckless(cardOf(g, k).cls, cardOf(g, k).level);
+/** MD-189: can it still choose to this turn (before it has struck)? */
+export const mayReckless = (g, k) => !!g.enc && g.enc.phase === 'combat' && !out(g, k) && daring(g, k) && !stanceOf(g, k).reckless && !((g.enc.acts || {})[k] || {}).action;
 /** The foes with a clear line to this creature: nobody hides from them. */
 export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => clear(g.map, g.pos[o], g.pos[k], distOf(g))) : [];
 /** The foes right next to this creature: the ones it can Help an ally against. */
@@ -236,7 +238,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       }
       if (d.act === 'reckless') {   // MD-189: at the start of its turn, for nothing
         if (!may || !mayReckless(g, key) || h.active(g) !== key || e.defeat) return g;
-        return say(put(g, key, {...cur, reckless: true}), `${nm} throws caution to the wind.`, {k: 'guard', a: key, w: 'throws caution to the wind', x: 'Advantage on its melee attacks this turn. Attacks on it have advantage until its next turn.'});
+        return say(put(g, key, {...cur, reckless: true}), `${nm} throws caution to the wind.`, {k: 'guard', a: key, w: 'throws caution to the wind', x: monster(key) ? 'Advantage on its melee attacks this turn. Attacks on it have advantage until its next turn.' : 'Advantage on their Strength melee attacks this turn. Attacks on them have advantage until their next turn.'});
       }
       const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action

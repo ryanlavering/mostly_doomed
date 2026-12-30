@@ -267,7 +267,10 @@ function turnPlan(g, me, opts) {
   if (struck && isMonsterKey(key) && speed - gone >= 10 && foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length > 1) { const b = !steps.some(s => s.bonus) && fast('disengage'), w = b && away(state, key, foesOf(state, key), speed - gone, diag); if (w) { steps.push({t: 'disengage', ...b}); move(w, speed - gone); } }
   // MD-189: a berserker throws caution to the wind when it is about to strike in melee, unless it has advantage anyway; a gnoll that drops somebody bites the next one.
   const blow = steps.find(s => s.t === 'attack'), arm1 = blow && (me.attacks || []).find(a => a.key === blow.attack), close = !!arm1 && !arm1.ranged && gap(here, state.pos[blow.target], distOf(g)) <= (arm1.reach || 5);
-  if (close && me.reckless && mayReckless(g, key) && !edges(state, key, blow.target).adv.length) steps.unshift({t: 'reckless'});
+  // MD-190: a barbarian does it with Strength, and while it can take what comes back: raging (half of it) down to a quarter of its hit points, else above half; never with three foes at its side.
+  const raging = !!(((g.boons || {})[key]) || {}).rage || steps.some(s => s.t === 'power' && (me.powers || []).some(p => p.kind === 'rage' && p.id === s.power));
+  const bold = isMonsterKey(key) || (!!arm1 && arm1.str && me.hp > me.maxHp * (raging ? .25 : .5) && foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length < 3);
+  if (close && me.reckless && bold && mayReckless(g, key) && !edges(state, key, blow.target).adv.length) steps.unshift({t: 'reckless'});
   if (close && me.rampage) steps.push({t: 'rampage'});
   return [...steps, {t: 'endturn'}];
 }
