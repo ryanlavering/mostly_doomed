@@ -29,7 +29,7 @@ function world(foes, heroes, { map = makeMap(30, 20), fails = true } = {}) {
 const AFAR = { name: 'Spiritual Weapon', dmg: '1d8+1', type: 'force', bonus: 3, fly: 20, fight: 1, end: 10, x: 29, y: 19 };
 
 test('@quick MD-167: the table of spells says what the stat blocks say', () => {
-  const names = Object.keys(M).filter(n => spells(n)); expect(names.length).toBe(18);
+  const names = Object.keys(M).filter(n => spells(n)); expect(names.length).toBe(19);
   for (const n of names) {
     const S = spells(n), text = TEXT[n].traits.find(([w]) => /Spellcasting/.test(w))[1].replace(/\s+/g, ' '); expect(text, n).toContain(`spell save DC ${S.dc}`); if (S.list.some(s => s.kind === 'attack')) expect(text, n).toContain(`+${S.hit} to hit with spell attacks`);
     for (const [lv, k] of Object.entries(S.slots || {})) expect(text, `${n}, level ${lv}`).toMatch(new RegExp(`${lv}(st|nd|rd|th) level \\(${k} slots?\\)`));

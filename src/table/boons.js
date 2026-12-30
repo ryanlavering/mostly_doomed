@@ -3,6 +3,8 @@
    Monsters and allies have no sheet: spellDie gives their d4 where they roll. The spell ends with its caster's concentration, the fight, ten rounds, or its one use (Guidance). */
 import { tell } from './events.js';
 import { gap, distOf } from './range.js';
+import { mayReact } from './offturn.js';
+import { roundOf } from './encounter.js';
 import { out, nameOf, boonsOf, give, without } from './powers.js';
 import { GROUND, mires, inMire, endMire, turnMire, keepsMire } from './mire.js';   // MD-209
 
@@ -11,6 +13,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}, turned: {name: 'Turning', word: 'turned: it flees', sign: 0, fight: true, foe: true, free: true}, 'sacred-weapon': {name: 'Sacred Weapon', word: 'sacred weapon', sign: 0, fight: true, free: true, self: true},
   // MD-203: `ac` for whoever has it, `dice` more with every weapon hit (on the marked one only, with `mark`), all added by the table; `mark` = on one foe, without a save, and it moves on when that one falls
   'shield-of-faith': {name: 'Shield of Faith', word: 'shielded by faith, +2 AC', sign: 0, fight: true, table: true, ac: 2}, 'divine-favor': {name: 'Divine Favor', word: 'divine favor, +1d4 with weapons', sign: 0, fight: true, table: true, self: true, dice: '1d4', type: 'radiant', says: 'calls on divine favor'},
+  shield: {name: 'Shield', word: 'behind a Shield, +5 AC', sign: 0, fight: true, free: true, table: true, self: true, ac: 5, brief: true, says: 'throws up a Shield'},   // MD-217: with the reaction, until its next turn begins (`brief`)
   'hunters-mark': {name: "Hunter's Mark", word: 'marked by a hunter', sign: 0, fight: true, table: true, mark: true, dice: '1d6'},
   // MD-206: on whoever an area caught. `conds` come with it (conds.js namesOn), `esc` = a Strength check against its DC ends it, `glows` = attacks on it have advantage and it cannot be unseen, `wakes` = damage or a shake ends it, `pool` = no save: the DM's device says whom the dice reach
   entangle: {name: 'Entangle', word: 'held by vines', sign: 0, fight: true, foe: true, table: true, conds: ['restrained'], esc: true, says: 'is caught in the vines: restrained'}, 'faerie-fire': {name: 'Faerie Fire', word: 'outlined in light', sign: 0, fight: true, foe: true, table: true, glows: true, says: 'is outlined in light: attacks on it have advantage'},
@@ -36,7 +39,7 @@ export const wakesOn = (g, k) => Object.keys(spellsOn(g, k)).filter(n => n === '
 export const tearable = (g, k) => { const e = Object.entries(spellsOn(g, k)).find(([n, x]) => (BOONS[n] || {}).esc && x.dc); return e ? {name: e[0], dc: e[1].dc} : null; };
 /** A turn begins, `k`'s: the saves repeated at the end of a turn are due for whoever just had one, and a command is obeyed. */
 export function turnBoons(g, k) {
-  g = turnMire(g, k);
+  g = turnMire(g, k); for (const n of Object.keys(spellsOn(g, k))) if ((BOONS[n] || {}).brief) g = lift(g, k, n);
   const set = (g, o, n, x) => give(g, o, {spells: {...spellsOn(g, o), [n]: x}});
   for (const o of Object.keys(g.boons || {})) for (const [n, x] of Object.entries(spellsOn(g, o))) {
     const B = BOONS[n] || {}, {on, due: _d, ...rest} = x; if (!(B.again || B.turn)) continue;
@@ -84,6 +87,7 @@ function setBoon(g, op, h) {
   }
   if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
   if (b.self && on.join() !== d.key) return g;
+  if (b.brief) return !isDM || d.key[0] !== 'm' || spellsOn(g, d.key)[d.name] || !mayReact(g, d.key) ? g : tell({...lay(g, d.key, d.name, d.key), reacted: {...g.reacted, [d.key]: roundOf(g)}}, `${nameOf(g, d.key)} ${b.says}.`, {k: 'power', a: d.key, w: b.says, x: '+5 AC until its next turn'});
   if (b.mark) {
     const k = on[0]; if (on.length !== 1 || !g.pos[k] || (k[0] === 'm') === (d.key[0] === 'm') || out(g, k)) return g;
     return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});

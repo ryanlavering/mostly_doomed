@@ -4,6 +4,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isOut } from './encounter.js';
 import { helpless, condsIn } from './stance.js';
 import { rowOf } from './breath.js';
+import { mayReact } from './offturn.js';
 import { distOf, gap, clear } from './range.js';
 import { changeHp } from './hppane.js';
 import { healRule } from './allow.js';
@@ -29,6 +30,12 @@ export function spendSpell(g, key, s, pd) {
   if (!foeSpells(g, key, pd).some(x => x.name === s.name && x.pay === s.pay)) return false;
   if (s.pay) { const row = keep(key, pd); row.cast = { ...row.cast, [s.pay]: ((row.cast || {})[s.pay] | 0) + 1 }; try { pd.save(); } catch {} }
   return true;
+}
+/** MD-217: the Shield spell, thrown up with the reaction against a hit that it turns into a miss: +5 AC until its next turn. True when it is up. */
+export function throwShield(t, key, pd) {
+  const g = t.view().game, S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(key.slice(2).replace(/\s+\d+$/, '')); if (!S || !S.shield || !mayReact(g, key)) return false;
+  const row = keep(key, pd), used = row.cast || {}, pay = typeof S.shield === 'number' ? (used.Shield | 0) < S.shield && 'Shield' : Object.keys(S.slots).map(Number).sort((a, b) => a - b).find(n => (used[n] | 0) < S.slots[n]);
+  if (!pay || !t.submit('g/boon', { key, name: 'shield', on: [key] })) return false; row.cast = { ...used, [pay]: (used[pay] | 0) + 1 }; try { pd.save(); } catch {} return true;
 }
 /** A spell that rolls to hit, as an attack (botrun.js): no part of a Multiattack. */
 export const asAttack = s => ({ key: 'spell:' + s.name, label: s.name, spell: true, ranged: !s.touch, reach: 5, range: s.touch ? 0 : s.range, long: 0, bonus: s.bonus, dmg: s.dmg, type: s.type, cast: s });

@@ -5,7 +5,7 @@ import { encode, makeMap } from '../src/map/grid.js';
 import { TEXT } from '../src/monster-text.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { TABLE_RULES, UNKNOWN_TABLE } from '../src/rulesets/table.js';
-import { offturn } from '../src/rulesets/5e/threat.js';
+import { offturn, spells } from '../src/rulesets/5e/threat.js';
 import { playTurn, tickBots, meOf, baseName } from '../src/table/botrun.js';
 import { parryOf, legendLeft, legendChoices } from '../src/table/offturn.js';
 import { monsterInfo } from '../src/hooks.js';
@@ -97,4 +97,14 @@ test('@quick MD-185: monsters by hand: the bots wait while the DM is asked, once
   expect(T.said).toEqual([]); expect(T.red('g/legend', { key: T.key, cost: 1 })).toBe(true); T.tick(by); expect(T.state.legAsk).toBeNull(); T.tick(by); expect(T.state.legAsk).toBeNull();   // answered
   T.red('g/endturn', {}); T.tick(by); expect(T.state.legAsk.ended).toBe('c:h1'); T.tick(); expect(T.state.legAsk).toBeNull();   // on autopilot again: nobody is asked
   const Z = table('Lich', [[7, 4]]); Z.red('g/place', { key: 'm:Zombie 1', x: 9, y: 4 }); Z.red('g/endturn', {}); expect(legendChoices(Z.g, 'c:h0', () => [], () => ['c:h0'], () => 'undead')[0].list.map(c => [c.area.name, c.on])).toEqual([['Disrupt Life', ['c:h0']], ['Frightening Gaze', ['c:h0']]]);
+});
+
+test('@quick MD-217: a mage throws up a Shield against a hit it turns into a miss, for a slot and its reaction; it holds until its next turn, and against arrows too', async () => {
+  const names = Object.keys(TEXT).filter(n => (spells(n) || {}).shield).sort(); expect(names).toEqual(['Couatl', 'Gynosphinx', 'Lich', 'Mage']); for (const n of names) expect(TEXT[n].traits.map(x => x[1]).join(' ').toLowerCase(), n).toMatch(/\bshield\b/);
+  const T = table('Mage', [[7, 4]]), up = () => !!((T.g.boons[T.key] || {}).spells || {}).shield; expect(await T.swing(10, 10), '20 beats 15 + 5').toBe(true); expect(up()).toBe(false); expect(T.row.cast).toBeUndefined();
+  expect(await T.swing(10, 6)).toBe(false); expect(T.said.join(' ')).toContain('(Shield)'); expect(up()).toBe(true); expect(T.row.cast).toEqual({ 1: 1 }); expect(T.g.reacted).toEqual({ [T.key]: 1 }); expect(T.g.events.some(e => e.w === 'throws up a Shield')).toBe(true); expect(JSON.stringify(T.g)).not.toContain('"cast"');
+  expect(await T.swing(10, 9), 'it still stands').toBe(false); expect(T.row.cast).toEqual({ 1: 1 }); expect(await T.swing(20, 6), 'a natural 20').toBe(true);
+  T.red('g/endturn'); expect(T.g.enc.order[T.g.enc.turn]).toBe(T.key); expect(up()).toBe(false); T.red('g/endturn'); expect(await T.swing(10, 6, { ranged: true, range: 80, reach: 0 })).toBe(false); expect(up()).toBe(true); expect(T.row.cast).toEqual({ 1: 2 });
+  const none = table('Mage', [[7, 4]]); none.row.cast = { 1: 4, 2: 3, 3: 3, 4: 3, 5: 1 }; expect(await none.swing(10, 6)).toBe(true); const C = table('Couatl', [[7, 4]]); C.row.cast = { Shield: 2 }; expect(await C.swing(10, 6)).toBe(false); expect(C.row.cast).toEqual({ Shield: 3 }); C.red('g/endturn'); C.red('g/endturn'); expect(await C.swing(10, 6)).toBe(true);
+  const S = table('Mage', [[7, 4]]); S.red('g/cond', { key: S.key, name: 'stunned', on: true }); expect(await S.swing(10, 6), 'stunned').toBe(true); expect(S.red('g/boon', { key: S.key, name: 'shield', on: [S.key] }, 'p0')).toBe(false); expect(S.red('g/boon', { key: 'c:h0', name: 'shield', on: ['c:h0'] }), 'monsters only').toBe(false);
 });

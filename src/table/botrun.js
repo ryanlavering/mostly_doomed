@@ -28,7 +28,7 @@ import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
-import { spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves, wakesOn, sleepersBy, soreOn } from './boons.js';
+import { BOONS, spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves, wakesOn, sleepersBy, soreOn } from './boons.js';
 import { heroHarm, heroHinder } from './castplan.js';
 import { fleeing, voteOpen, rallied, voters } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
@@ -42,7 +42,7 @@ import { spellTargets, takesTo, kindOf as kindSeen, turnWhy, diceAt } from './sp
 import { castTemplate, laySweep, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
-import { foeSpells, spendSpell, asAttack, holdOn, tickHolds, mendable, mendFoe, bladeAim, swingBlade } from './foecast.js';
+import { foeSpells, spendSpell, asAttack, holdOn, tickHolds, mendable, mendFoe, bladeAim, swingBlade, throwShield } from './foecast.js';
 import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { shopAbout } from './shopbots.js';
@@ -388,11 +388,12 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       else { const { n, r1, r2 } = R.attackDie(adv, dis, () => d20(rng)); if (adv !== dis && R.twice) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); ({ nat20, nat1 } = R.natural(n)); }
       const sd = spellDie(t.view().game, key, rng); total += sd + less;   // MD-50: Bless and Bane on whoever has no sheet
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
-      let hit = R.hits(total, ac + cov.ac, nat20, nat1), parried = false;
+      let hit = R.hits(total, ac + cov.ac, nat20, nat1), parried = false, warded = false;
       if (hit && !far) { const p = parryOf(t.view().game, s.target, key); if (p && !R.hits(total, ac + cov.ac + p, nat20, nat1) && t.submit('g/parry', { key: s.target, by: key })) { hit = false; parried = true; } }   // MD-181
+      if (hit && !R.hits(total, ac + cov.ac + BOONS.shield.ac, nat20, nat1) && throwShield(t, s.target, pd)) { hit = false; warded = true; }   // MD-217
       nat20 = hit && R.critHit(total, ac + cov.ac, nat20);
       if (hit && g.pos[s.target] && R.closeCrit(gap(pos, g.pos[s.target], distOf(g)), s.target[0] === 'c' && g.dying && g.dying[s.target], () => condsIn(g, s.target))) nat20 = true;   // a hit from next to somebody helpless is a critical hit (SRD)
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/( spell)? attack$/i, '').slice(0, 24)}${s.off && !me.rampage && !at.spell && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off && !me.rampage ? ' (off hand)' : '', how = (parried ? ' (parried)' : '') + (s.ready ? ' (readied)' : legend ? ' (legendary action)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : auraPlus(g, key) ? ' (Bless +1)' : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/( spell)? attack$/i, '').slice(0, 24)}${s.off && !me.rampage && !at.spell && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off && !me.rampage ? ' (off hand)' : '', how = (parried ? ' (parried)' : warded ? ' (Shield)' : '') + (s.ready ? ' (readied)' : legend ? ' (legendary action)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge, R)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : auraPlus(g, key) ? ' (Bless +1)' : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready && !legend, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
         if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say, pd);

@@ -12,10 +12,12 @@ const baseName = k => k.slice(2).replace(/\s+\d+$/, '');
 const has = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.offturn(baseName(k))) || null;
 const fighting = g => !!g.enc && g.enc.phase === 'combat';
 const able = (g, k) => fighting(g) && !!g.pos[k] && !isOut(g, k) && !helpless(g, k) && !unaware(g, k);
+/** Has it a reaction left, and its wits to use it (MD-217)? */
+export const mayReact = (g, k) => able(g, k) && !reactionSpent(g, k);
 /** What Parry would add to the armour of `key` against a melee attack by `by`; 0 = it cannot parry this one: its reaction is spent, or it does not see who strikes. */
 export function parryOf(g, key, by) {
   const n = (has(g, key) || {}).parry || 0;
-  return n && able(g, key) && !reactionSpent(g, key) && !condsIn(g, key).includes('blinded') && !condsIn(g, by).includes('invisible') && stanceOf(g, by).hide === undefined ? n : 0;
+  return n && mayReact(g, key) && !condsIn(g, key).includes('blinded') && !condsIn(g, by).includes('invisible') && stanceOf(g, by).hide === undefined ? n : 0;
 }
 /** Its count starts again with its own turn: the round in which that was. */
 const since = (g, k) => g.enc.round - (g.enc.turn > g.enc.order.indexOf(k) ? 0 : 1);
