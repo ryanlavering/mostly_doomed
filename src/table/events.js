@@ -83,9 +83,19 @@ const PHRASE = {
 };
 /** The line in parts: strings, and {key} where a name goes. */
 export const lineParts = e => (PHRASE[e.k] || (x => `${x.a ? String(x.w).startsWith(':') ? '{a}' : '{a} ' : ''}${x.w || ''}`))(e).split(/(\{a\}|\{t\})/).filter(Boolean).map(p => p === '{a}' ? {key: e.a} : p === '{t}' ? {key: e.t} : p);
+const MONEY = /\b(\d[\d,]*) ?(cp|sp|ep|gp|pp)\b/i;
+/** The money this event moves for a character: {n, coin, deal: bought or sold} or null. What somebody talks about, what stands written on a thing and a gem "worth 50 gp" are no money. */
+export function moneyOf(e) {
+  if (!e || !e.a || e.a[0] !== 'c' || !['loot', 'check'].includes(e.k)) return null; let w = String(e.w || '').replace(/“[^”]*”/g, '');
+  if (e.k === 'check') { const at = /.*(?: There is also | hands over )(.+)$/s.exec(w); if (!at) return null; w = at[1]; }   // what a look brought stands at the end
+  const deal = /^(buys|sells|pays) /.test(w), m = MONEY.exec(w); return m && (deal || !/\bworth\b/i.test(w)) ? { n: Number(m[1].replace(/,/g, '')), coin: m[2].toLowerCase(), ...(deal ? { deal } : {}) } : null;
+}
+/** MD-222: found money at the end of its line, "+65 gp"; the words say it already, so nothing for a screen reader. */
+export const foundNumber = e => { const m = moneyOf(e); return m && !m.deal ? { text: `+${m.n} ${m.coin}`, tone: 'coin', say: '' } : null; };
 /** The number at the end of a line: {text, tone, say (for a screen reader)} or null. */
 export function lineNumber(e) {
   const kind = (KINDS[e.k] || [])[1], n = e.n;
+  if (e.k === 'loot') return foundNumber(e);
   if (kind === 'miss') return {text: 'miss', tone: 'no', say: 'a miss'};
   if (kind === 'heal' && n === undefined) return e.w === 'potion' ? null : {text: '+', tone: 'heal', say: ''};
   if (n === undefined || (kind === 'dmg' && !n && e.k === 'save')) return null;

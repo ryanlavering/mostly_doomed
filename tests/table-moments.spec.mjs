@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { openTable, justMe, createMap } from './helpers/table.mjs';
 import { coinOf, newMoments, sayMs } from '../src/table/moments.js';
-import { cleanEvent } from '../src/table/events.js';
+import { cleanEvent, foundNumber } from '../src/table/events.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { writtenOn } from '../src/table/writing.js';
@@ -41,6 +41,29 @@ for (const width of [390, 320]) test(`MD-208 on a ${width} px phone: a long clue
   await expect(page.locator('.npcsay.dots')).toHaveCount(1); await expect(words).toHaveCount(1);
   await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'loot', a: 'c:' + window.__cid, w: 'takes a pouch of 12 gp' } })); await expect(page.locator('.hpops .cointoss.gp')).toHaveCount(1); await page.waitForTimeout(350); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/toss-${width}.png` });
   await expect(page.locator('.cointoss')).toHaveCount(0); await expect(page.locator('.npcsay')).toHaveCount(0, { timeout: 12000 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('@quick MD-222: money found while looking comes after the words; a price on a sign is no money; the log shows what was found', () => {
+  const look = d => { const a = red(red(world(), 'g/feats', { list: [{ id: 'f1', x: 3, y: 3, name: 'an old well', text: 'Deep.' }] }), 'g/featlook', { id: 'f1', key: 'c:a', total: 12 }, 'pa'); return last(red(a, 'g/feattold', { id: 'f1', req: a.feats[0].ask.id, ...d })); };
+  const e = look({ text: 'A bad year.', loot: 'a pouch of 65 gp' }), sign = look({ text: 'Bed: 3 gp a night.' }), m = newMoments([{ id: '0' }, e], '0');
+  expect(m.coins).toEqual([]); expect(m.says).toEqual([expect.objectContaining({ to: 'c:a', coin: 'gp', on: 'plaque' })]); expect(foundNumber(e)).toEqual({ text: '+65 gp', tone: 'coin', say: '' });
+  expect(coinOf(sign)).toBe(''); expect(foundNumber(sign)).toBe(null); expect(coinOf(look({ text: 'It is worth a look.', loot: '1,040 sp' }))).toBe('sp');
+  expect(foundNumber({ k: 'loot', a: 'c:a', w: 'searches Orc 1: 12 gp and a comb' }).text).toBe('+12 gp'); expect(foundNumber({ k: 'loot', a: 'c:a', w: 'buys a Rope for 1 gp' })).toBe(null);
+  const deal = { id: 'z', k: 'loot', a: 'c:a', w: 'buys a Rope from Bo for 1 gp', say: { x: 1, y: 1, t: 'Fine!' } }; expect(newMoments([{ id: '0' }, deal], '0')).toMatchObject({ says: [{ deal: true }], coins: [{ key: 'c:a', metal: 'gp' }] });
+});
+
+test('MD-222: a bot finds a pouch: it is in the purse; the note goes, a beat, the coin is tossed, and only then play goes on', async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable, id = window.__cid = window.__pd.charOps.create('Wren'); t.submit('g/seat', { bot: true, card: { cid: id, name: 'Wren', cls: 'Cleric', level: 1, hp: { max: 8, cur: 8 }, speed: 30 } }); t.submit('g/place', { key: 'c:' + id, x: 4, y: 4 }); }); await page.waitForTimeout(900);
+  const gold = () => page.evaluate(() => ((window.__pd.charOps.list().find(c => c.id === window.__cid) || {}).purse || {}).gp || 0), was = await gold();
+  await page.evaluate(async () => { const { waits } = await import('/src/table/decide.js'), log = window.__seen = [], T0 = performance.now(); let old = ''; const tick = () => { const s = [document.querySelector('.npcword') && 'note', document.querySelector('.cointoss') && 'coin', waits(window.__pdTable) && 'waits'].filter(Boolean).join('+'); if (s !== old) { old = s; log.push([s, performance.now() - T0]); } requestAnimationFrame(tick); }; tick(); });
+  // the look itself needs the DM's record; its answer is what counts here
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/feats', { set: true, list: [{ id: 'f1', x: 5, y: 4, name: 'an old well', text: 'Deep.' }] }); t.submit('g/enc', {}); t.submit('g/elog', { text: 'x', ev: { k: 'check', a: 'c:' + window.__cid, n: 11, w: 'looks over the old well: A bad year. There is also a pouch of 65 gp.', say: { x: 5, y: 4, by: 'An old well', t: 'A bad year. There is also a pouch of 65 gp.', on: 'plaque' } } }); });
+  await expect(page.locator('.npcword')).toHaveCount(1); await page.waitForTimeout(400); expect(await page.locator('.cointoss').count()).toBe(0); await page.locator('.npcword').click(); await expect(page.locator('.cointoss.gp')).toHaveCount(1); await expect(page.locator('.cointoss')).toHaveCount(0);
+  const seen = await page.evaluate(() => window.__seen), at = f => seen.findIndex(([s]) => f(s)), note = at(s => /note/.test(s)), coin = at(s => /coin/.test(s)); expect(note).toBeGreaterThanOrEqual(0); expect(seen.slice(note, coin).map(([s]) => s).filter(s => !/waits/.test(s)), JSON.stringify(seen)).toEqual([]);
+  const bare = seen.findIndex(([s], i) => i > note && s === 'waits'); expect(bare).toBeGreaterThan(note); expect(bare).toBeLessThan(coin); expect(seen[coin][1] - seen[bare][1]).toBeGreaterThan(200); expect(seen[coin][0]).toContain('waits');
+  await expect(page.locator('#tabledrawer .ev .n.coin').first()).toHaveText('+65 gp');
+  await page.evaluate(() => window.__pdTable.submit('g/loot', { id: 'q', x: 4, y: 5, kind: 'loot', label: 'a pouch of 65 gp' })); await page.evaluate(() => window.__pdTable.submit('g/take', { id: 'q', key: 'c:' + window.__cid })); await expect.poll(gold).toBe(was + 65);
 });
 
 test('MD-210: nothing goes on by itself while somebody speaks; the end of the time or a tap lets it', async ({ page, app }) => {

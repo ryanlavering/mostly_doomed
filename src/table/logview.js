@@ -1,7 +1,7 @@
 /* PD-459: the log under the board (docs/design/table-panel-mobile.md section 2): one event, one line: icon, who, what, to whom, number. Newest on top and large.
    A view over g.events (events.js); the home screen places logBox() where it likes. A blow's line waits for the blow on the board (motion.js). */
 import { gi } from '../art/icons.js';
-import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, lineText, sideOf, dmNotes, logNamer } from './events.js';
+import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, foundNumber, lineText, sideOf, dmNotes, logNamer } from './events.js';
 import { newsIn } from '../map/motion.js';
 import { openSheet } from './sheets.js';
 import { offerOf } from './undo.js';
@@ -31,7 +31,7 @@ function arrived(t, g) {
 }
 
 function lineEl($, g, e, { cls = '', tag = 'button', onclick } = {}) {
-  const name = namer(g), shown = tag === 'button' ? logNamer(g, name) : name, roll = lineRoll(e), num = roll && !roll.say ? null : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
+  const name = namer(g), shown = tag === 'button' ? logNamer(g, name) : name, roll = lineRoll(e), num = roll && !roll.say ? foundNumber(e) : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
   return $(tag, { class: `ev ${sideOf(e)} ${cls}`, 'data-ev': e.id, 'data-kind': e.k, ...(tag === 'button' ? { type: 'button', 'aria-label': lineText(e, name), onclick } : {}) },
     $('span', { class: 'ic', 'aria-hidden': 'true' }, gi((KINDS[e.k] || ['talk'])[0])), $('span', { class: 'tx' }, ...words, tag === 'button' && e.x ? $('small', { class: 'dx' }, e.x) : null), roll ? $('span', { class: 'evroll', title: roll.say || `rolled ${roll.n}`, 'data-roll': String(roll.n) }, String(roll.n)) : null, num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
 }
@@ -87,7 +87,7 @@ export const LOG_CSS = `
 #tabledrawer .ev:is([data-kind=hit],[data-kind=shot],[data-kind=crit],[data-kind=burn],[data-kind=save],[data-kind=hurt]) .ic{color:#ff9f8f}#tabledrawer .ev:is([data-kind=heal],[data-kind=up]) .ic{color:#7fe3a4}#tabledrawer .ev:is([data-kind=xp],[data-kind=loot],[data-kind=story]) .ic{color:#ffd166}#tabledrawer .ev:is([data-kind=spell],[data-kind=power],[data-kind=cond]) .ic{color:#cdb0ff}
 #tabledrawer .ev .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ev b{font-weight:600}#tabledrawer .ev b.us{color:#9ecbff}#tabledrawer .ev b.them{color:#ff9f8f}
-#tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
+#tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.coin{color:#f2c14e;font-size:15px;white-space:nowrap}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
 #tabledrawer .ev .evroll{flex:none;width:23px;height:25px;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3b4a66;color:#fff;font-weight:700;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}#tabledrawer .now1 .ev .evroll{width:26px;height:28px;font-size:16px}
 #tabledrawer .ev .dx{display:none}
 #tabledrawer .ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}

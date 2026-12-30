@@ -3,17 +3,15 @@
 import { newsIn } from '../map/motion.js';
 import { showSpot } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
+import { moneyOf } from './events.js';
 
-const MONEY = /\b\d[\d,]* ?(cp|sp|ep|gp|pp)\b/i;
-/** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. A gem "worth 50 gp" is no coin. */
-export function coinOf(e) {
-  if (!e || !e.a || e.a[0] !== 'c' || !['loot', 'check'].includes(e.k)) return ''; const w = String(e.w || '').replace(/“[^”]*”/g, ''), m = MONEY.exec(w);   // what somebody only talks about does not count
-  return m && (/^(buys|sells|pays) /.test(w) || !/\bworth\b/i.test(w)) ? m[1].toLowerCase() : '';
-}
-/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal}]}. Two for one purse: the latest. */
+/** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. */
+export const coinOf = e => (moneyOf(e) || {}).coin || '';
+/** What is new since the event `last` (null: this device has only just looked): {says: [{x, y, t}], coins: [{key, metal}]}. Two for one purse: the latest. MD-222: money that comes with words to read waits for them, as `coin` of the words; a trader's does not. */
 export function newMoments(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
-  return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(/^(buys|sells|pays) /.test(e.w || '') ? { deal: true } : {}) })), coins: [...new Map(fresh.map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
+  const deal = e => /^(buys|sells|pays) /.test(e.w || ''), after = e => e.say && !deal(e) && coinOf(e);
+  return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(deal(e) ? { deal: true } : {}), ...(after(e) ? { coin: after(e) } : {}) })), coins: [...new Map(fresh.filter(e => !after(e)).map(e => [e.a, { key: e.a, metal: coinOf(e) }]).filter(([, c]) => c.metal)).values()] };
 }
 /** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). MD-218: `k` = the game's speed (waitK): a quick game does not stand still for words. */
 export const sayMs = (s, k = 1) => Math.max(600, Math.round((s ? 2600 + 55 * s.length : 1800) * k));
@@ -26,7 +24,7 @@ export function showMoments(t, g) {
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
   const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s) }), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
+  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) }), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
 /** The words stand above the speaker, or below when there is more room there, and stay inside what is seen of the map; the tail runs from them to the speaker (MD-212). In pixels from the middle of the speaker's square. */
 function settle(d, L) {
@@ -46,24 +44,29 @@ const MOST = 6;
 let due = 0;   // on its way: the walker is not there yet
 /* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty. */
 export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
-const hush = () => { line.length = 0; if (now) now.end(); };
+const hush = () => { line.length = 0; if (now) now.end(true); };
 function speak(s) {
   if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }
   line.push(s); if (line.length > MOST) line.shift(); if (!now) next();
 }
+/** MD-222 (owner, 2026-12-30): the words are gone, a beat, then the coin is tossed; play and the next words wait until it is down. */
+function pay(s) {
+  const k = kept.k || 1, me = now = { s: { ...s, soft: false }, end: () => { if (now !== me) return; now = null; clearTimeout(a); clearTimeout(b); next(); } }, beat = Math.max(250, 450 * k);
+  const a = setTimeout(s.toss, beat), b = setTimeout(me.end, beat + Math.max(500, 1200 * k));
+}
 function next() { while (!now && line.length) bubble(line.shift()); }
 function bubble(s) {
-  const L = layerNow(); if (!L) return;   // the map is not to be seen: no bubble, and nothing waits for it
+  const L = layerNow(); if (!L) { if (s.toss) s.toss(); return; }   // the map is not to be seen: no bubble, and nothing waits for it
   const d = document.createElement('div'), b = document.createElement('div'), ring = document.createElement('i'), me = now = { s, end: null }; let left = 0, again = 0;
   d.className = 'npcsay' + (s.t ? '' : ' dots') + (s.on ? ' written ' + s.on : ''); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; b.lang = 'en'; ring.className = 'npcring'; if (!s.there && !s.on) { ring.classList.add('who'); ring.textContent = (s.by || '?')[0]; }
   if (s.by) { const n = document.createElement('b'); n.textContent = s.by; b.append(n); } { const w = document.createElement('span'); w.textContent = s.t || '…'; b.append(w); }
   if (s.on) b.append(document.createElement('i'), document.createElement('i')); else d.innerHTML = '<svg class="npctail" width="1" height="1"><path/></svg>';   // MD-214: nobody speaks, so no tail: the ring shows what it stands on. The two <i>: the rods of a scroll
   d.prepend(ring, b);
-  me.end = () => { if (now !== me) return; now = null; clearTimeout(left); clearInterval(again); d.remove(); next(); };
+  me.end = gone => { if (now !== me) return; now = null; clearTimeout(left); clearInterval(again); d.remove(); if (s.toss && !gone) pay(s); else next(); };
   b.addEventListener('click', e => { e.stopPropagation(); me.end(); });
   d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = (s.y + .5) / L.h * 100 + '%'; L.l.append(d); showSpot(s.x, s.y);
   settle(d, L); d.classList.add('on'); again = setInterval(() => { if (d.isConnected) settle(d, L); }, 450);   // the map may move or be zoomed under it
-  left = setTimeout(me.end, sayMs(s.t, kept.k));
+  left = setTimeout(() => me.end(), sayMs(s.t, kept.k));
 }
 const FACE = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" class="rim"/><circle cx="20" cy="20" r="15" class="in"/>', SKULL = FACE + '<path class="cut" d="M20 9c-6 0-9.500 4-9.500 9 0 3.500 1.700 5.500 3.500 6.700V29h12v-4.300c1.800-1.200 3.500-3.200 3.500-6.700 0-5-3.500-9-9.500-9z"/><circle cx="16" cy="19" r="2.400" class="in"/><circle cx="24" cy="19" r="2.400" class="in"/></svg>', STAR = FACE + '<path class="cut" d="M20 9l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L20 25.900l-6.800 4 1.700-7.700L9 17l7.800-.8z"/></svg>';
 /** Over the purse when it is on the screen (it covers the map on a phone), else over the hero. */
