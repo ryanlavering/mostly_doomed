@@ -2,6 +2,7 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { cuts, splitUp } from './split.js';
 import { layAuras } from './aura.js';   // MD-166
+import { layCatches, catchesDue } from './mire.js';   // MD-209
 import { marks, stands, tellStands, sear, lops, tellLops, headsOf } from './hardy.js';   // MD-155
 import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -326,6 +327,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     if (s.t === 'move') {
       const use = g.use && g.use[key], L = all || steps, dis = (L.includes(s) ? L.slice(0, L.indexOf(s)) : L).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
       t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`, false); const l = s.path[s.path.length - 1]; pos = endOf(g.map, pos, l, others(g, key));
+      { const now = t.view().game; if (!forced && catchesDue(now).some(x => x.key === key)) { hold(i, hit.length > 0); Object.assign(held.get(key), { rest: null, all: null }); return; } }   // MD-209: stopped by webs: the save first, then it thinks again with the feet it has left
       if (hit.length && i < steps.length - 1) { hold(i, true); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
     }
     else if (s.t === 'hands') {   // PD-365: drop what is in the way (free), draw the next weapon (the turn's one free interaction)
@@ -590,11 +592,11 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
   { const v = t.view(), sent = state.capt || (state.capt = {}), rng1 = opts.rng || Math.random; if (v.me === (g.dm || v.host)) for (const x of capSaves(g)) { const tag = (x.id || x.key) + '|' + roundTag(g) + '|' + (g.restored ? g.restored.at : ''); if (sent[tag]) continue; sent[tag] = 1; t.submit(x.id ? 'g/capt' : 'g/npc', { ...x, save: d20(rng1) }); } }   // captives and allies at 0 HP: a death save each round
-  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark, boon } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && (boon ? x.boon : x.cond) === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, ...(boon ? { boon: name } : { cond: name, again: true }), ends: true, ...(mark.then ? { then: mark.then } : {}), auto: true }); } if (v.me === (g.dm || v.host) && !any && !g.enc.defeat) any = layAuras(t, g); if (any) return; }   // the save at the end of its turn (PD-420)
+  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark, boon } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && (boon ? x.boon : x.cond) === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, ...(boon ? { boon: name } : { cond: name, again: true }), ends: true, ...(mark.then ? { then: mark.then } : {}), auto: true }); } if (v.me === (g.dm || v.host) && !any && !g.enc.defeat) any = [layAuras(t, g), layCatches(t, g)].some(Boolean); if (any) return; }   // the save at the end of its turn (PD-420)
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   rollBotSaves(t, g, pd, state, opts);
-  { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && isMonsterKey(x.by || '') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
+  { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && (isMonsterKey(x.by || '') || x.boon === 'web') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length || (!g.enc.defeat && catchesDue(g).length)) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if (waits(t)) { hit[o.id] = 0; return; } if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700 * waitK(g)); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {

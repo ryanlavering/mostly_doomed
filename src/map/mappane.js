@@ -53,6 +53,8 @@ import { unveiling } from './unveil.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { homeSheets } from '../table/sheets.js';
+import { drawMire } from './mireart.js';   // MD-209
+import { GROUND } from '../table/mire.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 import { layersFor, tokenLayer, layerControls, layersOff, playerViewOn, renderPlayerView } from './layers.js';
 
@@ -736,6 +738,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (hid.has(i + ',' + j)) { x.fillStyle = E ? '#000a' : '#0007'; x.fillRect(i * C, j * C, C, C); }
       if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('S', i * C + C * .5, j * C + C * .54); }
     }
+    { const n = E ? 0 : drawMire(x, m, (g.map || {}).mire, C, (i, j) => !blocks(shownAt(i, j)) && !hid.has(i + ',' + j)); if (n) cv.dataset.mire = n; else delete cv.dataset.mire; }   // MD-209
     let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw, eyesNow); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, W, H);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
@@ -817,7 +820,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
     return { name: key.slice(2), what: own && own.ac ? `AC ${own.ac}` : '', hp: own && own.hp ? `${own.hp.cur}/${own.hp.max} HP` : (row && row.band) || '', state: down ? 'down' : '', conds };
   };
-  const inspect = attachInspect(cv, { signal, at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens: tokens.filter(([k]) => drawn(k)), loot: L.rewards ? g.loot || [] : [], feats: L.rewards ? openFeats(g) : [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: L.sight ? m.unrevealed : [], secret: L.hidden ? m.secret : [], staged: L.hidden ? staged : [], featNotes: L.hidden ? featNotes : [] } : {}) }, x, y) });
+  const inspect = attachInspect(cv, { signal, at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens: tokens.filter(([k]) => drawn(k)), loot: L.rewards ? g.loot || [] : [], feats: L.rewards ? openFeats(g) : [], info: about, ground: ((g.map || {}).mire || []).map(a => ({ ...GROUND[a.boon], cells: cellsOf(a, m.w, m.h) })), areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: L.sight ? m.unrevealed : [], secret: L.hidden ? m.secret : [], staged: L.hidden ? staged : [], featNotes: L.hidden ? featNotes : [] } : {}) }, x, y) });
   /* Two fingers pan and zoom the board and never edit it (PD-348.17). While they are down the canvas is only stretched; the real cell size is set when they lift, because replacing the canvas ends the touch.
      One finger: a paint stroke starts at once and is taken back if a second finger follows; everything else (select, move, place) waits for the finger to lift, so the first finger of a pinch or a scroll does nothing. */
   const pts = new Map(); let two = null, tapE = null;

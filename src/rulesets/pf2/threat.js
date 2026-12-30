@@ -19,6 +19,8 @@ export const knacks = () => null;
 export const offturn = () => null;
 export const swallows = () => null;
 export const auras = () => null;
+/** Those at home in webs. */
+export const webs = name => /\b(spider|ettercap|drider)\b/i.test(name);
 export const spells = () => null;
 export const MORALE = { save: 'wis', dc: 15, half: 2 };
 export const SPARE = 10;

@@ -42,6 +42,8 @@ const AURAS = { Ghast: { name: 'Stench', r: 5, save: 'con', dc: 10, cond: 'poiso
   Medusa: { name: 'Petrifying Gaze', r: 30, save: 'con', dc: 14, cond: 'restrained', again: true, then: 'petrified', fast: 5, sight: true, awake: true },
   ...Object.fromEntries([['Black', 16, 19], ['Blue', 17, 20], ['Green', 16, 19], ['Red', 19, 21], ['White', 14, 16], ['Brass', 16, 18], ['Bronze', 17, 20], ['Copper', 16, 19], ['Gold', 21, 24], ['Silver', 18, 21]].flatMap(([c, a, b]) => [[`Adult ${c} Dragon`, a], [`Ancient ${c} Dragon`, b]]).concat([['Tarrasque', 17]])
     .map(([n, dc]) => [n, { name: 'Frightful Presence', r: 120, save: 'wis', dc, cond: 'frightened', again: true, spares: true, sight: true, awake: true, own: true }])) };
+/** Web Walker: webs do not hinder it. */
+export const webs = name => /\bspider$|^(ettercap|drider)$/i.test(name);
 export const auras = name => Object.hasOwn(AURAS, name) ? AURAS[name] : null;
 /** The spells a creature fights with (SRD 5.1), by its name in the book, or null: {dc, hit, slots: {level: how many}, list}. A spell: `kind` 'attack' (rolls to hit), 'save' (one target), 'sure' (cannot miss) or 'area'; `level` 0 = at will; `day` = so many times a day, without a slot; 'heal' (MD-196: a friend within reach, `dmg` = what it gives back) or 'blade' (a bonus action: a weapon of force that strikes now and, for `lasts` rounds, again each turn after flying `fly` feet); `up` = dice more for each level of the slot above its own; `conc` = one at a time, lost to a failed save when it is hurt.
     Only what counts in a fight and the table can play. Cantrips have the dice of the caster's level (of its challenge rating where the book gives none). Flame Strike is fire for the whole of its damage here, though half of it is radiant. */

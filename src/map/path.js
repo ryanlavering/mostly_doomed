@@ -1,9 +1,13 @@
 /* v5.2 movement rules and pathfinding (docs/design/v5.2-map.md section 4). Pure: the reducer calls pathCost to validate and price a move; the UI calls findPath to preview one.
    A token is {x, y, sz, cat?}: top-left cell and footprint side. `others` are the other tokens' {x, y, sz, cat?, hostile}. */
 import { kindAt, blocks, rough } from './grid.js';
+import { inside } from './template.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const FIVE = rulesetOfTable(null).distance;   // MD-15: what a step costs is the rules' (`D`); callers that pass none get 5e's
+
+/** Hard going at a cell: by its kind, or because a spell lies on it (MD-209: `m.mire`, areas as in template.js). */
+export const hardAt = (m, x, y) => rough(kindAt(m, x, y)) || (!!m.mire && m.mire.some(a => inside(a, x + .5, y + .5)));
 
 const CAT = {1: 2, 2: 3, 3: 4, 4: 5};   // footprint side -> size category (medium 2 ... gargantuan 5) when a token has no explicit cat
 const catOf = t => t.cat ?? CAT[t.big || t.sz || 1] ?? 2;
@@ -36,7 +40,7 @@ export function stepCost(m, mover, from, to, others = [], diag = '555', diagN = 
   if (diagonal && !(fits(m, from.x + dx, from.y, sz) && fits(m, from.x, from.y + dy, sz))) return null;   // no squeezing past a solid corner
   const pt = passThrough(mover, to.x, to.y, others);
   if (pt.blocked) return null;
-  const hard = pt.soft || cellsOf(to.x, to.y, sz).some(([cx, cy]) => rough(kindAt(m, cx, cy)));
+  const hard = pt.soft || cellsOf(to.x, to.y, sz).some(([cx, cy]) => hardAt(m, cx, cy));
   return D.step(diagonal, hard, diag, diagN);
 }
 /* MD-87: squeezing (SRD). A big creature may take a footprint one smaller, `sz: n - 1, big: n`, and a point of a path walked that way carries `q: 1`. What it costs, and whether it can be done, is the rules' (`D.squeeze`). */
@@ -57,7 +61,7 @@ function moveCost(m, mover, from, to, others, diag, diagN, D) {
     return best === null ? null : D.squeeze(best, plain(false));
   }
   const dx = from.x - to.x, dy = from.y - to.y; if (dx < 0 || dx > 1 || dy < 0 || dy > 1 || !fits(m, to.x, to.y, n)) return null;
-  const pt = passThrough(full, to.x, to.y, others); return pt.blocked ? null : D.step(false, pt.soft || cellsOf(to.x, to.y, n).some(([cx, cy]) => rough(kindAt(m, cx, cy))), diag, diagN);
+  const pt = passThrough(full, to.x, to.y, others); return pt.blocked ? null : D.step(false, pt.soft || cellsOf(to.x, to.y, n).some(([cx, cy]) => hardAt(m, cx, cy)), diag, diagN);
 }
 const slants = (a, b) => !a.q === !b.q && a.x !== b.x && a.y !== b.y;
 /** Every step it can take from `cur` ({x, y, q?}): [{x, y, q?, c}]. `squeeze`: squeezed ones too. */

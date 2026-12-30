@@ -6,6 +6,7 @@ import { awake as foesOf, alliesOf } from './bots.js';   // MD-206: nobody casts
 import { spellsOn, drowsy, BOONS } from './boons.js';
 import { valsOf } from './stance.js';
 import { marksOn } from './conds.js';
+import { spared } from './mire.js';
 
 export const average = dice => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice || ''); return m ? m[1] * (+m[2] + 1) / 2 + +(m[3] || 0) : 0; };
 /** What two Strikes with this attack bonus are worth against a middling foe, the second one 5 worse. */
@@ -49,7 +50,8 @@ export function bestHinder(g, key, list, { hp = {}, points = {}, immune = () => 
     if (on.length && worth > (best ? best.worth + 1e-9 : 0)) best = { spell: s, on, worth };
   } else for (const a of areas(g, key, s)) {
     const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc.down && g.enc.down[k] && k[0] === 'm')); if (!hit.length || !hit.every(k => foes.includes(k))) continue;
-    const fresh = hit.filter(k => !spellsOn(g, k)[s.boon]); let on, worth;
+    const fresh = hit.filter(k => !spellsOn(g, k)[s.boon] && !spared(g, k, s.boon));   // MD-209: no web for spiders
+    let on, worth;
     if (s.boon === 'sleep') { on = drowsy(fresh.filter(k => points[k] > 0).map(k => ({ k, hp: points[k] })), Math.floor(average(s.dmg))); worth = .8 * on.reduce((n, k) => n + points[k], 0); }
     else { on = fresh.filter(k => (hp[k] ?? 1) > .35 && !(BOONS[s.boon].esc && immune(k, 'restrained'))); if (on.length < 2 && !(on.length && tough(on[0]))) continue; worth = on.length * .9 * (BOONS[s.boon].esc ? 2 + 1.2 * side : 1.3 * side); }
     if (on.length && worth - s.price > (best ? best.worth + 1e-9 : 0)) best = { spell: s, area: a, on, worth: worth - s.price };

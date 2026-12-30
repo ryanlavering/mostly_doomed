@@ -4,6 +4,7 @@
 import { tell } from './events.js';
 import { gap, distOf } from './range.js';
 import { out, nameOf, boonsOf, give, without } from './powers.js';
+import { GROUND, mires, inMire, endMire, turnMire, keepsMire } from './mire.js';   // MD-209
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves, `foe` = only by a failed save, `free` = no concentration. The ids are the sheet's switches (effects.js). */
@@ -35,6 +36,7 @@ export const wakesOn = (g, k) => Object.keys(spellsOn(g, k)).filter(n => n === '
 export const tearable = (g, k) => { const e = Object.entries(spellsOn(g, k)).find(([n, x]) => (BOONS[n] || {}).esc && x.dc); return e ? {name: e[0], dc: e[1].dc} : null; };
 /** A turn begins, `k`'s: the saves repeated at the end of a turn are due for whoever just had one, and a command is obeyed. */
 export function turnBoons(g, k) {
+  g = turnMire(g, k);
   const set = (g, o, n, x) => give(g, o, {spells: {...spellsOn(g, o), [n]: x}});
   for (const o of Object.keys(g.boons || {})) for (const [n, x] of Object.entries(spellsOn(g, o))) {
     const B = BOONS[n] || {}, {on, due: _d, ...rest} = x; if (!(B.again || B.turn)) continue;
@@ -69,6 +71,7 @@ export function reduceBoons(g, op, ctx, h) {   // h: {dm, owns}
 }
 function setBoon(g, op, h) {
   const d = isObj(op.d) ? op.d : {}, b = Object.hasOwn(BOONS, d.name) && BOONS[d.name], isDM = op.a === h.dm, on = Array.isArray(d.on) ? [...new Set(d.on.filter(k => typeof k === 'string'))].slice(0, 12) : [];
+  if (b && d.end === true && typeof d.area === 'string') { const a = mires(g).find(a => a.id === d.area && a.boon === d.name); return a && (isDM || h.owns(g, op.a, a.by)) ? endMire(g, a.id) : g; }   // MD-209
   if (!b || !on.length) return g;
   if (d.end === true) {
     const hit = on.filter(k => spellsOn(g, k)[d.name] && (isDM || h.owns(g, op.a, k) || h.owns(g, op.a, spellsOn(g, k)[d.name].by))); if (!hit.length) return g; if (hit.every(k => out(g, k))) return hit.reduce((x, k) => lift(x, k, d.name), g);   // MD-207: nobody needs to hear it of the fallen
@@ -111,9 +114,14 @@ const saveLaid = s => { try { localStorage.setItem(KEY, JSON.stringify([...s].sl
 /** Every tick, on every device: end what is over, and make the sheets here follow the table. */
 export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid) {
   const all = Object.keys(g.boons || {}).flatMap(k => Object.entries(spellsOn(g, k)).map(([name, x]) => ({k, name, ...x})));
-  if (g.halt || !pd || !pd.charOps || (!all.length && !laid.size)) return;
+  if (g.halt || !pd || !pd.charOps || (!all.length && !laid.size && !mires(g).length)) return;
   const sheet = cid => ((pd.bag && pd.bag.characters) || []).find(c => c.id === cid), conc = ch => (Object.keys((ch && ch.active) || {}).find(k => k.startsWith('conc:')) || '').slice(5).toLowerCase().replace(/’/g, "'"), called = n => BOONS[n].name.toLowerCase(), was = [...laid].join();
   const fight = !!g.enc && g.enc.phase === 'combat', done = x => t.submit('g/boon', {name: x.name, on: [x.k], end: true}), flip = (cid, name, on) => { const a = {...(sheet(cid).active || {})}; if (!!a[name] === on) return; if (on) a[name] = true; else delete a[name]; pd.charOps.edit(cid, {active: a}); pd.save(); try { pd.refreshSheet && pd.refreshSheet(); } catch { /* no sheet open */ } };
+  for (const a of mires(g)) {   // MD-209: the ground goes with the spell
+    const by = a.by.slice(2), caster = sheet(by); if (caster) laid.add(`${by}>${a.boon}`);
+    if ((caster && conc(caster) !== called(a.boon)) || (isDM && (!fight || g.enc.round >= a.until))) t.submit('g/boon', {name: a.boon, area: a.id, end: true});
+    else if (isDM && GROUND[a.boon].catches) for (const x of all) if (x.name === a.boon && x.by === a.by && g.pos[x.k] && !inMire(a, g.pos[x.k])) done(x);   // pushed out of the webs
+  }
   for (const x of all) {
     const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;
     if (caster && !BOONS[x.name].free) laid.add(`${by}>${x.name}`);
@@ -124,7 +132,7 @@ export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid
   const now = t.view().game;
   for (const tag of [...laid]) {
     const [cid, name] = tag.split(/[|>]/), cast = tag.includes('>');
-    if (cast ? Object.keys(now.boons || {}).some(k => (spellsOn(now, k)[name] || {}).by === 'c:' + cid) : spellsOn(now, 'c:' + cid)[name]) continue;
+    if (cast ? keepsMire(now, 'c:' + cid, name) || (now.tpl || []).some(x => x.boon === name && x.by === 'c:' + cid) || Object.keys(now.boons || {}).some(k => (spellsOn(now, k)[name] || {}).by === 'c:' + cid) : spellsOn(now, 'c:' + cid)[name]) continue;
     laid.delete(tag); const ch = sheet(cid); if (!ch) continue;
     if (!cast) flip(cid, name, false); else if (BOONS[name] && conc(ch) === called(name)) { pd.charOps.setConcentration(cid, ''); pd.save(); }
   }

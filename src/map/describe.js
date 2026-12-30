@@ -21,6 +21,7 @@ export function describeCell(o, x, y) {
   if (k !== 'u') {
     for (const f of feats) if (f.x === x && f.y === y) lines.push(`${cap(f.name)}: ${f.text}${f.told ? ' ' + f.told : ''}`);
     for (const l of loot) if (l.x === x && l.y === y) lines.push(l.kind === 'npc' ? `${cap(l.label || 'a captive')}: ${l.about ? l.about + ' ' : ''}Stand next to them to Examine or Free.` : `${cap(l.label || 'a reward')}: stand next to it to ${l.chest ? 'open' : 'take'} it.`);
+    for (const a of o.ground || []) if (a.cells.some(([i, j]) => i === x && j === y)) lines.push(`Under ${a.word}: each foot costs 2.${a.catches ? ' Whoever walks in or begins a turn here must save, or is stuck.' : ''}`);
     for (const a of areas) if (a.cells.some(([i, j]) => i === x && j === y)) lines.push(`In the area of ${a.name || 'a spell'}${a.save ? ` (${a.dc ? `DC ${a.dc} ` : ''}${a.save.toUpperCase()} save)` : ''}.`);
   }
   return {title: `${name} · ${x},${y}`, lines};

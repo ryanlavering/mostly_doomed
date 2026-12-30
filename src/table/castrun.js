@@ -1,6 +1,7 @@
 /* PD-465: one tap on Cast for a spell with an area. The caster's device rolls the damage with the template ({auto, n}); the DM's device rolls the monsters' saves and applies each creature as its save is known;
    a person rolls their own (the card asks as before) and a bot's device rolls the bot's. g.tpl[i].done (g/tplhit) says who has had it, so it lands once, also after a reload or a hand-over.
    The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
+import { keepsMire } from './mire.js';   // MD-209
 import { allySave, isAlly } from './npc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { saveHow, saveCover, tollOn } from './stance.js';
@@ -148,7 +149,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if ((x.done || []).includes(k) || (x.save && x.saves[k] === undefined)) continue;
       if (t.submit('g/tplhit', { id: x.id, key: k }) && t.view().game.pos[k]) applyHit(t, t.view().game, x, k, x.n ?? 0, pd);
     }
-    if (x.save && BOONS[x.boon] && BOONS[x.boon].table && !BOONS[x.boon].free && x.hits.every(k => x.saves[k] === true) && pd.charOps && x.by && !(t.view().game.tpl || []).some(y => y.id !== x.id && y.boon === x.boon && y.by === x.by) && !Object.keys(t.view().game.boons || {}).some(k => (spellsOn(t.view().game, k)[x.boon] || {}).by === x.by)) {   // MD-206: everybody got out of the way: nothing left to concentrate on
+    if (x.save && BOONS[x.boon] && BOONS[x.boon].table && !BOONS[x.boon].free && x.hits.every(k => x.saves[k] === true) && pd.charOps && x.by && !keepsMire(t.view().game, x.by, x.boon) && !(t.view().game.tpl || []).some(y => y.id !== x.id && y.boon === x.boon && y.by === x.by) && !Object.keys(t.view().game.boons || {}).some(k => (spellsOn(t.view().game, k)[x.boon] || {}).by === x.by)) {   // MD-206: everybody got out of the way: nothing left to concentrate on
       const ch = ((pd.bag || {}).characters || []).find(c => c.id === x.by.slice(2)); if (ch && Object.keys(ch.active || {}).some(a => a.toLowerCase() === 'conc:' + BOONS[x.boon].name.toLowerCase())) { pd.charOps.setConcentration(ch.id, ''); pd.save(); }
     }
   }
