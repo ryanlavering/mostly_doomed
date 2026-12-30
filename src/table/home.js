@@ -22,6 +22,7 @@ import { playerViewOn } from '../map/layers.js';
 import { tickSound } from './sound.js';
 import { deviceBox, DEVICE_CSS } from './devicebox.js';   // MD-157
 import { cheer, CHEER_CSS } from './cheer.js';
+import { bugSheet, BUG_CSS } from './bugreport.js';   // MD-200
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey, isLost } from './encounter.js';
 import { plays } from './now.js';
@@ -47,9 +48,9 @@ import { isSolo } from './party.js';
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
-const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'dm'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help']];
+const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'dm'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help'], ['bug', 'Report a bug', 'bug']];
 const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
-const TITLE = { story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
 const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
@@ -245,6 +246,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MAPTOOLS.filter(allowed).map(entry))] : [],
     story: id === 'story' ? [$('div', { class: 'menulist' }, ...story())] : [], help: id === 'help' ? [$('div', { class: 'menulist' }, ...help())] : [],
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
+    bug: bugSheet({ t, isDM, $, open: id === 'bug' }),
     dice: id === 'dice' ? [diceBox({ t, $ })] : [],
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [deviceBox({ t, $, isDM }), ...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
@@ -276,7 +278,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + `
+export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + BUG_CSS + `
 #tabledrawer .hdoor{display:none}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}

@@ -1,7 +1,7 @@
 ---
 id: MD-200
 title: 'Report a bug, in the menu, as in Pretty Dice'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -23,3 +23,10 @@ The setup there (PD-248, PD-480; `src/main.js` from "PD-248: Report a bug", `src
 
 Here: visible in the menu itself, not inside Help. The form is `.github/ISSUE_TEMPLATE/` of this repository (two forms lie there: keep one). Debug info holds the table's state and the last events. It must have no invite code, no room id and no secret in it, and for a player only what that player may see. GitHub reports are public, and the sheet says so.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+src/table/bugreport.js; the eighth and last entry of the menu, also for players. One form is kept: `.github/ISSUE_TEMPLATE/bug.yml`. The debug info is the state every device shares (never the DM's own map or world record), the last five page errors and what the form is told; ids of people and of the table are always replaced. `unpack()` reads it back.
+Tests: `tests/table-bugreport.spec.mjs`.
+<!-- SECTION:NOTES:END -->

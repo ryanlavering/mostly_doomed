@@ -6,7 +6,7 @@ body:
     id: did
     attributes:
       label: I did ...
-      description: What you were doing, step by step if you can.
+      description: What you were doing, step by step if you can. Which phone and browser helps.
     validations:
       required: true
   - type: textarea
@@ -27,11 +27,11 @@ body:
     id: context
     attributes:
       label: Filled in for you (edit or delete anything you like)
-      description: Only the app version, the room, the screen size and the browser. No dice, names or email.
+      description: Only the version, the rules, where in the game you were, the screen size and the browser. No names or email.
   - type: textarea
     id: debug
     attributes:
       label: Debug info (optional)
-      description: In the app, Report a bug has a Copy debug info button. Paste it here so the problem can be reproduced exactly. It includes your whole bag (names are replaced unless you turned that off).
+      description: In the app, Report a bug has a Copy debug info button. Paste it here so the problem can be reproduced exactly. It holds what is on the table (names are replaced unless you turned that off), nothing hidden and no invite.
     validations:
       required: false
