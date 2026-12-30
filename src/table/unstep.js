@@ -11,7 +11,7 @@ function labelFor(g, n, op, d) {
   switch (op.k) {
     case 'g/move': return d.tell === true && !d.forced && (n.oa || []).every(o => (g.oa || []).some(x => x.id === o.id)) ? 'move' : '';   // not after an opportunity attack
     case 'g/act': return d.tell === true ? (d.act === 'dash' ? 'Dash' : 'Disengage') : '';
-    case 'g/stance': return ({ dodge: 'Dodge', help: 'Help', hide: 'Hide' })[d.act] || '';
+    case 'g/stance': return ({ dodge: 'Dodge', help: 'Help', hide: 'Hide', reckless: 'Reckless' })[d.act] || '';
     case 'g/hand': return ({ draw: 'draw', stow: 'put away', drop: 'drop' }[d.act] || '') + (d.name ? ` ${String(d.name).slice(0, 40)}` : ' weapon');
     case 'g/endturn': return d.hand === true && !((n.enc || {}).burst || []).length ? 'end turn' : '';
     default: return '';

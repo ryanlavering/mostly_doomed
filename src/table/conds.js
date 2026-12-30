@@ -57,7 +57,9 @@ export function flankedBy(g, key, target, at, able = () => true) {
 const wounded = (g, k) => { const hp = k[0] === 'n' ? ((g.npcs || {})[k] || {}).hp : ((Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === k) || {card: {}}).card || {}).hp; return !!hp && (hp.cur ?? hp.max) < hp.max; };
 /** What a monster's traits add to its attack (PD-420): why it has advantage, extra damage, and the save of a charge. `run`: its last straight stretch this turn, {dx, dy, ft}. */
 export function tacticsFor(g, key, target, at, tactics, run, able = () => true) {
-  const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (flankedBy(g, key, target, at, able)) o.adv.push('flanking'); if (!tactics || !p || !q) return o;
+  const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (flankedBy(g, key, target, at, able)) o.adv.push('flanking');
+  if (p && q && ((g.enc || {}).stance || {})[key]?.reckless && g.enc.order[g.enc.turn] === key && !at.ranged && gap(p, q, distOf(g)) <= (at.reach || 5)) o.adv.push('reckless');   // MD-189
+  if (!tactics || !p || !q) return o;
   const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5);
   if (pal && tactics.pack) o.adv.push('Pack Tactics'); if (pal && tactics.martial) o.plus.push({ damage: tactics.martial, type: at.type || 'weapon', why: 'Martial Advantage' });
   if (tactics.frenzy && !at.ranged && gap(p, q, distOf(g)) <= (at.reach || 5) && wounded(g, target)) o.adv.push('Blood Frenzy');   // MD-163

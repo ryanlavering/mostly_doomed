@@ -2,6 +2,7 @@
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'cast', spell, at, acts, dmg, on | area} (castplan.js), {t:'door', x, y} (open it), {t:'on', x, y} (it is open: think again from here), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
+import { edges, mayReckless } from './stance.js';
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath, overlaps, sealed, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
@@ -264,6 +265,10 @@ function turnPlan(g, me, opts) {
   if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   // MD-163: Nimble Escape. With two foes or more at its side a goblin strikes, then slips off with what is left of its walk.
   if (struck && isMonsterKey(key) && speed - gone >= 10 && foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length > 1) { const b = !steps.some(s => s.bonus) && fast('disengage'), w = b && away(state, key, foesOf(state, key), speed - gone, diag); if (w) { steps.push({t: 'disengage', ...b}); move(w, speed - gone); } }
+  // MD-189: a berserker throws caution to the wind when it is about to strike in melee, unless it has advantage anyway; a gnoll that drops somebody bites the next one.
+  const blow = steps.find(s => s.t === 'attack'), arm1 = blow && (me.attacks || []).find(a => a.key === blow.attack), close = !!arm1 && !arm1.ranged && gap(here, state.pos[blow.target], distOf(g)) <= (arm1.reach || 5);
+  if (close && me.reckless && mayReckless(g, key) && !edges(state, key, blow.target).adv.length) steps.unshift({t: 'reckless'});
+  if (close && me.rampage) steps.push({t: 'rampage'});
   return [...steps, {t: 'endturn'}];
 }
 

@@ -139,6 +139,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (q && q.cost) { undoPoint(t, 'power', a.label, act); if (!(pd0.usePower(act.slice(2), q.id, q.cost) || {}).ok) return; }
     if (id === 'dash' || id === 'disengage' || id === 'step') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
     else if (id === 'raise') t.submit('g/stance', { key: act, act: 'raise', n: a.n });
+    else if (id === 'reckless') t.submit('g/stance', { key: act, act: 'reckless' });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
     else if (a.pull) ownCheck(t, pd0 && pd0.bag, act, 'strength', 'Strength', r => { const p = (swallowsOf(g, (g.pos[a.pull] || {}).in) || {}).pull; handCheck(t, { op: 'g/pull', base: { key: act, on: a.pull }, key: act, r, label: 'Strength' }); if (p) castAt(t, { by: act, spell: 'Acid', dmg: p.dmg, type: 'acid' }, [act], rollDice(p.dmg)); });   // MD-187

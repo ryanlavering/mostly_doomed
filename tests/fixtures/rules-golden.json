@@ -10,7 +10,7 @@
   "counts": {}
  },
  "ghouls": {
-  "hash": "f4ce57412550919e484ca510d7d882f7b3933b77d5329f0a31ce68e4535d90ba",
+  "hash": "d6835794e1e684229a303c7b4cd207ca4a857c01d40f66dcb821858821fda58b",
   "steps": 345,
   "counts": {
    "crit": 6,
@@ -27,7 +27,7 @@
   }
  },
  "goblins": {
-  "hash": "2aa5711bfe0c9e299bb8a3b19291f8d3c4797ad90e12d9cd144b08300824334e",
+  "hash": "0134d7122e8dc26ee38c7636e280b3530233173c4abf4dc4cc533661542d3ac6",
   "steps": 141,
   "counts": {
    "crit": 2,
@@ -61,7 +61,7 @@
   }
  },
  "ogres2": {
-  "hash": "81ba63954595bf3295a960bb174e9a6c3f2ecf95c396d2e815c7d775b1d43932",
+  "hash": "f67b485f24d87b33d401e0c351eead724c86981160511877a30dec1b1f46b263",
   "steps": 119,
   "counts": {
    "crit": 2,
@@ -88,7 +88,7 @@
   "counts": {}
  },
  "reward": {
-  "hash": "f328c6dcbd4848387381a4dbdb91213794ea877ecf3e05b9e23816cb7688548f",
+  "hash": "5231ab8707ab2949fc2487a85275677023f35591276245b1eda668141a341443",
   "steps": 183,
   "counts": {}
  },

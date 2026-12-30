@@ -1,5 +1,6 @@
 /* PD-413, step 3: Dodge, Help, Hide and Ready: what each does until it ends (SRD 5.1), in one place. Pure (no DOM, no dice).
    g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}, prone: true, given: {on}}}; it lives in the fight, so it ends with it.
+   Reckless (MD-189, a berserker): advantage on its melee attacks this turn, and on every attack against it until its next turn.
    Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a foe has it in clear view. Falling ends all of them.
    Mocked (a failed save against Vicious Mockery): disadvantage on its next attack, until the end of its next turn (`on`: that turn has begun).
    Prone (PD-416: back up from 0 HP in a fight): until it stands, which costs half its speed (`act: 'stand'`, or by itself with the first move). Attacks from within 5 ft have advantage, from farther off disadvantage, and so has everything it attacks with.
@@ -26,6 +27,8 @@ const say = (g, text, ev) => tell(g, text, ev);   // PD-459
 export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, k) && (g.enc.stance || {})[k]) || {};
 const put = (g, k, v) => ({...g, enc: {...g.enc, stance: v && Object.keys(v).length ? {...g.enc.stance, [k]: v} : without(g.enc.stance, k)}});
 const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) && !out(g, o));
+/** MD-189: can this monster still choose to fight recklessly this turn (before it has struck)? */
+export const mayReckless = (g, k) => monster(k) && !!g.enc && g.enc.phase === 'combat' && !out(g, k) && !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).reckless && !stanceOf(g, k).reckless && !((g.enc.acts || {})[k] || {}).action;
 /** The foes with a clear line to this creature: nobody hides from them. */
 export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => clear(g.map, g.pos[o], g.pos[k], distOf(g))) : [];
 /** The foes right next to this creature: the ones it can Help an ally against. */
@@ -114,6 +117,7 @@ export function edges(g, key, target, why = '') {
   if (by) adv.push(`${nameOf(g, by)} helps`);
   if (hidden) adv.push('unseen');
   if (me.given) adv.push('the DM grants it');
+  if (it.reckless) adv.push(`${nameOf(g, target)} fights recklessly`);   // MD-189
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
   const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target], distOf(g)) <= 5 : null;
   if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
@@ -145,7 +149,7 @@ export function saveCover(g, x, k) {
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
-  return [(g.pos[k] || {}).in && `${(swallowsOf(g, g.pos[k].in) || {}).esc ? 'engulfed' : 'swallowed'} by ${g.pos[k].in.slice(2)}`, s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
+  return [(g.pos[k] || {}).in && `${(swallowsOf(g, g.pos[k].in) || {}).esc ? 'engulfed' : 'swallowed'} by ${g.pos[k].in.slice(2)}`, s.prone && 'prone', ...(s.conds ? namesOn(g, k).map(n => s.conds[n] && s.conds[n].n ? `${n} ${s.conds[n].n}` : n) : []), s.dodge && 'dodging', s.reckless && 'reckless', s.raise && `shield raised (+${s.raise} AC)`, s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover], distOf(g)) <= r.ft && clear(g.map, g.pos[k], g.pos[mover], distOf(g)); }) || null;
@@ -229,6 +233,10 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
         if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key), R = rulesetOfTable(g).turn, pays = R.standSpends(), paid = pays && R.take(e.acts[key] || R.unspent(), pays), up = standUp(g, key);
         if (pays) return paid ? say({...up, enc: {...up.enc, acts: {...e.acts, [key]: paid}}, use: {...g.use, [key]: {...use, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up.`, {k: 'guard', a: key, w: 'stands up'}) : g;
         return say({...up, use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
+      }
+      if (d.act === 'reckless') {   // MD-189: at the start of its turn, for nothing
+        if (!may || !mayReckless(g, key) || h.active(g) !== key || e.defeat) return g;
+        return say(put(g, key, {...cur, reckless: true}), `${nm} throws caution to the wind.`, {k: 'guard', a: key, w: 'throws caution to the wind', x: 'Advantage on its melee attacks this turn. Attacks on it have advantage until its next turn.'});
       }
       const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action

@@ -1,6 +1,6 @@
-/* A level for fights won (owner, 2026-12-23: the first level takes many scenes at the XP of low monsters; 2026-12-29, MD-188: "it should be won; seeing and fleeing a room doesn't help"). Whoever has won 5 fights at level 1 gets the XP of level 2 (300), then 6 at level 2, 7 at level 3 and so on. Pure (no DOM).
-   A fight is won when it ends with the party in the place and at least half of its foes beaten or run off. Fleeing, creeping by, a defeat, and leaving in the middle of it win nothing. It counts for everybody who was there and is not dead.
-   g.trail = {at: the number of the last fight that was counted, by: {cid: {lv, n, due?}}}   n fights won at level lv; due = the level they have earned. A level gained in any way starts the count anew.
+/* A level for fights won (owner, 2026-12-23: the first level takes many scenes at the XP of low monsters; 2026-12-29, MD-188: "it should be won; seeing and fleeing a room doesn't help"; "only one point per room entry, even if there are multiple fights"). Whoever has won 5 fights at level 1 gets the XP of level 2 (300), then 6 at level 2, 7 at level 3 and so on. Pure (no DOM).
+   A fight is won when it ends with the party in the place and at least half of its foes beaten or run off. Fleeing, creeping by, a defeat, and leaving in the middle of it win nothing. The first one won after coming into a place counts, further ones there do not until the party has left and come in again. It counts for everybody who was there and is not dead.
+   g.trail = {at: the number of the last fight that was counted, here: this visit has had its point, by: {cid: {lv, n, due?}}}   n fights won at level lv; due = the level they have earned. A level gained in any way starts the count anew.
    The XP goes out as a g.fx entry with `to`, the total to reach: the device with the sheet adds what is missing. */
 import { SHEETS, DEFAULT_RULES } from '../characters.js';
 import { houseRule } from './allow.js';
@@ -20,8 +20,9 @@ export function wonBy(g, n, op) {
 }
 /** What a fight brings that is over: `g` before, `n` after. */
 export function runTrail(g, n, op) {
+  if (n !== g && n.trail && n.trail.here && (op.k === 'g/leave' || (op.k === 'g/map' && op.d && op.d.fresh === true))) { const {here, ...rest} = n.trail; return {...n, trail: rest}; }   // on to the next place
   if (n === g || !wonBy(g, n, op) || houseRule(g, 'mile') === 'off') return n;
-  const old = n.trail || {at: 0, by: {}}, at = n.combats | 0; if (at && at === (old.at | 0)) return n;   // taken back and won again: once is enough
+  const old = n.trail || {at: 0, by: {}}, at = n.combats | 0; if (old.here || (at && at === (old.at | 0))) return n;   // one for each visit; taken back and won again: once is enough
   const by = {...old.by}, fx = [], up = [], left = [];
   for (const c of Object.values(n.cards || {})) {
     const {cid, name, level} = c.card || {}, k = 'c:' + cid; if (c.away || !cid || !(n.pos || {})[k] || isGone(n, k)) continue;
@@ -30,7 +31,7 @@ export function runTrail(g, n, op) {
     by[cid] = {lv, n: need, due: lv + 1}; up.push({name: name || 'A character', lv: lv + 1});
     fx.push({id: `${op.a}:${op.s}:${cid}`, key: k, kind: 'xp', n: 0, to, label: `${name || 'Character'}: ${need} fights won, enough for level ${lv + 1}`});
   }
-  let out = {...n, trail: {...(n.trail || {}), at, by}, ...(fx.length ? {fx: [...(n.fx || []), ...fx].slice(-FX_MAX)} : {})};
+  let out = {...n, trail: {...(n.trail || {}), at, here: true, by}, ...(fx.length ? {fx: [...(n.fx || []), ...fx].slice(-FX_MAX)} : {})};
   for (const lv of new Set(up.map(x => x.lv))) { const w = `${names(up.filter(x => x.lv === lv).map(x => x.name))} won ${scenesFor(lv - 1, g)} fights: enough for level ${lv}`; out = tell(out, w + '.', {k: 'xp', w}); }
   if (!up.length && left.length) { const m = Math.min(...left), w = `Fight won. ${m} more to the next level`; out = tell(out, w + '.', {k: 'xp', w}); }
   return {...out, events: (out.events || []).map((e, i) => e.id ? e : {id: `${op.a}:${op.s}.won${i}`, ...e})};
