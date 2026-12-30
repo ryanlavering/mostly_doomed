@@ -68,12 +68,20 @@ function cleric({ foes = [[9, 4], [12, 4]], slots = [4, 2], friend = 20, hp = 20
   tickHolds(t, { ...t.g, enc: null }, {});   // no fight on: a weapon of an earlier game is forgotten
   const left = () => slots.map((n, i) => n > 0 ? i + 1 : 0).filter(n => n >= 2), all = () => slots.reduce((a, n) => a + n, 0);
   const pd = { bag: { characters: chars, init: { rows: foes.map((_, i) => ({ name: `Orc ${i + 1}`, ac: 13, total: 9, hp: { cur: foeHp, max: 50 } })) } }, save() {}, monsterInfo: () => ({ speed: 30, attacks: [] }), attacksOf: id => id === 'pia' ? [MACE, FORCE] : [MACE], powersOf: () => [], healFor: id => id === 'pia' && all() ? { kind: 'slot', left: all() } : { kind: 'none' },
-    spellsOf: id => id === 'pia' ? [{ id: 'sp-spiritual-weapon', name: 'Spiritual Weapon', level: 2, time: 'bonus', range: 60, kind: 'other', slots: left(), blade: { key: SW, fly: 20, lasts: 10 } }] : [], castNow: (_c, _id, at) => { slots[at - 1]--; return { ok: true, level: at }; }, castHeal: () => { slots[0]--; return { ok: true, level: 1 }; }, rollAttack: (_c, k) => { rolls.push(k); return { ok: true, total: k.includes('dmg') ? 5 : 18 }; } };
+    spellsOf: id => id === 'pia' ? [{ id: 'sp-spiritual-weapon', name: 'Spiritual Weapon', level: 2, time: 'bonus', range: 60, kind: 'other', slots: left(), blade: { key: SW, fly: 20, lasts: 10, more: '1d8', per: 2 } }] : [], castNow: (_c, _id, at) => { slots[at - 1]--; return { ok: true, level: at }; }, castHeal: () => { slots[0]--; return { ok: true, level: 1 }; }, rollAttack: (_c, k) => { rolls.push(k); return { ok: true, total: k.includes('dmg') ? 5 : 18 }; } };
   return { t, pd, rolls, slots, turn: () => playTurn(t, t.g, K, pd, { rng: () => .5, say() {} }), again() { for (let i = 0; i < foes.length + 1; i++) t.submit('g/endturn', {}); }, casts: () => t.ops.filter(o => o[0] === 'g/cast').map(o => [o[1].name, o[1].time, o[1].level]) };
 }
 test('@quick MD-197: a bot cleric sends out a Spiritual Weapon with the bonus action and still strikes; next turn the weapon strikes without a slot', async () => {
   const w = cleric(); await w.turn(); expect(w.casts()).toEqual([['Spiritual Weapon', 'bonus', 2]]); expect(w.slots).toEqual([4, 1]); expect(w.rolls).toEqual([SW, FORCE.damageKey, 'atk:x', 'dmg:x']);
   w.again(); expect(w.t.g.enc.round).toBe(2); w.rolls.length = 0; await w.turn(); expect(w.casts()).toHaveLength(1); expect(w.slots).toEqual([4, 1]); expect(bladeOf(w.t.g, K, w.pd)).toBeTruthy(); expect(bladeOf(w.t.g, K, { ...w.pd, attacksOf: () => [MACE] }), 'somebody else of the same name in another game').toBeNull(); expect(w.rolls).toEqual([SW, FORCE.damageKey, 'atk:x', 'dmg:x']);
+});
+test('@quick MD-213: a higher slot adds a die for every two levels, and only then; the weapon is still there after a reload, in its own fight', async () => {
+  const cast = async slots => { const w = cleric({ slots }); await w.turn(); return bladeOf(w.t.g, K, w.pd); }; expect((await cast([4, 0, 2])).own.plus).toBeUndefined(); expect((await cast([4, 0, 0, 2])).own.plus).toEqual([{ damage: '1d8', type: 'force', why: 'level 4 slot' }]); expect((await cast([4, 0, 0, 0, 0, 2])).own.plus[0].damage).toBe('2d8');
+  const store = new Map(), was = globalThis.localStorage; globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+  try {
+    const w = cleric(); await w.turn(); const b = bladeOf(w.t.g, K, w.pd); expect(b).toBeTruthy(); const F = await import('../src/table/foecast.js?reloaded'); expect(F.bladeOf(w.t.g, K, w.pd)).toBeNull(); await F.tickHolds(w.t, w.t.g, w.pd); expect(F.bladeOf(w.t.g, K, w.pd)).toEqual(JSON.parse(JSON.stringify(b)));
+    expect(F.bladeOf({ ...w.t.g, combats: (w.t.g.combats | 0) + 1 }, K, w.pd)).toBeNull(); await F.tickHolds(w.t, { ...w.t.g, enc: null }, w.pd); expect(store.size).toBe(0);
+  } finally { if (was === undefined) delete globalThis.localStorage; else globalThis.localStorage = was; }
 });
 test('@quick MD-197: not when a friend needs healing, badly hurt, for one foe nearly beaten, or with the last slot', async () => {
   for (const o of [{ friend: 8 }, { hp: 4 }, { foes: [[9, 4]], foeHp: 10 }, { slots: [0, 1] }]) { const w = cleric(o); await w.turn(); expect(w.casts().map(c => c[0]), JSON.stringify(o)).not.toContain('Spiritual Weapon'); expect(w.rolls).not.toContain(SW); }

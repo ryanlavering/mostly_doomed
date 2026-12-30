@@ -54,21 +54,29 @@ export function bladeAim(g, key, foes, pd, focus = '') {
   if (b) { const x = aims.find(x => gap({ x: b.x, y: b.y }, g.pos[x.k], distOf(g)) <= b.fly + 5); return x ? { target: x.k } : null; }
   const spell = foeSpells(g, key, pd).find(s => s.kind === 'blade') || ownBlade(key, pd), x = spell && aims.find(x => x.d <= spell.range + 5); return x ? { target: x.k, spell } : null;
 }
+/* MD-213: a hero has no row in the tracker, so their weapon is kept on this device: a reloaded page finds it where it was. Of this fight only (bladeOf). */
+const BLADES = 'md.table.blade.'; let bladesOf = null;
+const roomOf = t => (t.meta && t.meta.roomId) || '';
+function keepBlades(t) { try { const l = [...loose].filter(([k, x]) => k[0] === 'c' && x.blade).map(([k, x]) => [k, x.blade]); if (l.length) localStorage.setItem(BLADES + roomOf(t), JSON.stringify(l)); else localStorage.removeItem(BLADES + roomOf(t)); } catch { /* private mode */ } }
+function readBlades(t) {
+  if (bladesOf === roomOf(t)) return; bladesOf = roomOf(t);
+  try { for (const [k, b] of JSON.parse(localStorage.getItem(BLADES + bladesOf) || '[]')) if (typeof k === 'string' && k[0] === 'c' && b && b.own && ['x', 'y', 'fly', 'fight', 'end'].every(n => Number.isInteger(b[n])) && !(loose.get(k) || {}).blade) loose.set(k, { ...loose.get(k), blade: b }); } catch { /* nothing kept */ }
+}
 /** Its bonus action: cast it where there is none yet, then strike with it. The attack for botrun.js, or null. */
 export function swingBlade(t, key, aim, pd) {
   const g = t.view().game, row = keep(key, pd), at = g.pos[aim.target], s = aim.spell; if (!at || isOut(g, aim.target)) return null;
   if (s) {
     const paid = s.own ? pd.castNow(key.slice(2), s.id, s.at) : { ok: spendSpell(g, key, s, pd), level: s.at };
     if (!paid || !paid.ok || !t.submit('g/cast', { key, name: s.name, time: 'bonus', level: paid.level, ...(s.own ? {} : { innate: true }) })) return null;
-    row.blade = { name: s.name, ...(s.own ? { own: s.own } : { dmg: s.dmg }), type: s.type, bonus: s.bonus, fly: s.fly, fight: g.combats | 0, end: g.enc.round + s.lasts - 1 };
+    row.blade = { name: s.name, ...(s.own ? { own: { ...s.own, ...(s.per && paid.level >= 2 + s.per ? { plus: [...(s.own.plus || []), { damage: s.more.replace(/^\d+/, n => n * Math.floor((paid.level - 2) / s.per)), type: s.type, why: `level ${paid.level} slot` }] } : {}) } } : { dmg: s.dmg }), type: s.type, bonus: s.bonus, fly: s.fly, fight: g.combats | 0, end: g.enc.round + s.lasts - 1 };
   } else if (!bladeOf(g, key, pd)) return null;
-  Object.assign(row.blade, { x: at.x, y: at.y }); try { pd.save(); } catch {} return bladeAttack(row.blade);
+  Object.assign(row.blade, { x: at.x, y: at.y }); try { pd.save(); } catch {} if (row.blade.own) keepBlades(t); return bladeAttack(row.blade);
 }
 /** It concentrates from now on. */
 export function holdOn(key, s, on, pd) { const row = keep(key, pd); row.holds = { spell: s.name, cond: s.cond, on, hp: row.hp ? row.hp.cur : 0 }; try { pd.save(); } catch {} }
 /** Concentration, every tick on the DM's device. Over when the caster is down or helpless, or fails a Constitution save (10, or half of what it took); the spell's condition then ends. Over too when nobody is held any more. */
 export async function tickHolds(t, g, pd) {
-  if (!g.enc || g.enc.phase !== 'combat') for (const x of loose.values()) delete x.blade;   // MD-197: the fight is over: nothing of it goes into another game
+  readBlades(t); if (!g.enc || g.enc.phase !== 'combat') { let had = false; for (const x of loose.values()) { had = had || !!x.blade; delete x.blade; } if (had) keepBlades(t); }   // MD-197: the fight is over: nothing of it goes into another game
   for (const row of ((pd && pd.bag && pd.bag.init) || {}).rows || []) {
     const h = row.holds, key = 'm:' + row.name; if (!h || row.asks) continue;
     const drop = () => { delete row.holds; try { pd.save(); } catch {} };
