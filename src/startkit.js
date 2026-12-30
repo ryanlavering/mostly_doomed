@@ -21,14 +21,14 @@ const KITS = {
 };
 // cantrips and first-level spells, the most useful first: the class limit cuts the lists; then what a bot learns later, by the slot it takes (MD-203)
 const SPELLS = {
-  bard: [['Vicious Mockery', 'Light'], ['Healing Word', 'Cure Wounds', 'Faerie Fire', 'Thunderwave']],
+  bard: [['Vicious Mockery', 'Light'], ['Healing Word', 'Cure Wounds', 'Faerie Fire', 'Thunderwave'], [[2, 'Shatter']]],
   cleric: [['Sacred Flame', 'Guidance', 'Light'], ['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless', 'Shield of Faith'], [[2, 'Spiritual Weapon'], [3, 'Mass Healing Word']]],
   paladin: [[], ['Divine Favor', 'Shield of Faith', 'Cure Wounds']],
   ranger: [[], ['Hunter’s Mark', 'Cure Wounds']],
-  druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Entangle', 'Faerie Fire', 'Thunderwave']],
-  sorcerer: [['Fire Bolt', 'Ray of Frost', 'Light', 'Mage Hand'], ['Magic Missile', 'Shield']],
-  warlock: [['Eldritch Blast', 'Chill Touch'], ['Hellish Rebuke', 'Charm Person']],
-  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Mage Armor', 'Sleep', 'Burning Hands', 'Detect Magic']]
+  druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Thunderwave', 'Entangle', 'Faerie Fire']],
+  sorcerer: [['Fire Bolt', 'Ray of Frost', 'Light', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands'], [[2, 'Shatter'], [3, 'Fireball']]],
+  warlock: [['Eldritch Blast', 'Chill Touch'], ['Hellish Rebuke', 'Charm Person'], [[2, 'Shatter'], [3, 'Fireball']]],
+  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands', 'Mage Armor', 'Sleep', 'Detect Magic'], [[2, 'Shatter'], [3, 'Fireball']]]
 };
 const keyOf = ch => (!ch || (ch.system && ch.system !== '5e')) ? '' : String(ch.class || '').trim().toLowerCase();
 export const hasKit = ch => Object.hasOwn(KITS, keyOf(ch));
@@ -36,12 +36,12 @@ export function startItems(ch) {
   const k = keyOf(ch); if (!Object.hasOwn(KITS, k)) return [];
   return KITS[k](modOf(ch, 'dex') > modOf(ch, 'str')).map(([name, type, equipped], i) => ({ id: 'kit' + (i + 1), name, type, uses: null, equipped }));
 }
-/** MD-203: what a bot has still room for on its spell list, of the spells it knows how to use: entries to add, [] for none. A spellbook is left alone. */
+/** MD-203: what a bot has still room for on its spell list, of the spells it knows how to use: entries to add, [] for none. A wizard writes them in the book and prepares them. */
 export function moreSpells(ch) {
-  const k = keyOf(ch), lim = spellLimits(ch), top = slotMax(ch).findLastIndex(n => n > 0) + 1; if (!Object.hasOwn(SPELLS, k) || k === 'wizard' || !lim || !top) return [];
+  const k = keyOf(ch), lim = spellLimits(ch), top = slotMax(ch).findLastIndex(n => n > 0) + 1; if (!Object.hasOwn(SPELLS, k) || !lim || !top) return [];
   const [cant, first, later = []] = SPELLS[k], known = lim.known !== undefined, low = n => n.toLowerCase(), had = new Set(listedSpells(ch).map(e => low(e.name))), tricks = new Set(Object.values(SPELLS).flatMap(s => s[0]).map(low));
   const room = (lim.known ?? lim.prepared ?? 0) - spellEntries(ch).filter(e => (known || e.prepared) && !tricks.has(low(e.name))).length;
-  return [...later.filter(([lv]) => lv <= top).reverse().map(([, n]) => n), ...first].filter(n => !had.has(low(n))).slice(0, Math.max(0, room)).map(name => ({ id: idOf(name), name, mode: known ? 'known' : 'class', ...(known ? {} : { prepared: true }) }));
+  return [...later.filter(([lv]) => lv <= top).reverse().map(([, n]) => n), ...first].filter(n => !had.has(low(n))).slice(0, Math.max(0, room)).map(name => ({ id: idOf(name), name, mode: known ? 'known' : k === 'wizard' ? 'book' : 'class', ...(known ? {} : { prepared: true }) }));
 }
 const idOf = n => 'sp-' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export function startSpells(ch) {
@@ -50,7 +50,7 @@ export function startSpells(ch) {
   if (!cant.length) return moreSpells(ch);   // no cantrips: nothing at all before the first slot
   const list = [...cant.slice(0, lim.cantrips || 0).map(name => ({ id: id(name), name, mode: 'known' })),
     ...(book ? first : first.slice(0, ready)).map((name, i) => ({ id: id(name), name, mode: book ? 'book' : lim.known !== undefined ? 'known' : 'class', ...(lim.known === undefined && i < ready ? { prepared: true } : {}) }))];
-  return book ? list : [...list, ...moreSpells({ ...ch, spells: list })];
+  return [...list, ...moreSpells({ ...ch, spells: list })];
 }
 /** True for a character with a kit to give and no weapon, armor or shield of its own. */
 export const needsKit = ch => hasKit(ch) && !(ch.items || []).some(i => ['melee', 'ranged', 'twohand', 'armor', 'shield'].includes(i.type));

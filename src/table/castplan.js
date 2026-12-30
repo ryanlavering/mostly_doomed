@@ -25,19 +25,27 @@ export function bestArea(g, key, list, { immune = () => false } = {}) {
   const dead = k => ((g.dying || {})[k] || {}).st === 'dead' || !!(g.enc && g.enc.down && g.enc.down[k]), at = [[0, 0], [n, 0], [0, n], [n, n]].map(([x, y]) => ({ x: p.x + x, y: p.y + y }));
   for (const s of list) for (const o of at) for (const dir of new Set([0, 45, 90, 135, 180, 225, 270, 315, ...foes.map(k => deg(g.pos[k].x + (g.pos[k].sz || 1) / 2 - o.x, g.pos[k].y + (g.pos[k].sz || 1) / 2 - o.y))])) {
     const area = { shape: s.shape, x: o.x, y: o.y, dir, size: s.size, ...(s.w ? { w: s.w } : {}) }, hit = targets(area, g.pos).filter(k => !dead(k)); if (!hit.length || !hit.every(k => foes.includes(k) && clear(g.map, p, g.pos[k], D))) continue;
-    const on = hit.filter(k => s.cond ? !valsOf(g, k)[s.cond] && !marksOn(g, k)[s.cond] : !immune(k, s.type)), worth = on.length * (s.cond ? HARM[s.cond] || 4 : average(s.dmg) * (s.half ? .8 : .6)); if (on.length && (!best || worth > best.worth + 1e-9)) best = { spell: s, area, on, worth };
+    const on = hit.filter(k => s.cond ? !valsOf(g, k)[s.cond] && !marksOn(g, k)[s.cond] : !immune(k, s.type)), worth = on.length * (s.cond ? HARM[s.cond] || 4 : average(s.dmg) * (s.half ? .8 : .6)) - (s.price || 0); if (on.length && (!best || worth > best.worth + 1e-9)) best = { spell: s, area, on, worth };
   }
   return best;
+}
+/** MD-204: the damage spells a hero of rules without counted actions may cast with the action, as bestSpell wants them; `price` = what a slot is worth keeping, in points of damage. `spare`: slots may be spent. */
+export function heroHarm(spells, attacks, spare = true) {
+  return (spells || []).filter(s => s.time === 'action' && !s.acts && !s.ways && !s.conc && !s.innate && (s.level ? spare && s.slots.length : true)).map(s => {
+    const row = s.kind === 'attack' ? (attacks || []).find(a => a.key === s.key) : null, at = s.level ? s.slots[0] : 0;
+    if (s.kind === 'attack' ? !row || !s.level : !['save', 'sure', 'area'].includes(s.kind)) return null;   // a cantrip that rolls to hit is among the attacks
+    return { ...s, at, price: at ? 2 + 2 * at : 0, dmg: diceAt(s.dmg || (row && row.dmg), s, at), ...(row ? { bonus: row.bonus || 0, type: row.type, touch: !row.ranged && !row.range } : {}) };
+  }).filter(s => s && average(s.dmg) > 0);
 }
 /** MD-167: the spell of a monster that does the most from where it stands: {spell, on, worth, area?}, or null; `worth` as for a breath weapon. */
 export function bestSpell(g, key, list, { hp = {}, focus = '', immune = () => false } = {}) {
   const p = g.pos[key], D = distOf(g), foes = foesOf(g, key), close = foes.some(k => gap(p, g.pos[k], D) <= 5), own = list.filter(s => s.kind === 'area' && !s.range); let best = own.length ? bestArea(g, key, own, { immune }) : null; const try1 = c => { if (!best || c.worth > best.worth + 1e-9) best = c; };
   for (const s of list) {
     if (!['attack', 'save', 'sure', 'area'].includes(s.kind)) continue;   // MD-196: healing and the weapon in the air are planned apart (bots.js)
-    if (s.kind === 'area') { if (s.range) for (const a of areas(g, key, s, foes)) { const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc && g.enc.down && g.enc.down[k] && k[0] === 'm')), on = hit.filter(k => !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ spell: s, area: a, on, worth: on.length * average(s.dmg) * (s.half ? .8 : .6) }); } continue; }
+    if (s.kind === 'area') { if (s.range) for (const a of areas(g, key, s, foes)) { const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc && g.enc.down && g.enc.down[k] && k[0] === 'm')), on = hit.filter(k => !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ spell: s, area: a, on, worth: on.length * average(s.dmg) * (s.half ? .8 : .6) - (s.price || 0) }); } continue; }
     const each = s.kind === 'attack' ? average(s.dmg) * Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * (close && !s.touch ? .6 : 1) : s.kind === 'sure' ? average(s.dmg) : (s.dmg ? average(s.dmg) * (s.half ? .8 : .6) : 0) + (s.cond ? (HARM[s.cond] || 4) * .6 : 0);
     const k = foes.filter(k => gap(p, g.pos[k], D) <= s.range && clear(g.map, p, g.pos[k], D) && !immune(k, s.type || s.cond) && !(s.cond && (valsOf(g, k)[s.cond] || marksOn(g, k)[s.cond]))).sort((a, b) => (b === focus) - (a === focus) || (hp[a] ?? 1) - (hp[b] ?? 1) || gap(p, g.pos[a], D) - gap(p, g.pos[b], D) || (a < b ? -1 : 1))[0];
-    if (k) try1({ spell: s, on: [k], worth: each });
+    if (k) try1({ spell: s, on: [k], worth: each - (s.price || 0) });
   }
   return best;
 }

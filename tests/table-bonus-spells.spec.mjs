@@ -73,7 +73,7 @@ test('@quick MD-203: a new level brings spells: up to what the class has room fo
   expect(names(ch('Paladin', 1))).toEqual([]); expect(startSpells(ch('Paladin', 1))).toEqual([]); expect(names({ ...ch('Paladin', 2), stats: { cha: 14 } })).toEqual(['Divine Favor', 'Shield of Faith', 'Cure Wounds']); expect(names(ch('Ranger', 2))).toEqual(['Hunter’s Mark', 'Cure Wounds']);
   const one = ch('Cleric', 1), young = startSpells(one); expect(young.filter(s => s.prepared).map(s => s.name)).toEqual(['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless']); expect(names({ ...one, spells: young })).toEqual([]);
   const five = { ...ch('Cleric', 5, young) }; expect(names(five)).toEqual(['Mass Healing Word', 'Spiritual Weapon', 'Shield of Faith']); const s = settle(five); expect(s.words).toContain('Mass Healing Word'); expect(moreSpells({ ...five, ...s.patch })).toEqual([]);
-  expect(names(ch('Wizard', 5))).toEqual([]); expect(names({ ...ch('Cleric', 5), system: 'pf2' })).toEqual([]);
+  expect(names(ch('Wizard', 5)).slice(0, 2)).toEqual(['Fireball', 'Shatter']); expect(names(ch('Sorcerer', 3, startSpells(ch('Sorcerer', 1))))).toEqual(['Shatter', 'Burning Hands']); expect(names({ ...ch('Cleric', 5), system: 'pf2' })).toEqual([]);
 });
 
 test('MD-203: the real sheet knows the spells it learned', async ({ page, app }) => {
