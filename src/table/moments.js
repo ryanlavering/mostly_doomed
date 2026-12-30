@@ -26,7 +26,7 @@ export function showMoments(t, g) {
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
   const map = g.map, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { due++; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s) }), () => { due--; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
+  requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => speak({ ...s, there: seenAt(t.view().game, s) }), () => { due -= n; }); }); coins.forEach(c => later(c.key, () => toss(c, t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
 /** The words stand above the speaker, or below when there is more room there, and stay inside what is seen of the map; the tail runs from them to the speaker (MD-212). In pixels from the middle of the speaker's square. */
 function settle(d, L) {
@@ -44,9 +44,10 @@ const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x 
 const line = []; let now = null;
 const MOST = 6;
 let due = 0;   // on its way: the walker is not there yet
-export const talking = () => !!now || line.length > 0 || due > 0;
+export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
 const hush = () => { line.length = 0; if (now) now.end(); };
 function speak(s) {
+  if (now && now.s.soft) { line.unshift(s); now.end(); return; } if (s.soft && (now || line.length)) return;   // MD-218: what one merely sees there holds nobody up: it gives way to the next, and never waits in line
   if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }
   line.push(s); if (line.length > MOST) line.shift(); if (!now) next();
 }

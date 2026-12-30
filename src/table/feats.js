@@ -33,7 +33,7 @@ export function lookWhy(g, f, key) {
 /** MD-214: what the look showed, over the thing itself. Nothing found: what anybody sees there, for the first who looks; the next one has nothing new to read. */
 function plaque(f, key, text, loot) {
   const first = !Object.keys(f.by || {}).some(k => k !== key), t = text ? text + (loot ? ` There is also ${loot}.` : '') : first ? f.text : '';
-  return t ? { say: { x: f.x, y: f.y, by: capFirst(f.name), t, on: writtenOn(f.name, t) } } : {};
+  return t ? { say: { x: f.x, y: f.y, by: capFirst(f.name), t, on: writtenOn(f.name, t), ...(text ? {} : { soft: true }) } } : {};   // soft: play goes on under it
 }
 
 export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}

@@ -48,6 +48,10 @@ test('MD-210: nothing goes on by itself while somebody speaks; the end of the ti
   const waits = () => page.evaluate(async () => (await import('/src/table/decide.js')).waits(window.__pdTable)), say = t => page.evaluate(t => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'x', say: { x: 4, y: 4, ...(t ? { t } : {}) } } }), t);
   expect(await waits()).toBe(false); await say('The well is dry.'); await expect(page.locator('.npcword')).toHaveCount(1); expect(await waits()).toBe(true); await page.locator('.npcword').click(); await expect(page.locator('.npcword')).toHaveCount(0); expect(await waits()).toBe(false);
   await say(); await expect(page.locator('.npcword')).toHaveCount(1); expect(await waits()).toBe(true); await expect(page.locator('.npcword')).toHaveCount(0, { timeout: 5000 }); expect(await waits()).toBe(false);
+  // MD-218: what one merely sees on a thing is shown while play goes on, and gives way at once to what is found or said
+  const soft = (t, more) => page.evaluate(([t, more]) => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'x', say: { x: 4, y: 4, by: 'A well', t, on: 'plaque', ...more } } }), [t, more]), words = page.locator('.npcword span');
+  await soft('Deep.', { soft: true }); await expect(words).toHaveText('Deep.'); expect(await waits()).toBe(false); await soft('Dark.', { soft: true }); await expect(words).toHaveText('Dark.'); expect(await waits()).toBe(false);
+  await soft('A rope!', {}); await expect(words).toHaveText('A rope!'); expect(await waits()).toBe(true); await soft('Wet.', { soft: true }); await page.waitForTimeout(500); await expect(words).toHaveText('A rope!'); await page.locator('.npcword').click(); await expect(words).toHaveCount(0); expect(await waits()).toBe(false);
 });
 
 test('MD-212: whoever was just freed has left the map, and is still to be seen for as long as they speak; the name stands with the words', async ({ page, app }) => {
@@ -65,7 +69,7 @@ test('@quick MD-214: what a look shows stands on what it was written on; with no
   expect([at('a torn ledger page', 'x'), at('a last reminder', 'You asked about my books.'), at('a menu', 'Soup.'), at('a wet ribbon', 'Stitched on it: “no”')]).toEqual(['scroll', 'scroll', 'scroll', 'plaque']);
   const WELL = { id: 'f1', x: 3, y: 3, name: 'an old well', text: 'Deep.' }, look = (g, key, by, d = {}) => { const a = red(g, 'g/featlook', { id: 'f1', key, total: 4 }, by); return red(a, 'g/feattold', { id: 'f1', req: a.feats[0].ask.id, ...d }); };
   let g = red(world(), 'g/feats', { list: [WELL] }); g = red(red(g, 'g/card', { card: { cid: 'b', name: 'Bo', hp: { cur: 9, max: 9 }, speed: 30 } }, 'pb'), 'g/place', { key: 'c:b', x: 4, y: 3 });
-  const one = look(g, 'c:a', 'pa'); expect(last(one).say).toEqual({ x: 3, y: 3, by: 'An old well', t: 'Deep.', on: 'plaque' }); const two = look(one, 'c:b', 'pb'); expect(two.feats[0].by).toHaveProperty(['c:b']); expect(last(two).say).toBeUndefined();
+  const one = look(g, 'c:a', 'pa'); expect(last(one).say).toEqual({ x: 3, y: 3, by: 'An old well', t: 'Deep.', on: 'plaque', soft: true }); const two = look(one, 'c:b', 'pb'); expect(two.feats[0].by).toHaveProperty(['c:b']); expect(last(two).say).toBeUndefined();
   expect(last(look(one, 'c:b', 'pb', { text: 'A note: “Went out.”', loot: 'a dagger' })).say).toEqual({ x: 3, y: 3, by: 'An old well', t: 'A note: “Went out.” There is also a dagger.', on: 'scroll' });
   const ev = on => cleanEvent({}, { k: 'talk', w: 'x', say: { x: 1, y: 2, t: 'a', on } }).say; expect(ev('book')).toEqual({ x: 1, y: 2, t: 'a', on: 'book' }); expect(ev('x" onload=')).toEqual({ x: 1, y: 2, t: 'a' });
 });
