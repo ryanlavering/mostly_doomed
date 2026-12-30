@@ -1,7 +1,11 @@
 // MD-103: each kind of square has a look of its own: water dark and flat, cover and walls standing on the floor; the edges tell nothing of a square nobody has seen.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, createMap, showBoard, editMap } from './helpers/table.mjs';
-import { artOf, coverArt, joinOf, largeOf, bandOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { encode, decode } from '../src/map/grid.js';
+import { findPath, fits } from '../src/map/path.js';
+import { visibleCells } from '../src/map/los.js';
+import { coverOf } from '../src/table/range.js';
+import { artOf, coverArt, joinOf, largeOf, solidify, bandOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
 import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -47,17 +51,29 @@ test('@quick MD-173: in a street the green stands by the walls, joined to a hedg
   for (let j = 1; j < 16; j++) { const l = coverArt('h', 1, 'street', j); expect(green(l)).toBe(true); for (const [x, y, w, h] of l) expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8, `${j}: ${[x, y, w, h]}`).toBe(true); }
 });
 test('@quick MD-174: a block of two by two with nothing beside it is one large thing, once all of it is seen', () => {
-  const rows = ['oooooooo', 'otoooooo', 'oottoooo', 'oooooooo', 'ohhooott', 'ohhoohtt'], grid = l => (x, y) => (l[y] || '')[x], free = grid(['oooo', 'otto', 'otto', 'oooo']), q = (at, k, kit, x, y) => largeOf(k, x, y, at, kit);
-  expect([[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => q(free, 't', 'ruin', x, y))).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([qx, qy]) => ({ pic: 'angel', qx, qy })));
-  expect(q((x, y) => x === 2 && y === 2 ? 'u' : free(x, y), 't', 'ruin', 1, 1), 'one square not seen').toBe(null); expect(q(grid(rows), 't', 'ruin', 6, 4), 'cover beside it').toBe(null); expect(q(grid(rows), 't', 'ruin', 2, 2)).toBe(null); expect(q(grid(rows), 'h', 'ruin', 1, 4).pic).toBe('dry');
-  expect(q(free, 't', 'room', 1, 1)).toBe(null); expect(q(free, 't', 'wild', 1, 1)).toBe(null); expect(q(free, 't', 'wood', 1, 1).pic).toMatch(/^tree/);
+  const rows = ['oooooooo', 'otoooooo', 'oottoooo', 'oooooooo', 'ohhooott', 'ohhoohtt'], grid = l => (x, y) => (l[y] || '')[x], free = grid(['oooo', 'otto', 'otto', 'oooo']), solid = grid(['oooo', 'oTTo', 'oTTo', 'oooo']), q = (at, k, kit, x, y) => largeOf(k, x, y, at, kit);
+  expect([[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => q(solid, 'T', 'ruin', x, y))).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([qx, qy]) => ({ pic: 'angel', qx, qy })));
+  expect(q((x, y) => x === 2 && y === 2 ? 'u' : solid(x, y), 'T', 'ruin', 1, 1), 'one square not seen').toBe(null); expect(q(grid(rows), 't', 'ruin', 6, 4), 'cover beside it').toBe(null); expect(q(grid(rows), 't', 'ruin', 2, 2)).toBe(null); expect(q(grid(rows), 'h', 'ruin', 1, 4).pic).toBe('dry');
+  expect(q(free, 't', 'ruin', 1, 1), 'what looks like a statue blocks').toBe(null); expect(q(free, 't', 'room', 1, 1)).toBe(null); expect(q(free, 't', 'wild', 1, 1)).toBe(null); expect(q(free, 't', 'wood', 1, 1).pic).toMatch(/^tree/);
   for (const pic of ['fountain', 'fountain2', 'dry', 'angel', 'spiral', 'coffin', 'tree', 'tree2']) for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const l = largeArt({ pic, qx, qy }); expect(l.length, pic).toBeGreaterThan(5); for (const [x, y, w, h, c] of l) { expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true); expect(c).toMatch(/^#[0-9a-f]{6}$/); } }
+});
+test('@quick MD-183: a statue painted by hand blocks, what is left of one does not; never beside a wall, in other places or under somebody', () => {
+  const map = l => ({ w: l[0].length, h: l.length, cells: [...l.join('')] }), rows = m => Array.from({ length: m.h }, (_, y) => m.cells.slice(y * m.w, (y + 1) * m.w).join('')), ring = k => ['oooo', `o${k}${k}o`, `o${k}${k}o`, 'oooo'];
+  expect(rows(solidify(map(ring('t')), 'ruin'))).toEqual(ring('T')); expect(rows(solidify(map(ring('h')), 'tomb'))).toEqual(ring('H')); expect(rows(solidify(map(ring('T')), 'ruin'))).toEqual(ring('T'));
+  for (const [k, kit] of [['h', 'ruin'], ['t', 'wood'], ['h', 'street'], ['t', 'wild'], ['t', 'room']]) expect(rows(solidify(map(ring(k)), kit)), kit).toEqual(ring(k));   // fountains and trees one can walk through
+  expect(rows(solidify(map(['oooo', 'oToo', 'oTTo', 'oooo']), 'ruin'))).toEqual(['oooo', 'otoo', 'otto', 'oooo']); expect(rows(solidify(map(['osoo', 'otto', 'otto', 'oooo']), 'ruin'))[1]).toBe('otto');
+  expect(rows(solidify(map(ring('t')), 'ruin', (x, y) => x === 2 && y === 1))).toEqual(ring('t'));
+});
+test('@quick MD-183: solid cover: nobody walks through it, one sees and shoots over it, and it covers', () => {
+  const m = decode('7x3:7o3o1T3o7o'), way = k => { const w = decode(`7x1:3o1${k}3o`); return findPath(w, { x: 0, y: 0, sz: 1 }, { x: 6, y: 0 }, [], '555', 0, 6000)?.path; };
+  expect(encode(m)).toBe('7x3:10o1T10o'); expect(fits(m, 3, 1, 1)).toBe(false); expect(fits(m, 2, 1, 1)).toBe(true); expect(way('t')).toBeTruthy(); expect(way('T')).toBeFalsy(); expect(visibleCells(m, 0, 1).has('6,1')).toBe(true);
+  const c = k => coverOf(decode(`7x1:3o1${k}3o`), { x: 0, y: 0, sz: 1 }, { x: 6, y: 0, sz: 1 }).ac; expect([c('H'), c('T'), c('h'), c('t')]).toEqual([2, 5, 2, 5]);
 });
 test('MD-172, MD-176: cover hides only the lower part of whoever is in it, standing or walking, and never someone before it', async ({ app, page }) => {
   const near = (b, y, h) => { expect(b.y).toBeCloseTo(y, 6); expect(b.h).toBeCloseTo(h, 6); };
   near(bandOf(3, 5), 5.5625, .4375); expect(bandOf(3, 5).at).toEqual([[3, 5]]); near(bandOf(3, 5, 2), 6.5625, .4375); expect(bandOf(3, 5, 2).at).toEqual([[3, 6], [4, 6]]); expect(bandOf(3.5, 5).at).toEqual([[3, 5], [4, 5]]); expect(bandOf(3, 5.25).at).toEqual([[3, 5], [3, 6]]); expect(bandOf(3, 5.5).at).toEqual([[3, 6]]);
   await app.open(); const r = await page.evaluate(async () => { const T = await import('/src/map/tiles.js'), C = 48, out = {};   // a token walks down through a large piece, a sixteenth of a square at a time
-    for (const [k, kit] of [['h', 'street'], ['t', 'ruin'], ['t', 'wood'], ['h', 'tomb'], ['t', 'tomb']]) { const at = (i, j) => i < 0 || j < 0 || i > 3 || j > 5 ? undefined : i > 0 && i < 3 && j > 0 && j < 3 ? k : 'o', hid = [], top = [];
+    for (const [k, kit] of [['h', 'street'], ['h', 'ruin'], ['t', 'wood']]) { const at = (i, j) => i < 0 || j < 0 || i > 3 || j > 5 ? undefined : i > 0 && i < 3 && j > 0 && j < 3 ? k : 'o', hid = [], top = [];
       for (let y = 0; y <= 3; y += 1 / 16) { const cv = document.createElement('canvas'); cv.width = 4 * C; cv.height = 6 * C; const x = cv.getContext('2d'), b = T.bandOf(1.5, y); for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) T.drawTile(x, at(i, j), i, j, C, at, false, kit);
         const pics = b.at.filter(([i, j]) => at(i, j) === k).map(([i, j]) => [T.liftCover(cv, k, i, j, C, kit, 1, at), i * C, j * C]); x.clearRect(0, 0, cv.width, cv.height); x.beginPath(); x.rect(b.x * C, Math.round(b.y * C), C, Math.round(b.h * C)); x.clip(); for (const p of pics) x.drawImage(...p);
         const d = x.getImageData(1.5 * C, y * C, C, C).data; let n = 0, up = 0; for (let q = 3; q < d.length; q += 4) if (d[q]) { n++; if ((q >> 2) / C < C / 2) up++; } hid.push(n / C / C); top.push(up); }

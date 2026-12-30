@@ -4,7 +4,7 @@ import { kindAt } from './grid.js';
 
 const KIND = {
   o: ['Floor'], d: ['Rough ground', 'Difficult terrain: costs double to cross.'], w: ['Water', 'Difficult terrain: costs double to cross.'], s: ['Wall', 'Blocks movement and sight.'],
-  D: ['Closed door', 'Blocks movement and sight until it is opened.'], L: ['Locked door', 'Has to be unlocked first.'], O: ['Open door'], h: ['Half cover', '+2 AC for whoever stands here.'], t: ['Three-quarters cover', '+5 AC for whoever stands here.'], u: ['Unexplored', 'Nobody has seen this square yet.'],
+  D: ['Closed door', 'Blocks movement and sight until it is opened.'], L: ['Locked door', 'Has to be unlocked first.'], O: ['Open door'], h: ['Half cover', '+2 AC for whoever stands here.'], t: ['Three-quarters cover', '+5 AC for whoever stands here.'], H: ['Solid half cover', 'Nobody can walk through it. +2 AC for whoever is behind it.'], T: ['Solid three-quarters cover', 'Nobody can walk through it. +5 AC for whoever is behind it.'], u: ['Unexplored', 'Nobody has seen this square yet.'],
 };
 const SIZES = {2: 'Large', 3: 'Huge', 4: 'Gargantuan'};
 const on = (p, x, y) => x >= p.x && x < p.x + (p.sz || 1) && y >= p.y && y < p.y + (p.sz || 1);

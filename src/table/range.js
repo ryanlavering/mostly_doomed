@@ -49,7 +49,7 @@ export function hampered(a, b, at, near = [], D = FIVE) {
   return near.some(f => gap(a, f, D) <= 5) ? 'a foe is next to you' : '';
 }
 
-const HIDES = {h: 2, t: 5};
+const HIDES = {h: 2, t: 5, H: 2, T: 5};
 /** Cover (SRD) for a target at `b` against an attack from `a`: {ac: 0|2|5, by}. The clearest open line counts. Another creature standing in the line (`bodies`: [{x, y, sz, name}]) and a half-cover square give +2, a three-quarters square +5;
    the target's own square counts too, unless the attacker is right next to it. The best cover counts, not the sum (PD-372). */
 export function coverOf(map, a, b, bodies = [], D = FIVE) {

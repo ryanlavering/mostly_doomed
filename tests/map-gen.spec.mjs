@@ -27,11 +27,11 @@ for (const place of PLACES) {
       if (!r.tries) bad.push(at + ': fell back to the plain map');
       if (check(m)) bad.push(at + ': ' + check(m));
       const e = m.entries[0], got = reach(m, e.x, e.y, m.secret);   // the same promises, measured here rather than taken from check()
-      if (m.cells.some((k, i) => k !== 's' && !got.has(i) && !m.secret.includes((i % w) + ',' + Math.floor(i / w)))) bad.push(at + ': floor cut off');
+      if (m.cells.some((k, i) => !'sHT'.includes(k) && !got.has(i) && !m.secret.includes((i % w) + ',' + Math.floor(i / w)))) bad.push(at + ': floor cut off');
       if (m.cells.includes('L')) bad.push(at + ': a locked door');
       if (startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y]).length < 6) bad.push(at + ': no room for six');
       if ([...distances(m, e)].filter(([i, n]) => n >= 6 && m.cells[i] === 'o').length < 12) bad.push(at + ': no room for monsters');
-      if (m.cells.filter(k => k === 'h' || k === 't').length < 6) bad.push(at + ': no cover');
+      if (m.cells.filter(k => 'htHT'.includes(k)).length < 6) bad.push(at + ': no cover');
       count[m.entries.length] = (count[m.entries.length] || 0) + 1; if (m.entries.length > 4 || new Set(m.entries.map(x => x.name)).size !== m.entries.length) bad.push(at + ': too many ways, or two of one name');
       m.entries.slice(2).forEach((x, i) => { if (m.entries.slice(0, 2 + i).some(y => wayDir(m, y) === wayDir(m, x))) bad.push(at + ': a further way leads where another does'); });
       for (const o of m.entries.slice(1)) {   // and a way out, or more: across the map, by the edge, on open floor the party can walk to and stand on
@@ -107,6 +107,7 @@ test('@quick MD-174: markets, crypts, ruined keeps and forests hold a large thin
   for (const place of ['street-market', 'crypt', 'ruined-keep', 'forest']) { const kit = TABLE.find(p => p.id === place).kit; expect(KITS[kit]).toBeTruthy(); let maps = 0, some = 0;
     for (const layout of LAYOUTS) for (const [w, h] of [[24, 18], [30, 22]]) for (let seed = 1; seed <= 6; seed++) {
       const m = generate({ place, layout, w, h, seed }), at = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? undefined : m.cells[y * m.w + x], l = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const q = largeOf(at(x, y), x, y, at, kit); if (q && !q.qx && !q.qy) l.push([x, y]); }
+      for (const [x, y] of l) expect(at(x, y), place).toMatch({ crypt: /[HT]/, 'ruined-keep': /[hT]/, 'street-market': /h/, forest: /t/ }[place]);   // MD-183: statues and sarcophagi block
       maps++; if (l.length) some++; expect(l.length, `${place} ${layout} ${w} ${seed}`).toBeLessThanOrEqual(5); for (const e of m.entries) expect(at(e.x, e.y)).toBe('o');
     }
     expect(some / maps, place).toBeGreaterThan(.5); }

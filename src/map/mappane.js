@@ -1,7 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { lights } from './flare.js';
-import { drawTile, liftCover, bandOf, drawChest, kitOf } from './tiles.js';
+import { drawTile, liftCover, bandOf, drawChest, kitOf, solidify } from './tiles.js';
 import { castOwn, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless, walkPays } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
@@ -950,6 +950,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const endPaint = e => { if (st.painting) { if (e.type === 'pointercancel') dropShape();   // the browser took the finger: a half-drawn shape is not wanted
     st.painting = false; delete cv.dataset.hold; st.lastCell = null;
     if (shaping() && st.from) { if (!st.fromTap && st.to.x === st.from.x && st.to.y === st.from.y) { hist.end(m); redo(); return; } for (const q of shapeSet()) paint(q); dropShape(); }   // one tap is the start: the next one is the end
+    solidify(m, kitOf(m.mood), (x, y) => !!(tokenAt({ x, y }) || stagedAt({ x, y })));   // MD-183
     hist.end(m); saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint, { signal }); cv.addEventListener('pointercancel', endPaint, { signal });
   draw();
