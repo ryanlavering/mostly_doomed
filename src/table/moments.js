@@ -44,10 +44,10 @@ const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x 
 const line = []; let now = null;
 const MOST = 6;
 let due = 0;   // on its way: the walker is not there yet
+/* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty. */
 export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
 const hush = () => { line.length = 0; if (now) now.end(); };
 function speak(s) {
-  if (now && now.s.soft) { line.unshift(s); now.end(); return; } if (s.soft && (now || line.length)) return;   // MD-218: what one merely sees there holds nobody up: it gives way to the next, and never waits in line
   if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }
   line.push(s); if (line.length > MOST) line.shift(); if (!now) next();
 }
@@ -55,7 +55,7 @@ function next() { while (!now && line.length) bubble(line.shift()); }
 function bubble(s) {
   const L = layerNow(); if (!L) return;   // the map is not to be seen: no bubble, and nothing waits for it
   const d = document.createElement('div'), b = document.createElement('div'), ring = document.createElement('i'), me = now = { s, end: null }; let left = 0, again = 0;
-  d.className = 'npcsay' + (s.t ? '' : ' dots') + (s.on ? ' written ' + s.on : ''); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; ring.className = 'npcring'; if (!s.there && !s.on) { ring.classList.add('who'); ring.textContent = (s.by || '?')[0]; }
+  d.className = 'npcsay' + (s.t ? '' : ' dots') + (s.on ? ' written ' + s.on : ''); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; b.lang = 'en'; ring.className = 'npcring'; if (!s.there && !s.on) { ring.classList.add('who'); ring.textContent = (s.by || '?')[0]; }
   if (s.by) { const n = document.createElement('b'); n.textContent = s.by; b.append(n); } { const w = document.createElement('span'); w.textContent = s.t || '…'; b.append(w); }
   if (s.on) b.append(document.createElement('i'), document.createElement('i')); else d.innerHTML = '<svg class="npctail" width="1" height="1"><path/></svg>';   // MD-214: nobody speaks, so no tail: the ring shows what it stands on. The two <i>: the rods of a scroll
   d.prepend(ring, b);
@@ -78,7 +78,7 @@ export const MOMENTS_CSS = `.npcsay{position:absolute;width:0;height:0;z-index:3
 .npcword b{display:block;font-weight:800;color:#8a4b08}.npctail{position:absolute;left:0;top:0;overflow:visible}.npctail path{fill:#fffdf5;stroke:#1c1a17;stroke-width:2;stroke-linejoin:round}.npcring{position:absolute;box-sizing:border-box;width:var(--sq,40px);height:var(--sq,40px);left:calc(var(--sq,40px)/-2);top:calc(var(--sq,40px)/-2);border:3px solid #fffdf5;border-radius:50%;box-shadow:0 0 0 2px #1c1a17}.npcring.who{display:flex;align-items:center;justify-content:center;background:#9ad1ff;color:#10202e;font:800 calc(var(--sq,40px)*.5)/1 system-ui,sans-serif}.dots .npcword span{display:block;font-size:22px;line-height:.8;padding:0 8px 6px;letter-spacing:2px}
 .written .npcword{font-family:Georgia,'Times New Roman',serif;font-weight:500;padding:16px 22px}.written .npcword b{font-weight:700}.written .npcword i{display:none}.written .npcword::after{content:'×';position:absolute;right:7px;top:1px;font:700 16px/1.2 system-ui,sans-serif}
 .plaque .npcword{color:#fbeecb;border:2px solid #2a1a0a;border-radius:4px;background:radial-gradient(circle at 9px 9px,#e9c987 2.5px,#0000 3px),radial-gradient(circle at 9px calc(100% - 9px),#e9c987 2.5px,#0000 3px),radial-gradient(circle at calc(100% - 9px) calc(100% - 9px),#e9c987 2.5px,#0000 3px),linear-gradient(160deg,#6d4c24,#4a3115 55%,#5d3f1c);box-shadow:inset 0 0 0 2px #b98d4a,0 3px 9px #000a}.plaque .npcword b{color:#ffd98a}
-.book .npcword{width:min(300px,calc(100cqw - 12px),calc(100vw - 32px));max-width:none;display:grid;grid-template-columns:2fr 3fr;align-items:center;padding:0;min-height:96px;color:#2b2013;border:4px solid #6b2a1f;border-radius:6px;background:linear-gradient(90deg,#f7edd2 0 34%,#cdb88b 40%,#f7edd2 46%)}.book .npcword b{padding:12px 16px 12px 8px;color:#6b2a1f;font-style:italic}.book .npcword span{padding:18px 12px 12px 16px;text-align:left}
+.book .npcword{width:min(340px,calc(100cqw - 12px),calc(100vw - 24px));max-width:none;min-height:96px;padding:18px 12px 14px;columns:2;column-gap:32px;text-align:left;hyphens:auto;-webkit-hyphens:auto;color:#2b2013;border:4px solid #6b2a1f;border-radius:6px;background:linear-gradient(90deg,#f7edd2 0 43%,#cdb88b 50%,#f7edd2 57%)}.book .npcword b{color:#6b2a1f;font-style:italic;text-align:center;margin-bottom:4px;break-inside:avoid}
 .scroll .npcword{color:#2b2013;border:0;border-radius:0;padding:22px 20px;background:linear-gradient(90deg,#dcc48e,#f3e4bd 12% 88%,#dcc48e)}.scroll .npcword b{color:#7a3b12}.scroll .npcword i{display:block;position:absolute;left:-3px;right:-3px;height:11px;border-radius:6px;background:linear-gradient(#a9793f,#e0b878 40%,#7d5426);box-shadow:0 1px 3px #0008}.scroll .npcword i{top:0}.scroll .npcword i+i{top:auto;bottom:0}.scroll .npcword::after{top:11px}
 .npcsay.on.plaque .npcword{animation:plaquein .3s ease-out}.npcsay.on.book .npcword{animation:bookin .35s ease-out}.npcsay.on.scroll .npcword{animation:scrollin .4s ease-out}@keyframes plaquein{0%{opacity:0;transform:translateY(-14px)}70%{opacity:1;transform:translateY(2px)}100%{transform:none}}@keyframes bookin{0%{opacity:0;transform:scaleX(.1)}100%{opacity:1;transform:none}}@keyframes scrollin{0%{opacity:0;clip-path:inset(46% -4px)}30%{opacity:1}100%{clip-path:inset(0 -4px)}}
 @keyframes npcsay{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
