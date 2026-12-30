@@ -1,6 +1,6 @@
 /* PD-444: what a new 5e character starts with. SRD 5.1 starting equipment, one sensible choice per class (the Artificer, not in the SRD, gets a plain equivalent): armor worn, the main weapon in hand, the rest carried.
    Casters also get cantrips and first-level spells, as many as their class allows. Pure: returns items and spells for a character that has a class and scores. */
-import { modOf, spellLimits } from './characters.js';
+import { modOf, spellLimits, slotMax, spellEntries, listedSpells } from './characters.js';
 
 // [name, type, equipped?]
 const W = (name, on = false) => [name, 'melee', on], B = (name, on = false) => [name, 'ranged', on], A = name => [name, 'armor', true], SHIELD = ['Shield', 'shield', true];
@@ -19,10 +19,12 @@ const KITS = {
   wizard: () => [W('Quarterstaff', true), W('Dagger')],
   artificer: () => [W('Mace', true), A('Scale mail'), B('Crossbow, light')]
 };
-// cantrips and first-level spells, the most useful first: the class limit cuts the lists
+// cantrips and first-level spells, the most useful first: the class limit cuts the lists; then what a bot learns later, by the slot it takes (MD-203)
 const SPELLS = {
   bard: [['Vicious Mockery', 'Light'], ['Healing Word', 'Cure Wounds', 'Faerie Fire', 'Thunderwave']],
-  cleric: [['Sacred Flame', 'Guidance', 'Light'], ['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless', 'Shield of Faith']],
+  cleric: [['Sacred Flame', 'Guidance', 'Light'], ['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless', 'Shield of Faith'], [[2, 'Spiritual Weapon'], [3, 'Mass Healing Word']]],
+  paladin: [[], ['Divine Favor', 'Shield of Faith', 'Cure Wounds']],
+  ranger: [[], ['Hunter’s Mark', 'Cure Wounds']],
   druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Entangle', 'Faerie Fire', 'Thunderwave']],
   sorcerer: [['Fire Bolt', 'Ray of Frost', 'Light', 'Mage Hand'], ['Magic Missile', 'Shield']],
   warlock: [['Eldritch Blast', 'Chill Touch'], ['Hellish Rebuke', 'Charm Person']],
@@ -34,11 +36,21 @@ export function startItems(ch) {
   const k = keyOf(ch); if (!Object.hasOwn(KITS, k)) return [];
   return KITS[k](modOf(ch, 'dex') > modOf(ch, 'str')).map(([name, type, equipped], i) => ({ id: 'kit' + (i + 1), name, type, uses: null, equipped }));
 }
+/** MD-203: what a bot has still room for on its spell list, of the spells it knows how to use: entries to add, [] for none. A spellbook is left alone. */
+export function moreSpells(ch) {
+  const k = keyOf(ch), lim = spellLimits(ch), top = slotMax(ch).findLastIndex(n => n > 0) + 1; if (!Object.hasOwn(SPELLS, k) || k === 'wizard' || !lim || !top) return [];
+  const [cant, first, later = []] = SPELLS[k], known = lim.known !== undefined, low = n => n.toLowerCase(), had = new Set(listedSpells(ch).map(e => low(e.name))), tricks = new Set(Object.values(SPELLS).flatMap(s => s[0]).map(low));
+  const room = (lim.known ?? lim.prepared ?? 0) - spellEntries(ch).filter(e => (known || e.prepared) && !tricks.has(low(e.name))).length;
+  return [...later.filter(([lv]) => lv <= top).reverse().map(([, n]) => n), ...first].filter(n => !had.has(low(n))).slice(0, Math.max(0, room)).map(name => ({ id: idOf(name), name, mode: known ? 'known' : 'class', ...(known ? {} : { prepared: true }) }));
+}
+const idOf = n => 'sp-' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export function startSpells(ch) {
   const k = keyOf(ch), lim = spellLimits(ch); if (!Object.hasOwn(SPELLS, k) || !lim) return [];
-  const [cant, first] = SPELLS[k], book = k === 'wizard', ready = lim.known ?? lim.prepared ?? 0, id = n => 'sp-' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return [...cant.slice(0, lim.cantrips || 0).map(name => ({ id: id(name), name, mode: 'known' })),
+  const [cant, first] = SPELLS[k], book = k === 'wizard', ready = lim.known ?? lim.prepared ?? 0, id = idOf;
+  if (!cant.length) return moreSpells(ch);   // no cantrips: nothing at all before the first slot
+  const list = [...cant.slice(0, lim.cantrips || 0).map(name => ({ id: id(name), name, mode: 'known' })),
     ...(book ? first : first.slice(0, ready)).map((name, i) => ({ id: id(name), name, mode: book ? 'book' : lim.known !== undefined ? 'known' : 'class', ...(lim.known === undefined && i < ready ? { prepared: true } : {}) }))];
+  return book ? list : [...list, ...moreSpells({ ...ch, spells: list })];
 }
 /** True for a character with a kit to give and no weapon, armor or shield of its own. */
 export const needsKit = ch => hasKit(ch) && !(ch.items || []).some(i => ['melee', 'ranged', 'twohand', 'armor', 'shield'].includes(i.type));

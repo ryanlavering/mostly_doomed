@@ -5,6 +5,7 @@ import { gap, clear, distOf } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { payActs, boonsOf } from './powers.js';
+import { markMoves } from './boons.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
@@ -17,9 +18,9 @@ export function turnWhy(u, s) {
   u = u || {}; if (s.time === 'bonus') return u.bonus ? 'Your bonus action is used this turn.' : u.leveled ? 'You cast a spell of 1st level or higher this turn.' : '';
   return u.action ? 'Your action is used this turn.' : u.bspell && s.level > 0 ? ONE_SPELL : '';
 }
-const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save);
+const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save && !s.foe);
 /** How many a spell for several reaches, cast with a slot of level `at`: one more for each level above its own. */
-export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level ? Math.max(0, (at || s.level) - s.level) : 0);
+export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level && s.kind !== 'heal' ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
 export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that hurts one kind of creature only
   const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon', 'attack'].includes(s.kind)) return [];
@@ -31,7 +32,7 @@ export function spellWhy(g, key, s, pd = null) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return s.acts ? rulesetOfTable(g).turn.SAYS.spent || t : t;
   if (s.acts && g.enc && !payActs(g, key, s.acts)) return `Takes ${s.acts} actions.`;
   if (s.boon === 'blessing' && (boonsOf(g, key).spells || {}).blessing) return 'It is still on.';
-  if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
+  if (s.boon === 'hunters-mark' && markMoves(g, key) ? false : s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
   if (!(['heal', 'save', 'sure', 'boon'].includes(s.kind) || (s.kind === 'attack' && s.acts)) || spellTargets(g, key, s, pd).length) return '';
   if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return `It hurts only the ${s.only}.`;
   const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k], distOf(g)) <= s.range);

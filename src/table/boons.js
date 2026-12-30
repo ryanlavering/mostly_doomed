@@ -8,12 +8,23 @@ import { out, nameOf, boonsOf, give, without } from './powers.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves, `foe` = only by a failed save, `free` = no concentration. The ids are the sheet's switches (effects.js). */
 export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}, turned: {name: 'Turning', word: 'turned: it flees', sign: 0, fight: true, foe: true, free: true}, 'sacred-weapon': {name: 'Sacred Weapon', word: 'sacred weapon', sign: 0, fight: true, free: true, self: true},
+  // MD-203: `ac` for whoever has it, `dice` more with every weapon hit (on the marked one only, with `mark`), all added by the table; `mark` = on one foe, without a save, and it moves on when that one falls
+  'shield-of-faith': {name: 'Shield of Faith', word: 'shielded by faith, +2 AC', sign: 0, fight: true, table: true, ac: 2}, 'divine-favor': {name: 'Divine Favor', word: 'divine favor, +1d4 with weapons', sign: 0, fight: true, table: true, self: true, dice: '1d4', type: 'radiant', says: 'calls on divine favor'},
+  'hunters-mark': {name: "Hunter's Mark", word: 'marked by a hunter', sign: 0, fight: true, table: true, mark: true, dice: '1d6'},
   blessing: {name: 'Bless', word: 'blessing all within 15 ft', sign: 0, fight: true, free: true, self: true, table: true, says: 'blesses everybody near'}};   // `table`: no switch on the sheet, the table adds it (auraPlus)
 const ROUNDS = 10;   // a minute
 export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
 export const boonWords = (g, k) => Object.keys(spellsOn(g, k)).map(n => BOONS[n].word);
 export const lay = (g, k, name, by) => give(g, k, {spells: {...spellsOn(g, k), [name]: {by, ...(g.enc && g.enc.phase === 'combat' ? {until: g.enc.round + ROUNDS} : {})}}});
 const lift = (g, k, name) => { const {[name]: _x, ...left} = spellsOn(g, k); return Object.keys(left).length ? give(g, k, {spells: left}) : without(g, k, 'spells'); };
+
+const marksBy = (g, key, name = 'hunters-mark') => Object.keys(g.boons || {}).filter(k => (spellsOn(g, k)[name] || {}).by === key);
+/** MD-203: the one it marked has fallen: the mark goes on to another foe for a bonus action, without a slot. */
+export const markMoves = (g, key) => { const on = marksBy(g, key); return on.length > 0 && on.every(k => out(g, k) || !g.pos[k]); };
+/** What spells add to somebody's AC. Two of the same do not add up. */
+export const spellAc = (g, k) => Object.keys(spellsOn(g, k)).reduce((n, s) => n + (BOONS[s].ac || 0), 0);
+/** What spells add to a weapon hit by `key` on `target`: [{damage, type, why}]. */
+export const spellPlus = (g, key, target, at) => at.spell || at.slot ? [] : [...Object.keys(spellsOn(g, key)).filter(n => BOONS[n].self && BOONS[n].dice), ...Object.keys(spellsOn(g, target)).filter(n => BOONS[n].mark && spellsOn(g, target)[n].by === key)].map(n => ({damage: BOONS[n].dice, type: BOONS[n].type || at.type, why: BOONS[n].name}));
 
 /** g/boon {key: the caster, name, on: [keys]}: laid (the cast itself is g/cast); {name, on: [keys], end: true}: over. */
 export function reduceBoons(g, op, ctx, h) {   // h: {dm, owns}
@@ -28,6 +39,10 @@ function setBoon(g, op, h) {
   }
   if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
   if (b.self && on.join() !== d.key) return g;
+  if (b.mark) {
+    const k = on[0]; if (on.length !== 1 || !g.pos[k] || (k[0] === 'm') === (d.key[0] === 'm') || out(g, k)) return g;
+    return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});
+  }
   const to = on.filter(k => g.pos[k] && k[0] !== 'm' && !out(g, k)); if (!to.length) return g;
   if (b.self) return tell(lay(g, d.key, d.name, d.key), b.says ? `${nameOf(g, d.key)} ${b.says}.` : `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: b.says || `takes up ${b.name}`});
   return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
@@ -54,12 +69,12 @@ const saveLaid = s => { try { localStorage.setItem(KEY, JSON.stringify([...s].sl
 export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid) {
   const all = Object.keys(g.boons || {}).flatMap(k => Object.entries(spellsOn(g, k)).map(([name, x]) => ({k, name, ...x})));
   if (g.halt || !pd || !pd.charOps || (!all.length && !laid.size)) return;
-  const sheet = cid => ((pd.bag && pd.bag.characters) || []).find(c => c.id === cid), conc = ch => (Object.keys((ch && ch.active) || {}).find(k => k.startsWith('conc:')) || '').slice(5).toLowerCase(), was = [...laid].join();
+  const sheet = cid => ((pd.bag && pd.bag.characters) || []).find(c => c.id === cid), conc = ch => (Object.keys((ch && ch.active) || {}).find(k => k.startsWith('conc:')) || '').slice(5).toLowerCase().replace(/’/g, "'"), called = n => BOONS[n].name.toLowerCase(), was = [...laid].join();
   const fight = !!g.enc && g.enc.phase === 'combat', done = x => t.submit('g/boon', {name: x.name, on: [x.k], end: true}), flip = (cid, name, on) => { const a = {...(sheet(cid).active || {})}; if (!!a[name] === on) return; if (on) a[name] = true; else delete a[name]; pd.charOps.edit(cid, {active: a}); pd.save(); try { pd.refreshSheet && pd.refreshSheet(); } catch { /* no sheet open */ } };
   for (const x of all) {
     const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;
     if (caster && !BOONS[x.name].free) laid.add(`${by}>${x.name}`);
-    if ((caster && !BOONS[x.name].free && conc(caster) !== x.name) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight) || (BOONS[x.name].self && out(g, x.k))))) { done(x); continue; }
+    if ((caster && !BOONS[x.name].free && conc(caster) !== called(x.name)) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight) || (BOONS[x.name].self && out(g, x.k))))) { done(x); continue; }
     if (!mine || BOONS[x.name].table) continue;
     if (!laid.has(tag)) { laid.add(tag); flip(cid, x.name, true); } else if (!(mine.active || {})[x.name]) { laid.delete(tag); done(x); }   // used up by a roll, or switched off by hand
   }
@@ -68,7 +83,7 @@ export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid
     const [cid, name] = tag.split(/[|>]/), cast = tag.includes('>');
     if (cast ? Object.keys(now.boons || {}).some(k => (spellsOn(now, k)[name] || {}).by === 'c:' + cid) : spellsOn(now, 'c:' + cid)[name]) continue;
     laid.delete(tag); const ch = sheet(cid); if (!ch) continue;
-    if (!cast) flip(cid, name, false); else if (conc(ch) === name) { pd.charOps.setConcentration(cid, ''); pd.save(); }
+    if (!cast) flip(cid, name, false); else if (BOONS[name] && conc(ch) === called(name)) { pd.charOps.setConcentration(cid, ''); pd.save(); }
   }
   if ([...laid].join() !== was) keep(laid);
 }

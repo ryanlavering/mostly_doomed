@@ -31,7 +31,7 @@ export function renderXp({ table: t, g, isDM, $ }) {
 
 /** An XP entry onto the sheet on this device, and saved. */
 export function takeXp(pd, f) { const cid = String(f.key).slice(2); try { const n = xpGain(f, pd.charOps.find(cid)); if (n > 0) pd.charOps.addXp(cid, n); pd.save(); } catch {} }
-/** In "Full auto" the bots take their levels themselves, between fights: average HP, and an increase goes to the best score that is below 20. New spells are left for a person to choose. */
+/** In "Full auto" the bots take their levels themselves, between fights: average HP, and an increase goes to the best score that is below 20. The spells a new level has room for are chosen by pd.settle (MD-203). */
 export function tickLevels(t, g, pd) {
   if (!pd || !pd.charOps || !g.map || !g.enc || g.enc.phase !== 'free') return;
   for (const c of Object.values(g.cards || {})) {

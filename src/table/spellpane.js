@@ -3,7 +3,7 @@ import { lookOfSpell } from '../map/shots.js';
 import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText, manyAt, unitOf } from './spells.js';
 import { payActs } from './powers.js';
-import { spellsOn } from './boons.js';
+import { spellsOn, markMoves } from './boons.js';
 import { takes, areaFor } from './burst.js';
 import { applyHit, castTemplate, castOwn, castAt, throwDamage } from './castrun.js';
 import { ownRoll, after } from './ownroll.js';
@@ -24,6 +24,7 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 /** Spend what it costs on the sheet and at the table. Returns the level it was cast at, or null when the sheet refused (nothing is spent then). */
 function spend({ t, key, s, at, pd, note, extra = {} }) {
   undoPoint(t, 'spell', s.name, key);   // PD-464
+  if (s.boon === 'hunters-mark' && markMoves(t.view().game, key)) return t.submit('g/eact', { key, act: 'bonus' }) ? s.level : null;   // MD-203: it moves on without a slot
   const r = pd.castNow(key.slice(2), s.id, at || undefined); if (!r || !r.ok) { note((r && r.error) || 'That spell cannot be cast now.', true); return null; }
   t.submit('g/cast', { key, name: s.name, time: s.time, level: r.level, ...(s.innate ? { innate: true } : {}), ...extra }); return r.level || s.level;
 }
@@ -32,15 +33,16 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const list = spellTargets(g, key, s, pd), pick = mem.cast, on = list.some(x => x.k === pick.on) ? pick.on : s.kind === 'heal' ? healFirst(g, list) : (list[0] || {}).k, at = s.slots.includes(pick.at) ? pick.at : s.slots[0] || 0;
   const hold = { onpointerdown: ev => { ev.target.dataset.hold = Date.now(); }, onblur: ev => { delete ev.target.dataset.hold; } }, sel = (label, opts, cur, set) => $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; set(ev.target.value); t.emit('state'); } }, ...opts.map(([v, n]) => $('option', Object.assign({ value: String(v) }, v === cur ? { selected: '' } : {}), n)));
   const ways = (s.ways || []).filter(w => payActs(g, key, w.acts)), way = ways.find(w => w.acts === pick.acts) || ways.at(-1), acts = way ? way.acts : s.acts, unit = unitOf(s), slotName = n => s.unit ? `${unit} ${n}` : `${ordinal(n)} level`;   // MD-141
-  const several = s.many > 1, most = manyAt(s, at), has = x => !!s.boon && !!spellsOn(g, x.k)[s.boon], ons = !several ? [on] : (pick.ons || [...list].sort((a, b) => has(a) - has(b)).slice(0, most).map(x => x.k)).filter(k => list.some(x => x.k === k)).slice(0, most);   // MD-50: Bless and Bane reach several
+  const several = s.many > 1, most = manyAt(s, at), has = x => !!s.boon && !!spellsOn(g, x.k)[s.boon], ons = !several ? [on] : (pick.ons || [...list].sort((a, b) => has(a) - has(b) || (s.kind === 'heal' ? missing(g, b.k) - missing(g, a.k) : 0)).slice(0, most).map(x => x.k)).filter(k => list.some(x => x.k === k)).slice(0, most);   // MD-50: Bless and Bane reach several
   const lv = s.innate || at || s.level, dice = diceAt(way ? way.dmg : s.dice || s.dmg, s, at), aimed = s.kind === 'area', what = [s.kind === 'heal' && `heals ${dice}`, s.does, dice && s.kind !== 'heal' && `${dice} ${s.type}`, s.save && `DC ${s.dc} ${s.saveName || s.save.toUpperCase()} save${s.half ? ' for half' : ''}`, aimed && `${s.size} ft ${s.shape}`, costText(s)].filter(Boolean).join(', ');
   const go = () => {
     if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note, extra: acts ? { acts } : {} }) !== null }); return; }
     askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' || (s.kind === 'boon' && !s.save) ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${several ? ` on ${ons.map(k => nameOf(g, k)).join(', ')}` : on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
-  const cast = g => several && s.kind === 'save' ? after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${dice} ${s.type} damage`, means: n => `${s.name}, ${n} ${s.type} damage`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n)) : s.kind !== 'heal' ? castNow(g, 0) : after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${nameOf(g, on)} gets back ${dice}`, means: n => lineText({ k: 'heal', a: key, t: on, n }, logNamer(g)), dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n));   // MD-88: thrown before anything is spent
+  const cast = g => several && s.kind === 'save' ? after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${dice} ${s.type} damage`, means: n => `${s.name}, ${n} ${s.type} damage`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n)) : s.kind !== 'heal' ? castNow(g, 0) : after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${several ? ons.map(k => nameOf(g, k)).join(', ') : nameOf(g, on)} ${several && ons.length > 1 ? 'get' : 'gets'} back ${dice}`, means: n => lineText({ k: 'heal', a: key, t: on, n }, logNamer(g)), dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n));   // MD-88: thrown before anything is spent
   const castNow = (g, n) => {   // with the table as it is when the DM has allowed it
-    const got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(acts ? { acts } : {}), ...(on && !several && s.boon !== 'blessing' ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
-    if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
+    const got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(acts ? { acts } : {}), ...(on && !several && s.boon !== 'blessing' ? { on } : {}), ...(s.kind === 'heal' && !several && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
+    if (s.kind === 'heal' && several) for (const k of ons) healNow(t, t.view().game, key, k, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, k)}`, ` for ${Math.min(n, missing(g, k))}`, () => {}, isDM);
+    else if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
     else if (s.kind === 'boon') { if (!s.save) t.submit('g/boon', { key, name: s.boon, on: ons }); else for (const k of ons) castTemplate(t, { ...areaFor(g.pos[k], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on: k, boon: s.boon, look: 'hex' }); }
     else if (several) castAt(t, { by: key, spell: s.name, save: s.save, dc: s.dc, dmg: dice, type: s.type, half: !!s.half, ...lookOfSpell(s) }, ons, n);
     else if (s.kind !== 'other') castOwn(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}), ...(s.leaves ? { leaves: s.leaves } : {}), ...lookOfSpell(s) }); };
@@ -49,7 +51,7 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
     list.length && !several ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
     ways.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Actions', ways.map(w => [w.acts, `${w.acts} action${w.acts > 1 ? 's' : ''}: ${w.dmg}`]), acts, v => { mem.cast = { ...pick, acts: +v }; })) : null,
     s.slots.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Spell slot', s.slots.map(n => [n, `a ${slotName(n)} slot`]), at, v => { mem.cast = { ...pick, at: +v }; })) : null,
-    s.ends ? $('small', { class: 'warn' }, `This ends your concentration on ${s.ends}.`) : null,
+    s.boon === 'hunters-mark' && markMoves(g, key) ? $('small', { class: 'muted' }, 'The one you marked has fallen: the mark moves on without a slot.') : s.ends ? $('small', { class: 'warn' }, `This ends your concentration on ${s.ends}.`) : null,
     s.kind === 'other' ? $('small', { class: 'spelltext' }, s.text) : null, s.kind === 'other' ? $('small', { class: 'muted' }, 'The app spends the action and the slot; the DM says what happens.') : null,
     $('div', { class: 'row' }, $('button', { class: 'small primary', ...(several && !ons.length ? { disabled: '' } : {}), onclick: go }, aimed ? 'Aim it on the map' : `Cast${lv && s.slots.length ? ` (${slotName(lv)})` : ''}`), $('button', { class: 'small', onclick: done }, 'Cancel')));
 }

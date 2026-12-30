@@ -123,8 +123,11 @@ function turnPlan(g, me, opts) {
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
   const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
+  // MD-203: Mass Healing Word when three are at half or less, or two and one of them badly off.
+  const ailing = me.mass && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bonus && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).leveled ? [key, ...patientsOf(state, key)].map(k => ({k, f: k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp)})).filter(x => x.f <= .5 && (x.k === key || (gap(here, state.pos[x.k], distOf(g)) <= me.mass.range && clear(g.map, here, state.pos[x.k], distOf(g))))).sort((a, b) => a.f - b.f || (a.k < b.k ? -1 : 1)).slice(0, me.mass.many) : [];
+  if (ailing.length > 2 || (ailing.length === 2 && ailing[0].f <= .35)) { steps.push({t: 'mass', spell: me.mass, on: ailing.map(x => x.k)}); worded = true; }
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
-  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  if (!worded && woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
   // MD-196: a priest's weapon of force strikes for the bonus action; the turn it is cast leaves only cantrips and weapons for the action.
   const busy = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, cast1 = !!(me.blade && me.blade.spell);
   // MD-197: a hero casts it for a fight that will last (two foes, or a fresh one), and not while a friend needs the healing.
@@ -290,6 +293,18 @@ function turnPlan(g, me, opts) {
   // MD-190: a barbarian does it with Strength, and while it can take what comes back: raging (half of it) down to a quarter of its hit points, else above half; never with three foes at its side.
   const raging = !!(((g.boons || {})[key]) || {}).rage || steps.some(s => s.t === 'power' && (me.powers || []).some(p => p.kind === 'rage' && p.id === s.power));
   const bold = isMonsterKey(key) || (!!arm1 && arm1.str && me.hp > me.maxHp * (raging ? .25 : .5) && foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length < 3);
+  // MD-203: a spell for the bonus action where nothing better takes it, in a fight that will last: a hunter's mark or divine favor before the blow; a shield of faith on whoever has the most foes at their side.
+  const acts = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, W = me.wards, last = foes.length > 1 || ((opts.hp || {})[foes[0]] ?? 1) > .5;
+  if (W && !me.formed && !worded && !acts.bonus && !acts.leveled && !steps.some(s => s.bonus || s.t === 'blade' || (s.t === 'power' && (me.powers || []).some(p => p.id === s.power && p.kind !== 'again')))) {
+    const mark = W['hunters-mark'], favor = W['divine-favor'], shield = W['shield-of-faith'], arms = blow && !(arm1 && (arm1.spell || arm1.slot));
+    const ward = (boon, spell, on) => { const i = blow ? steps.indexOf(blow) : steps.length; steps.splice(i, 0, {t: 'ward', boon, spell, on}); for (let j = steps.length; j--;) if (['second', 'flurry'].includes(steps[j].t)) steps.splice(j, 1); };
+    if (mark && arms && (mark.free || last) && gap(here, state.pos[blow.target], distOf(g)) <= mark.range) ward('hunters-mark', mark, blow.target);
+    else if (favor && arms && last) ward('divine-favor', favor, key);
+    else if (shield && last) {
+      const beside = k => foes.filter(f => gap(state.pos[k], state.pos[f], distOf(g)) <= 5).length, to = [key, ...alliesOf(state, key)].filter(k => k === key || (gap(here, state.pos[k], distOf(g)) <= shield.range && clear(g.map, here, state.pos[k], distOf(g)))).filter(k => !spellsOn(g, k)['shield-of-faith'] && !((g.npcs || {})[k] && g.npcs[k].mode !== 'fight')).map(k => ({k, n: beside(k), f: k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp)})).sort((a, b) => b.n - a.n || a.f - b.f || (a.k < b.k ? -1 : 1))[0];
+      if (to && to.n >= (favor ? 2 : 1)) ward('shield-of-faith', shield, to.k);
+    }
+  }
   if (close && me.reckless && bold && mayReckless(g, key) && !edges(state, key, blow.target).adv.length) steps.unshift({t: 'reckless'});
   if (close && me.rampage) steps.push({t: 'rampage'});
   return [...steps, {t: 'endturn'}];

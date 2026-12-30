@@ -27,7 +27,7 @@ import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
-import { spellDie, spellsOn, auraPlus } from './boons.js';
+import { spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
 import { parryOf, legendDue, legendChoices } from './offturn.js';   // MD-181, MD-182
@@ -36,7 +36,7 @@ import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
-import { spellTargets, kindOf as kindSeen } from './spells.js';
+import { spellTargets, kindOf as kindSeen, turnWhy, diceAt } from './spells.js';
 import { castTemplate, laySweep, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
@@ -101,14 +101,17 @@ export function meOf(g, key, pd) {
   // MD-52: the form a druid would take: one that hits at least as well as the druid does, or any when the druid is half down
   const beast = powers.some(p => p.kind === 'shape' && p.left > 0) ? (pd.formsOf(cid) || [])[0] : null, better = beast && (hpCur <= hpMax / 2 || beast.atk[0].toHit >= Math.max(0, ...at.filter(a => !a.slot).map(a => a.bonus || 0)));
   const boon = hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
+  // MD-203: spells for the bonus action: who heals keeps a slot back for it
+  const ready = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.time === 'bonus' && s.slots.length), spare = !SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1), wards = Object.fromEntries(ready.filter(s => spare && !s.ends && ['shield-of-faith', 'divine-favor', 'hunters-mark'].includes(s.boon)).map(s => [s.boon, s])), mass = ready.find(s => s.kind === 'heal' && s.many > 1);
+  if (markMoves(g, key)) wards['hunters-mark'] = { range: 90, free: true };
   const spells = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.acts).map(s => s.only ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && kindSeen(pd, k) === s.only) } : s);   // MD-141
   const blade = bladeAim(g, key, foesOf(g, key), pd, planOf(g, key).focus);   // MD-197
   const extra = rulesetOfTable(g).turn.extraAttacks(cls, (ch && ch.level) || card.level);   // MD-86
-  return { key, potion, word, twin, ...(blade ? { blade } : {}), ...(extra ? { extra } : {}), ...(rulesetOfTable(g).turn.reckless(cls, (ch && ch.level) || card.level) ? { reckless: true } : {}), ...(boon ? { boon } : {}), ...(spells.length ? { spells } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, twin, ...(blade ? { blade } : {}), ...(extra ? { extra } : {}), ...(rulesetOfTable(g).turn.reckless(cls, (ch && ch.level) || card.level) ? { reckless: true } : {}), ...(boon ? { boon } : {}), ...(Object.keys(wards).length ? { wards } : {}), ...(mass ? { mass } : {}), ...(spells.length ? { spells } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } for (const k of Object.keys(g.boons || {})) if (formOn(g, k)) f[k] = formOn(g, k).hp / formOn(g, k).max; return f; };
-export const acOfKey = (g, k, pd) => bareAc(g, k, pd) + shieldAc(g, k) - tollOn(g, k, 'ac');
+export const acOfKey = (g, k, pd) => bareAc(g, k, pd) + shieldAc(g, k) + spellAc(g, k) - tollOn(g, k, 'ac');
 const bareAc = (g, k, pd) => { if (formOn(g, k)) return formOn(g, k).ac; if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
@@ -399,7 +402,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why === 'weak to it' ? `weak to ${at.type}: ${res.applied - dmg} more than ${dmg}` : res.why === 'resistant' && res.applied !== Math.floor(dmg / 2) ? `resistant to ${at.type}: ${dmg - res.applied} less than ${dmg}` : `${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg}`})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       if (sly) sneaked.set(key, sneakTurn(t, t.view().game));   // MD-152: once a turn, where the rules say so
-      let extra = 0; const more = [...(at.plus || []), ...tac.plus, ...(sly ? [{ damage: at.sneak, type: at.type, why: 'Sneak Attack' }] : [])].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
+      let extra = 0; const more = [...(at.plus || []), ...tac.plus, ...spellPlus(t.view().game, key, s.target, at), ...(sly ? [{ damage: at.sneak, type: at.type, why: 'Sneak Attack' }] : [])].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`, ...(cuts(tt, [at.type, ...(at.plus || []).map(p => p.type)]) ? { cut: true } : {}), ...marks(g, tt, [at.type, ...(at.plus || []).map(p => p.type), ...tac.plus.map(p => p.type)], { crit: !!nat20, close: !at.ranged && !at.spell && !!g.pos[tt] && gap(pos, g.pos[tt], distOf(g)) <= 5 }) });
       sayRoll(dmgAsk, thrownDmg, lineText(hitEvent(x), logNamer(g)));
@@ -421,6 +424,16 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       t.submit('g/eact', { key, act: 'bonus' });
       const w = healRoll(((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), ((entryOf(g, key) || [0, {}])[1].card || {}).cls, 4, r.level, rng), amt = w.n;
       healNow(t, g, key, s.target, amt, pd, `${name(key)} speaks Healing Word to ${name(s.target)}`, ` for ${amt} (${w.how})`, say, isDM);
+    } else if (s.t === 'mass') {   // MD-203: Mass Healing Word: one roll, for everybody
+      const now = t.view().game, on = s.on.filter(k => now.pos[k]); if (!on.length || turnWhy(((now.enc || {}).acts || {})[key], s.spell)) continue;
+      const r = pd.castNow(key.slice(2), s.spell.id); if (!r || !r.ok) continue;
+      t.submit('g/cast', { key, name: s.spell.name, time: 'bonus', level: r.level }); const n = rollDice(diceAt(s.spell.dice, s.spell, r.level), rng);
+      for (const k of on) { const g1 = t.view().game, th = hpNow(g1, k, pd, t.view().me, isDM), got = th ? Math.min(n, Math.max(0, th.max - th.cur)) : n; if (got) healNow(t, g1, key, k, n, pd, `${name(key)} heals ${name(k)}`, ` for ${got} (${s.spell.name})`, say, isDM); }
+    } else if (s.t === 'ward') {   // MD-203: Shield of Faith, Divine Favor, Hunter's Mark; a mark whose owner has fallen moves on without a slot
+      const now = t.view().game; if (!now.pos[s.on] || isOut(now, s.on) || isOut(now, key)) continue;
+      if (s.spell.free) { if ((((now.enc || {}).acts || {})[key] || {}).bonus || !t.submit('g/eact', { key, act: 'bonus' })) continue; }
+      else { if (turnWhy(((now.enc || {}).acts || {})[key], s.spell)) continue; const r = pd.castNow(key.slice(2), s.spell.id); if (!r || !r.ok) continue; t.submit('g/cast', { key, name: s.spell.name, time: 'bonus', level: r.level }); }
+      t.submit('g/boon', { key, name: s.boon, on: [s.on] });
     } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally
       const gave = pd.giveAwayPotion(key.slice(2)) || {}; if (!gave.ok) continue;
       t.submit('g/eact', { key, act: 'action' });
@@ -430,7 +443,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const attack = keys.includes(s.attack) ? s.attack : undefined, can = p => !p.why && p.attack && !(p.foes.find(f => f.k === p.target) || {}).down, p = [{ attack, target: s.target }, { target: s.target }, { attack }, {}].map(w => pickAttack(now, key, pd, { ...w, only: keys })).find(can);
       if (p) { steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key, made: s.made }); continue; }
       const use = (now.use || {})[key], went = use && use.tid === tidOf(now) ? use.ft || 0 : 0, feet = Math.max(0, all1.speed - went); if (!feet || fleeing(now, key)) continue;
-      const go = plan(now, { ...all1, attacks: all1.attacks.filter(a => keys.includes(a.key)), speed: feet, powers: [], hands: [], heal: null, word: null, potion: false, boon: null, beast: null, twin: false, reckless: false, rampage: '', casts: null, blade: null }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
+      const go = plan(now, { ...all1, attacks: all1.attacks.filter(a => keys.includes(a.key)), speed: feet, powers: [], hands: [], heal: null, word: null, potion: false, boon: null, wards: null, mass: null, beast: null, twin: false, reckless: false, rampage: '', casts: null, blade: null }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
       if (hitAt > 0 && go.slice(0, hitAt).every(x => x.t === 'move')) steps.splice(i + 1, 0, ...go.slice(0, hitAt), { ...go[hitAt], made: s.made });
     } else if (s.t === 'rampage') {   // MD-189: a blow of this turn dropped somebody: half its speed and a bite, for the bonus action
       const go = rampageOf(t, key, pd); if (!go) continue; g = t.view().game;
