@@ -35,7 +35,7 @@ import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
 import { spellTargets, kindOf as kindSeen } from './spells.js';
-import { castTemplate, castAt } from './castrun.js';
+import { castTemplate, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
 import { foeSpells, spendSpell, asAttack, holdOn, tickHolds } from './foecast.js';
@@ -552,8 +552,8 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const id = turnId(g);
   if (state.legAt !== id) {   // MD-182: a turn has just ended: a legendary monster may strike before the next one begins
     const was = state.legWas, gone = (g.undone || {}).id || ''; state.legAt = id; state.legWas = { k, line: lineOf(g), gone };
-    const L = was && was.line === lineOf(g) && was.gone === gone && opts.autoMonsters && t.view().me === (g.dm || t.view().host) ? legendDue(g, was.k, m => meOf(g, m, pd).attacks, foesOf) : null;
-    if (L && t.submit('g/legend', { key: L.key, cost: L.cost })) { state.legHold = Date.now() + (opts.delay ?? paceOf(g).start); playTurn(t, t.view().game, L.key, pd, { ...opts, steps: [{ t: 'attack', target: L.target, attack: L.at.key, at: L.at }], reaction: true, legend: true }); return; }
+    const L = was && was.line === lineOf(g) && was.gone === gone && opts.autoMonsters && t.view().me === (g.dm || t.view().host) ? legendDue(g, was.k, m => meOf(g, m, pd).attacks, foesOf, m => kindSeen(pd, m)) : null;
+    if (L && t.submit('g/legend', { key: L.key, cost: L.cost, ...(L.area ? { name: L.area.name } : {}) })) { state.legHold = Date.now() + (opts.delay ?? paceOf(g).start); if (L.area) { layLegend(t, L, opts.rng); return; } playTurn(t, t.view().game, L.key, pd, { ...opts, steps: [{ t: 'attack', target: L.target, attack: L.at.key, at: L.at }], reaction: true, legend: true }); return; }
   }
   if (Date.now() < (state.legHold || 0)) return;
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above

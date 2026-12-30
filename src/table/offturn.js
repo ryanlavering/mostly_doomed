@@ -1,10 +1,12 @@
-/* MD-181, MD-182: what a creature does when it is not its turn, besides an opportunity attack: Parry (its reaction makes a hit a miss) and legendary actions (an attack at the end of somebody else's turn). Which creature has what is with the rule set: threat.offturn(name).
-   g.enc.leg = {monsterKey: {used, since, tid}}: legendary actions spent since its own last turn, and the turn after which it took the last one. Only what everybody saw is in it. Ops: g/parry {key, by} from whoever attacks or the DM; g/legend {key, cost} from the DM. */
+/* MD-181, MD-182: what a creature does when it is not its turn, besides an opportunity attack: Parry (its reaction makes a hit a miss) and legendary actions (an attack, or an area that makes others save (MD-184), at the end of somebody else's turn). Which creature has what is with the rule set: threat.offturn(name).
+   g.enc.leg = {monsterKey: {used, since, tid}}: legendary actions spent since its own last turn, and the turn after which it took the last one. Only what everybody saw is in it. Ops: g/parry {key, by} from whoever attacks or the DM; g/legend {key, cost, name?} from the DM; with the name of an area it is told. */
 import { activeKey, isMonsterKey, isOut, reactionSpent, roundOf, tidOf } from './encounter.js';
 import { helpless, condsIn, stanceOf } from './stance.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { gap, clear, distOf } from './range.js';
 import { unaware } from './quiet.js';
+import { marksOn } from './conds.js';
+import { tell } from './events.js';
 
 const baseName = k => k.slice(2).replace(/\s+\d+$/, '');
 const has = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.offturn(baseName(k))) || null;
@@ -21,16 +23,27 @@ export function legendLeft(g, k) {
   const L = (has(g, k) || {}).legend; if (!L || !able(g, k) || !g.enc.order.includes(k)) return 0;
   const s = (g.enc.leg || {})[k]; return !s || s.since !== since(g, k) ? L.n : s.tid === tidOf(g) ? 0 : L.n - s.used;
 }
-/** The legendary attack that comes now that the turn of `ended` is over: {key, target, at, cost} or null. `attacksOf(key)` = its attacks. Whoever just had their turn is struck first, then the nearest. */
-export function legendDue(g, ended, attacksOf, foesOf) {
+/** Whom the legendary area `A` of `key` reaches now, nearest first; [] when it is not worth it, or would catch somebody it should not: a friend, or one who is down (as with breath, castplan.js). */
+function caught(g, key, A, foes, kindOf) {
+  const me = g.pos[key], D = distOf(g), blind = condsIn(g, key).includes('blinded'), near = k => gap(me, g.pos[k], D) <= A.r && clear(g.map, me, g.pos[k], D);
+  if (A.sight && blind) return [];
+  if (!A.picks && Object.keys(g.pos).some(k => k !== key && !foes.some(f => f.k === k) && !(isMonsterKey(k) && (g.enc.down || {})[k]) && ((g.dying || {})[k] || {}).st !== 'dead' && !(A.living && isMonsterKey(k) && kindOf(k) === 'undead') && near(k))) return [];
+  const on = foes.map(f => f.k).filter(k => near(k) && !(A.cond && marksOn(g, k)[A.cond]) && !(A.sight && (condsIn(g, k).includes('blinded') || condsIn(g, k).includes('invisible') || stanceOf(g, k).hide !== undefined)) && !(A.once && String(((g.enc.auras || {})[k] || {})[`${A.name}|${key}`] || '').startsWith(`${g.combats | 0}|`)));
+  return on.length < (A.min || 1) ? [] : on.slice(0, A.picks || on.length);
+}
+/** The legendary action that comes now that the turn of `ended` is over: {key, target, at, cost}, or {key, area, on, cost} (MD-184), or null. An area first where it catches enough of them, then an attack. `attacksOf(key)` = its attacks, `kindOf(key)` = 'undead', … Whoever just had their turn is struck first, then the nearest. */
+export function legendDue(g, ended, attacksOf, foesOf, kindOf = () => '') {
   if (!fighting(g) || g.enc.defeat) return null;
   for (const key of g.enc.order) {
     const left = key !== ended && legendLeft(g, key); if (!left) continue;
     const me = g.pos[key], foes = foesOf(g, key).map(k => ({ k, d: gap(me, g.pos[k], distOf(g)) })).sort((a, b) => (b.k === ended) - (a.k === ended) || a.d - b.d);
-    for (const [name, cost] of rulesetOfTable(g).threat.offturn(baseName(key)).legend.at) {
+    const L = has(g, key).legend, area = last => { for (const A of L.areas || []) if (!!A.last === last && A.cost <= left) { const on = caught(g, key, A, foes, kindOf); if (on.length) return { key, area: A, on, cost: A.cost }; } return null; };
+    const first = area(false); if (first) return first;
+    for (const [name, cost] of L.at) {
       const at = cost <= left && attacksOf(key).find(a => String(a.label).startsWith(name)); if (!at) continue;
       const f = foes.find(x => x.d <= (at.reach || 5) && clear(g.map, me, g.pos[x.k], distOf(g))); if (f) return { key, target: f.k, at, cost };
     }
+    const then = area(true); if (then) return then;
   }
   return null;
 }
@@ -41,7 +54,8 @@ export function reduceOffturn(g, op, ctx, h) {   // h: {dm, owns}
     case 'g/parry': return typeof d.by === 'string' && g.pos[d.by] && !isMonsterKey(d.by) && (op.a === h.dm || h.owns(g, op.a, d.by)) && parryOf(g, d.key, d.by) ? { ...g, reacted: { ...g.reacted, [d.key]: roundOf(g) } } : g;
     case 'g/legend': {
       const left = op.a === h.dm ? legendLeft(g, d.key) : 0; if (!Number.isInteger(d.cost) || d.cost < 1 || d.cost > left) return g;
-      const n = has(g, d.key).legend.n; return { ...g, enc: { ...g.enc, leg: { ...g.enc.leg, [d.key]: { used: n - left + d.cost, since: since(g, d.key), tid: tidOf(g) } } } };
+      const { n, areas = [] } = has(g, d.key).legend; if (d.name !== undefined) { if (!areas.some(A => A.name === d.name && A.cost === d.cost)) return g; g = tell(g, `${d.key.slice(2)} uses ${d.name} (legendary action).`, { k: 'power', a: d.key, w: `uses ${d.name}`, x: 'legendary action' }); }
+      return { ...g, enc: { ...g.enc, leg: { ...g.enc.leg, [d.key]: { used: n - left + d.cost, since: since(g, d.key), tid: tidOf(g) } } } };
     }
   }
 }

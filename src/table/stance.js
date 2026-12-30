@@ -154,7 +154,7 @@ export function turnStance(g, k) {
   for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
   for (const o of Object.keys(was)) { const s = g.enc.stance[o]; if (!s || !s.conds) continue;   // grapples that ended; repeated saves: begun with its turn, due when it is over
     for (const [n, c] of Object.entries(s.conds)) if (!holds(g, o, n, c)) g = setCond(g, o, n, null);
-    const now = g.enc.stance[o]; if (now && now.conds) { const l = Object.entries(now.conds).map(([n, c]) => [n, rulesetOfTable(g).conditions.nextTurn(c, o === k, n)]); g = put(g, o, {...now, conds: Object.fromEntries(l.map(([n, c]) => [n, c || now.conds[n]]))}); for (const [n, c] of l) if (!c) g = setCond(g, o, n, null); } }
+    const now = g.enc.stance[o]; if (now && now.conds) { const l = Object.entries(now.conds).map(([n, c]) => [n, rulesetOfTable(g).conditions.nextTurn(c, o === k, n, !!c.by && (c.by === k || !g.pos[c.by] || out(g, c.by)))]); g = put(g, o, {...now, conds: Object.fromEntries(l.map(([n, c]) => [n, c || now.conds[n]]))}); for (const [n, c] of l) if (!c) g = setCond(g, o, n, null); } }
   const over = m => !!m && (g.enc.round > m.r + 1);   // the caster's turn never came (left the order): it ends all the same
   for (const o of Object.keys(was)) for (const m of ['slow', 'chill', 'lit']) {
     const s = g.enc.stance[o], x = s && s[m]; if (!x) continue;
@@ -190,7 +190,7 @@ export function afterSave(g, k, e, ok, was, deg) {
   const x = (g.tpl || []).find(y => y.id === e.id), roll = ((x && x.rolls) || {})[k], turns = e.then && !ok && was !== ok && (e.ends || (e.fast && Number.isInteger(roll) && roll <= e.dc - e.fast));   // MD-166: the second failure, or one bad enough
   const begun = m => m && (e.aura && e.again && !e.then && g.enc && g.enc.order[g.enc.turn] === k ? {...m[1], on: true} : m[1]);   // frightened as its turn began: the end of this one is the first new save. A gaze waits for the next
   if (turns) g = setCond(setCond(g, k, cond, null), k, e.then, {...(e.by ? {by: e.by} : {}), src: spell});
-  else if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, begun(rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again, brief: e.brief, then: e.then})));
+  else if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, begun(rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again, brief: e.brief, lasts: e.lasts, then: e.then})));
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;

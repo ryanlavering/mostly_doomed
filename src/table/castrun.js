@@ -32,6 +32,11 @@ export const rollFailed = x => x.hits.some(k => x.saves[k] === undefined && fail
 export function castTemplate(t, d, rng = Math.random) { t.submit('g/tpl', { ...d, auto: true, ...(d.dmg ? { n: rollDice(d.dmg, rng) } : {}) }); }
 /** One roll of damage `n` for each of `on` (MD-141: Electric Arc hits two): a card of its own for everybody, so each saves for themselves. */
 export function castAt(t, d, on, n) { for (const k of on) { const p = t.view().game.pos[k]; if (p) t.submit('g/tpl', { ...areaFor(p, { r: 0 }), ...d, on: k, auto: true, n }); } }
+/** MD-184: a legendary area (offturn.js legendDue) is laid on the DM's device, and resolves itself. */
+export function layLegend(t, { key, area: A, on }, rng = Math.random) {
+  const d = { by: key, spell: A.name, save: A.save, dc: A.dc, ...(A.dmg ? { dmg: A.dmg, type: A.type, half: !!A.half } : {}), ...(A.prone ? { prone: true } : {}), ...(A.cond ? { cond: A.cond, again: !!A.again, ...(A.lasts ? { lasts: A.lasts } : {}) } : {}) };
+  if (A.picks && A.picks < 9) castAt(t, { ...d, ...(A.once ? { aura: `${A.name}|${key}`, spares: true } : {}) }, on, A.dmg ? rollDice(A.dmg, rng) : undefined); else castTemplate(t, { ...areaFor(t.view().game.pos[key], { r: A.r }), ...d, among: on }, rng);
+}
 /** MD-88: a person's own spell: laid down first, then its damage dice are thrown. Taken back, or the mat gone, the card keeps offering the roll; the spell is never lost. Rolled for you: as castTemplate. */
 export function castOwn(t, d) {
   if (!d.dmg || !throwsOwn(t, t.view().game, d.by) || !throwable(sidesOfRoll(d.dmg))) return castTemplate(t, d);
