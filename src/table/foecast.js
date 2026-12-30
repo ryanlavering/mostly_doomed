@@ -39,22 +39,28 @@ export function mendFoe(t, key, on, n, pd) {
   const line = changeHp(t, t.view().game, on, 'heal', n, pd, true, null, true), number = healRule(t.view().game) === 'number';
   if (line) t.submit('g/elog', { text: line, ev: { k: 'heal', a: key, t: on, ...(number ? { n } : {}), x: line } });
 }
-/** MD-196: the weapon of force it has in the air ({name, x, y, dmg, type, bonus, fly}), or null. `end` = the last round it strikes in. */
-export function bladeOf(g, key, pd) { const b = keep(key, pd).blade; return b && g.enc && b.fight === (g.combats | 0) && g.enc.round <= b.end ? b : null; }
-const bladeAttack = b => ({ key: 'spell:' + b.name, label: b.name, spell: true, ranged: false, reach: 999, range: 0, long: 0, bonus: b.bonus, dmg: b.dmg, type: b.type });
-const bladeAims = (g, key, foes) => foes.map(k => ({ k, d: gap(g.pos[key], g.pos[k], distOf(g)) })).filter(x => !isOut(g, x.k) && clear(g.map, g.pos[key], g.pos[x.k], distOf(g))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+/** MD-196: the weapon of force it has in the air (a hero's is only remembered while the page is open; {name, x, y, dmg, type, bonus, fly}), or null. `end` = the last round it strikes in. */
+export function bladeOf(g, key, pd) { const b = keep(key, pd).blade; return b && g.enc && b.fight === (g.combats | 0) && g.enc.round <= b.end && (!b.own || (pd.attacksOf(key.slice(2)) || []).some(a => a.key === b.own.key)) ? b : null; }
+const bladeAttack = b => b.own ? { ...b.own, slot: undefined, paid: true, ranged: false, reach: 999 } : ({ key: 'spell:' + b.name, label: b.name, spell: true, ranged: false, reach: 999, range: 0, long: 0, bonus: b.bonus, dmg: b.dmg, type: b.type });
+const bladeAims = (g, key, foes, focus) => foes.map(k => ({ k, d: gap(g.pos[key], g.pos[k], distOf(g)) })).filter(x => !isOut(g, x.k) && clear(g.map, g.pos[key], g.pos[x.k], distOf(g))).sort((a, b) => (b.k === focus) - (a.k === focus) || a.d - b.d || (a.k < b.k ? -1 : 1));
+/** MD-197: a hero's Spiritual Weapon, from the sheet: struck with by the sheet's own attack row, and one slot is left for healing. */
+function ownBlade(key, pd) {
+  const s = key[0] === 'c' && pd.spellsOf ? (pd.spellsOf(key.slice(2)) || []).find(s => s.blade && !s.innate && s.slots.length) : null, a = s && (pd.attacksOf(key.slice(2)) || []).find(a => a.key === s.blade.key), hf = s && pd.healFor ? pd.healFor(key.slice(2)) : null;
+  return a && !(hf && hf.kind === 'slot' && hf.left < 2) ? { name: s.name, id: s.id, at: s.slots[0], range: s.range, own: a, type: a.type, bonus: a.bonus, ...s.blade } : null;
+}
 /** Whom the weapon strikes this turn: {target, spell?: cast it for this}, or null. */
-export function bladeAim(g, key, foes, pd) {
-  const b = bladeOf(g, key, pd), aims = g.pos[key] ? bladeAims(g, key, foes) : [];
+export function bladeAim(g, key, foes, pd, focus = '') {
+  const b = bladeOf(g, key, pd), aims = g.pos[key] ? bladeAims(g, key, foes, focus) : [];
   if (b) { const x = aims.find(x => gap({ x: b.x, y: b.y }, g.pos[x.k], distOf(g)) <= b.fly + 5); return x ? { target: x.k } : null; }
-  const spell = foeSpells(g, key, pd).find(s => s.kind === 'blade'), x = spell && aims.find(x => x.d <= spell.range + 5); return x ? { target: x.k, spell } : null;
+  const spell = foeSpells(g, key, pd).find(s => s.kind === 'blade') || ownBlade(key, pd), x = spell && aims.find(x => x.d <= spell.range + 5); return x ? { target: x.k, spell } : null;
 }
 /** Its bonus action: cast it where there is none yet, then strike with it. The attack for botrun.js, or null. */
 export function swingBlade(t, key, aim, pd) {
   const g = t.view().game, row = keep(key, pd), at = g.pos[aim.target], s = aim.spell; if (!at || isOut(g, aim.target)) return null;
   if (s) {
-    if (!spendSpell(g, key, s, pd) || !t.submit('g/cast', { key, name: s.name, time: 'bonus', level: s.at, innate: true })) return null;
-    row.blade = { name: s.name, dmg: s.dmg, type: s.type, bonus: s.bonus, fly: s.fly, fight: g.combats | 0, end: g.enc.round + s.lasts - 1 };
+    const paid = s.own ? pd.castNow(key.slice(2), s.id, s.at) : { ok: spendSpell(g, key, s, pd), level: s.at };
+    if (!paid || !paid.ok || !t.submit('g/cast', { key, name: s.name, time: 'bonus', level: paid.level, ...(s.own ? {} : { innate: true }) })) return null;
+    row.blade = { name: s.name, ...(s.own ? { own: s.own } : { dmg: s.dmg }), type: s.type, bonus: s.bonus, fly: s.fly, fight: g.combats | 0, end: g.enc.round + s.lasts - 1 };
   } else if (!bladeOf(g, key, pd)) return null;
   Object.assign(row.blade, { x: at.x, y: at.y }); try { pd.save(); } catch {} return bladeAttack(row.blade);
 }
@@ -62,6 +68,7 @@ export function swingBlade(t, key, aim, pd) {
 export function holdOn(key, s, on, pd) { const row = keep(key, pd); row.holds = { spell: s.name, cond: s.cond, on, hp: row.hp ? row.hp.cur : 0 }; try { pd.save(); } catch {} }
 /** Concentration, every tick on the DM's device. Over when the caster is down or helpless, or fails a Constitution save (10, or half of what it took); the spell's condition then ends. Over too when nobody is held any more. */
 export async function tickHolds(t, g, pd) {
+  if (!g.enc || g.enc.phase !== 'combat') for (const x of loose.values()) delete x.blade;   // MD-197: the fight is over: nothing of it goes into another game
   for (const row of ((pd && pd.bag && pd.bag.init) || {}).rows || []) {
     const h = row.holds, key = 'm:' + row.name; if (!h || row.asks) continue;
     const drop = () => { delete row.holds; try { pd.save(); } catch {} };

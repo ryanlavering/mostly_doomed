@@ -44,7 +44,7 @@ export function handsView(ch, ref, o = {}) {
 }
 /** What an attack deals and with what: {type, how} for damageTaken. A spell's type comes from its text and is never "nonmagical"; a Monk's fists count as magical from level 6. */
 const hitOf = (ch, r, it, rec, ref) => {
-  if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r), m = /\d+d\d+\s+(\w+)\s+damage/i.exec((sp && sp.text) || ''); return { type: m ? m[1].toLowerCase() : '', how: {} }; }
+  if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r), m = /\d+d\d+\s+(\w+)\s+damage/i.exec((sp && sp.text) || '') || /takes (\w+) damage equal to \d+d\d+/i.exec((sp && sp.text) || ''); return { type: m ? m[1].toLowerCase() : '', how: {} }; }
   if (!it) return { type: 'bludgeoning', how: { weapon: true, ...(/monk/i.test(ch.class || '') && Number(ch.level) >= 6 ? { magic: true } : {}) } };
   return { type: String((rec && rec.damageType) || '').toLowerCase(), how: howOf(it) };
 };

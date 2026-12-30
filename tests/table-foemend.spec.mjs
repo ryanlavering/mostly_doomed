@@ -8,7 +8,7 @@ import { normalizePack } from '../src/packs.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 import { spells } from '../src/rulesets/5e/threat.js';
 import { playTurn } from '../src/table/botrun.js';
-import { foeSpells, bladeOf } from '../src/table/foecast.js';
+import { foeSpells, bladeOf, tickHolds } from '../src/table/foecast.js';
 
 const M = Object.fromEntries(normalizePack(PACK_SRD51).pack.monsters.map(m => [m.name, m]));
 /** foes: {key: {x, y, cur?, max?}}; the first one's turn. */
@@ -56,4 +56,34 @@ test('@quick MD-196: the weapon flies 20 feet a turn, is gone after ten rounds a
 });
 test('@quick MD-196: a cult fanatic up close stabs twice beside its weapon', async () => {
   const w = world({ 'm:Cult Fanatic 1': { x: 5, y: 5 } }, { ada: { x: 6, y: 5 } }); await w.turn(); expect(casts(w)).toEqual(['Spiritual Weapon']); expect(w.did('g/strike')).toHaveLength(3); expect(w.rows[0].cast).toEqual({ 2: 1 });
+});
+
+/* MD-197: a bot cleric does the same from the sheet. */
+const K = 'c:pia', SW = 'satk:sp-spiritual-weapon', MACE = { key: 'atk:x', label: 'Mace attack', reach: 5, damageKey: 'dmg:x', bonus: 4 }, FORCE = { key: SW, label: 'Spiritual Weapon spell attack', bonus: 5, ranged: false, reach: 60, range: 0, slot: 2, spell: true, type: 'force', damageKey: 'sdmg:sp-spiritual-weapon' };
+function cleric({ foes = [[9, 4], [12, 4]], slots = [4, 2], friend = 20, hp = 20, foeHp = 30 } = {}) {
+  const t = { g: { ...game.init(), dm: 'dm' }, n: 0, meta: { roomId: 'cl' }, ops: [], emit() {}, view: () => ({ me: 'dm', host: 'dm', game: t.g, members: [] }), submit(k, d = {}) { const was = t.g; t.g = game.reduce(was, { k, d, a: 'dm', s: ++t.n }, { host: 'dm', isActive: () => true }); if (t.g !== was) t.ops.push([k, d]); return t.g !== was; } };
+  t.submit('g/map', { enc: encode(makeMap(30, 20)), label: 'Yard' }); const rolls = [], chars = [];
+  for (const [id, cls, cur, x] of [['pia', 'Cleric', hp, 8], ['f', 'Fighter', friend, 6]]) { chars.push({ id, name: id, system: '5e', class: cls, level: 3, stats: { wis: 16 }, hp: { cur, max: 20 }, items: [], active: {} }); t.submit('g/seat', { bot: true, card: { cid: id, name: id, cls, level: 3, hp: { cur, max: 20 }, ac: 16, speed: 30, conds: [] } }); t.submit('g/place', { key: 'c:' + id, x, y: 4 }); }
+  foes.forEach(([x, y], i) => t.submit('g/place', { key: `m:Orc ${i + 1}`, x, y })); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: K, total: 30 }, { key: 'c:f', total: 20 }, ...foes.map((_, i) => ({ key: `m:Orc ${i + 1}`, total: 9 - i }))] });
+  tickHolds(t, { ...t.g, enc: null }, {});   // no fight on: a weapon of an earlier game is forgotten
+  const left = () => slots.map((n, i) => n > 0 ? i + 1 : 0).filter(n => n >= 2), all = () => slots.reduce((a, n) => a + n, 0);
+  const pd = { bag: { characters: chars, init: { rows: foes.map((_, i) => ({ name: `Orc ${i + 1}`, ac: 13, total: 9, hp: { cur: foeHp, max: 50 } })) } }, save() {}, monsterInfo: () => ({ speed: 30, attacks: [] }), attacksOf: id => id === 'pia' ? [MACE, FORCE] : [MACE], powersOf: () => [], healFor: id => id === 'pia' && all() ? { kind: 'slot', left: all() } : { kind: 'none' },
+    spellsOf: id => id === 'pia' ? [{ id: 'sp-spiritual-weapon', name: 'Spiritual Weapon', level: 2, time: 'bonus', range: 60, kind: 'other', slots: left(), blade: { key: SW, fly: 20, lasts: 10 } }] : [], castNow: (_c, _id, at) => { slots[at - 1]--; return { ok: true, level: at }; }, castHeal: () => { slots[0]--; return { ok: true, level: 1 }; }, rollAttack: (_c, k) => { rolls.push(k); return { ok: true, total: k.includes('dmg') ? 5 : 18 }; } };
+  return { t, pd, rolls, slots, turn: () => playTurn(t, t.g, K, pd, { rng: () => .5, say() {} }), again() { for (let i = 0; i < foes.length + 1; i++) t.submit('g/endturn', {}); }, casts: () => t.ops.filter(o => o[0] === 'g/cast').map(o => [o[1].name, o[1].time, o[1].level]) };
+}
+test('@quick MD-197: a bot cleric sends out a Spiritual Weapon with the bonus action and still strikes; next turn the weapon strikes without a slot', async () => {
+  const w = cleric(); await w.turn(); expect(w.casts()).toEqual([['Spiritual Weapon', 'bonus', 2]]); expect(w.slots).toEqual([4, 1]); expect(w.rolls).toEqual([SW, FORCE.damageKey, 'atk:x', 'dmg:x']);
+  w.again(); expect(w.t.g.enc.round).toBe(2); w.rolls.length = 0; await w.turn(); expect(w.casts()).toHaveLength(1); expect(w.slots).toEqual([4, 1]); expect(bladeOf(w.t.g, K, w.pd)).toBeTruthy(); expect(bladeOf(w.t.g, K, { ...w.pd, attacksOf: () => [MACE] }), 'somebody else of the same name in another game').toBeNull(); expect(w.rolls).toEqual([SW, FORCE.damageKey, 'atk:x', 'dmg:x']);
+});
+test('@quick MD-197: not when a friend needs healing, badly hurt, for one foe nearly beaten, or with the last slot', async () => {
+  for (const o of [{ friend: 8 }, { hp: 4 }, { foes: [[9, 4]], foeHp: 10 }, { slots: [0, 1] }]) { const w = cleric(o); await w.turn(); expect(w.casts().map(c => c[0]), JSON.stringify(o)).not.toContain('Spiritual Weapon'); expect(w.rolls).not.toContain(SW); }
+});
+test('MD-197: the real sheet of a Life cleric: a weapon of force from level 3, 1d8 + Wisdom; only the cast costs a slot', async ({ page, app }) => {
+  await app.open({ query: 'tablenet=loopback' }); const got = await page.evaluate(() => {
+    const pd = window.__pd, id = pd.charOps.create('Pia'); pd.charOps.edit(id, { class: 'Cleric', subclass: 'Life Domain', level: 3, stats: { wis: { base: 16 } } });
+    const own = () => pd.spellsOf(id).find(s => s.name === 'Spiritual Weapon'), s = own(), a = pd.attacksOf(id).find(a => a.key === s.blade.key), dice = pd.diceFor(id, a.damageKey);
+    const before = JSON.stringify(pd.charOps.find(id).slots || {}), r = pd.rollAttack(id, a.key, { paid: true }), after = JSON.stringify(pd.charOps.find(id).slots || {}), cast = pd.castNow(id, s.id, 2), spent = JSON.stringify(pd.charOps.find(id).slots || {}); let hits = 0; for (let i = 0; i < 12; i++) hits = Math.max(hits, pd.rollAttack(id, a.damageKey, {}).total);
+    return { time: s.time, slots: s.slots, type: a.type, bonus: a.bonus, words: dice && dice.words, rolled: r.ok, free: before === after, cast: cast.ok, paid: spent !== after, hits: hits > 3 && hits <= 11 };
+  });
+  expect(got).toEqual({ time: 'bonus', slots: [2], type: 'force', bonus: 5, words: '1d8+3', rolled: true, free: true, cast: true, paid: true, hits: true });
 });

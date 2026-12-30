@@ -127,7 +127,9 @@ function turnPlan(g, me, opts) {
   if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
   // MD-196: a priest's weapon of force strikes for the bonus action; the turn it is cast leaves only cantrips and weapons for the action.
   const busy = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, cast1 = !!(me.blade && me.blade.spell);
-  if (me.blade && !busy.bonus && !(cast1 && (hurt || busy.leveled))) { steps.push({t: 'blade', aim: me.blade}); if (cast1) worded = true; }
+  // MD-197: a hero casts it for a fight that will last (two foes, or a fresh one), and not while a friend needs the healing.
+  const later = cast1 && key[0] === 'c' && (patientsOf(state, key).some(k => fraction(state, k, opts.hp) <= .5) || !(foes.length > 1 || ((opts.hp || {})[foes[0]] ?? 1) > .5));
+  if (me.blade && !worded && !later && !busy.bonus && !(cast1 && (hurt || busy.leveled))) { steps.push({t: 'blade', aim: me.blade}); if (cast1) worded = true; }
   // MD-196: a healer among the monsters sees to a friend, or itself, at a third of its hit points or less, when it can get there this turn.
   const cure = !worded && !me.routed && !busy.action && (me.casts || []).find(s => s.kind === 'heal'); if (cure) {
     const f = k => k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp), beside = k => k === key || gap(here, state.pos[k], distOf(g)) <= cure.range;

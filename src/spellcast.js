@@ -30,7 +30,7 @@ export function spellsOf(ch, ref, pools = []) {
     else if (BOON[sp.name.toLowerCase()]) { const b = BOON[sp.name.toLowerCase()]; if (!b.save || dc) out.push({ ...s, kind: 'boon', ...b, ...(b.save ? { dc: dc.dc } : {}) }); else out.push({ ...s, kind: 'other' }); }
     else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}) });
     else if (dc && sv && ONE.has(sp.name.toLowerCase())) out.push({ ...s, kind: 'save', save: ABN[sv[1].toLowerCase()], dc: dc.dc, ...(!/^phantasmal/i.test(sp.name) && /or (?:it )?takes? \d+d\d+|takes \d+d\d+ \w+ damage on a failed/i.test(t) ? hurt : {}) });
-    else out.push({ ...s, kind: 'other' });
+    else out.push({ ...s, kind: 'other', ...(atk && /^spiritual weapon$/i.test(sp.name) ? { blade: { key: atk.key, fly: 20, lasts: 10 } } : {}) });   // MD-197: a weapon of force: bots strike with it every turn (foecast.js)
   }
   return out;
 }
