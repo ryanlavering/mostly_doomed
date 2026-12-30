@@ -4,7 +4,7 @@
 import { gap, distOf } from './range.js';
 import { houseRule } from './allow.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { spellConds, spellsOn } from './boons.js';
+import { spellConds, tearable } from './boons.js';
 
 /** 5e's list, for the screens. Who checks a mark asks the table's rules (rulesetOfTable(g).conditions, MD-15). */
 export const TABLE_CONDS = rulesetOfTable(null).conditions.LIST;
@@ -19,7 +19,7 @@ export const namesOn = (g, k) => [...new Set([...((g.pos[k] || {}).in ? (swallow
 /** MD-186: what the monster swallows or engulfs and how (threat.swallows), or null. */
 export const swallowsOf = (g, by) => (String(by)[0] === 'm' && rulesetOfTable(g).threat.swallows(by.slice(2).replace(/\s+\d+$/, ''))) || null;
 /** What somebody can break out of with an action: {by, dc}, `gut` when it is a monster's body (MD-187), `str` when only Strength counts. Null for none. */
-export function gripOf(g, k) { const c = marksOn(g, k).grappled; if (c && c.dc) return c; const V = spellsOn(g, k).entangle; if (V && V.dc) return { dc: V.dc, str: true, spell: 'entangle' }; const by = (g.pos[k] || {}).in, S = by && swallowsOf(g, by); return S && S.esc ? { by, dc: S.esc, gut: true, str: !!S.str, dire: !S.open } : null; }
+export function gripOf(g, k) { const c = marksOn(g, k).grappled; if (c && c.dc) return c; const V = tearable(g, k); if (V) return { dc: V.dc, str: true, spell: V.name }; const by = (g.pos[k] || {}).in, S = by && swallowsOf(g, by); return S && S.esc ? { by, dc: S.esc, gut: true, str: !!S.str, dire: !S.open } : null; }
 /** Whoever `by` holds in a grapple. */
 export const heldBy = (g, by) => Object.keys((g.enc || {}).stance || {}).filter(k => (marksOn(g, k).grappled || {}).by === by);
 /** Why this attack cannot be made on `target`, or '': "the snake can't constrict another target" while its grapple holds somebody (P26-1). Its other attacks stay open; one whose text only limits the grapple (a crab's two claws) does too. */

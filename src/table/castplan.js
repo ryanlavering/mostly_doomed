@@ -3,7 +3,7 @@ import { spellTargets, diceAt, originOk, manyAt } from './spells.js';
 import { targets } from '../map/template.js';
 import { clear, distOf, gap } from './range.js';
 import { awake as foesOf, alliesOf } from './bots.js';   // MD-206: nobody casts on a foe who sleeps while others are up
-import { spellsOn, drowsy } from './boons.js';
+import { spellsOn, drowsy, BOONS } from './boons.js';
 import { valsOf } from './stance.js';
 import { marksOn } from './conds.js';
 
@@ -37,16 +37,21 @@ export function heroHarm(spells, attacks, spare = true) {
     return { ...s, at, price: at ? 2 + 2 * at : 0, dmg: diceAt(s.dmg || (row && row.dmg), s, at), ...(row ? { bonus: row.bonus || 0, type: row.type, touch: !row.ranged && !row.range } : {}) };
   }).filter(s => s && average(s.dmg) > 0);
 }
+/** MD-207: what one of these on a single tough foe is worth, in points of damage: so much, and so much more for each friend who can use it; with the save it gets. */
+const HOLDS = { 'hold-person': [6, 3], 'hold-monster': [6, 3], laughter: [4, 2], blindness: [3, 1.5], command: [3, 1] };
 /** MD-206: the spells that hinder everybody in an area (they name what they leave: `boon`). One needs concentration that is free. */
-export const heroHinder = (spells, spare = true) => (spells || []).filter(s => spare && s.kind === 'area' && s.boon && s.time === 'action' && !s.acts && !s.innate && !s.ends && s.slots.length).map(s => ({ ...s, at: s.slots[0], price: 2 + 2 * s.slots[0], ...(s.dmg ? { dmg: diceAt(s.dmg, s, s.slots[0]) } : {}) }));
+export const heroHinder = (spells, spare = true) => (spells || []).filter(s => spare && (s.kind === 'area' ? s.boon : HOLDS[s.boon] && s.save) && s.time === 'action' && !s.acts && !s.innate && !s.ends && s.slots.length).map(s => ({ ...s, at: s.slots[0], price: 2 + 2 * s.slots[0], ...(s.dmg ? { dmg: diceAt(s.dmg, s, s.slots[0]) } : {}) }));
 /** Where one of them does the most: {spell, area, on, worth}, or null; `worth` in points of damage. Early in a fight, on two foes or a tough one, and never over a friend. `points`: hit points of the foes that can fall asleep. */
 export function bestHinder(g, key, list, { hp = {}, points = {}, immune = () => false, tough = () => false } = {}) {
   let best = null; const foes = foesOf(g, key), side = Math.min(5, 1 + alliesOf(g, key).length); if (!g.enc || g.enc.round > 3) return null;
-  for (const s of list) for (const a of areas(g, key, s)) {
+  for (const s of list) if (s.kind === 'boon') {   // MD-207
+    const [base, each] = HOLDS[s.boon], c = BOONS[s.boon].conds[0], on = spellTargets(g, key, s).map(x => x.k).filter(k => foes.includes(k) && tough(k) && (hp[k] ?? 1) > .5 && !immune(k, c) && !Object.keys(spellsOn(g, k)).some(n => (BOONS[n] || {}).conds)).sort((a, b) => (points[b] || 0) - (points[a] || 0)).slice(0, manyAt(s, s.at)), worth = on.length * (base + each * side) - s.price;
+    if (on.length && worth > (best ? best.worth + 1e-9 : 0)) best = { spell: s, on, worth };
+  } else for (const a of areas(g, key, s)) {
     const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc.down && g.enc.down[k] && k[0] === 'm')); if (!hit.length || !hit.every(k => foes.includes(k))) continue;
     const fresh = hit.filter(k => !spellsOn(g, k)[s.boon]); let on, worth;
     if (s.boon === 'sleep') { on = drowsy(fresh.filter(k => points[k] > 0).map(k => ({ k, hp: points[k] })), Math.floor(average(s.dmg))); worth = .8 * on.reduce((n, k) => n + points[k], 0); }
-    else { on = fresh.filter(k => (hp[k] ?? 1) > .35 && !(s.boon === 'entangle' && immune(k, 'restrained'))); if (on.length < 2 && !(on.length && tough(on[0]))) continue; worth = on.length * .9 * (s.boon === 'entangle' ? 2 + 1.2 * side : 1.3 * side); }
+    else { on = fresh.filter(k => (hp[k] ?? 1) > .35 && !(BOONS[s.boon].esc && immune(k, 'restrained'))); if (on.length < 2 && !(on.length && tough(on[0]))) continue; worth = on.length * .9 * (BOONS[s.boon].esc ? 2 + 1.2 * side : 1.3 * side); }
     if (on.length && worth - s.price > (best ? best.worth + 1e-9 : 0)) best = { spell: s, area: a, on, worth: worth - s.price };
   }
   return best;

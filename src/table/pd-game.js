@@ -34,7 +34,7 @@ import { reduceChests } from './chests.js';
 import { reduceFeats } from './feats.js';
 import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
-import { reduceBoons, failedBoon, spellsOn } from './boons.js';
+import { reduceBoons, failedBoon, boonLaid, spellsOn } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, auraMet, spotted, walkPays, keepWounds } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell, harmWord } from './spells.js';
@@ -448,9 +448,10 @@ export const game = {
         if (a === dm && typeof d.burst === 'string' && d.burst) e.burst = d.burst.slice(0, 40);
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
         if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
-        let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : e.aura ? auraMet(g, e, tidOf(g)) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
+        let laid = {...(e.ends ? e.boon ? boonLaid(g, e.on, e.boon) : saveLaid(g, e.on, e.cond) : e.aura ? auraMet(g, e, tidOf(g)) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
         { const shot = by ? cleanShot(d) : {}, s = shot.look && g.pos[by]; if (s && e.on !== by && (by[0] !== 'm' || lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g)))) laid = {...laid, strikes: [...(g.strikes || []), {n: op.s, key: by, target: e.on || '', far: true, ...shot, ...(e.on ? {} : {to: {x: t.x, y: t.y}, hits: e.hits})}].slice(-8)}; }   // MD-198: a spell on its way, for every device to show
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${harmWord(e)} rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: e.boon === 'sleep' ? e.spell : `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
+        if (e.boon && !e.on) laid = e.hits.filter(k => e.saves[k] === false).reduce((x, k) => failedBoon(x, k, e, false, undefined), laid);   // MD-207
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
       }
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log); the party's own come with `n`, the total rolled

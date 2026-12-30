@@ -12,6 +12,11 @@ const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c =
 /** What a spell calls the level of its slot. */
 export const unitOf = s => s.unit || 'level';
 export const kindOf = (pd, k) => ((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).kind;
+/** Can this spell do anything to that monster? `only` = the one kind it works on, `not` = the kinds it leaves alone, `wits` = the mind it needs (a modifier). What this device does not know of it spares nobody. */
+export function takesTo(s, pd, k) {
+  if (!s.only && !s.not && s.wits === undefined) return true; const i = (pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {};
+  return (!s.only || i.kind === s.only) && !(s.not || []).includes(i.kind) && !(s.wits !== undefined && i.mods && i.mods.int < s.wits);
+}
 export const ONE_SPELL = 'After a bonus action spell, only a cantrip can use your action.';
 /** Why the turn has no room for this spell, or ''. SRD: with a spell cast as a bonus action, the only other spell that turn is a cantrip with the action. */
 export function turnWhy(u, s) {
@@ -20,12 +25,12 @@ export function turnWhy(u, s) {
 }
 const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save && !s.foe);
 /** How many a spell for several reaches, cast with a slot of level `at`: one more for each level above its own. */
-export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level && s.kind !== 'heal' ? Math.max(0, (at || s.level) - s.level) : 0);
+export const manyAt = (s, at) => (s.many || 1) + ((s.many > 1 || s.more) && s.level && s.kind !== 'heal' ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
 export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that hurts one kind of creature only
   const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon', 'attack'].includes(s.kind)) return [];
   const heal = friendly(s), dead = k => s.kind === 'boon' ? out(g, k) : g.dying && g.dying[k] && g.dying[k].st === 'dead';
-  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k) && (!s.only || (s.among ? s.among.includes(k) : kindOf(pd, k) === s.only))).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k) && (s.among ? s.among.includes(k) : takesTo(s, pd, k))).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
 /** Why it cannot be cast now, or ''. */
 export function spellWhy(g, key, s, pd = null) {
@@ -34,7 +39,7 @@ export function spellWhy(g, key, s, pd = null) {
   if (s.boon === 'blessing' && (boonsOf(g, key).spells || {}).blessing) return 'It is still on.';
   if (s.boon === 'hunters-mark' && markMoves(g, key) ? false : s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
   if (!(['heal', 'save', 'sure', 'boon'].includes(s.kind) || (s.kind === 'attack' && s.acts)) || spellTargets(g, key, s, pd).length) return '';
-  if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return `It hurts only the ${s.only}.`;
+  if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return s.boon ? `It works only on a ${s.only}.` : `It hurts only the ${s.only}.`; if ((s.not || s.wits !== undefined) && spellTargets(g, key, { ...s, not: undefined, wits: undefined, among: undefined }).length) return 'It does nothing to those within reach.';
   const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k], distOf(g)) <= s.range);
   return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;
 }
@@ -80,11 +85,12 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
 /** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
 export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
-  if (d.on === undefined && ['entangle', 'faerie-fire'].includes(d.boon) && !o.dmg) o.boon = d.boon; if (d.on === undefined && d.boon === 'sleep' && o.dmg) Object.assign(o, {boon: 'sleep', half: false});   // MD-206
+  if (d.on === undefined && ['entangle', 'faerie-fire', 'web'].includes(d.boon) && !o.dmg) o.boon = d.boon; if (d.on === undefined && d.boon === 'sleep' && o.dmg) Object.assign(o, {boon: 'sleep', half: false});   // MD-206
+  if (o.dmg && Number.isInteger(d.push) && d.push >= 5 && d.push <= 30 && typeof d.by === 'string') o.push = d.push;   // MD-207: Thunderwave
   if (d.mend === true && o.dmg) o.mend = true;   // MD-140: a living foe inside a Heal for everybody
   if (typeof d.burst === 'string' && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
   if (a === 'dm' && d.on === undefined && typeof d.by === 'string' && d.by[0] === 'm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true, ...(['own', 'by'].includes(d.lasts) ? {lasts: d.lasts} : {})});   // MD-150: a breath that blinds or paralyses
   if (a === 'dm' && d.on === undefined && d.prone === true && typeof d.by === 'string' && d.by[0] === 'm') o.prone = true;   // MD-184: a dragon's wings
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.leaves === 'frightened' && Object.keys(rulesetOfTable(g).conditions.leaves(d.leaves, false)).length) o.leaves = d.leaves; if (o.on && d.prone === true) o.prone = true; if (o.on && a === 'dm' && d.swallow === true && typeof d.by === 'string' && d.by[0] === 'm') o.swallow = true; if (o.on && ['bane', 'turned'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.leaves === 'frightened' && Object.keys(rulesetOfTable(g).conditions.leaves(d.leaves, false)).length) o.leaves = d.leaves; if (o.on && d.prone === true) o.prone = true; if (o.on && a === 'dm' && d.swallow === true && typeof d.by === 'string' && d.by[0] === 'm') o.swallow = true; if (o.on && ['bane', 'turned', 'hold-person', 'hold-monster', 'laughter', 'blindness', 'command'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...(a === 'dm' && d.ends === true ? {ends: true, ...(d.adv === true ? {adv: true} : {})} : {}), ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
   if (o.on && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {}), ...(d.brief === true ? {brief: true} : {}), ...(rulesetOfTable(g).conditions.LIST.includes(d.then) && d.then !== 'prone' ? {then: d.then, ...(Number.isInteger(d.fast) && d.fast > 0 && d.fast < 20 ? {fast: d.fast} : {})} : {}), ...(typeof d.aura === 'string' && d.aura ? {aura: d.aura.slice(0, 80), ...(d.spares === true ? {spares: true} : {})} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }

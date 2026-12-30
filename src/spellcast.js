@@ -5,12 +5,16 @@ import { spellAreaOf } from './hooks.js';
 
 const ABN = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
 /** Spells one foe saves against, by name: the text alone does not tell them from spells cast on a friend or an object. */
-const ONE = new Set(['acid splash', 'poison spray', 'sacred flame', 'vicious mockery', 'animal friendship', 'charm person', 'command', 'hideous laughter', 'blindness/deafness', 'hold person', 'suggestion', 'bestow curse', 'banishment', 'blight', 'phantasmal killer', 'dominate beast', 'dominate person', 'hold monster']);
+const ONE = new Set(['acid splash', 'poison spray', 'sacred flame', 'vicious mockery', 'animal friendship', 'charm person', 'suggestion', 'bestow curse', 'banishment', 'blight', 'phantasmal killer', 'dominate beast', 'dominate person']);
 /** Spells that change the rolls of whoever they are on (MD-50): `many` = how many creatures at the spell's own level. */
 const BOON = { bless: { boon: 'bless', many: 3, does: '+1d4 to attack rolls and saves' }, bane: { boon: 'bane', many: 3, save: 'cha', does: '−1d4 to attack rolls and saves' }, guidance: { boon: 'guidance', many: 1, does: '+1d4 to one ability check' },
-  'shield of faith': { boon: 'shield-of-faith', many: 1, does: '+2 to AC' }, 'divine favor': { boon: 'divine-favor', many: 1, does: '+1d4 radiant damage with your weapons' }, "hunter's mark": { boon: 'hunters-mark', many: 1, foe: true, does: '+1d6 damage with your weapons on the one you mark' } };   // MD-203
+  'shield of faith': { boon: 'shield-of-faith', many: 1, does: '+2 to AC' }, 'divine favor': { boon: 'divine-favor', many: 1, does: '+1d4 radiant damage with your weapons' }, "hunter's mark": { boon: 'hunters-mark', many: 1, foe: true, does: '+1d6 damage with your weapons on the one you mark' },
+  // MD-207: on a failed save. `more` = one more for each slot level above its own, `only`, `not`, `wits`: whom it works on (src/table/spells.js takesTo)
+  'hold person': { boon: 'hold-person', many: 1, more: true, save: 'wis', only: 'humanoid', does: 'paralyzes a humanoid' }, 'hold monster': { boon: 'hold-monster', many: 1, more: true, save: 'wis', not: ['undead'], does: 'paralyzes' }, 'hideous laughter': { boon: 'laughter', many: 1, save: 'wis', wits: -3, does: 'prone with laughter, no actions' },
+  'blindness/deafness': { boon: 'blindness', many: 1, more: true, save: 'con', does: 'blinds' }, command: { boon: 'command', many: 1, more: true, save: 'wis', not: ['undead', 'beast', 'ooze', 'plant', 'construct'], does: 'grovel: prone on its next turn, which is lost' } };   // MD-203
 /** MD-206: spells that hinder everybody in an area. What they leave is in src/table/boons.js; Sleep has no save: its dice are the hit points it can put to sleep. */
 const HINDER = { entangle: { boon: 'entangle', shape: 'cube', size: 20, does: 'restrains whoever fails' }, 'faerie fire': { boon: 'faerie-fire', shape: 'cube', size: 20, does: 'attacks on whoever fails have advantage' },
+  web: { boon: 'web', shape: 'cube', size: 20, does: 'restrains whoever fails' },
   sleep: { boon: 'sleep', shape: 'sphere', size: 20, dmg: '5d8', type: 'sleep', per: { n: 2, sides: 8, plus: 0 }, does: 'weakest first, for as many hit points as the dice say' } };
 const boonOf = sp => BOON[sp.name.toLowerCase().replace(/’/g, "'")];
 /** Every spell with a casting time of one action or bonus action that is ready to cast: [{id, name, level, time: 'action'|'bonus', range (feet; 0 = yourself), conc, ends, kind, ...}].
@@ -34,7 +38,7 @@ export function spellsOf(ch, ref, pools = []) {
     else if (hm && (/^mass healing word$/i.test(sp.name) || !/up to six|creatures of your choice/i.test(t))) { const mod = heal ? heal.bonus : wordMod(rows, ch, sp); out.push({ ...s, kind: 'heal', dice: hm[1] + (mod > 0 ? '+' + mod : mod < 0 ? String(mod) : ''), ...(/^mass/i.test(sp.name) ? { many: 6 } : {}) }); }
     else if (HINDER[sp.name.toLowerCase()] && (dc || /^sleep$/i.test(sp.name))) out.push({ ...s, kind: 'area', ...HINDER[sp.name.toLowerCase()], ...(/^sleep$/i.test(sp.name) ? {} : { save: ABN[sv[1].toLowerCase()], dc: dc.dc }) });
     else if (boonOf(sp)) { const b = boonOf(sp); if (!b.save || dc) out.push({ ...s, kind: 'boon', ...b, ...(b.save ? { dc: dc.dc } : {}) }); else out.push({ ...s, kind: 'other' }); }
-    else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}) });
+    else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}), ...(/pushed (\d+) feet away from you/i.test(t) ? { push: +/pushed (\d+) feet/i.exec(t)[1] } : {}) });
     else if (dc && sv && ONE.has(sp.name.toLowerCase())) out.push({ ...s, kind: 'save', save: ABN[sv[1].toLowerCase()], dc: dc.dc, ...(!/^phantasmal/i.test(sp.name) && /or (?:it )?takes? \d+d\d+|takes \d+d\d+ \w+ damage on a failed/i.test(t) ? hurt : {}) });
     else out.push({ ...s, kind: 'other', ...(atk && /^spiritual weapon$/i.test(sp.name) ? { blade: { key: atk.key, fly: 20, lasts: 10 } } : {}) });   // MD-197: a weapon of force: bots strike with it every turn (foecast.js)
   }

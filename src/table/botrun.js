@@ -27,7 +27,7 @@ import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
-import { spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves, wakesOn, sleepersBy } from './boons.js';
+import { spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves, wakesOn, sleepersBy, soreOn } from './boons.js';
 import { heroHarm, heroHinder } from './castplan.js';
 import { fleeing, voteOpen, rallied, voters } from './flight.js';   // MD-53
 import { unaware } from './quiet.js';   // MD-171
@@ -37,7 +37,7 @@ import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
-import { spellTargets, kindOf as kindSeen, turnWhy, diceAt } from './spells.js';
+import { spellTargets, takesTo, kindOf as kindSeen, turnWhy, diceAt } from './spells.js';
 import { castTemplate, laySweep, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
@@ -105,7 +105,7 @@ export function meOf(g, key, pd) {
   // MD-203: spells for the bonus action: who heals keeps a slot back for it
   const ready = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.time === 'bonus' && s.slots.length), spare = !SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1), wards = Object.fromEntries(ready.filter(s => spare && !s.ends && ['shield-of-faith', 'divine-favor', 'hunters-mark'].includes(s.boon)).map(s => [s.boon, s])), mass = ready.find(s => s.kind === 'heal' && s.many > 1);
   const harm = heroHarm(pd.spellsOf ? pd.spellsOf(cid) || [] : [], at, !SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 2));   // MD-204: a healer keeps two
-  const hinder = heroHinder(pd.spellsOf ? pd.spellsOf(cid) || [] : [], !SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)), points = hinder.some(s => s.boon === 'sleep') ? sleepy(g, key, pd) : null;   // MD-206
+  const hinder = heroHinder(pd.spellsOf ? pd.spellsOf(cid) || [] : [], !SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)).map(s => s.kind === 'boon' ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && takesTo(s, pd, k)) } : s), points = hinder.some(s => s.boon === 'sleep') ? sleepy(g, key, pd) : null;   // MD-206
   if (markMoves(g, key)) wards['hunters-mark'] = { range: 90, free: true };
   const spells = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.acts).map(s => s.only ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && kindSeen(pd, k) === s.only) } : s);   // MD-141
   const blade = bladeAim(g, key, foesOf(g, key), pd, planOf(g, key).focus);   // MD-197
@@ -146,6 +146,7 @@ function hpNow(g, k, pd, me, isDM) {
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
 export function hurt(g, k, dmg, pd, t, isDM, crit = false, bane = undefined) {   // bane: hardy.js; `stood` = it should have fallen and did not
   if (dmg > 0) for (const name of wakesOn(g, k)) t.submit('g/boon', { name, on: [k], end: true });   // MD-50: hurt, it comes back to itself
+  if (dmg > 0 && isDM && isMonsterKey(k) && !(((((pd.bag.init || {}).rows || []).find(r => r.name === k.slice(2)) || {}).hp || {}).cur <= dmg)) for (const { name, mark } of soreOn(g, k)) t.submit('g/tpl', { ...areaFor(g.pos[k], { r: 0 }), by: mark.by, spell: mark.src, save: mark.save, dc: mark.dc, on: k, boon: name, ends: true, adv: true, auto: true });   // MD-207: a blow gives the laughing another save
   const lying = k[0] === 'c' && g.dying && g.dying[k];
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
     if (lying.st === 'dead' || dmg < 1) return { down: false };
@@ -469,9 +470,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     } else if (s.t === 'cast') {   // MD-141
       const now = t.view().game, on = s.area ? null : spellTargets(now, key, s.spell).map(x => x.k).filter(k => s.on.includes(k)); if (acted() || (on && !on.length) || !payActs(now, key, s.acts)) continue;
       const r = pd.castNow(key.slice(2), s.spell.id, s.at || undefined); if (!r || !r.ok) continue;
-      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 && s.spell.kind !== 'boon' ? { on: on[0] } : {}) });
-      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, ...(s.dmg ? { dmg: s.dmg, type: s.spell.type, half: !!s.spell.half } : {}), ...(s.spell.leaves ? { leaves: s.spell.leaves } : {}), ...(s.area && s.spell.boon ? { boon: s.spell.boon } : {}), ...lookOfSpell(s.spell) };
-      if (s.spell.kind === 'boon') t.submit('g/boon', { key, name: s.spell.boon, on }); else if (on) castAt(t, d, on, s.dmg ? rollDice(s.dmg, rng) : undefined); else castTemplate(t, { ...s.area, ...d }, rng);
+      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level, acts: s.acts, ...(on && on.length === 1 && (s.spell.kind !== 'boon' || s.spell.save) ? { on: on[0] } : {}) });
+      const d = { by: key, spell: s.spell.name, save: s.spell.save, dc: s.spell.dc, ...(s.dmg ? { dmg: s.dmg, type: s.spell.type, half: !!s.spell.half } : {}), ...(s.spell.leaves ? { leaves: s.spell.leaves } : {}), ...((s.area || s.spell.save) && s.spell.boon ? { boon: s.spell.boon } : {}), ...(s.area && s.spell.push ? { push: s.spell.push } : {}), ...lookOfSpell(s.spell) };
+      if (s.spell.kind === 'boon' && !s.spell.save) t.submit('g/boon', { key, name: s.spell.boon, on }); else if (on) castAt(t, d, on, s.dmg ? rollDice(s.dmg, rng) : undefined); else castTemplate(t, { ...s.area, ...d }, rng);
     } else if (s.t === 'blade') {   // MD-196
       const now = t.view().game, at = !isOut(now, key) && !(((now.enc || {}).acts || {})[key] || {}).bonus && swingBlade(t, key, s.aim, pd); if (at) steps.splice(i + 1, 0, { t: 'attack', target: s.aim.target, at, off: true });
     } else if (s.t === 'foecast') {   // MD-167
@@ -479,7 +480,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (c.kind === 'attack') { steps.splice(i + 1, 0, { t: 'attack', target: on[0], at: asAttack(c) }); continue; }
       if (!spendSpell(now, key, c, pd) || !t.submit('g/cast', { key, name: c.name, time: 'action', level: c.at, innate: true, ...(on.length ? { on: on[0] } : {}) })) continue;
       if (c.kind === 'heal') { mendFoe(t, key, on[0], rollDice(c.dmg, rng), pd); continue; }   // MD-196
-      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...lookOfSpell(c) };
+      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...(s.area && c.push ? { push: c.push } : {}), ...lookOfSpell(c) };
       if (s.area) castTemplate(t, { ...s.area, ...d }, rng); else { if (c.conc) holdOn(key, c, on[0], pd); castAt(t, d, on, c.dmg ? rollDice(c.dmg, rng) : undefined); }
     } else if (s.t === 'breath') {   // MD-150
       if (!acted() && useArea(t, key, s.spell, pd)) castTemplate(t, { ...s.area, ...areaSpell(key, s.spell) }, rng);
@@ -589,7 +590,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
   { const v = t.view(), sent = state.capt || (state.capt = {}), rng1 = opts.rng || Math.random; if (v.me === (g.dm || v.host)) for (const x of capSaves(g)) { const tag = (x.id || x.key) + '|' + roundTag(g) + '|' + (g.restored ? g.restored.at : ''); if (sent[tag]) continue; sent[tag] = 1; t.submit(x.id ? 'g/capt' : 'g/npc', { ...x, save: d20(rng1) }); } }   // captives and allies at 0 HP: a death save each round
-  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && x.cond === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, cond: name, again: true, ends: true, ...(mark.then ? { then: mark.then } : {}), auto: true }); } if (v.me === (g.dm || v.host) && !any && !g.enc.defeat) any = layAuras(t, g); if (any) return; }   // the save at the end of its turn (PD-420)
+  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark, boon } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && (boon ? x.boon : x.cond) === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, ...(boon ? { boon: name } : { cond: name, again: true }), ends: true, ...(mark.then ? { then: mark.then } : {}), auto: true }); } if (v.me === (g.dm || v.host) && !any && !g.enc.defeat) any = layAuras(t, g); if (any) return; }   // the save at the end of its turn (PD-420)
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   rollBotSaves(t, g, pd, state, opts);

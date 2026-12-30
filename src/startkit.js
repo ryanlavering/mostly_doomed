@@ -21,14 +21,14 @@ const KITS = {
 };
 // cantrips and first-level spells, the most useful first: the class limit cuts the lists; then what a bot learns later, by the slot it takes (MD-203)
 const SPELLS = {
-  bard: [['Vicious Mockery', 'Light'], ['Healing Word', 'Cure Wounds', 'Faerie Fire', 'Thunderwave'], [[2, 'Shatter']]],
-  cleric: [['Sacred Flame', 'Guidance', 'Light'], ['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless', 'Shield of Faith'], [[2, 'Spiritual Weapon'], [3, 'Mass Healing Word']]],
+  bard: [['Vicious Mockery', 'Light'], ['Healing Word', 'Cure Wounds', 'Faerie Fire', 'Thunderwave'], [[2, 'Shatter'], [2, 'Hold Person']]],
+  cleric: [['Sacred Flame', 'Guidance', 'Light'], ['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless', 'Shield of Faith'], [[2, 'Hold Person'], [2, 'Spiritual Weapon'], [3, 'Mass Healing Word']]],
   paladin: [[], ['Divine Favor', 'Shield of Faith', 'Cure Wounds']],
   ranger: [[], ['Hunter’s Mark', 'Cure Wounds']],
-  druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Thunderwave', 'Entangle', 'Faerie Fire']],
+  druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Thunderwave', 'Entangle', 'Faerie Fire'], [[2, 'Hold Person']]],
   sorcerer: [['Fire Bolt', 'Ray of Frost', 'Light', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands'], [[2, 'Shatter'], [3, 'Fireball']]],
   warlock: [['Eldritch Blast', 'Chill Touch'], ['Hellish Rebuke', 'Charm Person'], [[2, 'Shatter'], [3, 'Fireball']]],
-  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands', 'Sleep', 'Mage Armor', 'Detect Magic'], [[2, 'Shatter'], [3, 'Fireball']]]
+  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands', 'Sleep', 'Mage Armor', 'Detect Magic'], [[2, 'Web'], [2, 'Shatter'], [3, 'Fireball']]]
 };
 const keyOf = ch => (!ch || (ch.system && ch.system !== '5e')) ? '' : String(ch.class || '').trim().toLowerCase();
 export const hasKit = ch => Object.hasOwn(KITS, keyOf(ch));

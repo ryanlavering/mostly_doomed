@@ -11,6 +11,7 @@ import { soakOf, boostSave, payActs } from './powers.js';
 import { swallowsOf } from './conds.js';
 import { sweepOf } from './gullet.js';
 import { spellDie, spellsOn, drowsy, BOONS } from './boons.js';
+import { shove } from './shove.js';
 import { crNum } from '../map/scene.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
@@ -68,7 +69,7 @@ export const saveWords = (x, isDM) => `${x.spell || 'Area'}${x.dc && (isDM || (x
 /** ", +2 for cover", or ''. */
 export const coverWords = (g, x, k) => { const n = x.save ? saveCover(g, x, k) : 0; return n ? `, +${n} for cover` : ''; };
 async function plainSave(g, pd, x, k, t) {
-  const nm = k.slice(2), how = { ...saveHow(g, k, x.save), ...(warded(g, k, x) ? { adv: true } : {}) };
+  const nm = k.slice(2), how = { ...saveHow(g, k, x.save), ...(warded(g, k, x) || x.adv ? { adv: true } : {}) };
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   const own = t && pd.diceFor && throwsOwn(t, g, k, true) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
   if (own) { const ask = { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me) + coverWords(g, x, k), dice: own.dice, back: false, save: true, anyTurn: true,
@@ -98,6 +99,7 @@ export function applyHit(t, g, x, k, all, pd) {
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   gutHurt(g, x.by, k, n, pd); if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto, !!marks(g, k, [x.type]).bane);
+  if (x.push && !saved && x.by) shove(t, x.by, k, x.push);   // MD-207
   if (all && x.dmg && !(saved && !x.half) && cuts(k, [x.type])) splitUp(t, k, pd);   // MD-149
   if (x.destroy && !saved && x.save && k[0] === 'm' && crNum(((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).cr) <= x.destroy) { const r = ((pd.bag.init || {}).rows || []).find(y => y.name === k.slice(2)); changeHp(t, t.view().game, k, 'damage', Math.max(1, (r && r.hp && r.hp.cur) || 1), pd, true, null, true); t.submit('g/elog', { text: `${nameOf(g, k)} is destroyed.`, ev: false }); }   // Destroy Undead (MD-50)
   return words;
@@ -146,7 +148,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if ((x.done || []).includes(k) || (x.save && x.saves[k] === undefined)) continue;
       if (t.submit('g/tplhit', { id: x.id, key: k }) && t.view().game.pos[k]) applyHit(t, t.view().game, x, k, x.n ?? 0, pd);
     }
-    if (x.save && BOONS[x.boon] && BOONS[x.boon].table && x.hits.every(k => x.saves[k] === true) && pd.charOps && x.by) {   // MD-206: everybody got out of the way: nothing left to concentrate on
+    if (x.save && BOONS[x.boon] && BOONS[x.boon].table && !BOONS[x.boon].free && x.hits.every(k => x.saves[k] === true) && pd.charOps && x.by && !(t.view().game.tpl || []).some(y => y.id !== x.id && y.boon === x.boon && y.by === x.by) && !Object.keys(t.view().game.boons || {}).some(k => (spellsOn(t.view().game, k)[x.boon] || {}).by === x.by)) {   // MD-206: everybody got out of the way: nothing left to concentrate on
       const ch = ((pd.bag || {}).characters || []).find(c => c.id === x.by.slice(2)); if (ch && Object.keys(ch.active || {}).some(a => a.toLowerCase() === 'conc:' + BOONS[x.boon].name.toLowerCase())) { pd.charOps.setConcentration(ch.id, ''); pd.save(); }
     }
   }

@@ -12,7 +12,7 @@ import { marksOn, namesOn, holds, gripOf, swallowsOf } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { boonWords, glowOn, lift, sleepersBy } from './boons.js';
+import { boonWords, glowOn, lift, sleepersBy, turnBoons, boonsDue, boonLaid, BOONS } from './boons.js';
 import { houseRule } from './allow.js';
 import { darkEdges } from './lamps.js';
 
@@ -107,7 +107,7 @@ export function setCond(g, k, name, mark) {
   const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); const nm = mark.n ? `${name} ${mark.n}` : name; return had && had.n === mark.n ? o : say(o, `${nameOf(g, k)} is ${[nm, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc && told(g) ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[nm, ...(mark.also || [])].join(' and ')}`});
 }
 /** The save repeated at the end of a turn is still to be laid on the table: [{key, name, mark}]. */
-export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))) : [];
+export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))).concat(boonsDue(g)) : [];
 /** The card for it is there. */
 export const saveLaid = (g, k, name) => { const s = stanceOf(g, k), c = (s.conds || {})[name]; return c && c.due ? put(g, k, {...s, conds: {...s.conds, [name]: without(c, 'due')}}) : g; };
 
@@ -159,6 +159,7 @@ export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stanc
 
 /** The turn has passed to `k` (g is already updated): what `k` did last round ends, a held "not now" is over, and whoever hides in clear view is found. */
 export function turnStance(g, k) {
+  g = turnBoons(g, k);   // MD-207
   const was = (g.enc && g.enc.stance) || {}; if (!Object.keys(was).length) return g;
   for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
   for (const o of Object.keys(was)) { const s = g.enc.stance[o]; if (!s || !s.conds) continue;   // grapples that ended; repeated saves: begun with its turn, due when it is over
@@ -194,8 +195,8 @@ function leave(g, k, e, ok, was, deg) {
 }
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
 export function afterSave(g, k, e, ok, was, deg) {
-  if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || (e.boon === 'entangle' ? 'restrained' : 'prone'); return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
-  const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = saveLaid(g, k, cond); if (e.aura && e.spares && ok) g = auraMet(g, e, 'spared');
+  if (e.spared) { const {cond: _c, leaves: _l, prone: _p, spared: _s, ...rest} = e, o = afterSave(g, k, rest, ok, was, deg), w = e.leaves || e.cond || ((BOONS[e.boon] || {}).conds || [])[0] || 'prone'; return ok && !e.leaves || was !== undefined || out(g, k) ? o : say(o, `${nameOf(g, k)} cannot be ${w === 'prone' ? 'knocked prone' : w}.`, {k: 'cond', t: k, w: `cannot be ${w === 'prone' ? 'knocked prone' : w}`}); }
+  const {spell, prone, cond} = e; if (e.leaves) g = leave(g, k, e, ok, was, deg); if (e.ends) g = e.boon ? boonLaid(g, k, e.boon) : saveLaid(g, k, cond); if (e.aura && e.spares && ok) g = auraMet(g, e, 'spared');
   const x = (g.tpl || []).find(y => y.id === e.id), roll = ((x && x.rolls) || {})[k], turns = e.then && !ok && was !== ok && (e.ends || (e.fast && Number.isInteger(roll) && roll <= e.dc - e.fast));   // MD-166: the second failure, or one bad enough
   const begun = m => m && (e.aura && e.again && !e.then && g.enc && g.enc.order[g.enc.turn] === k ? {...m[1], on: true} : m[1]);   // frightened as its turn began: the end of this one is the first new save. A gaze waits for the next
   if (turns) g = setCond(setCond(g, k, cond, null), k, e.then, {...(e.by ? {by: e.by} : {}), src: spell});
