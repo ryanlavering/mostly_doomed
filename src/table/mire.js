@@ -9,6 +9,8 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v), ROUNDS = 10;
 /** `catches`: a save for whoever comes in or begins a turn there; and out of it, one is free. */
 export const GROUND = { entangle: { word: 'grasping vines' }, web: { word: 'webs', catches: 'dex' },
   'spirit-guardians': { word: 'guardian spirits', spell: 'Spirit Guardians', catches: 'wis', r: 15 } };   // MD-234: `r` = so many feet around its caster, wherever they go; it hurts and slows only their foes
+/** MD-235: the save on the table comes from such ground: the turn waits for it. */
+export const fromGround = x => x.boon === 'web' || (!!x.on && Object.values(GROUND).some(G => G.spell === x.spell));
 export const mires = g => (g.map && g.map.mire) || [];
 const withMires = (g, list) => { const { mire: _m, ...map } = g.map; return { ...g, map: list.length ? { ...map, mire: list } : map }; };
 const turnNo = g => g.enc.round * 100 + g.enc.turn, stuck = (g, k, a) => !!(((g.boons || {})[k] || {}).spells || {})[a.boon];

@@ -94,7 +94,7 @@ function setBoon(g, op, h) {
     return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});
   }
   const to = on.filter(k => g.pos[k] && (k[0] === 'm') === (d.key[0] === 'm') && !out(g, k)); if (!to.length) return g;
-  const hurts = GROUND[d.name] && GROUND[d.name].r; if (hurts && !(isDM && Number.isInteger(d.dc) && d.dc > 0 && d.dc <= 30 && /^\d{1,2}d\d{1,2}$/.test(d.dmg) && /^[a-z]{3,20}$/.test(d.type))) return g;
+  const hurts = GROUND[d.name] && GROUND[d.name].r; if (hurts && !(Number.isInteger(d.dc) && d.dc > 0 && d.dc <= 30 && /^\d{1,2}d\d{1,2}$/.test(d.dmg) && /^[a-z]{3,20}$/.test(d.type))) return g;
   if (b.self) return tell(lay(hurts ? raiseMire(g, d.key, d.name, op.a + ':' + op.s, d) : g, d.key, d.name, d.key), b.says ? `${nameOf(g, d.key)} ${b.says}.` : `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: b.says || `takes up ${b.name}`});
   return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
 }

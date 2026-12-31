@@ -16,6 +16,8 @@ const BOON = { bless: { boon: 'bless', many: 3, does: '+1d4 to attack rolls and 
 const HINDER = { entangle: { boon: 'entangle', shape: 'cube', size: 20, does: 'restrains whoever fails' }, 'faerie fire': { boon: 'faerie-fire', shape: 'cube', size: 20, does: 'attacks on whoever fails have advantage' },
   web: { boon: 'web', shape: 'cube', size: 20, does: 'restrains whoever fails' },
   sleep: { boon: 'sleep', shape: 'sphere', size: 20, dmg: '5d8', type: 'sleep', per: { n: 2, sides: 8, plus: 0 }, does: 'weakest first, for as many hit points as the dice say' } };
+/** MD-235: spirits around whoever casts it (`around`: so many feet). The save is their foes', turn by turn (src/table/mire.js); an evil caster's are necrotic. */
+const spiritsOf = ch => ({ boon: 'spirit-guardians', around: 15, many: 1, save: 'wis', dmg: '3d8', type: /evil/i.test(ch.alignment || '') ? 'necrotic' : 'radiant', half: true, per: { n: 1, sides: 8, plus: 0 }, does: 'spirits 15 ft around you slow your foes and hurt them on their turns' });
 const boonOf = sp => BOON[sp.name.toLowerCase().replace(/’/g, "'")];
 /** Every spell with a casting time of one action or bonus action that is ready to cast: [{id, name, level, time: 'action'|'bonus', range (feet; 0 = yourself), conc, ends, kind, ...}].
     kind: 'attack' (key: the attack row), 'heal' (dice), 'area' (shape, size, save, dc, dmg, type, half), 'save' (one target: save, dc, dmg, type, half), 'sure' (one target, no roll to hit: Magic Missile), 'boon' (boon, many, does, save and dc for Bane), 'other' (the DM says what it does; text).
@@ -37,6 +39,7 @@ export function spellsOf(ch, ref, pools = []) {
     else if (/^magic missile$/i.test(sp.name)) out.push({ ...s, kind: 'sure', dmg: '3d4+3', type: 'force', per: { n: 1, sides: 4, plus: 1 } });   // every dart at one target
     else if (hm && (/^mass healing word$/i.test(sp.name) || !/up to six|creatures of your choice/i.test(t))) { const mod = heal ? heal.bonus : wordMod(rows, ch, sp); out.push({ ...s, kind: 'heal', dice: hm[1] + (mod > 0 ? '+' + mod : mod < 0 ? String(mod) : ''), ...(/^mass/i.test(sp.name) ? { many: 6 } : {}) }); }
     else if (HINDER[sp.name.toLowerCase()] && (dc || /^sleep$/i.test(sp.name))) out.push({ ...s, kind: 'area', ...HINDER[sp.name.toLowerCase()], ...(/^sleep$/i.test(sp.name) ? {} : { save: ABN[sv[1].toLowerCase()], dc: dc.dc }) });
+    else if (dc && /^spirit guardians$/i.test(sp.name)) out.push({ ...s, kind: 'boon', ...spiritsOf(ch), dc: dc.dc });
     else if (boonOf(sp)) { const b = boonOf(sp); if (!b.save || dc) out.push({ ...s, kind: 'boon', ...b, ...(b.save ? { dc: dc.dc } : {}) }); else out.push({ ...s, kind: 'other' }); }
     else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}), ...(/pushed (\d+) feet away from you/i.test(t) ? { push: +/pushed (\d+) feet/i.exec(t)[1] } : {}) });
     else if (dc && sv && ONE.has(sp.name.toLowerCase())) out.push({ ...s, kind: 'save', save: ABN[sv[1].toLowerCase()], dc: dc.dc, ...(!/^phantasmal/i.test(sp.name) && /or (?:it )?takes? \d+d\d+|takes \d+d\d+ \w+ damage on a failed/i.test(t) ? hurt : {}) });

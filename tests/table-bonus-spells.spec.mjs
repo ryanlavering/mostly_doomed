@@ -1,5 +1,7 @@
 // MD-203: bots learn the spells a new level has room for, and cast Shield of Faith, Divine Favor, Hunter's Mark and Mass Healing Word with their bonus action.
 import { test, expect } from './helpers/app.mjs';
+import { auraWith } from '../src/table/spells.js';
+import { catchesDue, layCatches, fromGround } from '../src/table/mire.js';
 import { openTable, justMe } from './helpers/table.mjs';
 import { spellAc, spellPlus, spellsOn, markMoves, tickBoons } from '../src/table/boons.js';
 import { cleanBoons } from '../src/table/powers.js';
@@ -72,13 +74,21 @@ test('@quick MD-203: a new level brings spells: up to what the class has room fo
   const names = ch => moreSpells(ch).map(s => s.name), ch = (cls, level, spells = []) => ({ ...hero('l', cls), level, spells });
   expect(names(ch('Paladin', 1))).toEqual([]); expect(startSpells(ch('Paladin', 1))).toEqual([]); expect(names({ ...ch('Paladin', 2), stats: { cha: 14 } })).toEqual(['Divine Favor', 'Shield of Faith', 'Cure Wounds']); expect(names(ch('Ranger', 2))).toEqual(['Hunter’s Mark', 'Cure Wounds']);
   const one = ch('Cleric', 1), young = startSpells(one); expect(young.filter(s => s.prepared).map(s => s.name)).toEqual(['Cure Wounds', 'Healing Word', 'Guiding Bolt', 'Bless']); expect(names({ ...one, spells: young })).toEqual([]);
-  const five = { ...ch('Cleric', 5, young) }; expect(names(five)).toEqual(['Mass Healing Word', 'Spiritual Weapon', 'Hold Person', 'Shield of Faith']); const s = settle(five); expect(s.words).toContain('Mass Healing Word'); expect(moreSpells({ ...five, ...s.patch })).toEqual([]);
+  const five = { ...ch('Cleric', 5, young) }; expect(names(five)).toEqual(['Mass Healing Word', 'Spirit Guardians', 'Spiritual Weapon', 'Hold Person']); const s = settle(five); expect(s.words).toContain('Mass Healing Word'); expect(moreSpells({ ...five, ...s.patch })).toEqual([]);
   expect(names(ch('Wizard', 5)).slice(0, 2)).toEqual(['Fireball', 'Shatter']); expect(names(ch('Sorcerer', 3, startSpells(ch('Sorcerer', 1))))).toEqual(['Shatter', 'Burning Hands']); expect(names({ ...ch('Cleric', 5), system: 'pf2' })).toEqual([]);
+});
+
+const SPIRITS = { id: 'sg', name: 'Spirit Guardians', level: 3, time: 'action', range: 0, conc: true, ends: '', kind: 'boon', boon: 'spirit-guardians', around: 15, many: 1, save: 'wis', dc: 13, dmg: '3d8', type: 'radiant', half: true, per: { n: 1, sides: 8, plus: 0 }, slots: [3] };
+test('@quick MD-235: a cleric among two foes calls up guardian spirits, not for one of two, nor when a slot has to stay for healing', async () => {
+  const w = world([hero('sg1', 'Cleric'), hero('sg2')], [3, 4], [SPIRITS]); await w.turn(); expect(w.did('g/cast')).toEqual([expect.objectContaining({ name: 'Spirit Guardians', level: 3 })]); expect(w.g.map.mire).toMatchObject([{ by: 'c:sg1', dmg: '3d8', type: 'radiant', dc: 13 }]);
+  expect(spellTargets(w.g, 'c:sg1', SPIRITS)).toEqual([{ k: 'c:sg1', d: 0 }]); expect(spellWhy({ ...w.g, enc: { ...w.g.enc, acts: {} } }, 'c:sg1', SPIRITS)).toBe('It is still on.'); expect(auraWith(SPIRITS, 4)).toEqual({ dc: 13, dmg: '4d8', type: 'radiant' });
+  expect(catchesDue(w.g), 'it is the turn of a friend').toEqual([]); w.t.submit('g/endturn', {}); expect(catchesDue(w.g).map(x => x.key)).toEqual(['m:Orc 1']); layCatches(w.t, w.g, () => 9); expect(w.g.tpl).toMatchObject([{ by: 'c:sg1', on: 'm:Orc 1', n: 9 }]); expect(fromGround(w.g.tpl[0]), 'the turn waits for it').toBe(true);
+  const far = world([hero('sg3', 'Cleric')], [3, 20], [SPIRITS]); await far.turn(); expect(far.did('g/cast')).toEqual([]); const last = world([hero('sg4', 'Cleric')], [3, 4], [SPIRITS], 1); await last.turn(); expect(last.did('g/cast')).toEqual([]);
 });
 
 test('MD-203: the real sheet knows the spells it learned', async ({ page, app }) => {
   await app.open({ query: 'tablenet=loopback' }); const r = await page.evaluate(() => {
-    const pd = window.__pd, out = {}; for (const [cls, level] of [['Paladin', 2], ['Ranger', 2], ['Cleric', 5]]) {
+    const pd = window.__pd, out = {}; for (const [cls, level] of [['Paladin', 2], ['Ranger', 2], ['Cleric', 6]]) {
       const id = pd.charOps.create(cls); pd.charOps.edit(id, { class: cls, level, stats: { wis: { base: 16 }, cha: { base: 14 } }, hp: { cur: 20, max: 20 } }); for (let i = 0; i < 5 && pd.settle(id); i++);
       out[cls] = pd.spellsOf(id).filter(s => s.time === 'bonus' && (s.boon || s.many === 6)).map(s => [s.name, s.boon || s.dice]);
     } return out; });
@@ -100,4 +110,18 @@ for (const [spell, cls, level] of [['Hunter’s Mark', 'Ranger', 2], ['Mass Heal
   await pal.getByRole('button', { name: /^Cast/ }).click();
   if (cls === 'Ranger') await expect.poll(() => page.evaluate(() => ((window.__pdTable.view().game.boons['m:Orc 1'] || {}).spells || {})['hunters-mark'])).toMatchObject({ by: 'c:' + c });
   else { await expect.poll(() => hp(f), { timeout: 15000 }).toBeGreaterThan(5); expect(await hp(c)).toBe(await hp(f)); }
+});
+test('MD-235 on a phone: a person casts Spirit Guardians with a higher slot; the orc that begins its turn there is hurt; letting go ends it', async ({ page, app }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 320, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); });
+  await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  const c = await page.evaluate(enc => { const o = window.__pd.charOps, t = window.__pdTable, id = o.create('Wren'), hp = { max: 60, cur: 60 }; o.edit(id, { class: 'Cleric', level: 7, stats: { str: 14, dex: 12, con: 12, int: 10, wis: 16, cha: 10 }, hp, spells: [{ id: 's1', name: 'Spirit Guardians', mode: 'class', prepared: true }] }); window.__pd.bag.init = { rows: [{ name: 'Orc 1', total: 5, ac: 13, hp: { cur: 60, max: 60 } }] };
+    t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: id, name: 'Wren', cls: 'Cleric', level: 7, hp, speed: 30 } }); t.submit('g/place', { key: 'c:' + id, x: 5, y: 2 }); t.submit('g/place', { key: 'm:Orc 1', x: 7, y: 2 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'c:' + id, total: 20 }, { key: 'm:Orc 1', total: 5 }] }); return id; }, encode({ w: 12, h: 6, cells: Array.from({ length: 72 }, () => 'o') }));
+  expect(await page.evaluate(id => window.__pd.spellsOf(id).map(({ name, kind, around, dc, dmg, slots, range }) => ({ name, kind, around, dc, dmg, slots, range })), c)).toEqual([{ name: 'Spirit Guardians', kind: 'boon', around: 15, dc: 14, dmg: '3d8', slots: [3, 4], range: 0 }]);
+  const strip = page.locator('#tabledrawer [data-now]'), pal = page.locator('#tabledrawer [data-palette]'), mire = () => page.evaluate(() => (window.__pdTable.view().game.map.mire || []).map(a => a.dmg)), conc = () => page.evaluate(id => Object.keys(window.__pd.charOps.find(id).active || {}), c);
+  await expect.poll(() => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.phase + e.order[e.turn]; }), { timeout: 15000 }).toBe('combatc:' + c);
+  await strip.getByRole('button', { name: 'More…' }).click(); await pal.getByRole('button', { name: /^Spirit Guardians/ }).click(); await pal.getByLabel('Spell slot').selectOption('4'); await expect(pal.getByLabel('Cast on')).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/cast.png' }); expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
+  await pal.getByRole('button', { name: /^Cast/ }).click(); await expect.poll(mire).toEqual(['4d8']); expect(await conc()).toContain('conc:Spirit Guardians'); await page.waitForTimeout(700); expect(await mire(), 'it stays').toEqual(['4d8']);
+  await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect.poll(() => page.evaluate(() => window.__pd.bag.init.rows.find(r => r.name === 'Orc 1').hp.cur), { timeout: 15000 }).toBeLessThan(60);
+  await page.evaluate(id => window.__pd.charOps.setConcentration(id, ''), c); await expect.poll(mire).toEqual([]); expect(await page.evaluate(() => Object.values(window.__pdTable.view().game.boons).some(b => (b.spells || {})['spirit-guardians']))).toBe(false);
 });

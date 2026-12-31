@@ -2,7 +2,7 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { cuts, splitUp } from './split.js';
 import { layAuras } from './aura.js';   // MD-166
-import { layCatches, catchesDue } from './mire.js';   // MD-209
+import { layCatches, catchesDue, fromGround } from './mire.js';   // MD-209
 import { marks, stands, tellStands, sear, lops, tellLops, headsOf } from './hardy.js';   // MD-155
 import { concHit } from './conc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -39,7 +39,7 @@ import { kindAt } from '../map/grid.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { isMend, doMend, mendTargets } from './mend.js';
-import { spellTargets, takesTo, kindOf as kindSeen, turnWhy, diceAt } from './spells.js';
+import { spellTargets, takesTo, kindOf as kindSeen, turnWhy, diceAt, auraWith } from './spells.js';
 import { castTemplate, laySweep, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
@@ -107,6 +107,7 @@ export function meOf(g, key, pd) {
   const thrift = thriftOf(g, foePoints(pd)), frugal = thrift > 1 && !!pd.worn && pd.worn(cid).slots <= .34;
   const boon = !frugal && hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
   // MD-203: spells for the bonus action: who heals keeps a slot back for it
+  const spirits = !frugal && (!SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)) ? (pd.spellsOf ? pd.spellsOf(cid) || [] : []).find(s => s.around && s.time === 'action' && !s.ends && s.slots.length) : null;   // MD-235
   const ready = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.time === 'bonus' && s.slots.length), spare = !frugal && (!SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)), wards = Object.fromEntries(ready.filter(s => spare && !s.ends && ['shield-of-faith', 'divine-favor', 'hunters-mark'].includes(s.boon)).map(s => [s.boon, s])), mass = ready.find(s => s.kind === 'heal' && s.many > 1);
   const harm = heroHarm(pd.spellsOf ? pd.spellsOf(cid) || [] : [], at, !frugal && (!SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 2)), thrift);   // MD-204: a healer keeps two
   const hinder = heroHinder(pd.spellsOf ? pd.spellsOf(cid) || [] : [], !frugal && (!SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)), thrift).map(s => s.kind === 'boon' ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && takesTo(s, pd, k)) } : s), points = hinder.some(s => s.boon === 'sleep') ? sleepy(g, key, pd) : null;   // MD-206
@@ -114,7 +115,7 @@ export function meOf(g, key, pd) {
   const spells = (pd.spellsOf ? pd.spellsOf(cid) || [] : []).filter(s => s.acts).map(s => s.only ? { ...s, among: Object.keys(g.pos).filter(k => isMonsterKey(k) && kindSeen(pd, k) === s.only) } : s);   // MD-141
   const swing = bladeAim(g, key, foesOf(g, key), pd, planOf(g, key).focus), blade = frugal && swing && swing.spell ? null : swing;   // MD-197
   const extra = rulesetOfTable(g).turn.extraAttacks(cls, (ch && ch.level) || card.level);   // MD-86
-  return { key, potion, word, twin, ...(thrift > 1 ? { thrift } : {}), ...(blade ? { blade } : {}), ...(extra ? { extra } : {}), ...(rulesetOfTable(g).turn.reckless(cls, (ch && ch.level) || card.level) ? { reckless: true } : {}), ...(boon ? { boon } : {}), ...(Object.keys(wards).length ? { wards } : {}), ...(mass ? { mass } : {}), ...(harm.length ? { harm } : {}), ...(hinder.length ? { hinder } : {}), ...(points ? { points } : {}), ...(spells.length ? { spells } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, twin, ...(thrift > 1 ? { thrift } : {}), ...(blade ? { blade } : {}), ...(extra ? { extra } : {}), ...(rulesetOfTable(g).turn.reckless(cls, (ch && ch.level) || card.level) ? { reckless: true } : {}), ...(boon ? { boon } : {}), ...(spirits ? { spirits } : {}), ...(Object.keys(wards).length ? { wards } : {}), ...(mass ? { mass } : {}), ...(harm.length ? { harm } : {}), ...(hinder.length ? { hinder } : {}), ...(points ? { points } : {}), ...(spells.length ? { spells } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 /** MD-206: the hit points of the foes Sleep can work on: {key: n}. */
@@ -475,7 +476,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     } else if (s.t === 'boon') {   // MD-50: Bless
       const now = t.view().game, on = s.on.filter(k => now.pos[k] && !isOut(now, k)); if (acted() || !on.length) continue;
       const r = pd.castNow(key.slice(2), s.spell.id); if (!r || !r.ok) continue;
-      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level }); t.submit('g/boon', { key, name: s.spell.boon, on });
+      t.submit('g/cast', { key, name: s.spell.name, time: s.spell.time, level: r.level }); t.submit('g/boon', { key, name: s.spell.boon, on, ...auraWith(s.spell, r.level) });
     } else if (s.t === 'cast') {   // MD-141
       const now = t.view().game, on = s.area ? null : spellTargets(now, key, s.spell).map(x => x.k).filter(k => s.on.includes(k)); if (acted() || (on && !on.length) || !payActs(now, key, s.acts)) continue;
       const r = pd.castNow(key.slice(2), s.spell.id, s.at || undefined); if (!r || !r.ok) continue;
@@ -605,7 +606,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   rollBotSaves(t, g, pd, state, opts);
-  { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && (isMonsterKey(x.by || '') || x.boon === 'web') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length || (!g.enc.defeat && catchesDue(g).length)) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
+  { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && (isMonsterKey(x.by || '') || fromGround(x)) && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length || (!g.enc.defeat && catchesDue(g).length)) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if (waits(t)) { hit[o.id] = 0; return; } if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700 * waitK(g)); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {

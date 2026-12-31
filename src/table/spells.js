@@ -23,7 +23,9 @@ export function turnWhy(u, s) {
   u = u || {}; if (s.time === 'bonus') return u.bonus ? 'Your bonus action is used this turn.' : u.leveled ? 'You cast a spell of 1st level or higher this turn.' : '';
   return u.action ? 'Your action is used this turn.' : u.bspell && s.level > 0 ? ONE_SPELL : '';
 }
-const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save && !s.foe);
+const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && (!s.save || s.around) && !s.foe);
+/** MD-235: what g/boon has to know of a spell that hurts whoever comes near its caster, cast with a slot of level `at`. */
+export const auraWith = (s, at) => s.around ? {dc: s.dc, dmg: diceAt(s.dmg, s, at), type: s.type} : {};
 /** How many a spell for several reaches, cast with a slot of level `at`: one more for each level above its own. */
 export const manyAt = (s, at) => (s.many || 1) + ((s.many > 1 || s.more) && s.level && s.kind !== 'heal' ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
@@ -36,7 +38,7 @@ export function spellTargets(g, key, s, pd = null) {   // pd: for a spell that h
 export function spellWhy(g, key, s, pd = null) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return s.acts ? rulesetOfTable(g).turn.SAYS.spent || t : t;
   if (s.acts && g.enc && !payActs(g, key, s.acts)) return `Takes ${s.acts} actions.`;
-  if (s.boon === 'blessing' && (boonsOf(g, key).spells || {}).blessing) return 'It is still on.';
+  if ((s.boon === 'blessing' || s.around) && (boonsOf(g, key).spells || {})[s.boon]) return 'It is still on.';
   if (s.boon === 'hunters-mark' && markMoves(g, key) ? false : s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No ${unitOf(s)} ${s.level} slot left.`;
   if (!(['heal', 'save', 'sure', 'boon'].includes(s.kind) || (s.kind === 'attack' && s.acts)) || spellTargets(g, key, s, pd).length) return '';
   if (s.only && spellTargets(g, key, { ...s, only: '' }).length) return s.boon ? `It works only on a ${s.only}.` : `It hurts only the ${s.only}.`; if ((s.not || s.wits !== undefined) && spellTargets(g, key, { ...s, not: undefined, wits: undefined, among: undefined }).length) return 'It does nothing to those within reach.';
