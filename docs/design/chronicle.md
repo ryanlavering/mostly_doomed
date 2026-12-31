@@ -1,0 +1,96 @@
+# The chronicle: the story as one account you can zoom into (MD-263)
+
+Status: proposal, 2026-12-31. Nothing built.
+
+Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
+
+## What there is, and what is missing
+
+| Have | Where | Falls short because |
+| --- | --- | --- |
+| Events as facts, public by construction | `g.events` (src/table/events.js) | only the last 60 are kept |
+| Story notes and facts | `g.story`, `g.saga` | not tied to the moment they were found |
+| The world: places on a 3D grid, joined by ways | `g.world`, src/table/worldpane.js | where things are, not when the party was there |
+| Walks and strikes, played on the board | src/map/walk.js, motion.js | gone once played |
+| Snapshots of the public table | src/table/snapshot.js (`pubOf`) | twelve at most, for restoring, not reading |
+| Score sheet | src/table/tally.js | sums only |
+| Replay page of the playtests (feed, scrubber, "now" line) | an artifact made from screenshots | pictures of screens, not data; megabytes per game |
+
+So the first piece is a record that lasts. Everything else reads it.
+
+## The record
+
+One list per game, written as things happen, each row stamped with: running number, the clock of the game, the place (`g.world` id), the fight and round.
+
+- **chapter**: the party enters a place: its name, and by which way.
+- **event**: what `g.events` got, unchanged.
+- **story**: a note, a fact, a choice made, an end.
+- **walk**: key and path, as in `g.walks`.
+- **key frame**: the public map as far as seen, positions, who is down. At each arrival, at the start and end of each fight, and every few rounds in long ones. Between two frames the walks and events are enough to draw any moment.
+
+Rules:
+
+- **Public only.** It is written from the public state (`pubOf`, `cleanEvent`), never from the DM's record. What was hidden at the time is not in it, also not afterwards. A test plays a scene with secrets and searches the record for them, as `tests/table-secrets.spec.mjs` does for the ops.
+- **On each device, by itself.** Not an op and not in the snapshot sent to others: every device sees the same public state and writes its own. Who joins late has the account from then on; sending the earlier part along is a later step.
+- **In IndexedDB** (`md.chronicle.<room>`), because localStorage is shared by everything and small. When it cannot be written the game goes on without it, and the page says so.
+- **Bounded.** The size per hour of Full auto play is to be measured first. When a game grows too large, the oldest walks go first, then their rounds; chapters, story and turning points stay.
+- **Saved games** carry it along; deleting a game deletes it.
+
+## One account, four depths
+
+The depth is a slider with four stops. Each stop adds rows between the ones already there; none ever replaces another, and the place in the account is kept when the depth changes.
+
+| Depth | Shows |
+| --- | --- |
+| 1 Story | chapters, story rows, deaths and returns, levels, choices |
+| 2 Scenes | + one line per fight ("Beat 4 goblins in 5 rounds; Thorn went down"), rests, finds, people met |
+| 3 Turns | + every event of the log |
+| 4 Everything | + rolls and each step |
+
+A single row can be opened further on the spot, without changing the depth of the rest.
+
+**Filters** go across the depths: story, fights, one character, loot, people, places. A filter dims nothing: it leaves out the rest, and says how many rows it leaves out.
+
+## The map beside it
+
+Phone: the account below, a map above it that folds away. Desktop: side by side. The two are linked:
+
+- Scrolling the account moves the map to that moment: the place as it was seen then, tokens where they stood, whoever was down in grey (MD-260).
+- Tapping a token or a square leads to the rows about it.
+- **Play** runs from the current row on, with the board's own walks and strikes (motion.js on its own clock, MD-250).
+
+## The world from above
+
+Zooming out past the edge of a place shows the world in an isometric view: each place a small slab with its own floor plan as far as seen, floors stacked by depth, ways between them. The party's path is one line through it in the order they went, growing as the account is scrolled; places not yet reached at that moment are not drawn. Marks for deaths, finds and story notes. Tapping a slab goes to the chapter; a place visited three times offers three.
+
+Drawn on a plain canvas from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`). No 3D library.
+
+## Playtests
+
+The long unattended games write the same record. That gives:
+
+- a game that stalled can be opened in the chronicle at the row where it stopped, instead of reading dumps;
+- a record exported to a file opens on any device, so a bug report can carry one, if the person agrees (it holds character names);
+- the old replay page is no longer needed for the table.
+
+It is an account, not a re-run: it does not promise to compute the same game again from the same dice.
+
+## Order of work
+
+1. The record, with sizes measured in a long game, and the test for secrets.
+2. The account with depths and filters, in place of the Journal page. The story maps fold moves with it.
+3. The map beside it, linked both ways.
+4. The world from above, with the path.
+5. Play; export and import; long games write it.
+
+Steps 1 and 2 come before more of the 2.0 story work: facts and carriers (MD-244) then show up in the account from the day they exist, and games played from now on are worth reading later.
+
+## Open, with what I would do
+
+| Question | Recommendation |
+| --- | --- |
+| Who may see all of it? | Everybody at the table; it holds only what was public |
+| Name in the menu | "The story so far" |
+| Does it replace the log on the main screen? | No. The log is for now; a tap on its header opens the account at the same row |
+| Games already running | Begin where they are, with a first row that says so |
+| Your own finished games | Kept until deleted, with the score sheet as the last page |
