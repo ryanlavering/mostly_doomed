@@ -94,7 +94,7 @@ test('on a phone: Bless goes to those chosen, their sheets roll the d4, and Undo
   await expect.poll(() => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.phase + e.order[e.turn]; }), { timeout: 15000 }).toBe('combatc:' + c);
   await strip.getByRole('button', { name: 'More…' }).click(); await pal.getByRole('button', { name: /^Bless/ }).click();
   const me = pal.getByRole('button', { name: /^yourself/ }), holt = pal.getByRole('button', { name: /^Holt/ }); await expect(me).toHaveAttribute('aria-pressed', 'true'); await expect(holt).toHaveAttribute('aria-pressed', 'true'); await me.click(); await expect(me).toHaveAttribute('aria-pressed', 'false');
-  expect(await holt.evaluate(x => x.offsetHeight)).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/bless.png' });
+  await expect.poll(() => holt.evaluate(x => x.offsetHeight)).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/bless.png' });
   await pal.getByRole('button', { name: /^Cast/ }).click(); await expect.poll(() => on(f)).toBe(true); expect(await on(c)).toBe(false);
   const rolls = await page.evaluate(async id => { const out = []; for (let i = 0; i < 4; i++) { const r = await window.__pd.rollSave(id, 'wis', { dc: 10 }); out.push(JSON.stringify(r)); } return out; }, f); for (const r of rolls) expect(r).toMatch(/d4/i);
   await page.getByRole('button', { name: /^Undo/ }).first().click(); await expect.poll(() => on(f)).toBe(false); expect(await page.evaluate(() => window.__pdTable.view().game.boons)).toEqual({}); expect(await page.evaluate(id => Object.keys(window.__pd.charOps.find(id).active || {}), c)).toEqual([]);
@@ -115,7 +115,8 @@ test('@quick Bardic Inspiration on a check: it waits for its holder, who adds th
   const check = T => ({ op: 'g/tryroll', base: { id: T.g.tries[0].id }, key: 'c:f', r: { total: 12, d20: 10, bonus: 2 }, label: 'an Athletics check' }), die = T => (T.g.boons['c:f'] || {}).die, st = T => T.g.tries[0].st;
   let T = start(); handCheck(T.t, check(T)); expect(st(T)).toBe('roll'); expect(die(T)).toBeTruthy(); const id = `g/tryroll|c:f|${T.g.tries[0].id}||`;
   handCheck(T.t, { ...check(T), r: { total: 22, d20: 20, bonus: 2 } }); answerCheck(T.t, id, true, () => .5); expect(T.g.tries[0]).toMatchObject({ st: 'pass', total: 16 }); expect(die(T)).toBeUndefined();   // asked again, the first roll stands
-  expect(T.g.events.some(e => e.w === 'adds the inspiration die: +4')).toBe(true); expect(JSON.stringify(T.g.events.filter(e => e.a === 'c:f'))).not.toContain('15');
+  expect(T.g.events.some(e => e.w === 'adds the inspiration die: +4')).toBe(true); expect(JSON.stringify(T.g.events.filter(e => e.a === 'c:f').map(({ id: _i, ...e }) => e))).not.toContain('15');   // without the ids: they hold a running number
+ 
   T = start(); handCheck(T.t, check(T)); answerCheck(T.t, `g/tryroll|c:f|${T.g.tries[0].id}||`, false); expect(T.g.tries[0]).toMatchObject({ st: 'fail', total: 12 }); expect(die(T)).toBeTruthy();
   T = start(); botCheck(T.t, check(T), () => .5); expect(T.g.tries[0].total).toBe(16); expect(die(T)).toBeUndefined();
   T = start(); botCheck(T.t, { ...check(T), r: { total: 17, d20: 15, bonus: 2 } }, () => .5); expect(T.g.tries[0].total).toBe(17); expect(die(T)).toBeTruthy();

@@ -77,6 +77,7 @@ import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
 import { hunches, answered } from '../table/secrets.js';
+import { keyFor, keyName as ringName } from '../table/keys.js';
 import { aboutThere } from './vault.js';
 import { mostSharp, lookAfter } from './sharp.js';
 import { drawWay, drawExit, drawPin, drawAim } from './waymark.js';
@@ -170,7 +171,7 @@ export function resolveDoors(t, g, rng = Math.random) {
     if (!tok) msg = `${who} is not on the board.`;
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} ${r.key[0] === 'm' ? 'gets the door open' : 'opens the door'}.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
-    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else {
+    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else if (keyFor(g)) { setKind(m, r.x, r.y, 'O'); n++; msg = `${who} opens the locked door with ${ringName(keyFor(g))}.`; } else {
       const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, die = r.die || 0, roll = r.n || d20(), total = roll + mod + die, dc = dcAt(m, r.x, r.y), ok = total >= dc; if (ok) { setKind(m, r.x, r.y, 'D'); n++; } else if (lockStep()) { m.lockDcs = { ...(m.lockDcs || {}), [r.x + ',' + r.y]: Math.min(30, dc + lockStep()) }; saveLocal(t, m); }
       msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
       t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}${die ? `, inspiration +${die}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
@@ -259,10 +260,11 @@ export function autoReveal(t, g) {
   saveLocal(t, m); st.localSig = ''; return before - m.unrevealed.length;
 }
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
-export function hideInScene(t, { monsters = [], loot = [], feats = null, people = null, chests = null }) {   // feats: what stands about, in place of what did; people: what the captives keep to themselves (MD-25)
+export function hideInScene(t, { monsters = [], loot = [], feats = null, people = null, chests = null, locks = null }) {   // locks: {'x,y': DC} of doors that have none of their own (MD-237)
+    // feats: what stands about, in place of what did; people: what the captives keep to themselves (MD-25)
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true, ...(q.post ? { post: true } : {}) };   /* post: it guards something (MD-89); auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
-  if (feats) m.feats = feats; if (people) m.people = people; if (chests) m.chests = { ...(m.chests || {}), ...chests }; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
+  if (feats) m.feats = feats; if (people) m.people = people; if (chests) m.chests = { ...(m.chests || {}), ...chests }; if (locks) m.lockDcs = { ...locks, ...(m.lockDcs || {}) }; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
 /** The enemies leave the place, those nobody has seen too (over.js). */
 export function leaveHidden(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k]) => k[0] !== 'm')); m.hiddenRows = []; delete m.lurk; st.hint = ''; saveLocal(t, m); }

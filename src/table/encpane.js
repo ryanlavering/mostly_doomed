@@ -38,6 +38,7 @@ import { boxed, bearable, MIMIC } from '../map/chests.js';
 import { speakUp } from './decide.js';
 import { prizeOf, anyPrize, vaultPrizes, KINDS } from '../map/treasure.js';
 import { vaultOf, hinted } from '../map/vault.js';
+import { keyFor, keyName, keyRoll, keyWords, lockLevel, LOCK_DCS } from './keys.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { marksOn } from './conds.js';
@@ -104,6 +105,11 @@ function secretRoom(t, g, feats, rich, rng, keep = []) {   // keep: the ones wit
   const spots = v.spots.length > 1 ? v.spots : [v.spots[0]], loot = vaultPrizes(rich, rng).slice(0, spots.length).map((label, i) => ({ id: 'vault' + (i + 1), ...spots[i], kind: 'loot', label }));
   return { feats: hinted(feats, v.door, rng, keep), loot, note: ` There is a secret room behind the hidden door at ${v.door}: ${loot.map(l => l.label).join(' and ')}.` };
 }
+/** MD-237: a level for each lock of a new scene, and sometimes a key, lying where one gets to without opening a locked door: {locks: {'x,y': DC}, key?: a find}. */
+function locksAndKey(g, m, start, taken, levels, rng) {
+  const at = m.cells.flatMap((c, i) => c === 'L' ? [`${i % m.w},${Math.floor(i / m.w)}`] : []), locks = Object.fromEntries(at.map(c => [c, LOCK_DCS[lockLevel(levels, rng) - 1]])), lv = houseRule(g, 'keys') === 'on' ? keyRoll(at.length > 0, rng) : 0;
+  const s = lv && place({ ...m, cells: m.cells.map(c => c === 'L' ? 's' : c) }, [{}], start, rng, { taken, minFar: 4 })[0]; return { locks, ...(s ? { key: { id: 'key', x: s.x, y: s.y, kind: 'loot', label: keyWords(lv) } } : {}) };
+}
 const recent = [];   // names picked lately: the next Populate steers away from them
 const DANGER = Object.keys(TOUGH);
 export function populate(t, g, pd, rng = Math.random, scene = null, moved = false) {   // moved: into a place the party knows (MD-31): one level easier, a lesser prize, no captive, and the place stays as they left it
@@ -159,8 +165,9 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   if (tale.carried && hidden.length) clueCarried(t, strongest());
   if (tale.feat && !loot.some(l => l.x === tale.feat.x && l.y === tale.feat.y)) { const at = feats.findIndex(f => f.x === tale.feat.x && f.y === tale.feat.y); if (at >= 0) feats.splice(at, 1); feats.push(tale.feat); }
   if (scene && entryFor('place', scene).id === 'tavern') feats.unshift(...innFor({ map: real || map, taken: [...used, ...loot, ...feats], near: start, ...folkBy(g, pd, lv, rng) }));   // MD-227: beds upstairs, whatever goes on in the taproom
-  const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat]) : { feats, loot: [], note: '' }, box = boxed(loot, bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
-  hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot], chests: { ...box.chests, ...safe.chests }, feats: v.feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  const turned = scene ? locksAndKey(g, real || map, start, [...used, ...loot, ...feats, ...(cap ? [cap] : [])], lv, rng) : null; if (turned && turned.key) loot.push(turned.key);
+  const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
+  hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: v.feats, people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
 }
 
@@ -426,7 +433,7 @@ export function doorDo(t, g, k, x, y, isDM) {
   const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) return null;
   const off = offWhy(g, 'object', isDM), sent = (g.dreq || []).some(r => r.key === k && r.act === act && r.x === x && r.y === y);
   const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
-  const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
+  const ring = act === 'unlock' && keyFor(g), noAct = act === 'unlock' && !ring && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
   return { act, blocked, why: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || (sent ? 'Asked: waiting for the DM\'s device' : ''),
     run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => act === 'unlock' ? pickLock(t, k, { x, y }, lockBonus((host() || {}).bag, k)) : t.submit('g/dreq', { key: k, act, x, y })) };
 }
@@ -439,7 +446,7 @@ export function renderDoors({ table: t, g, me, isDM, $ }) {
       if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue;
       const r = doorDo(t, g, k, x, y, isDM); if (!r) continue; const kind = g.map.cells[y * g.map.w + x];
       rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
-        $('button', { class: 'small', disabled: r.why ? '' : null, title: r.why || null, onclick: r.run }, r.act === 'open' ? 'Open' : r.act === 'close' ? (r.blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
+        $('button', { class: 'small', disabled: r.why ? '' : null, title: r.why || null, onclick: r.run }, r.act === 'open' ? 'Open' : r.act === 'close' ? (r.blocked ? 'Close (occupied)' : 'Close') : keyFor(g) ? `Use ${keyName(keyFor(g))}` : 'Try the lock')));
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => handCheck(t, { op: 'g/dreq', base: { key: k, act: 'search' }, key: k, label: 'the search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;

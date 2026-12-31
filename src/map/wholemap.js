@@ -6,6 +6,7 @@ import { SAMPLES, CATEGORIES, sampleMap } from './samples.js';
 import { sceneMap } from './scenemap.js';
 import { rollAll, moodPart, entryFor } from './scenetables.js';
 import { cleanDc, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
+import { levelOfDc } from '../table/keys.js';
 import { entryPart } from './entries.js';
 import { featPart, featuresFor } from './features.js';
 import { anyPrize } from './treasure.js';
@@ -50,7 +51,7 @@ export function wholeSheet(ctx) {
     ...(locked ? [$('div', { class: 'row' }, $('label', { class: 'muted' }, 'Lock DC (whole map) ', $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': 'Lock DC', 'data-keep': 'lockdc', value: String(cleanDc(m.lockDc)), onchange: e => { const v = cleanDc(Number(e.target.value)); e.target.value = String(v); change(() => { m.lockDc = v; }); } })),
       $('label', { class: 'muted' }, 'Harder after a failed pick, by ', $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '10', style: 'width:4.5em', 'aria-label': 'Lock DC rise after a failed pick', 'data-keep': 'lockstep', value: String(lockStep()), onchange: e => { try { localStorage.setItem(LOCK_STEP_KEY, e.target.value); } catch {} e.target.value = String(lockStep()); } }))),
       $('div', { class: 'row', 'data-locks': '' }, ...m.cells.flatMap((c, i) => { if (c !== 'L') return []; const at = (i % m.w) + ',' + Math.floor(i / m.w), own = (m.lockDcs || {})[at];   // each lock can have its own DC (owner, 2026-12-22); empty = the map's
-        return [$('label', { class: 'muted' }, `Door ${at} DC `, $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': `Lock DC of the door at ${at}`, 'data-keep': 'lock:' + at, placeholder: String(cleanDc(m.lockDc)), value: own ? String(own) : '', onchange: e => { setLock(ctx, at, e.target.value); e.target.value = String((m.lockDcs || {})[at] || ''); } }))]; }))] : []),
+        return [$('label', { class: 'muted' }, `Door ${at} (level ${levelOfDc(own || cleanDc(m.lockDc))}) DC `, $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': `Lock DC of the door at ${at}`, 'data-keep': 'lock:' + at, placeholder: String(cleanDc(m.lockDc)), value: own ? String(own) : '', onchange: e => { setLock(ctx, at, e.target.value); e.target.value = String((m.lockDcs || {})[at] || ''); } }))]; }))] : []),
   ] };
 }
 /** One door's own lock DC; empty gives it the map's again. */

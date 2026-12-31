@@ -1,5 +1,6 @@
 /* PD-413: what a character can do right now, in one place: the palette on the strip shows it, and a spec checks it against the reducer. Pure (no DOM, no dice).
    legalActions(g, key, pd) -> [{id, group: 'action'|'bonus'|'free', label, ok, why, weight, ...data}]. Things that do not apply (no captive next to you) are left out; standard things that cannot be done now stay, with the reason. */
+import { keyFor, keyName } from './keys.js';
 import { isChannel, channelWhy, turnable } from './channel.js';
 import { isMend, mendWhy, mendTargets } from './mend.js';
 import { activeKey, isOut, reactionSpent } from './encounter.js';
@@ -85,7 +86,8 @@ export function legalActions(g, key, pd, want = {}) {
   if (g.map) for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue; const k = kindAt(g.map, x, y), what = { D: ['open', 'Open the door'], O: ['close', 'Close the door'], L: ['unlock', 'Try the lock'] }[k]; if (!what) continue;
     const blocked = k === 'O' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1)), sent = (g.dreq || []).some(r => r.key === key && r.x === x && r.y === y);
-    add(k === 'L' ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : k === 'L' ? act() : '', weight: k === 'D' ? 40 : 3, data: { door: { act: what[0], x, y }, ...(k === 'L' ? { hint: `${S.cost}: d20 + Dexterity` } : {}) } });
+    const ring = k === 'L' && keyFor(g), roll = k === 'L' && !ring; if (ring) what[1] = `Use ${keyName(ring)}`;   // MD-237
+    add(roll ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : roll ? act() : '', weight: k === 'D' || ring ? 40 : 3, data: { door: { act: what[0], x, y }, ...(roll ? { hint: `${S.cost}: d20 + Dexterity` } : {}) } });
   }
   return out;
 }

@@ -1,6 +1,7 @@
 /* MD-52: Bardic Inspiration on an ability check. SRD: whoever holds the die decides after the d20 and before the DM says how it went. So a rolled check waits on this device until its holder answers;
    the DC is not shown, and whether the die made a difference is never told. Where the DM's device rolls (a lock, a search), the question comes before the roll. A bot, and Full auto, use the die by a rule
    that does not look at the DC: on a d20 of 12 or less. What waits is kept over a reload, so it cannot be rolled a second time. */
+import { keyFor } from './keys.js';
 import { boonsOf, nameOf } from './powers.js';
 import { playsItself } from './decide.js';
 import { lookWhy, openFeats } from './feats.js';
@@ -24,7 +25,7 @@ function send(t, e, n) {
 const roll = (die, rng) => 1 + Math.floor(rng() * die);
 /** A bot's check (and any check in Full auto): sent at once, with the die on a poor or middling roll. `r` null = the DM's device rolls, and the die goes on a lock. */
 export function botCheck(t, { op, base, key, r = null }, rng = Math.random) {
-  const die = dieOf(t.view().game, key), use = die && (r ? r.d20 <= 12 : base.act === 'unlock');
+  const die = dieOf(t.view().game, key), use = die && (r ? r.d20 <= 12 : base.act === 'unlock' && !keyFor(t.view().game));
   return send(t, { op, base, key, r }, use ? roll(die, rng) : 0);
 }
 /** A check made by hand: without a die it goes at once; with one it waits for the answer. `label` says what is rolled. True when it went or waits. */

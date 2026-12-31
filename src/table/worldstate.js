@@ -9,7 +9,7 @@ export function reduceWorld(g, op, ctx, { dm }) {
   switch (op.k) {
     case 'g/world': {
       const d = op.d && typeof op.d === 'object' ? op.d : {}; if (op.a !== dm) return g;
-      if (d.clear === true) return g.world ? { ...g, world: null } : g;
+      if (d.clear === true) { if (!g.world && !g.keys) return g; const { keys: _k, ...rest } = g; return { ...rest, world: null }; }   // a new game: the old keys fit nothing any more
       if (typeof d.w !== 'string' || !/^\w{1,20}$/.test(d.w)) return g;
       const old = g.world && g.world.w === d.w ? g.world : { w: d.w, here: '', places: {} }, p = d.place === undefined ? null : cleanPlace(d.place); if (d.place !== undefined && !p) return g;
       let places = old.places;

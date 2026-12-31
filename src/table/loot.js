@@ -2,6 +2,7 @@
    turns the reward's words into an item or coins here, once. What was added is remembered on that device, so a rewind to before the find takes it out again (the reward is back on the map). */
 import { isMine } from './owners.js';
 import { later } from './later.js';
+import { keyLevel, keyNote } from './keys.js';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const WEAPON = /\b(sword|longsword|shortsword|greatsword|scimitar|rapier|dagger|axe|handaxe|greataxe|battleaxe|mace|club|hammer|warhammer|maul|flail|morningstar|spear|javelin|trident|halberd|glaive|pike|staff|quarterstaff|whip|sickle)s?\b/i, BOW = /\b(bow|shortbow|longbow|crossbow|sling|dart)s?\b/i;
 /** "a pouch of 40 gp" -> {coin: 'gp', n: 40}; "2 potions of healing" -> {item: {name, type, uses, notes}}. Unknown words become a plain item, so nothing is ever lost. */
@@ -12,6 +13,7 @@ export function parseLoot(label) {
   if (/^potions? of healing$|^healing potions?$/i.test(what)) return {item: {name: 'Healing potion', type: 'potion', uses: n, notes: 'Heals 2d4+2 HP.'}};
   if (/^potions?\b/i.test(what)) return {item: {name: cap(what.replace(/^potions/i, 'potion')), type: 'potion', uses: n}};
   if (/^scrolls? of /i.test(what)) return {item: {name: cap(what.replace(/^scrolls/i, 'scroll')), type: 'scroll', uses: n}};
+  if (keyLevel(s)) return {item: {name: cap(what), type: 'generic', uses: null, notes: keyNote(keyLevel(s))}};
   const type = /\bshield\b/i.test(what) ? 'shield' : BOW.test(what) ? 'ranged' : WEAPON.test(what) ? 'melee' : /\b(mail|armor|plate|leather|breastplate|splint|chain shirt)\b/i.test(what) ? 'armor' : 'generic';
   const name = type === 'generic' ? cap(what) : what.replace(/(^|\s)([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "+1 Shield", "Silvered Dagger"
   return {item: {name: (n > 1 ? `${name} (${n})` : name).slice(0, 60), type, uses: null}};

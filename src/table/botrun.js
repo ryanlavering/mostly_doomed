@@ -1,5 +1,6 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+import { keyFor } from './keys.js';
 import { cuts, splitUp } from './split.js';
 import { layAuras } from './aura.js';   // MD-166
 import { layCatches, catchesDue, fromGround } from './mire.js';   // MD-209
@@ -733,7 +734,7 @@ const PICKS = 3;
 const lockAt = (g, x, y) => `${(g.map && g.map.label) || ''}|${x},${y}`;
 /** The locks that held, as "x,y": no way through for the plan. A lock that is gone starts again. */
 function heldLocks(g, state) {
-  const picks = state.picks || (state.picks = {}), held = new Set();
+  const picks = state.picks || (state.picks = {}), held = new Set(); if (keyFor(g)) return held;   // MD-237: none holds against the key
   for (const at of Object.keys(picks)) { const xy = at.slice(at.lastIndexOf('|') + 1), [x, y] = xy.split(',').map(Number); if (lockAt(g, x, y) !== at || !g.map || g.map.cells[y * g.map.w + x] !== 'L') delete picks[at]; else if (picks[at] >= PICKS) held.add(xy); }
   return held;
 }
