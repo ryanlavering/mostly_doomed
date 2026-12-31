@@ -7,7 +7,7 @@ import { houseRule } from './allow.js';
 import { isGone } from './dead.js';
 import { captives } from './encounter.js';
 import { toughMode } from './tough.js';
-import { deusOf, deusWhy } from './trail.js';
+import { deusOf, deusWhy, leftDead, isLeft } from './trail.js';
 import { changeHp } from './hppane.js';
 import { seatCharacter, pickClasses, takeFilled, unseat } from './party.js';
 import { startSpots } from '../map/scene.js';
@@ -25,18 +25,38 @@ export const newcomerLevel = levels => levels.length ? Math.max(1, Math.round(le
 /** Nine tenths of the way from this level to the next. */
 export const nearlyXp = (lv, table) => { const a = table[lv - 1] || 0, b = table[lv]; return b ? Math.floor(a + (b - a) * 0.9) : a; };
 
-/** Spend a point on `cid`: back on their feet with half their HP. */
+/* MD-226: where the party came into this place: whoever was left for dead comes the same way. {at the place, by its number and name; x, y} */
+const IN = t => 'md.table.in.' + ((t.meta && t.meta.roomId) || 'x'), placeId = g => `${(g.tally || {}).maps || 0}|${(g.map && g.map.label) || ''}`;
+const cameIn = (t, g) => { try { const v = JSON.parse(localStorage.getItem(IN(t))); if (v && v.id === placeId(g)) return [v.x, v.y]; } catch {} return null; };
+const upHere = g => Object.keys(g.pos || {}).find(k => k[0] === 'c' && !(g.dying || {})[k]);
+/** Every tick on the device that runs the table. */
+export function tickCameIn(t, g) { const k = g.map && upHere(g); if (!k || cameIn(t, g)) return; try { localStorage.setItem(IN(t), JSON.stringify({ id: placeId(g), x: g.pos[k].x, y: g.pos[k].y })); } catch {} }
+const sheetOf = cid => { const pd = host(); return pd && pd.bag && (pd.bag.characters || []).find(c => c.id === cid); };
+export const LATE_WORDS = ['You checked my pulse through my boot.', 'Left at the crossroads. Then left again. It was right.', 'I followed the trail of bodies. Then I followed the wrong trail of bodies.', 'Somebody with cold hands woke me. They did not leave a name.', 'Who wrote “dead” on my forehead?', 'I asked the way four times. Twice it was the same goat.'];
+/** They walk in where the party did, and have something to say about it. */
+function catchUp(t, cid) {
+  const g = t.view().game, k = 'c:' + cid, near = upHere(g); if (!g.map || g.pos[k] || !near) return;   // between two places: they set out with the others
+  const p = startSpots(g.map, [k], cameIn(t, g) || [g.pos[near].x, g.pos[near].y], [...Object.values(g.pos), ...captives(g)])[0]; if (!p || !t.submit('g/place', p)) return;
+  const ch = sheetOf(cid), words = LATE_WORDS[Math.floor(Math.random() * LATE_WORDS.length)], w = 'catches up with the party after many wrong turns'; t.submit('g/elog', { text: `${(ch && ch.name) || 'Somebody'} ${w}.`, ev: { k: 'talk', a: k, w, say: { x: p.x, y: p.y, by: ((ch && ch.name) || '').split(' ')[0], t: words } } });
+}
+/** Spend a point on `cid`: back on their feet with half their HP, at the level they had. One who was left behind catches up with the party (MD-226). */
 export function spendDeus(t, cid) {
-  if (deusWhy(t.view().game, cid) !== '' || !t.submit('g/deus', { cid })) return false;
-  const pd = host(), ch = pd && pd.bag && (pd.bag.characters || []).find(c => c.id === cid); if (ch && ch.hp) changeHp(t, t.view().game, 'c:' + cid, 'heal', Math.max(1, Math.floor(ch.hp.max / 2)), pd, true, null, true);
+  const g0 = t.view().game, had = seats(g0).some(c => c.card.cid === cid), late = isLeft(g0, cid), pd = host(), ch = sheetOf(cid); if (!had && !ch) return false;
+  if (deusWhy(g0, cid) !== '' || !t.submit('g/deus', { cid })) return false;
+  const half = ch && ch.hp ? Math.max(1, Math.floor(ch.hp.max / 2)) : 0; if (half && !had) pd.charOps.hp(cid, 'heal', half); else if (half) changeHp(t, t.view().game, 'c:' + cid, 'heal', half, pd, true, null, true);
+  if (!had) seatCharacter(t, sheetOf(cid));   // on their feet already
+  if (late) catchUp(t, cid);
   t.emit('state'); return true;
 }
 export const pointsLeft = g => { const n = deusOf(g).n; return `${n} point${n === 1 ? '' : 's'} left`; };
-/** For the card of the next scene: who is dead and what can be done about it. */
+const MOST = 6;
+/** For the card of the next scene and the score sheet: who is dead and what can be done about it; then who was left behind and can still be sent for. */
 export function deusRows({ t, g, $ }) {
+  const bring = (cid, name) => $('button', { type: 'button', style: 'min-height:44px', 'aria-label': `Bring ${name} back for 1 point`, onclick: () => spendDeus(t, cid) }, 'Bring back');
+  const left = leftDead(g).filter(x => deusWhy(g, x.cid) === '' && sheetOf(x.cid)).slice(0, MOST).map(x => $('div', { class: 'prow', 'data-deusrow': x.cid, 'data-left': '' }, $('div', { class: 'nm' }, `${x.nm} was left for dead${x.at ? `: ${x.at}` : ''}.`, $('div', { class: 'muted' }, `Deus ex machina: ${pointsLeft(g)}. Comes back at level ${levelOf(sheetOf(x.cid))}.`)), bring(x.cid, x.nm)));
   return deadSeats(g).filter(() => houseRule(g, 'dead') !== 'none').map(c => { const can = deusWhy(g, c.cid) === '';
     return $('div', { class: 'prow', 'data-deusrow': c.cid }, $('div', { class: 'nm' }, `${c.name} is dead.`, $('div', { class: 'muted' }, [can && `Deus ex machina: ${pointsLeft(g)}.`, comes(g) && `${can ? 'Or somebody' : 'Somebody'} new may turn up in a later fight.`].filter(Boolean).join(' ') || 'No points left.')),
-      can ? $('button', { type: 'button', style: 'min-height:44px', 'aria-label': `Bring ${c.name} back for 1 point`, onclick: () => spendDeus(t, c.cid) }, 'Bring back') : null); });
+      can ? bring(c.cid, c.name) : null); }).concat(left);
 }
 
 /** A new scene begins: the dead who come no further are to be replaced. */
@@ -55,7 +75,7 @@ export function timeFor(g, late) {
 }
 /** The points of deus ex machina a game begins with, by the danger when its first scene opens (owner, 2026-12-25, MD-81). Moving the slider later changes nothing in hand. */
 export const START_POINTS = { easy: 3, medium: 3, hard: 2, deadly: 1, doomed: 0 };
-export function tickPoints(t, g, solo) { if (solo && g.enc && !(g.trail || {}).deus) t.submit('g/deus', { start: START_POINTS[toughMode()] }); }
+export function tickPoints(t, g, solo) { if (solo) tickCameIn(t, g); if (solo && g.enc && !(g.trail || {}).deus) t.submit('g/deus', { start: START_POINTS[toughMode()] }); }
 let busy = false;
 /** Every tick on the device that runs a Just me table. */
 export async function tickNewcomers(t, g, solo, rng = Math.random) {

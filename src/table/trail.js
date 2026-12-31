@@ -41,21 +41,26 @@ export function runTrail(g, n, op) {
 export const DEUS_MAX = 3;
 export const deusOf = g => ((g.trail || {}).deus) || {n: DEUS_MAX};
 export const deusOn = g => ['both', 'points'].includes(houseRule(g, 'dead'));
+const seated = (g, cid) => Object.values(g.cards || {}).some(c => !c.away && c.card.cid === cid);
+/** MD-226 (owner, 2026-12-30): the dead of this game who have no seat any more, somebody new came for them or the party went on without them: [{cid, nm, at}], the latest first. */
+export const leftDead = g => [...((g.tally || {}).lost || [])].reverse().filter((x, i, l) => x.cid && !seated(g, x.cid) && l.findIndex(y => y.cid === x.cid) === i);
+/** Did the party leave this dead one in another place? Whoever lies here just gets up. */
+export const isLeft = (g, cid) => !!g.map && !(g.pos || {})['c:' + cid];
 /** Why `cid` cannot be brought back now: '' when they can, null when there is no offer to make. */
 export function deusWhy(g, cid) {
-  const e = g.enc; if (!deusOn(g) || !isGone(g, 'c:' + cid) || !Object.values(g.cards || {}).some(c => !c.away && c.card.cid === cid)) return null;
+  const e = g.enc; if (!deusOn(g) || !(seated(g, cid) ? isGone(g, 'c:' + cid) : leftDead(g).some(x => x.cid === cid))) return null;
   if (!Object.values(g.cards).some(c => !c.away && !(g.dying || {})['c:' + c.card.cid])) return null;   // nobody is left to tell the tale: that is Game over
   return e && (e.phase !== 'free' || e.defeat) ? 'After the fight.' : deusOf(g).n > 0 ? '' : 'No points left.';
 }
 /** Points to show: how many are in hand, or null where a game has none (the house rule, or not dealt out yet). */
 export const deusShown = g => deusOn(g) && (g.trail || {}).deus ? g.trail.deus.n : null;
 export function reduceDeus(g, op, h) {   // h: {dm}
-  const d = op.d && typeof op.d === 'object' ? op.d : {}, name = cid => ((Object.values(g.cards || {}).find(c => !c.away && c.card.cid === cid) || {card: {}}).card.name) || 'Someone';
+  const d = op.d && typeof op.d === 'object' ? op.d : {}, name = cid => ((Object.values(g.cards || {}).find(c => !c.away && c.card.cid === cid) || {card: {}}).card.name) || (leftDead(g).find(x => x.cid === cid) || {}).nm || 'Someone';
   switch (op.k) {
     case 'g/deus': {   // {cid}: a point brings a dead one back; their device sees to the sheet. {start: 0-3}: the points a game begins with, once, before anything is counted
       if (d.start !== undefined) return op.a !== h.dm || (g.trail || {}).deus || !Number.isInteger(d.start) || d.start < 0 || d.start > DEUS_MAX ? g : {...g, trail: {...(g.trail || {at: 0, by: {}}), deus: {n: d.start}}};
       if (op.a !== h.dm || typeof d.cid !== 'string' || deusWhy(g, d.cid) !== '') return g;
-      const key = 'c:' + d.cid, {[key]: _x, ...dying} = g.dying, u = deusOf(g), e = g.enc, w = 'is back from the dead. Do not ask how';
+      const key = 'c:' + d.cid, {[key]: _x, ...dying} = g.dying || {}, u = deusOf(g), e = g.enc, w = isLeft(g, d.cid) || !seated(g, d.cid) ? 'was not as dead as your medicine check said' : 'is back from the dead. Do not ask how';
       return tell({...g, dying, trail: {...(g.trail || {at: 0, by: {}}), deus: {...u, n: u.n - 1}}, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down || {}).filter(([k]) => k !== key))}} : {})}, `${name(d.cid)} ${w}.`, {k: 'up', t: key, w});
     }
     case 'g/recruit': {   // {cid, for}: `cid`, just seated, takes the place of `for`, who is dead and leaves the table; one fight short of the next level

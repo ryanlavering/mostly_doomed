@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
-import { deusOf, deusWhy } from '../src/table/trail.js';
+import { deusOf, deusWhy, leftDead } from '../src/table/trail.js';
 import { newcomerLevel, nearlyXp, timeFor, deadSeats, roundChance, COMES, START_POINTS } from '../src/table/deus.js';
 import { TOUGH } from '../src/map/scene.js';
 import { encode, makeMap } from '../src/map/grid.js';
@@ -43,6 +43,12 @@ test('@quick MD-81: the points a game begins with go by the danger: 3, 3, 2, 1, 
   expect(deusOf(none)).toEqual({ n: 0 }); expect(deusWhy(none, 'a')).toBe('No points left.'); expect(red(none, 'g/deus', { start: 3 }), 'once').toBe(none); expect(red(g, 'g/deus', { start: 2 }, 'p')).toBe(g);
   for (const bad of [4, -1, 1.5, '2', null]) expect(red(g, 'g/deus', { start: bad })).toBe(g);
   let on = red(start(), 'g/deus', { start: 0 }); for (let i = 0; i < 5; i++) on = scene(on); expect(deusOf(on), 'none are earned').toEqual({ n: 0 });
+});
+test('@quick MD-226: one whose place was taken can be brought back too: by the DM, with a point, after the fight; and only once', () => {
+  let g = dead(enter(start()), 'a'); g = { ...g, tally: { maps: 0, won: 0, ran: 0, foes: 0, back: 0, neu: 0, who: {}, lost: [{ cid: 'a', nm: 'A', by: '', at: 'T' }] } }; expect(leftDead(g), 'still has the seat').toEqual([]);
+  g = red(seat(g, 'n', 2), 'g/recruit', { cid: 'n', for: 'a' }); expect(leftDead(g).map(x => x.cid)).toEqual(['a']); expect(deusWhy(g, 'a')).toBe(''); expect(deusWhy(g, 'x')).toBe(null); expect(red(g, 'g/deus', { cid: 'a' }, 'p')).toBe(g);
+  expect(deusWhy({ ...g, enc: { ...g.enc, phase: 'combat', order: ['c:b'], turn: 0, round: 1 } }, 'a')).toBe('After the fight.'); expect(deusWhy({ ...g, trail: { ...g.trail, deus: { n: 0 } } }, 'a')).toBe('No points left.'); expect(deusWhy(red(g, 'g/allowset', { on: false, dead: 'new' }), 'a')).toBe(null);
+  const up = red(g, 'g/deus', { cid: 'a' }); expect(deusOf(up).n).toBe(2); expect(up.elog.at(-1)).toBe('A was not as dead as your medicine check said.'); expect(up.tally).toMatchObject({ lost: [], back: 1 }); expect(red(up, 'g/deus', { cid: 'a' })).toBe(up);
 });
 test('MD-81: a game that begins at doomed has no points, and an easier danger later gives none', async ({ app, page }) => {
   test.setTimeout(60000); await page.addInitScript(() => { if (!localStorage.getItem('md.table.tough')) localStorage.setItem('md.table.tough', 'doomed'); }); await party(app, page, 'manual');
@@ -117,4 +123,18 @@ test('MD-169: nobody answers in ten seconds: the dead are left and the game move
   test.setTimeout(90000); await party(app, page, 'auto'); const q = page.locator('#tabledrawer [data-decide="deus"]'); await expect(q).toBeVisible(); await expect(q).toHaveCount(0, { timeout: 20000 }); expect((await state(page)).deus.n).toBe(2);
   await page.evaluate(() => { localStorage.setItem('md.table.tiebreak', '0'); const t = window.__pdTable, c = window.__cids[1]; window.__pd.charOps.hp(c, 'damage', 200); t.submit('g/down', { key: 'c:' + c, dead: true }); }); await page.waitForTimeout(1500); await expect(q).toHaveCount(0);
   await page.locator('#tabledrawer [data-tally]').click(); await page.locator('#tabledrawer [data-deusbox]').getByRole('button', { name: /^Bring .* back for 1 point$/ }).first().click(); await expect.poll(async () => (await state(page)).deus.n).toBe(1);
+});
+
+for (const how of ['replaced', 'left']) test(`MD-226: a hero left for dead (${how}) catches up in a later place: the star, one point, their old level, in by the way the party came, with a word to say`, async ({ app, page }) => {
+  test.setTimeout(60000); await party(app, page, 'manual'); await until(page, () => !!(window.__pdTable.view().game.trail || {}).deus); const n = (await state(page)).deus.n;
+  await page.evaluate(async how => { const { encode, makeMap } = await import('/src/map/grid.js'), D = await import('/src/table/deus.js'), P = await import('/src/table/party.js'), t = window.__pdTable, pd = window.__pd, [a, b, c] = window.__cids;
+    if (how === 'replaced') P.unseat(t, a); t.submit('g/leave', {}); t.submit('g/map', { enc: encode(makeMap(12, 10)), label: 'New' }); for (const k of [b, c]) pd.charOps.edit(k, { level: 4, xp: 2700 });
+    [b, c].forEach((k, i) => t.submit('g/place', { key: 'c:' + k, x: 1, y: 1 + i })); D.tickPoints(t, t.view().game, true); [b, c].forEach((k, i) => t.submit('g/place', { key: 'c:' + k, x: 10, y: 7 + i })); t.submit('g/enc', { calm: true }); }, how);
+  await page.waitForTimeout(900); await page.setViewportSize({ width: 320, height: 700 }); await page.locator('#tabledrawer [data-tally]').click(); const box = page.locator('#tabledrawer [data-deusbox]'), row = box.locator('[data-deusrow]'); await expect(row).toHaveCount(1); if (how === 'replaced') await expect(row).toContainText(/was left for dead: Old\..*Comes back at level 3\./);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/left-${how}.png` });
+  const b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); expect(await b.evaluate(x => x.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44); await b.click(); await expect(row).toHaveCount(0);
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === window.__cids[0] && c.card.hp.cur > 0));
+  const r = await page.evaluate(() => { const g = window.__pdTable.view().game, id = window.__cids[0], ch = window.__pd.bag.characters.find(c => c.id === id), card = Object.values(g.cards).filter(c => c.card.cid === id); return { seats: card.length, level: card[0] && card[0].card.level, pos: g.pos['c:' + id], hp: ch.hp.cur === Math.floor(ch.hp.max / 2), up: card[0] && card[0].card.hp.cur > 0, dead: !!(ch.death && ch.death.f >= 3), dying: g.dying, n: g.trail.deus.n, say: (g.events.find(e => /catches up/.test(e.w || '')) || {}).say, log: g.elog.slice(-2) }; });
+  expect(r).toMatchObject({ seats: 1, level: 3, hp: true, up: true, dead: false, dying: {}, n: n - 1, say: { t: expect.stringMatching(/\w/) } }); expect(Math.max(Math.abs(r.pos.x - 1), Math.abs(r.pos.y - 1)), 'where the party came in').toBeLessThanOrEqual(1); expect(r.log.join(' ')).toMatch(/not as dead as your medicine check said\. .* catches up with the party after many wrong turns\./);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(700); expect((await state(page)).dying).toEqual({}); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/late-${how}.png` });
 });

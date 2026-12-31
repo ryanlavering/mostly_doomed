@@ -16,7 +16,7 @@ export function epitaphBox(g, $) { return $('div', { class: 'epitaph', 'data-epi
 /** MD-164 (owner, 2026-12-29: "I don't think I've seen the DeM points in the UI"): how many, what they do, and the button to spend one, in Full auto too. */
 function deusBox({ t, g, $, solo }) {
   const n = solo && !(partyOver(g) || {}).kind ? deusShown(g) : null; if (n === null) return [];
-  return [$('div', { 'data-deusbox': n }, $('h3', {}, ...giLabel('star', 'Deus ex machina')), $('p', {}, `${pointsLeft(g)}. A point brings one dead hero back after a fight. You spend it, never the bots.${n ? ' No more are earned in this game.' : ''}`), ...deusRows({ t, g, $ }))];
+  return [$('div', { 'data-deusbox': n }, $('h3', {}, ...giLabel('star', 'Deus ex machina')), $('p', {}, `${pointsLeft(g)}. A point brings one dead hero back after a fight, at the level they had. One you left behind catches up with you. You spend it, never the bots.${n ? ' No more are earned in this game.' : ''}`), ...deusRows({ t, g, $ }))];
 }
 export function scoreSheet({ t, g, $, solo = false }) {
   const deus = deusBox({ t, g, $, solo });
