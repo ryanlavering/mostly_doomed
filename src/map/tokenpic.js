@@ -88,9 +88,23 @@ const VILLAGERS = ['man1', 'woman1', 'man2', 'woman2'];
 export const villager = (name, set) => { const n = sum(name) % 4; return set === 'tiny' ? 'tiny/' + VILLAGERS[n] : `crawl/=human${n + 1}+=plain1`; };
 /** One of the drawn sets, not an emoji? */
 export const isPic = p => /^(crawl|tiny)\//.test(p);
+/* MD-260 (owner, 2026-12-31): whoever is down is drawn in grey. By blending, not with a canvas filter, which Safari has not. */
+export const GREY_VEIL = 'rgba(38,40,48,.3)';
+/** Takes the colour out of what is on the canvas inside the given shape, and dims it a little. */
+export function fade(x, fill) { x.save(); x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = GREY_VEIL; fill(); x.restore(); }
+function greyCopy(src) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = src.width; c.height = src.height; x.drawImage(src, 0, 0); fade(x, () => x.fillRect(0, 0, c.width, c.height));
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0); c.dataset.pic = src.dataset.pic || ''; c.dataset.grey = '1'; return c;
+}
+const greyed = p => p.grey || (p.grey = greyCopy(big(p))), greyEmojis = new Map();
+function greyEmoji(x, e, cx, cy, r) {
+  const m = x.getTransform ? x.getTransform() : null, n = Math.max(8, Math.ceil(r * 1.4 * (m ? Math.hypot(m.a, m.b) || 1 : 1))), id = e + n; let c = greyEmojis.get(id);
+  if (!c) { const s = document.createElement('canvas'); s.width = s.height = n; drawEmoji(s.getContext('2d'), e, n / 2, n / 2, n / 1.4); c = greyCopy(s); if (greyEmojis.size > 60) greyEmojis.clear(); greyEmojis.set(id, c); }
+  x.drawImage(c, cx - r * .7, cy - r * .7, r * 1.4, r * 1.4);
+}
 /** Draws it with its middle on (cx, cy) on a token `r` across. A small animal is drawn a little larger than its share, so that it can be made out. */
-export function drawPic(x, pic, cx, cy, r) {
-  if (!isPic(pic)) return drawEmoji(x, pic, cx, cy, r);
+export function drawPic(x, pic, cx, cy, r, grey = false) {
+  if (!isPic(pic)) return grey ? greyEmoji(x, pic, cx, cy, r) : drawEmoji(x, pic, cx, cy, r);
   const p = cut(pic), s = Math.min(r * (pic[0] === 't' ? .84 : 1) / p.ink, r * 1.35 / p.z), w = p.z * s, m = x.getTransform ? x.getTransform() : null, k = s * (m ? Math.hypot(m.a, m.b) || 1 : 1), was = x.imageSmoothingEnabled;   // the small set is square and dark at the edge: it leaves more of the ring to see
-  x.imageSmoothingEnabled = k !== 1; x.drawImage(k > 1.4 ? big(p) : p.c, cx - w / 2, cy - w / 2, w, w); x.imageSmoothingEnabled = was;
+  x.imageSmoothingEnabled = k !== 1; x.drawImage(grey ? greyed(p) : k > 1.4 ? big(p) : p.c, cx - w / 2, cy - w / 2, w, w); x.imageSmoothingEnabled = was;
 }

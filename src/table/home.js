@@ -6,13 +6,14 @@ import { doorSide } from './door.js';   // MD-129
 import { tradeSheet } from './tradepane.js';
 import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
-import { exploreOn } from './wrap.js';
+import { canFill, filled, toggleFull } from './fullscreen.js';   // MD-259
+import { exploreOn, levelRows } from './wrap.js';
 import { nowParts, nameOf } from './nowpane.js';
 import { logBox, fullLog } from './logview.js';
 import { moveOn } from './onward.js';   // MD-199
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw, foldSheet, sheetFolded } from './sheets.js';
 import { foldBar, swipe, awayForm, FOLD_CSS } from './fold.js';
-import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
+import { partyRow, memberCard, glanceCard, takeOverOf, members, row } from './partyrow.js';
 import { showToken, enterEdit, mapHeld, followFight } from '../map/mappane.js';
 import { viewChip } from '../map/layers.js';
 import { orderChip, mayOrder } from './orderspane.js';
@@ -23,7 +24,7 @@ import { tickSound } from './sound.js';
 import { deviceBox, DEVICE_CSS } from './devicebox.js';   // MD-157
 import { cheer, CHEER_CSS } from './cheer.js';
 import { bugSheet, BUG_CSS } from './bugreport.js';   // MD-200
-import { fillParty, PARTY_SIZE } from './party.js';
+import { fillParty, PARTY_SIZE, joinedSheet, anyJoined } from './party.js';
 import { activeKey, isLost } from './encounter.js';
 import { plays } from './now.js';
 import { takeButton, foldable, foldBox } from './watch.js';
@@ -34,7 +35,7 @@ import { TIE_CSS } from './tiebreak.js';
 import { pending, counting } from './allow.js';
 import { whySheet } from './allowpane.js';
 import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
-import { manual } from './decide.js';
+import { manual, playsItself } from './decide.js';
 import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 import { handEntry } from './hand.js';
@@ -50,10 +51,10 @@ export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
 const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'map'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help'], ['bug', 'Report a bug', 'bug']];
 const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
-const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
+const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -129,6 +130,8 @@ function placeDoor(t) {
   if (!side) { if (!old) return; old.remove(); } else if (ui.map.nextSibling !== side) ui.map.after(side); else return;
   refitMap(); setTimeout(() => t.emit('state'), 0);   // the map has another width now
 }
+/** Is there a column beside the map (the container rule below)? */
+const roomy = () => !!ui && ui.home.clientWidth >= 760;
 /** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
 export function drawHome({ t, g, view, me, isDM, $, B, board, tools, zoom, shown, nowOpts }) {
   if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t, head: ctx && ctx.head };
@@ -183,13 +186,14 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, zoom, shown
       b('Build a map', () => enterEdit(t))].filter(Boolean);
     else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
   } else if (stage === 'party' && !handEntry(g, me)) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
-  const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
-  if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
-  else if (B.next && canRoll && !setup) buttons = [g.enc && g.enc.defeat ? b('Next adventure', () => openSheet('roll')) : b('Move on', () => { moveOn(t, g); }, { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
+  const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore') && (!playsItself(t) || levelRows(g, me, isDM).length > 0);   // PD-465; in Full auto the rest happens by itself (MD-256)
+  if (wrapping) buttons = [b('Keep exploring', () => exploreOn(t, g, isDM), { class: 'primary' }), b('After the fight', () => openSheet('wrap'), { title: 'XP, new levels, a rest' }), ...buttons].slice(0, MAX_BUTTONS);
+  else if (B.next && canRoll && !setup) buttons = [g.enc && g.enc.defeat ? b('Next adventure', () => openSheet('roll')) : b('Next place', () => { moveOn(t, g); }, { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
   if (firstCard && !g.map && firstCard.classList.contains('tostart')) for (const x of buttons) x.classList.remove('primary');   // MD-23: the card's row has the one gold button
   const foe = !sel && aim && !aim.thing && (aim.peek || aim.sel), book = foe && foe[0] === 'm' ? bookOf(g, isDM, foe) : null;   // MD-123: beside the words, so it takes no place from the four buttons
   const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, ...giLabel('book', 'Read')) : null;
   let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null), read);
+  const glance = sel && !ask && roomy() ? glanceCard({ t, g, me, isDM, key: sel.key }) : null; if (glance) hint = $('div', { class: 'hglance', 'data-glance': sel.key }, glance);   // MD-255
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
     const to = takeOverOf(g, isDM, sel.key);
@@ -223,7 +227,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), key === 'maptools' && !isDM ? 'Map' : label);   // MD-215: a player's has the zoom and no clock
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(allowed).slice(0, MAX_MENU).map(entry)),
-    $('div', { class: 'mfoot' }, ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
+    $('div', { class: 'mfoot' }, ...(canFill() ? [$('button', { type: 'button', class: 'mout', 'data-full': '', 'aria-pressed': String(filled()), onclick: () => toggleFull().then(ok => { if (ok) homeSheets(); }) }, filled() ? 'Leave full screen' : 'Full screen')] : []), ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
       ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...giLabel('dice', 'Back to the dice'))] : []),
       ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
       ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : []))];   // PD-476, play.html
@@ -245,7 +249,8 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
     maptools: [zoom, id === 'maptools' ? $('div', { class: 'menulist' }, ...MAPTOOLS.filter(allowed).map(entry)) : null],
     story: id === 'story' ? [$('div', { class: 'menulist' }, ...story())] : [], help: id === 'help' ? [$('div', { class: 'menulist' }, ...help())] : [],
-    menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
+    menu: menu(), joined: id === 'joined' ? joinedSheet({ t, g, $ }) : [],
+    party: [...B.party, isDM && anyJoined(t, g) ? $('button', { type: 'button', class: 'mi', 'data-tojoined': '', onclick: () => pushSheet('joined') }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi('person', 20)), 'Who joined for this game') : null, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     bug: bugSheet({ t, isDM, $, open: id === 'bug' }),
     dice: id === 'dice' ? [diceBox({ t, $ })] : [],
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [deviceBox({ t, $, isDM }), ...tools, ...B.rules],
@@ -344,6 +349,6 @@ export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}
  #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}
- #tabledrawer .hmid,#tabledrawer .hmid.folded{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
+ #tabledrawer .hact:has(.hglance){max-height:78%}#tabledrawer .hglance{padding:4px 0}#tabledrawer .hmid,#tabledrawer .hmid.folded{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
  #tabledrawer .hsheet{left:auto;width:350px;top:46px;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--gt-line)}#tabledrawer .hveil{right:350px;width:auto;background:transparent}
 }`;

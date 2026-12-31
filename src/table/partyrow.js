@@ -16,6 +16,8 @@ import { host } from './host.js';
 import { openSheet } from './sheets.js';
 import { uidOf, isMine } from './owners.js';
 import { handEntry, putAway } from './hand.js';
+import { heeds, orderWords } from './orders.js';
+import { lookWords } from './feats.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /** Everyone of the party, then its allies: [{key, uid, c (a card entry) | npc, name}]. */
@@ -91,13 +93,25 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
       stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), hpe)];
 }
 /** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
-function sheetCard(t, g, m, { me, isDM, conds }) {
+function sheetCard(t, g, m, { me, isDM, conds, glance = null }) {
   const c = m.c, key = m.key, cid = c.card.cid, held = (c.seat ? isDM : isMine(g, me, c) && !putAway(g, me, key)) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
   const tags = [c.bot ? 'A bot plays' : isMine(g, me, c) && !c.seat ? 'You' : null].filter(Boolean), color = c.token && c.token.color;
   const opts = { conds, color, tags, act: held ? view => openSheetFor(cid, view) : undefined, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
+  if (glance) Object.assign(opts, { size: 'glance', actions: [], open: undefined, act: undefined, now: glance });
   const node = held ? host().memberCard(cid, opts) : host().publicMemberCard(c.card, opts);
-  if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;
+  if (held && !glance) node.querySelector('.chc-acts button').dataset.sheet = cid;
   return node;
+}
+/** What somebody is about, in a few words: from what everybody at the table can see. */
+export function aimOf(g, key) {
+  const e = g.enc, dy = (g.dying || {})[key]; if (dy || !e || e.defeat || isGone(g, key)) return ''; const heard = ['go', 'foe', 'will'].some(k => heeds(g, key, k)) || (g.orders || {}).head ? orderWords(g) : '', load = (g.carry || {})[key];
+  if (load) return `Carries ${load.slice(2)}`.replace(load.slice(2), (Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === load) || { card: { name: 'somebody' } }).card.name);
+  if (e.phase === 'combat') { const i = (e.order || []).indexOf(key), n = i < 0 ? -1 : (i - e.turn + e.order.length) % e.order.length; return [n === 0 ? 'Takes a turn' : n === 1 ? 'Is up next' : 'Fights', heard && `order: ${heard}`].filter(Boolean).join(', '); }
+  const f = (g.feats || []).find(x => x.ask && x.ask.key === key); if (f) return lookWords(f); if (heard) return `Order: ${heard}`; return (e.queue || []).some(q => q.key === key) ? 'On the way somewhere' : e.phase === 'free' ? 'Looks around' : '';
+}
+/** MD-255 (owner, 2026-12-31): a tapped member beside the map, where there is room for it: the card at a glance. null for an ally without a sheet. */
+export function glanceCard({ t, g, me, isDM, key }) {
+  const m = members(g).find(x => x.key === key); return m && m.c ? sheetCard(t, g, m, { me, isDM, conds: condsOf(g, m).filter(x => !/^concentrating/i.test(x)), glance: [['Now', aimOf(g, key)]] }) : null;
 }
 export const DSAVE_CSS = `
 #tabledrawer .dsaves{display:flex;align-items:center;gap:2px;height:9px}#tabledrawer .dsaves i{flex:none;width:8px;height:8px;box-sizing:border-box;border:1px solid #9aa3ad;border-radius:50%}#tabledrawer .dsaves .gap{width:3px;border:0}

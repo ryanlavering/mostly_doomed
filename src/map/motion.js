@@ -109,6 +109,8 @@ export function newsIn(t, g, key) {
   return Math.max(0, Math.ceil(at - now));
 }
 const aims = (s, key) => s.target === key || !!(s.hits && s.hits.includes(key));
+/** MD-260: is a blow at this one still in the air? Until it lands, nothing on the board tells how it ends. */
+export const awaits = key => struck(key, clock());
 const struck = (key, now) => [...reg.strikes.values()].some(s => aims(s, key) && impactAt(s) > now);
 const FALL_MS = 650;
 /** The tokens to draw: those on the board, plus one that has just fallen and whose killing blow has not arrived yet. */

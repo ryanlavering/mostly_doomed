@@ -3,6 +3,7 @@
 import { houseRule } from './allow.js';
 import { voters } from './flight.js';
 import { nearestWay } from './fleebot.js';
+import { ranFrom } from './journey.js';
 import { activeKey, isMonsterKey, isOut } from './encounter.js';
 import { rollCheck } from './exam.js';
 import { creeping } from './quiet.js';
@@ -27,7 +28,7 @@ export function tickSneak(t, g) {
 let look = { id: '', n: 0 }; const TRIES = 8;
 /** The way past them: another one than they came in by, when it can be walked to; the ground up to it is shown to the party first. undefined: not on the board yet, ask again. null: none, not even back. */
 export function wayPast(t, g) {
-  const l = loadLocal(t) || {}, on = l.entries || [], back = () => nearestWay(g, on, !!(g.map.mood && g.map.mood.out)), id = `${g.map.label}:${g.enc.n}`;
+  const l = loadLocal(t) || {}, on = l.entries || [], back = () => nearestWay(g, on, !!(g.map.mood && g.map.mood.out), ranFrom(t)), id = `${g.map.label}:${g.enc.n}`;
   if (look.id !== id) { const way = l.cells && l.w === g.map.w && l.h === g.map.h ? nearestWay({ ...g, map: l }, on.slice(1)) : null; look = { id, n: 0, way }; if (way) showWay(t, voters(g).map(k => g.pos[k]), way); }
   if (!look.way) return back();
   return nearestWay(g, on.filter(e => e.x === look.way.x && e.y === look.way.y)) || (++look.n < TRIES ? undefined : back());

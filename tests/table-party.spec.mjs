@@ -1,7 +1,7 @@
-// PD-451: a Just me party. Tick bag characters, fill up to four with temporary ones, keep the survivors.
+// PD-451: a Just me party. Tick bag characters, fill up to four with temporary ones, keep whom you like (MD-257: from the menu).
 import { test, expect } from './helpers/app.mjs';
 import { openTable, openMore, until, createMap, openSheet, closeSheet, fullAuto, justMe } from './helpers/table.mjs';
-import { pickClasses, partyLevel, overFor, ROLES } from '../src/table/party.js';
+import { pickClasses, partyLevel, ROLES } from '../src/table/party.js';
 import { quickCharacter, arrayForClass } from '../src/creator.js';
 import { normalizeCharacter, spellLimits, CLASS_RULES } from '../src/characters.js';
 
@@ -30,17 +30,7 @@ test('@quick a newcomer of any class and level is a whole, valid sheet with gear
   expect(quickCharacter(rngOf(1), { class: 'Fighter', level: 5 }).patch.xp).toBe(6500);
 });
 
-test('@quick the survivors card waits for a fight that began after they joined to be over', () => {
-  const ch = { id: 'a', temporary: { since: 1 } };
-  expect(overFor({ combats: 1, enc: null }, ch)).toBe(false);
-  expect(overFor({ combats: 2, enc: { phase: 'combat' } }, ch)).toBe(false);
-  expect(overFor({ combats: 2, enc: { phase: 'combat', defeat: true } }, ch)).toBe(true);
-  expect(overFor({ combats: 2, enc: { phase: 'free' } }, ch)).toBe(true);
-  expect(overFor({ combats: 2, enc: null }, ch)).toBe(true);
-  expect(overFor({ combats: 2, enc: null }, { id: 'b' })).toBe(false);
-});
-
-test('tick a bag character, fill to four, reload in mid-fight, then keep a survivor', async ({ app, page }) => {
+test('tick a bag character, fill to four, reload in mid-fight, then keep one of them from the menu', async ({ app, page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Mira'); o.edit(id, { class: 'Wizard', level: 3, xp: 900, hitDie: 6, hp: { max: 17, cur: 17 } }); });
@@ -72,30 +62,21 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   await page.reload(); await app.ready(); await start(); await until(page, () => window.__pdTable && window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 4);
   const after = await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id), hurt.id);
   expect(after.temporary).toEqual(before.temporary); expect(after.items.length).toBe(before.items.length); expect(after.level).toBe(3);
-  await expect(page.locator('#tabledrawer [data-survivors]')).toHaveCount(0);
+  await expect(page.locator('#tabledrawer [data-joined]')).toHaveCount(0);
 
   // one dies, the goblin falls
   await until(page, () => window.__pdTable.view().game.enc.phase === 'combat');
   await page.evaluate(id => window.__pdTable.submit('g/down', { key: 'c:' + id, dead: true }), doomed.id);
   await until(page, () => { const t = window.__pdTable; if (t.view().game.enc.phase !== 'combat') return true; t.submit('g/down', { key: 'm:Goblin' }); return false; });
-  const card = page.locator('#tabledrawer [data-survivors]');
-  await page.locator('#tabledrawer').getByRole('button', { name: 'Wrap up', exact: true }).click();   // PD-465: the list is in Wrap up
-  await expect(card.locator('[data-survivor]')).toHaveCount(2); await expect(card.locator(`[data-fallen="${doomed.name}"]`)).toContainText('fallen');
-  await expect(card.getByRole('button', { name: `Keep ${doomed.name}` })).toHaveCount(0);
-  await page.screenshot({ path: 'test-results/shots/party-survivors-390.png' });
-  await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: 'test-results/shots/party-survivors-1280.png' });
-  await page.reload(); await app.ready(); await start(); await page.locator('#tabledrawer').getByRole('button', { name: 'Wrap up', exact: true }).click(); await expect(card.locator('[data-survivor]')).toHaveCount(2);
-
+  await until(page, () => window.__pdTable.view().game.enc.phase === 'free'); await expect(page.locator('#tabledrawer')).not.toContainText(/Survivors|who stays/i);   // MD-257: nothing asks
+  const list = async () => { await (await openSheet(page, 'party')).locator('[data-tojoined]').click(); return page.locator('#tabledrawer [data-sheet="joined"]'); }; let card = await list();
+  await expect(card.locator('[data-joined]')).toHaveCount(3); await expect(card.locator('[data-joined]').last()).toHaveAttribute('data-joined', doomed.name); await expect(card.locator('[data-fallen]')).toContainText('fallen'); await expect(card.locator('[data-joined="Mira"]')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/shots/party-joined-390.png' }); expect(await page.evaluate(() => document.querySelector('#tabledrawer').scrollWidth <= 390)).toBe(true);
   const hp = await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id).hp, hurt.id);
-  await card.getByRole('button', { name: `Keep ${hurt.name}` }).click(); await expect(card.locator('[data-kept]')).toContainText(hurt.name);
-  expect(await page.evaluate(() => window.__pd.bag.characters.filter(c => !c.temporary).map(c => c.name).sort())).toEqual(['Mira', hurt.name].sort());
-  await card.getByRole('button', { name: 'Let the others go' }).click(); await expect(card.locator('[data-let-go]')).toContainText(third.name);
-  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 2);
-  await card.getByRole('button', { name: 'Undo' }).click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
-  await expect(card.getByRole('button', { name: `Keep ${third.name}` })).toBeVisible();
-  await card.getByRole('button', { name: 'Let the others go' }).click(); await card.getByRole('button', { name: 'Done' }).click();
-  await expect(card).toHaveCount(0);
-  expect(await page.evaluate(() => window.__pd.bag.characters.map(c => c.name).sort())).toEqual(['Mira', hurt.name].sort());
+  await card.getByRole('button', { name: `Keep ${hurt.name}` }).click(); await expect(card.locator('[data-kept]')).toContainText(hurt.name); await expect(card.locator('[data-joined]')).toHaveCount(2);
+  const own = () => page.evaluate(() => window.__pd.bag.characters.filter(c => !c.temporary).map(c => c.name).sort()); expect(await own()).toEqual(['Mira', hurt.name].sort());
+  await count(4);   // whoever is kept plays on
+  await page.reload(); await app.ready(); await start(); expect(await own()).toEqual(['Mira', hurt.name].sort()); card = await list(); await expect(card.locator('[data-joined]')).toHaveCount(2); await expect(card.locator(`[data-joined="${third.name}"]`)).toBeVisible();
   expect(await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id).hp, hurt.id)).toEqual(hp);
 });
 

@@ -19,6 +19,8 @@ import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.j
 import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
 import { tickStory, exportStory, importStory } from './story.js';   // MD-33
+import { tickSaga, exportSaga, importSaga } from './saga.js';   // MD-251
+import { renderChoice } from './sagapane.js';
 import { tickOnward, leaving, moveOn } from './onward.js';
 import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
@@ -89,7 +91,7 @@ import { host } from './host.js';
 import { onePageOn, watchPages } from './onepage.js';
 import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
-import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
+import { cardFor, hexOf, isSolo, renderWho, PARTY_CSS } from './party.js';   // PD-451
 import { uidOf, firstOf, isMine, entriesOf, guestEntry, isGuests, guestly } from './owners.js';
 import { inHand, putAway, handEntry, setShut } from './hand.js';
 import { ensureCover, tickPhone, several, onePerson, setOnePerson } from './phone.js';   // MD-19
@@ -177,13 +179,13 @@ function renderGame({ table: t, view, $ }) {
   const wrap = toWrap(t, g) && (isDM || levelRows(g, me, false).length > 0), parts = {};   // PD-465: after a fight these are in Wrap up, not in the line of questions
   { const xp = !(isDM && (asksAward(t) || (manual(t) && !wrap))) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else if (!playsItself(t)) B.later.push(xp); }   // in Full auto it is given out a moment later
     }   // PD-360
-  if (isDM) { const sv = !arriving() && renderSurvivors({ table: t, g, $ }); if (sv && wrap) parts.survivors = sv; else if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
   { const rc = (arriving() || !g.map) && playsItself(t) && Object.values(g.cards).every(c => c.away || c.bot || guestly(g, c)) ? null : renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   if (!manual(t)) B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35: in Manual they are lines of the list
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const fl = renderFlight({ t, g, me, isDM, $ }); if (fl) B.needs.unshift(fl); }   // MD-53
+  { const ch = renderChoice({ t, g, me, isDM, $ }); if (ch) B.needs.unshift(ch); }   // MD-251
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
@@ -290,7 +292,7 @@ function renderGame({ table: t, view, $ }) {
     if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card', 'data-qk': 'held', 'data-nonstop': '', 'data-after': '' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(uidOf(...held))} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-qk': 'offer', 'data-nonstop': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
-    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} const home = comeHome(t); if (!home || home.moved) { applyInit(o.init); importLocal(t, o.map); } if (!home) { importWorld(t, o.world); importStory(t, o.story); } takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} const home = comeHome(t); if (!home || home.moved) { applyInit(o.init); importLocal(t, o.map); } if (!home) { importWorld(t, o.world); importStory(t, o.story); importSaga(t, o.saga); } takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', 'data-qk': 'restored:' + g.restored.at, 'data-nonstop': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
@@ -305,7 +307,7 @@ function renderGame({ table: t, view, $ }) {
     if (others.length) {   // the drawer is rebuilt on every op, so the chosen person is kept in inbox.handTo (a redraw between choosing and tapping used to blank the select and the tap did nothing)
       const sel = $('select', { 'aria-label': 'Hand over DM role', onchange: () => { inbox.handTo = sel.value; inbox.handNote = ''; } }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', Object.assign({ value: m.uid }, m.uid === inbox.handTo ? { selected: '' } : {}), m.name)));
       const send = to => { if (!to) { inbox.handNote = 'Choose who gets the DM role first.'; t.emit('state'); return; }
-        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), world: exportWorld(t), story: exportStory(t), sheets: packSheets(t, t.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
+        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), world: exportWorld(t), story: exportStory(t), saga: exportSaga(t), sheets: packSheets(t, t.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
         if (ok) { inbox.pendingTo = to; inbox.handNote = ''; } else inbox.handNote = `${nameOf(to)} is not reachable right now, so nothing was sent. Try again in a moment.`;
         t.emit('state'); };
       B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => send(sel.value || inbox.handTo) }, 'Hand over')),
@@ -337,7 +339,7 @@ function renderGame({ table: t, view, $ }) {
   B.wrapOn = wrap; B.wrap = [];
   if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
     if (isDM) { parts.offer = renderRestOffer({ table: t, g, isDM, $ });
-      parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => { moveOn(t, g); homeSheets(); } }, 'Move on')] : nextMapRow({ t, g, $ }))); }
+      parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Next place'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => { moveOn(t, g); homeSheets(); } }, 'Next place')] : nextMapRow({ t, g, $ }))); }
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
   if (isDM && isSolo(t, view)) B.device.push(doorCard({ t, $, lan: isLocalHost(location.hostname) && !savedLan() }));   // MD-129
@@ -353,7 +355,7 @@ function renderGame({ table: t, view, $ }) {
 }
 
 function wireWhispers(table) {
-  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
+  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), saga: exportSaga(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
   table.on('refused', ({ k, late }) => { const v = table.view(), g = v.game; if (late) stripNote(table, 'Some of what you did while away came too late, and was left out.'); else if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
@@ -364,7 +366,7 @@ function wireWhispers(table) {
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
     else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') deniedWhy(table, d.why);   // PD-463: the reason, after
-    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map, world: d.world, story: d.story, sheets: d.sheets, monsters: d.monsters };
+    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map, world: d.world, story: d.story, saga: d.saga, sheets: d.sheets, monsters: d.monsters };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); if (inbox.leaveAfter === from) { inbox.leaveAfter = null; setTimeout(() => table.leave(), 400); } }   // the leave flow: go once the new DM has the role
     table.emit('state');
   });
@@ -483,6 +485,7 @@ function tick() {
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && settleFeats(table, table.view().game)) table.emit('state');   // MD-24: what a look over something showed
   if (dm === me) tickStory(table, table.view().game);   // MD-33
+  if (dm === me && !arriving() && tickSaga(table, table.view().game)) table.emit('state');   // MD-251
   if (dm === me && speakUp(table)) for (const p of untold(table, table.view().game)) if (tellUntold(table, p)) table.emit('state');   // MD-25: a freed captive tells what they know
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && !arriving() && !waits(table)) tickLamps(table, table.view().game);   // MD-102: the bots make light before they look around

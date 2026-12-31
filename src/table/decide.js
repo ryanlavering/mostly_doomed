@@ -129,6 +129,7 @@ function sync(t, g) {
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
 export function waits(t) {
   if (talking()) return true;   // MD-210: somebody is speaking
+  if ((t.view().game.saga || {}).choice) return true;   // MD-251: the party has something to decide
   if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
   if (firstGone(t.view().game)) return true;   // MD-116: the game is over though somebody lives; nothing goes on by itself
@@ -204,12 +205,12 @@ function card(t, g, q) {
     case 'onward': {
       const ways = q.ways || [], step = v => () => { q.step = v; keep(t); t.emit('state'); }, go = to => () => { goOn = to + q.key; answer(t, q); };
       if (q.step === 'ways' && ways.length > 1) return ['Which way? A “?” is new ground.', [...ways.map((w, i) => [`${DIR_WORDS[w.dir][0].toUpperCase() + DIR_WORDS[w.dir].slice(1)}: ${w.to || '?'}`, go(`to:${w.dir}|`), i === ways.findIndex(x => !x.to)]), ['‹ Back', step('')]]];
-      return ['Nothing new here. Move on to the next adventure?', [['Move on', go(''), true], ...(ways.length > 1 ? [['Which way…', step('ways')]] : []), ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
+      return ['Nothing new here. Go on to the next place?', [['Next place', go(''), true], ...(ways.length > 1 ? [['Which way…', step('ways')]] : []), ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
     }
     case 'fight': {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
-        ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465
-        ['Explore on', () => answer(t, q, () => exploreOn(t, g, true))]]];
+        ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['After the fight', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465
+        ['Keep exploring', () => answer(t, q, () => exploreOn(t, g, true))]]];
       const w = g.award, { total, unknown } = xpOfAward(w, g), n = sharers(g, w).length;
       return [`The fight is over: ${total} XP, ${share(total, n, g)} each.${unknown.length ? ` None known for ${list(unknown)}.` : ''} ${hurtWords(g)}`, [
         ['Take the XP', () => { if (q.step !== 'xp') return; q.step = 'after'; keep(t); undoPoint(t, 'xp', 'XP'); t.submit('g/award', { id: w.id, total }); t.emit('state'); }, true]]];

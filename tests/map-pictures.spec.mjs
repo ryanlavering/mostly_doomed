@@ -57,3 +57,17 @@ test('@quick MD-145: a device that cannot keep up gets a lighter map, step by st
   const fast = pacer(); feed(fast, 17, 200); feed(fast, 34, 200); expect(fast.most()).toBe(2); feed(fast, i => i % 5 ? 17 : 300, 200); expect(fast.most(), 'a hitch now and then').toBe(2); feed(fast, 5000, 200); expect(fast.most(), 'away').toBe(2);
   const slow = pacer(); expect(feed(slow, 80)).toBe(1); expect(slow.most()).toBe(1.5); feed(slow, 20, 100); expect(slow.most()).toBe(1.5); feed(slow, 60); expect(slow.most()).toBe(1); expect(feed(slow, 90, 100)).toBe(0);
 });
+test('MD-260: whoever is down is drawn in grey, picture, emoji or letters, and in color again when up', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; loadMapRecord(t, { enc: encode({ w: 7, h: 5, cells: Array(35).fill('o') }), unrevealed: [], secret: [], name: 'Ward' }); t.emit('state'); });
+  await page.waitForFunction(() => window.__pdTable.view().game.map, null, { timeout: 8000 });
+  const keys = await page.evaluate(() => { const t = window.__pdTable, l = Object.values(t.view().game.cards).map(c => 'c:' + c.card.cid), real = t.view.bind(t); l.forEach((key, i) => t.submit('g/place', { key, x: 1 + i * 3, y: 2 }));
+    window.__down = null; t.view = () => { const v = real(); return window.__down ? { ...v, game: { ...v.game, dying: { [window.__down]: { st: 'dying', s: 0, f: 0 } } } } : v; }; return l; });   // held down: with hit points on the sheet the table would wake them at once
+  const cv = page.locator('#tabledrawer canvas[data-map]'), tint = i => cv.evaluate((c, i) => { const C = c.width / +c.dataset.w, x = Math.round((1 + i * 3 + .2) * C), y = Math.round(2.2 * C), n = Math.round(.6 * C), d = c.getContext('2d').getImageData(x, y, n, n).data; let s = 0; for (let k = 0; k < d.length; k += 4) s = Math.max(s, Math.max(d[k], d[k + 1], d[k + 2]) - Math.min(d[k], d[k + 1], d[k + 2])); return s; }, i);
+  for (const look of ['tiny', 'crawl', 'emoji', 'letters']) {
+    await page.evaluate(([look, k]) => { localStorage.setItem('md.table.tokens', look); window.__down = k; window.__pdTable.emit('state'); }, [look, keys[0]]); await expect(cv).toHaveAttribute('data-faces', look); await expect(cv).toHaveAttribute('data-grey', keys[0]);
+    await expect.poll(() => tint(1), { message: look + ', up' }).toBeGreaterThan(40); const grey = await tint(0); await cv.screenshot({ path: `test-results/shots/grey-${look}.png` });
+    await page.evaluate(() => { window.__down = null; window.__pdTable.emit('state'); }); await expect(cv).toHaveAttribute('data-grey', ''); await expect.poll(() => tint(0), { message: look + ', up again' }).toBeGreaterThan(40);
+    expect(grey, look + ', down').toBeLessThan(40);
+  }
+});

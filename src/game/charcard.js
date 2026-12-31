@@ -23,6 +23,8 @@ function fromSheet(c, packRef) {
   if (dead) return d;
   Object.assign(d, { stats: r.facts, down: r.down, attack: r.attack, pips: r.pips, conds: r.conditions, tags: [...r.tags], xp: r.progress && r.progress.text, known: rules.known });
   if (c.temporary) d.tags.push({ text: 'Temporary' });
+  const conc = Object.keys(c.active || {}).find(k => k.startsWith('conc:') && c.active[k]);   // MD-255: for the card at a glance
+  Object.assign(d, { abilities: ((rules.head && rules.head(c, ref)) || {}).abilities || [], gear: (c.items || []).filter(i => i.equipped).map(i => i.name), conc: conc ? conc.slice(5) : '' });
   return d;
 }
 
@@ -49,8 +51,8 @@ function hpRow(d, small) {
   return row;
 }
 
-function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img, act } = {}) {
-  const small = size === 'small', card = el('div', `chc ${small ? 'small' : 'full'}${d.dead ? ' fallen' : ''}`);
+function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img, act, now = [] } = {}) {
+  const small = size === 'small', glance = size === 'glance', card = el('div', `chc ${small ? 'small' : glance ? 'full glance' : 'full'}${d.dead ? ' fallen' : ''}`);
   card.style.setProperty('--cc', d.dead ? '#4a4f5c' : color || d.color);
   if (open && d.known !== false) { const o = button('chc-open', null, () => open()); o.setAttribute('aria-label', `${d.name}${d.dead}: open`); card.append(o); }
   const head = el('div', 'chc-head'), pic = el('span', 'chc-pic'), who = el('div', 'chc-who'); if (img && !d.dead) { const i = el('img', 'tok'); i.src = img; i.alt = ''; pic.append(i); } else pic.innerHTML = icon(classGlyph(d.cls, !!d.dead), small ? 20 : 26);
@@ -63,6 +65,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   const list = d.dead ? [] : conds || d.conds;
   if (d.note) card.append(el('div', 'chc-note', d.note));
   if (!small && d.stats.length) card.append(factGrid(d.stats));
+  if (glance && !d.dead && (d.abilities || []).length) { const row = el('dl', 'chc-abil'); for (const a of d.abilities) { const x = el('div'); x.append(el('dt', '', a.label), el('dd', '', a.value)); row.append(x); } card.append(row); }
   if (list.length) { const row = el('div', 'chc-conds'); for (const c of list) row.append(el('span', '', c)); card.append(row); }
   if (!small) {
     if (d.pips) {
@@ -78,6 +81,10 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
       card.append(foot);
     }
   }
+  if (glance) {   // MD-255: a line each, only where there is something to say
+    const rows = [...now, ...(d.dead ? [] : [['Concentrating', d.conc], ['In use', (d.gear || []).join(', ')]])].filter(([, v]) => v), box = el('dl', 'chc-lines');
+    for (const [k, v] of rows) { const x = el('div'); x.dataset.line = k.toLowerCase(); x.append(el('dt', '', k), el('dd', '', v)); box.append(x); } if (rows.length) card.append(box);
+  }
   if (actions.length) {
     const row = el('div', 'chc-acts'), why = [];
     for (const a of actions) { const b = button(a.primary ? 'primary' : '', a.label, a.onclick); b.disabled = !!a.disabled; if (a.why) { b.title = a.why; if (a.disabled && !why.includes(a.why)) why.push(a.why); } row.append(b); }
@@ -86,7 +93,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   return card;
 }
 
-/** `c` is a bag character. opts: {size: 'full'|'small', packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there. */
+/** `c` is a bag character. opts: {size: 'full'|'small'|'glance' (abilities, gear, concentration and `now`: [[what, words]]), packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there. */
 export function charCard(c, opts = {}) {
   const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; card.dataset.card = c.name; return card;
 }

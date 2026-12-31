@@ -1,6 +1,6 @@
 # Version 2.0: campaigns and quests (MD-244)
 
-A design note, 2026-12-31. Nothing here is built. The plots are spoilers and live in a private repository of their own (see "Where campaigns live"); what the owner has to decide is at the end.
+A design note, 2026-12-31. Built so far: story maps with beats and a choice, and packs (story-maps.md). The plots are spoilers and live in a private repository of their own (see "Where campaigns live"); what the owner has to decide is at the end.
 
 Owner, 2026-12-31:
 - "2 is when we start making our own stories within those rules."
@@ -102,6 +102,8 @@ We write the end and the story maps on paper first, then build only what they ne
 Done when: ten unattended games in a row reach an end, good or bad, without a stall; and the owner, watching one, can say what happened and why.
 
 ## For the owner to decide
+**Decided 2026-12-31:** the plot is picked, and the rest goes as recommended below.
+
 1. **Which plot?** The samples and a recommendation are in the campaigns repository.
 2. **How long is a campaign?** Recommended: about 25 to 40 places, five story maps, from level 1 to about 8. A few evenings of watching.
 3. **When the whole party dies?** Recommended: the journal survives. A new party finds it, a level lower, and goes on. A house rule for "it is over".

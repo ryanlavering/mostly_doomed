@@ -70,22 +70,22 @@ for (const [what, act] of [['a character is taken over', () => { const t = windo
   await page.evaluate(act); await page.waitForTimeout(12000); expect(await label(page)).toBe('Old hall'); await expect(page.locator('.sceneveil')).toHaveCount(0);
 });
 test('Big moments: it is offered and waits; Keep exploring is asked once', async ({ app, page }) => {
-  test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toContainText('Nothing new here. Move on', { timeout: 40000 }); await shot(page, 'onward-ask-390x700');
+  test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toContainText('Nothing new here. Go on', { timeout: 40000 }); await shot(page, 'onward-ask-390x700');
   // all heights in one look: the panel is drawn anew as time passes, and a button held from before has no box
   await expect.poll(() => ask(page).getByRole('button').evaluateAll(bs => bs.length && Math.min(...bs.map(b => b.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(40);
   await page.waitForTimeout(6000); await expect(ask(page)).toBeVisible(); expect(await label(page)).toBe('Old hall');
   await ask(page).getByRole('button', { name: 'Keep exploring' }).click(); await page.waitForTimeout(9000); await expect(ask(page)).toHaveCount(0); expect(await label(page)).toBe('Old hall');
 });
-test('Big moments: Move on goes, also when the page was reloaded with the question open', async ({ app, page }) => {
+test('Big moments: Next place goes, also when the page was reloaded with the question open', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toBeVisible({ timeout: 40000 });
   await page.reload(); await app.ready();
-  await expect(ask(page)).toBeVisible({ timeout: 40000 }); await ask(page).getByRole('button', { name: 'Move on' }).click(); await arrived(page);
+  await expect(ask(page)).toBeVisible({ timeout: 40000 }); await ask(page).getByRole('button', { name: 'Next place' }).click(); await arrived(page);
 });
 test('MD-199: after a fight the first button walks on to the next place; nothing offers to start somewhere else', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'manual'); await page.evaluate(() => { const t = window.__pdTable, k = Object.keys(t.view().game.pos)[0]; t.submit('g/place', { key: 'm:Rat', x: 6, y: 5 }); t.submit('g/init', { rolls: [{ key: k, total: 20 }, { key: 'm:Rat', total: 1 }] }); t.submit('g/down', { key: 'm:Rat' }); });
-  const row = page.locator('#tabledrawer [data-now]'), go = row.getByRole('button', { name: 'Move on', exact: true });
+  const row = page.locator('#tabledrawer [data-now]'), go = row.getByRole('button', { name: 'Next place', exact: true });
   await until(page, () => !!window.__pdTable.view().game.award); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/award', { id: t.view().game.award.id, total: 0 }); });
-  await expect(async () => { const x = row.getByRole('button', { name: 'Explore on', exact: true }); if (await x.count()) await x.click({ timeout: 1000 }).catch(() => {}); await expect(go).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 40000 });
+  await expect(async () => { const x = row.getByRole('button', { name: 'Keep exploring', exact: true }); if (await x.count()) await x.click({ timeout: 1000 }).catch(() => {}); await expect(go).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 40000 });
   await expect(go).toHaveClass(/primary/); await expect(page.getByRole('button', { name: 'Next adventure' })).toHaveCount(0); await shot(page, 'moveon-390x700'); await go.click(); await arrived(page); expect(await page.evaluate(() => window.__right)).toBeGreaterThanOrEqual(20);
 });
 for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the danger slider on the scene card: starts at Hard, stays where it is put, is not rolled`, async ({ app, page }) => {

@@ -1,5 +1,5 @@
 /* PD-465: after a fight the main buttons are Wrap up and Explore on (docs/design/table-panel-mobile.md, sections 4 and 8). Wrap up is one sheet holding what there is to do then: who made it, XP, level up,
-   keep a stranger, a rest, the next adventure or map. The parts are the panes' own (xppane, party, restpane, scenepane, encpane); this file only says when, and puts them in order.
+   a rest, the next adventure or map. The parts are the panes' own (xppane, party, restpane, scenepane, encpane); this file only says when, and puts them in order.
    Nothing here is shared game state, and nothing waits for it: which fight this device still has to wrap up is kept on it. */
 import { levelUpReady, levelOf } from '../characters.js';
 import { isDead } from './npc.js';
@@ -26,7 +26,7 @@ export function toWrap(t, g) {
 /** Explore on: the buttons go, and what was not taken waits in the menu. */
 export function exploreOn(t, g, isDM) {
   const m = read(t); write(t, { ...m, done: true });
-  if (g.award) putOff('xp:' + g.award.id); putOff('survivors');
+  if (g.award) putOff('xp:' + g.award.id);
   if (isDM && over(g)) t.submit('g/idle', {});
   homeSheets(); t.emit('state');
 }
@@ -36,8 +36,8 @@ export function levelRows(g, me, isDM) {
   const bag = ((host() || {}).bag || {}).characters || [];
   return Object.entries(g.cards || {}).filter(([, c]) => !c.away && (handEntry(g, me) === c || (isDM && c.seat))).map(([, c]) => bag.find(x => x.id === c.card.cid)).filter(x => x && levelUpReady(x));
 }
-/** Is there more to this fight than the XP and a rest: a level to take or a stranger to keep? */
-export const leftToWrap = g => levelRows(g, '', true).length > 0 || Object.values(g.cards || {}).some(c => !c.away && !c.guest && (((host() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary && !x.temporary.visit));
+/** Is there more to this fight than the XP and a rest: a level to take? */
+export const leftToWrap = g => levelRows(g, '', true).length > 0;
 /** Who made it and who fell. A player is told their own. */
 function whoMadeIt(g, me, isDM, $) {
   const rows = Object.entries(g.cards || {}).filter(([, c]) => !c.away && (isDM || isMine(g, me, c))).map(([, c]) => {
@@ -53,5 +53,5 @@ export function renderWrap({ g, me, isDM, $, parts }) {
   return [whoMadeIt(g, me, isDM, $), parts.xp,
     level.length ? $('div', { class: 'card', 'data-levelup': '' }, $('h2', {}, 'Level up'), ...level.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${c.name} can reach level ${levelOf(c) + 1}`),
       $('button', { class: 'small primary', 'aria-label': `Level up ${c.name}`, onclick: () => { homeSheets(); host().showSheet(c.id, 'levelup'); } }, 'Level up')))) : null,
-    parts.survivors, parts.rest, parts.offer, parts.next].filter(Boolean);
+    parts.rest, parts.offer, parts.next].filter(Boolean);
 }

@@ -237,6 +237,7 @@ export function tickEntry(t, g) {
     if (g.rest && g.rest.rows.some(r => r.st === 'ask') && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
     state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return;
     if (e.back) { if (e.back.place === 'tavern') keepInn(t, g, host()); if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); if (e.back.refill) populate(t, g, host(), Math.random, { ...e.scene, trouble: BUSY[Math.floor(Math.random() * BUSY.length)] }, true); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
+    if (e.scene.laid) { startEncounter(t, t.view().game); t.emit('state'); return; }   // MD-251: made by hand, with everything in it
     state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
   }
   if (e.scene) { e.placed = Date.now(); return; }

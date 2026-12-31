@@ -1,11 +1,11 @@
 ---
 id: MD-251
-title: 'Story maps: named places with scripted scenes'
-status: To Do
+title: 'Story maps with beats'
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
-  - story
+  - feature
 dependencies: []
 priority: high
 ordinal: 251000
@@ -20,5 +20,5 @@ Owner, 2026-12-31: "premade named 'story maps' that are placed in the world that
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-For 2.0. Design: docs/design/quests.md (facts, story maps, beats). First: one story map, playable by hand.
+First step landed: src/map/storymap.js, src/table/saga.js, sagapane.js, docs/design/story-maps.md; tests/story-maps.spec.mjs. To try: menu, Party or Story, Journal, Story maps. Still to come: walking people, doors, light, strength of a fight by level, placing a map in the world by what the party knows (MD-244).
 <!-- SECTION:NOTES:END -->

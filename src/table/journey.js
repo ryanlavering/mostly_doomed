@@ -35,7 +35,7 @@ export function importWorld(t, w) {
     if (!/^p\d{1,4}$/.test(id) || +id.slice(1) > w.n || !isObj(n) || !PLACES.some(p => p.id === n.place) || !LANDS.includes(n.land) || !Array.isArray(n.at) || n.at.length !== 3 || !n.at.every(Number.isInteger) || spots.has(n.at.join())) continue; spots.add(n.at.join());
     nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0 };
   }
-  const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, ...(r.ran === true ? { ran: true } : {}), left: Number(r.left) || 0, longs: r.longs | 0 };
+  const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, ...(r.ran === true ? { ran: true, ...(Number.isInteger(r.saw) ? { saw: r.saw } : {}) } : {}), left: Number(r.left) || 0, longs: r.longs | 0 };
   keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0, below: Math.max(0, w.below | 0) });
 }
 /** The party leaves by the side `dir` without walking there (the scene card): under the open sky a way is made on that edge when the map has none. */
@@ -124,7 +124,7 @@ export function leavePlace(t, g) {
   for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true };
   const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))], names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
   const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
-  w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, ...((g.flight || {}).st === 'gone' && !g.flight.quiet && Object.keys(g.pos).some(k => k[0] === 'm' && !down[k]) ? { ran: true } : {}), left: Date.now(), longs: w.longs | 0 }));
+  w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, ...((g.flight || {}).st === 'gone' && !g.flight.quiet && Object.keys(g.pos).some(k => k[0] === 'm' && !down[k]) ? { ran: true, saw: Object.keys(g.pos).filter(k => k[0] === 'm' && !down[k]).length + Object.entries(r.staged || {}).filter(([k, p]) => k[0] === 'm' && p.veiled && !down[k] && !g.pos[k]).length } : {}), left: Date.now(), longs: w.longs | 0 }));
   w.here = n.id; w.nodes[n.id] = { ...n, ways: waysOf(loadLocal(t), r.entries) }; keep(t, w);
   if (n.w === g.map.w && n.h === g.map.h) t.submit('g/world', { w: w.key, here: n.id, place: publicPlace(w.nodes[n.id], g.map) });   // MD-30: the world map keeps it as the party saw it last
 }
@@ -146,9 +146,10 @@ export function joinPlace(t, rec, place, via = null) {
   }
   keep(t, { ...walked(w, via.from, via.dir, id), recs }); return id;
 }
-/** MD-246: the sides of the place they are in that lead back to enemies they ran from. */
+/** MD-246: the sides of the place they are in that lead back to enemies they ran from, each with how many of those they had in sight there (MD-261). */
 export function ranFrom(t, w = loadWorld(t)) {
-  const n = hereIn(w, loadLocal(t)), to = d => { const p = n && past(w, n.id, d); return p && p.node && (w.recs[p.node.id] || {}).ran; }; return new Set(n ? Object.keys(OPPOSITE).filter(to) : []);
+  const n = hereIn(w, loadLocal(t)), to = d => { const p = n && past(w, n.id, d); const r = p && p.node && w.recs[p.node.id]; return r && r.ran ? r.saw ?? Object.keys((r.local || {}).staged || {}).filter(k => k[0] === 'm').length : null; };
+  return new Map(n ? Object.keys(OPPOSITE).map(d => [d, to(d)]).filter(([, c]) => c !== null) : []);
 }
 /** MD-246: enemies the party ran from do not wait at the door for them: whoever stands near the way in goes further off, where there is room. */
 const DOOR = 8;

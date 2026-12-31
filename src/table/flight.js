@@ -136,9 +136,9 @@ export function reduceFlight(g, op, h) {   // h: {dm, owns}
       const crept = { ...f.crept, [d.key]: d.ok }, all = party(g).length + f.out.length, w = d.ok ? 'moves without a sound' : 'makes a noise', o = tell({ ...g, flight: { ...f, crept } }, `${nameOf(g, d.key)} ${w} (Stealth ${d.total}).`, { k: 'guard', a: d.key, w, x: `Stealth ${d.total}` });
       return Object.values(crept).filter(x => !x).length * 2 > all ? noticed(o, 'The enemies hear them') : o;
     }
-    case 'g/flightway': {   // the DM's device knows the ways out: the nearest one the party has seen, or none
+    case 'g/flightway': {   // the DM's device knows the ways out: the nearest one the party has seen, or none ({none, back: true}: only the one back to enemies they ran from, who are no fewer; MD-261)
       if (!isDM || !voteOpen(g) || f.at) return g;
-      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand', ...(f.quiet || f.big ? {} : { rally: true }) } }, ...(f.quiet ? ['There is no way past them: the party attacks.', { k: 'vote', w: 'There is no way past them: the party attacks' }] : [`${f.big ? 'There are far more enemies than usual' : halfWords(f.hurt)}, and there is no way out they know of.`, { k: 'vote', w: 'There is no way out they know of: the party stands' }]));
+      if (d.none === true) return tell({ ...g, flight: { ...f, st: 'stand', ...(f.quiet || f.big ? {} : { rally: true }) } }, ...(f.quiet ? ['There is no way past them: the party attacks.', { k: 'vote', w: 'There is no way past them: the party attacks' }] : d.back === true ? [`${f.big ? 'There are far more enemies than usual' : halfWords(f.hurt)}, but the only way out leads back to the enemies they ran from, and those are no fewer.`, { k: 'vote', w: 'The only way out leads back to as many enemies or more: the party stands' }] : [`${f.big ? 'There are far more enemies than usual' : halfWords(f.hurt)}, and there is no way out they know of.`, { k: 'vote', w: 'There is no way out they know of: the party stands' }]));
       if (!Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.y < 0 || d.x >= g.map.w || d.y >= g.map.h || !seen(g.map, { x: d.x, y: d.y, sz: 1 })) return g;
       return { ...g, flight: { ...f, at: { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, ...(d.hold === true ? { hold: true } : {}) } };
     }

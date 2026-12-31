@@ -165,6 +165,7 @@ body.tablepage #tabledrawer .tdgrip{display:none}
   body.tablepage #tabledrawer.page:not(.atstart):has([data-home]):not(:has([data-editmap])) .tdgrip{display:block;right:calc(var(--sw) - 5px);z-index:60}
   body.tablepage #tabledrawer .tdgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 24px);width:4px;height:48px;border-radius:2px;background:var(--dim);opacity:.7}
   body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) var(--sw);grid-template-rows:auto clamp(220px,36dvh,320px) auto minmax(0,1fr) auto}
+  body.tablepage #tabledrawer .home:has(.hglance){grid-template-rows:auto clamp(240px,57dvh,500px) auto minmax(0,1fr) auto}   /* MD-255: the card of a tapped hero; one height for all of them, so that the tiles stay put from one to the next */
   body.tablepage #tabledrawer :is(.hbody,.hdeck,.hmid){display:contents}
   body.tablepage #tabledrawer .home .hbrand{display:flex;grid-area:1/1;align-items:center;justify-content:flex-start;gap:10px;min-height:64px;padding:0 20px;border:0;border-radius:0;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
   body.tablepage .hbrand b{font-size:36px;line-height:1;white-space:nowrap}

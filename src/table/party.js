@@ -1,6 +1,6 @@
-/* PD-451: the party for a "Just me" table (docs/design/solo-adventure.md): tick bag characters, fill up to four with temporary ones, and keep the survivors.
+/* PD-451: the party for a "Just me" table (docs/design/solo-adventure.md): tick bag characters, fill up to four with temporary ones, and keep whom you like.
    A temporary character is an ordinary sheet in the bag's store with `temporary: {room, at, since}`, so it plays, saves and reloads like any other; the bag's own lists and files leave it out.
-   Nothing here is shared game state: who is temporary is this device's business alone. `since` is the table's fight count when it joined or was last dealt with: a later fight that is over offers the survivors card. */
+   Nothing here is shared game state: who is temporary is this device's business alone. `since` is the table's fight count when it joined or was last dealt with. */
 import { SHEETS, DEFAULT_RULES, passivePerception, speedOf, initiativeBonus, deathOf, levelOf, levelUpReady } from '../characters.js';
 import { acOf } from '../armor.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -13,7 +13,7 @@ import { isGuests } from './owners.js';
 import { hiddenLeft } from '../map/mappane.js';
 
 export const PARTY_SIZE = 4;
-export const PARTY_CSS = `#tabledrawer [data-who] label.prow{min-height:44px;cursor:pointer;flex-wrap:nowrap;margin:0}#tabledrawer [data-who] label.prow input{flex:none;width:22px;height:22px}#tabledrawer [data-survivors] button{min-height:44px}`;
+export const PARTY_CSS = `#tabledrawer [data-who] label.prow{min-height:44px;cursor:pointer;flex-wrap:nowrap;margin:0}#tabledrawer [data-who] label.prow input{flex:none;width:22px;height:22px}#tabledrawer [data-joined] button{min-height:44px}`;
 
 const chars = () => (((host() || {}).bag || {}).characters) || [];
 /** True for a temporary character; takes a sheet or its id (this device's). */
@@ -52,8 +52,6 @@ export function classesFor(system, have, n, rng = Math.random) {
 /** The level a newcomer joins at: the middle of the party's (the lower of two middles), 1 with nobody there. */
 export const partyLevel = levels => levels.length ? [...levels].sort((a, b) => a - b)[(levels.length - 1) >> 1] : 1;
 const fighting = g => !!(g.enc && (g.enc.phase === 'combat' || g.enc.phase === 'rolling') && !g.enc.defeat);
-/** Should the survivors card be up for this temporary character: a fight begun after it joined is over (or lost). */
-export const overFor = (g, ch) => !!(ch && ch.temporary) && (g.combats | 0) > ch.temporary.since && !fighting(g);
 export const isFallen = (g, ch) => isGone(g, 'c:' + ch.id) || deathOf(ch).dead;
 
 /* ---- table ---- */
@@ -117,48 +115,22 @@ export function renderWho({ table: t, g, $ }) {
     $('div', { class: 'row' }, $('button', Object.assign({ 'data-fill': '', onclick: ev => { ev.target.disabled = true; fillParty(t).catch(e => console.warn('fill party', e)); } }, n >= PARTY_SIZE ? { disabled: '' } : {}), `Fill the party to ${PARTY_SIZE}`)));
 }
 
-/* The card after a fight. Letting go can be undone until Done, so what left is kept on this device. */
-const GONE = t => 'md.party.gone.' + roomOf(t);
-const goneOf = t => { try { return JSON.parse(localStorage.getItem(GONE(t))) || []; } catch { return []; } };
-const setGone = (t, l) => { try { l.length ? localStorage.setItem(GONE(t), JSON.stringify(l)) : localStorage.removeItem(GONE(t)); } catch {} };
+/* MD-257 (owner, 2026-12-31): who joined for this game, from the menu whenever one likes (Party), and nothing that asks after a fight. Whoever is not kept goes with the game; before a new one starts they are offered once more (game/start.js). */
 let kept = { room: '', names: [] };
-const stamp = (t, g, since) => { for (const c of tempsAt(t, g)) host().charOps.edit(c.id, { temporary: { ...c.temporary, since } }); host().save(); };
-/** Put the survivors card up now, whether or not a fight has just ended. */
-export function showSurvivors(t) { stamp(t, t.view().game, -1); t.emit('state'); }
 /** Keep a temporary character: it is an ordinary bag character from now on, as it stands. */
 export function keepCharacter(t, cid) {
   const pd = host(), c = chars().find(x => x.id === cid); if (!c || !c.temporary) return false;
   if (!pd.charOps.edit(cid, { temporary: undefined }).ok) return false;
   pd.save(); if (kept.room !== roomOf(t)) kept = { room: roomOf(t), names: [] }; kept.names.push(c.name); t.emit('state'); return true;
 }
-function letGo(t) {
-  const pd = host(), g = t.view().game, list = tempsAt(t, g);
-  setGone(t, [...goneOf(t), ...list.map(c => ({ snap: pd.charOps.snapshot(c.id), seated: !!seatOf(g, c.id) }))]);
-  for (const c of list) { unseat(t, c.id); pd.charOps.remove(c.id); }
-  pd.save(); t.emit('state');
-}
-function undoGo(t) {
-  const pd = host(), since = t.view().game.combats | 0;
-  for (const { snap, seated } of goneOf(t)) { pd.charOps.restore(snap); if (seated) seatCharacter(t, snap.c); pd.charOps.edit(snap.c.id, { temporary: { ...snap.c.temporary, since: since - 1 } }); }
-  setGone(t, []); pd.save(); t.emit('state');
-}
-/** The survivors card, or null when there is nothing to say (the DM's device). */
-export function renderSurvivors({ table: t, g, $ }) {
-  const pd = host(); if (!pd || !pd.charOps) return null;
-  const temps = tempsAt(t, g), up = temps.some(c => overFor(g, c)) && !!(!g.enc || g.enc.defeat || !hiddenLeft(t) || temps.some(c => c.temporary.since < 0)), gone = goneOf(t), names = kept.room === roomOf(t) ? kept.names : [];
-  if (!up && !gone.length && !names.length) return null;
-  const living = up ? temps.filter(c => !isFallen(g, c)) : [], fallen = up ? temps.filter(c => isFallen(g, c)) : [];
-  const done = () => { kept.names = []; setGone(t, []); if (up) stamp(t, g, g.combats | 0); t.emit('state'); };
-  return $('div', { class: 'card', 'data-pending': '', 'data-survivors': '', 'data-key': 'survivors' }, $('h2', {}, 'Survivors'),
-    living.length ? $('p', { class: 'muted' }, 'Keep puts a temporary character in your bag.') : null,
-    living.map(c => $('div', { class: 'prow', 'data-survivor': c.name }, $('div', { class: 'nm' }, $('div', {}, sheetName($, c.id, c.name)),
-      $('div', { class: 'st' }, `${kind(c)}${c.hp ? ` · HP ${c.hp.cur ?? c.hp.max}/${c.hp.max}` : ''} · XP ${c.xp || 0}${levelUpReady(c) ? ' · can level up' : ''}`)),
-      $('button', { class: 'small', 'aria-label': `Keep ${c.name}`, onclick: () => keepCharacter(t, c.id) }, 'Keep'))),
-    fallen.map(c => $('div', { class: 'prow', 'data-fallen': c.name }, $('div', { class: 'nm' }, $('div', {}, c.name), $('div', { class: 'st' }, `${kind(c)} · fallen`)))),
-    names.length ? $('p', { role: 'status', 'data-kept': '' }, `${names.join(', ')}: in your bag.`) : null,
-    gone.length ? $('p', { class: 'muted', role: 'status', 'data-let-go': '' }, `Let go: ${gone.map(x => x.snap.c.name).join(', ')}.`) : null,
-    $('div', { class: 'row' },
-      living.length || fallen.length ? $('button', { class: 'small', onclick: () => letGo(t) }, living.length ? (living.length < temps.length || names.length ? 'Let the others go' : 'Let them go') : 'Clear the fallen') : null,
-      gone.length ? $('button', { class: 'small', onclick: () => undoGo(t) }, 'Undo') : null,
-      $('button', { class: 'small', onclick: done }, living.length || fallen.length ? 'Decide later' : 'Done')));
+/** Is there anybody to look at? */
+export const anyJoined = (t, g) => tempsAt(t, g).length > 0;
+/** The sheet: the living first, then the fallen; a tap on a name opens the character. */
+export function joinedSheet({ t, g, $ }) {
+  const temps = tempsAt(t, g), names = kept.room === roomOf(t) ? kept.names : [], list = [...temps.filter(c => !isFallen(g, c)), ...temps.filter(c => isFallen(g, c))];
+  return [$('p', { class: 'muted' }, list.length ? 'They were made for this game and go when it ends. Keep puts one among your own characters, as they are now; they play on here all the same.' : 'Nobody here was made for this game alone.'),
+    names.length ? $('p', { role: 'status', 'data-kept': '' }, `${names.join(', ')}: among your characters.`) : null,
+    ...list.map(c => { const gone = isFallen(g, c); return $('div', { class: 'prow', 'data-joined': c.name, ...(gone ? { 'data-fallen': '' } : {}) }, $('div', { class: 'nm' }, $('div', {}, sheetName($, c.id, c.name)),
+      $('div', { class: 'st' }, `${kind(c)}${gone ? ' · fallen' : `${c.hp ? ` · HP ${c.hp.cur ?? c.hp.max}/${c.hp.max}` : ''} · XP ${c.xp || 0}${seatOf(g, c.id) ? '' : ' · not in the party now'}`}`)),
+      $('button', { class: 'small', 'aria-label': `Keep ${c.name}`, onclick: () => keepCharacter(t, c.id) }, 'Keep')); })].filter(Boolean);
 }

@@ -3,7 +3,7 @@
 import { tell } from './events.js';
 import { alsoId } from './owners.js';
 
-const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', 'g/ask', 'g/vclose', 'g/claim', 'g/claimdone', 'g/share', 'g/unshare', 'g/token', 'g/pop', 'g/idle', 'g/allowset', 'g/decl', 'g/declans', 'g/declx', 'g/proj', 'g/world', 'g/story', 'g/roll', 'g/unroll', 'g/fxdone', 'g/spent', 'g/feats', 'g/order', 'g/own', 'g/sit', 'g/stand']);
+const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', 'g/ask', 'g/vclose', 'g/claim', 'g/claimdone', 'g/share', 'g/unshare', 'g/token', 'g/pop', 'g/idle', 'g/allowset', 'g/decl', 'g/declans', 'g/declx', 'g/proj', 'g/world', 'g/story', 'g/pick', 'g/roll', 'g/unroll', 'g/fxdone', 'g/spent', 'g/feats', 'g/order', 'g/own', 'g/sit', 'g/stand']);
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The words for the step `op` made, or '' when it is not one that can be taken back. */
 function labelFor(g, n, op, d) {

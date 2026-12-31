@@ -6,6 +6,7 @@ import { runTally, cleanTally } from './tally.js';
 import { runLamps, reduceLamps, cleanLamps, seesIn } from './lamps.js';   // MD-102
 import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
+import { reduceSaga } from './saga.js';   // MD-251
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -126,6 +127,7 @@ export const game = {
     const ck = reduceClock(g, op, ctx, {dm: g.dm || ctx.host}); if (ck !== undefined) return ck;
     const wd = reduceWorld(g, op, ctx, {dm: g.dm || ctx.host}); if (wd !== undefined) return wd;
     const sy = reduceStory(g, op, {dm: g.dm || ctx.host}); if (sy !== undefined) return sy;   // MD-33
+    const sg = reduceSaga(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (sg !== undefined) return sg;   // MD-251
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e !== g && ['g/init', 'g/leave'].includes(op.k) ? dropDice(e) : e;
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28

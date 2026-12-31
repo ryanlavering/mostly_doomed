@@ -57,8 +57,8 @@ test('foes come into view: play waits, Fight on goes on; a fall and the end of t
   await expect(page.locator('#tabledrawer [data-key="xp"]')).toHaveCount(0);
   await stopped(page, 'fight', 7000);   // longer than the 5 s after which XP used to be given
   await shot(page, 'pd466-over-390x700'); await press(page, 'fight', 'Take the XP');
-  await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Rest', 'Explore on']); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.award)).toBeFalsy();
-  await stopped(page, 'fight', 3000); await shot(page, 'pd466-rest-390x700'); await press(page, 'fight', 'Explore on'); await expect(ask(page)).toHaveCount(0);
+  await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Rest', 'Keep exploring']); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.award)).toBeFalsy();
+  await stopped(page, 'fight', 3000); await shot(page, 'pd466-rest-390x700'); await press(page, 'fight', 'Keep exploring'); await expect(ask(page)).toHaveCount(0);
 });
 
 const opened = page => page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 10 + 5]);
@@ -102,9 +102,9 @@ test('a lock that gives way: opened and walked through without a question', asyn
 
 test('Undo of the XP asks for it again; a death save of your own character waits as long as it takes', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page, { n: 2 }); await fight(page, cids); await press(page, 'foe', 'Fight on'); await long(page, () => window.__pdTable.view().game.enc.phase === 'combat', null);
-  await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 }); await press(page, 'fight', 'Take the XP'); await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Rest', 'Explore on']);
+  await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 }); await press(page, 'fight', 'Take the XP'); await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Rest', 'Keep exploring']);
   await page.evaluate(async () => { const { offerOf } = await import('/src/table/undo.js'), o = offerOf(window.__pdTable); if (!o) throw new Error('no undo offered'); o.go(); });
-  await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Take the XP']); await press(page, 'fight', 'Take the XP'); await press(page, 'fight', 'Explore on'); await expect(ask(page)).toHaveCount(0);
+  await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Take the XP']); await press(page, 'fight', 'Take the XP'); await press(page, 'fight', 'Keep exploring'); await expect(ask(page)).toHaveCount(0);
   await sub(page, 'g/place', { key: 'm:Orc', x: 10, y: 6 }); await long(page, () => window.__pdTable.view().game.enc.phase !== 'free', null).catch(() => {});
   await expect(ask(page, 'foe')).toContainText('Orc', { timeout: 20000 }); await press(page, 'foe', 'Fight on');
   await sub(page, 'g/autoplay', { cid: cids[0], on: false }); await page.evaluate(c => { window.__pd.charOps.edit(c, { hp: { max: 60, cur: 0 } }); window.__pd.save(); }, cids[0]);
@@ -179,9 +179,9 @@ test('a rolled scene with its questions answered runs to an end', async ({ app, 
     await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat' && e.round > 6) for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); });
     const told = page.locator('#tabledrawer [data-now] [data-question]').getByRole('button', { name: 'Dismiss', exact: true }); if (await told.count()) await told.first().click({ timeout: 2000 }).catch(() => {});   // a word about a bot's natural 20: it stands where the buttons are
     const q = ask(page); if (await q.count()) { seen.push(await q.first().getAttribute('data-decide')); await q.getByRole('button').first().click({ timeout: 2000 }).catch(() => {}); }
-    const wrap = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }), next = page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Move on' });   // PD-465, MD-199: the way on is in Wrap up
+    const wrap = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'After the fight', exact: true }), next = page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Next place' });   // PD-465, MD-199: the way on is in After the fight
     if (!(await next.isVisible()) && await wrap.isVisible()) await wrap.click({ timeout: 2000 }).catch(() => {});
-    const done = (await next.count()) + (await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Move on' }).count());
+    const done = (await next.count()) + (await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Next place' }).count());
     if (!done) await closeSheet(page);
     expect(done).toBeGreaterThan(0);
   }).toPass({ timeout: 250000, intervals: [1500] });

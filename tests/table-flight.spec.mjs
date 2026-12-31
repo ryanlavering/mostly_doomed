@@ -4,7 +4,7 @@ import { justMe, randomIntoParty, until, openSheet, closeSheet } from './helpers
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { nerveOf } from '../src/rulesets/5e/nerve.js';
-import { standChance, castVote, nearestWay, fleePlan, toFetch } from '../src/table/fleebot.js';
+import { standChance, castVote, nearestWay, noBetter, fleePlan, toFetch } from '../src/table/fleebot.js';
 import { voteOpen, gotAway, voters, rallied } from '../src/table/flight.js';
 import { dragOf } from '../src/table/npc.js';
 import { playTurn, meOf, spentNow, tickBots } from '../src/table/botrun.js';
@@ -67,9 +67,17 @@ test('@quick bots vote by alignment, class and species, and the dice decide', ()
 });
 test('@quick the nearest way out for all together, seen ones only; out of doors the edge counts', () => {
   const g = down(fight(), 'c', 'd'), ways = [{ x: 23, y: 3, name: 'Far' }, { x: 0, y: 3, name: 'Near' }]; expect(nearestWay(g, ways)).toEqual({ x: 0, y: 3, dir: 'w' }); expect(nearestWay(g, [])).toBe(null); expect(nearestWay(g, [], true).dir).toBe('n');
-  expect(nearestWay(g, ways, false, new Set(['w']))).toEqual({ x: 23, y: 3, dir: 'e' }); expect(nearestWay(g, [ways[1]], false, new Set(['w']))).toEqual({ x: 0, y: 3, dir: 'w' });   // MD-246: back to those they ran from only when there is no other way
+  expect(nearestWay(g, ways, false, new Map([['w', 1]]))).toEqual({ x: 23, y: 3, dir: 'e' }); expect(nearestWay(g, [ways[1]], false, new Map([['w', 1]]))).toEqual({ x: 0, y: 3, dir: 'w' });   // MD-246: back to those they ran from only when there is no other way
   const m = { ...g.map, cells: [...g.map.cells] }; m.cells[3 * 24] = 'u'; expect(nearestWay({ ...g, map: m }, ways)).toEqual({ x: 23, y: 3, dir: 'e' });
   const wall = makeMap(24, 7); for (let y = 0; y < 7; y++) setKind(wall, 3, y, 's'); expect(nearestWay({ ...g, map: wall }, ways)).toEqual({ x: 23, y: 3, dir: 'e' });
+});
+
+test('@quick MD-261: they go back to a room they ran from only when nothing else is in sight, to the one with fewer enemies, and only when those are fewer than here', () => {
+  const g0 = down(fight([['Orc 1', 14], ['Orc 2', 15]]), 'c', 'd'), g = { ...g0, map: makeMap(60, 7) }, w = { x: 0, y: 3, name: 'Back' }, far = { x: 59, y: 3, name: 'Far' }, dir = (l, m) => (nearestWay(g, l, false, new Map(m)) || {}).dir;
+  expect(dir([w, far], [['w', 1]]), 'another way, however far').toBe('e'); expect(dir([w, far], [['w', 5], ['e', 2]]), 'both lead back: the fewer enemies').toBe('e'); expect(dir([w, far], [['w', 2], ['e', 2]]), 'as many: the nearer').toBe('w');
+  const at = { x: 0, y: 3, dir: 'w' }; expect([1, 2, 3].map(n => noBetter(g, at, new Map([['w', n]])))).toEqual([false, true, true]); expect(noBetter(g, at, new Map([['e', 9]]))).toBe(false); expect(noBetter(g, null, new Map())).toBe(false);
+  expect(noBetter(red(g0, 'g/down', { key: 'm:Orc 1' }), at, new Map([['w', 1]])), 'one here is beaten').toBe(true);
+  const o = red(g0, 'g/flightway', { none: true, back: true }); expect(voteOpen(g0)).toBe(true); expect(o.flight).toMatchObject({ st: 'stand', rally: true }); expect(JSON.stringify(o.events.at(-1))).toContain('leads back');
 });
 
 const pdFor = (g, hands = {}) => ({ bag: { characters: [], init: { rows: [] } }, save() {}, monsterInfo: () => ({ speed: 30, attacks: [{ name: 'Axe', reach: 5, toHit: 0, damage: '1d1' }] }), attacksOf: () => [], handsOf: id => hands[id] || [], charOps: { editItem: () => ({ ok: true }) } });

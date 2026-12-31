@@ -5,6 +5,8 @@ import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld 
 import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
+import { startSaga } from './saga.js';
+import { storyRecord, featsOfMap, rollsFor } from '../map/storymap.js';
 import { restName } from './restpane.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { settled } from './encounter.js';
@@ -14,7 +16,7 @@ import { lairNow } from './story.js';
 import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf, opening, STOPS } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { withVault } from '../map/vault.js';
-import { hiddenLeft } from '../map/mappane.js';
+import { hiddenLeft, hideInScene } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
 import { viewBox } from '../map/layers.js';
@@ -47,6 +49,13 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
   const plain = sceneMap(rolls, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
+}
+/** MD-251: the party goes to a story map (storymap.js), checked before. False when there is nobody to go. */
+export function beginStoryMap(t, g, sm) {
+  const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid); if (!party.length) return false;
+  const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene(moodOf(rolls)) }; keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); leavePlace(t, g);
+  if (g.enc || g.map) t.submit('g/leave', {}); t.submit('g/clock', { time: entryFor('time', rolls).id }); joinPlace(t, rec, sm.place, null);
+  if (!enterMap(t, t.view().game, rec, { ...rolls, laid: true }, party)) return false; hideInScene(t, { feats: featsOfMap(sm) }); startSaga(t, sm); return true;
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};
