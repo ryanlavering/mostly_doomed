@@ -16,6 +16,11 @@ test('@quick MD-263: places, lines, walks, story and frames come in order, each 
   expect(rows[5]).toMatchObject({ c: 3600, p: 'n1', f: 1, r: 1, pos: { 'm:Rat 1': [3, 1, 1] }, who: { a: ['Ash', 'bard', 2] } }); expect(rows[6].out).toEqual(['m:Rat 1']); expect(rows[8].p).toBe('n1'); expect(rows[9]).toMatchObject({ name: 'The weir', p: 'n2' });
   expect(news(null, f, knownFrom(rows)).add).toEqual([]);   // a reload writes nothing twice
 });
+test('@quick MD-263: a place is told once though its map, its name and its place in the world come one after another; a later hour is no new place', () => {
+  const a = { ...base(), world: null }, a1 = { ...a, world: { w: 'w', here: 'p1' } }, gone = { ...a1, map: null, pos: {} }, bare = { ...a1, map: { ...makeMap(5, 5), label: 'Forest, dawn' }, pos: {} }, b = { ...bare, pos: a.pos }, b2 = { ...b, world: { w: 'w', here: 'p2' } }, late = { ...b2, map: { ...b2.map, label: 'Forest, noon' } };
+  const known = knownFrom(), rows = []; let was = null, changed = 0; for (const g of [a, a1, gone, bare, b, b2, late]) { const n = news(was, g, known); rows.push(...n.add); changed += n.change.length; was = g; }
+  expect(kinds(rows)).toEqual(['place', 'came', 'left', 'place', 'came']); expect(rows.map(r => r.p)).toEqual(['p1', 'p1', 'p1', 'p2', 'p2']); expect(changed).toBe(4); expect(rows[3].name).toBe('Forest, dawn');
+});
 test('@quick MD-263: steps one after another stay one row, and a line that is taken back is marked, not lost', () => {
   const ev = (id, n) => ({ id, k: 'move', a: 'c:a', n, r: 1, tn: 0 }), a = base(), known = knownFrom(), rows = []; let was = null;
   for (const events of [[], [ev('1', 5)], [ev('2', 10)], [{ ...ev('2', 10), gone: true }]]) { const g = { ...a, events }; rows.push(...news(was, g, known).add); was = g; }

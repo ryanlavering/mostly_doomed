@@ -26,17 +26,23 @@ const stampOf = g => ({ ...(g.clock ? { c: g.clock.t } : {}), ...(placeOf(g) ? {
 
 /** What a record has already: fill it from the rows that were stored (oldest first). */
 export function knownFrom(rows = []) {
-  const k = { ev: new Map(), story: new Set(), walk: 0, name: null, place: '', framed: '', next: 0 };
+  const k = { ev: new Map(), story: new Set(), walk: 0, name: null, place: '', framed: '', next: 0, off: false, wait: null };
   for (const r of rows) { k.next = r.i + 1; if (r.k === 'event') k.ev.set(r.e.id, r); else if (r.k === 'story') k.story.add(`${r.how}:${r.id}`); else if (r.k === 'walk') k.walk = Math.max(k.walk, r.w.n || 0); else if (r.k === 'place') { k.name = r.name; k.place = r.p || ''; } }
   return k;
 }
 /** What is new in `g` since `was` (null: this device just came): {add: rows, change: rows whose event was taken back or grew}. `known` is kept up to date. */
 export function news(was, g, known) {
-  const add = [], change = [], at = stampOf(g), push = (row, stamp = at) => { const r = { i: known.next++, ...stamp, ...row }; add.push(r); return r; };
+  const add = [], change = [], at = stampOf(g), push = (row, stamp = at) => { const r = { i: known.next++, ...stamp, ...row }; add.push(r); if (known.wait && known.wait.length < 80) known.wait.push(r); return r; };
   if (!g || g === was) return { add, change };
-  const moved = !!g.map && Object.keys(g.pos || {}).some(k => k[0] === 'c') && (nameOf(g) !== known.name || (!!placeOf(g) && !!known.place && placeOf(g) !== known.place));
-  if (moved && was && was.map && known.name !== null && nameOf(was) === known.name) push(frameOf(was, 'left'), stampOf(was));
-  if (moved) { push({ k: 'place', name: nameOf(g) }); known.name = nameOf(g); known.place = placeOf(g); push(frameOf(g, 'came')); } else if (placeOf(g)) known.place = placeOf(g);
+  /* A new place: the map went away and there is one again, or another one stands there under another name (the hour is part of a name: "Forest, dawn", so the same map renamed is no new place). Its id in the world comes a moment after the map. */
+  if (!g.map && was && was.map && known.name !== null) push(frameOf(was, 'left'), stampOf(was));
+  if (!g.map) known.off = true;
+  const party = !!g.map && Object.keys(g.pos || {}).some(k => k[0] === 'c'), other = nameOf(g) !== known.name, kind = n => String(n).split(',')[0];
+  const moved = party && (known.name === null || known.off || other && !(was && was.map && was.map.w === g.map.w && was.map.h === g.map.h && kind(known.name) === kind(nameOf(g))));
+  if (moved && was && was.map && !known.off && known.name !== null) push(frameOf(was, 'left'), stampOf(was));
+  if (moved) { known.wait = placeOf(g) === known.place ? [] : null; push({ k: 'place', name: nameOf(g) }); push(frameOf(g, 'came')); known.off = false; }
+  if (party) known.name = nameOf(g);
+  if (placeOf(g) !== known.place) { if (known.wait) for (const x of known.wait) if (placeOf(g)) { x.p = placeOf(g); if (!add.includes(x)) change.push(x); } known.wait = null; known.place = placeOf(g); }
   if (!was || g.events !== was.events) {
     const { f: _f, r: _r, ...calm } = at;
     const here = new Set((g.events || []).map(e => e.id)); let last = null;
