@@ -1,6 +1,6 @@
 /* MD-181, MD-182: what a creature does when it is not its turn, besides an opportunity attack: Parry (its reaction makes a hit a miss) and legendary actions (an attack, or an area that makes others save (MD-184), at the end of somebody else's turn). Which creature has what is with the rule set: threat.offturn(name).
    g.enc.leg = {monsterKey: {used, since, tid}}: legendary actions spent since its own last turn, and the turn after which it took the last one. Only what everybody saw is in it. Ops: g/parry {key, by} from whoever attacks or the DM; g/legend {key, cost, name?} from the DM; with the name of an area it is told. */
-import { activeKey, isMonsterKey, isOut, reactionSpent, roundOf, tidOf } from './encounter.js';
+import { activeKey, isMonsterKey, isOut, reactionSpent, roundOf, tidOf } from './turns.js';
 import { helpless, condsIn, stanceOf } from './stance.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { gap, clear, distOf } from './range.js';

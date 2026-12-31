@@ -1,7 +1,7 @@
 /* PD-469: a fallen monster leaves a body; a character on or next to it searches it, once. Pure (no DOM).
    g.bodies = [{id, key, x, y, sz, n, ask?: {id, key}, done?}]: n = the fight it fell in; ask = a search the DM's device has yet to answer. Public, and it never holds what is in it:
    that is rolled on the DM's device when the search is made (tickBodies), from the monster record there, and travels as the find alone. */
-import { activeKey, isOut, isMonsterKey } from './encounter.js';
+import { activeKey, isOut, isMonsterKey } from './turns.js';
 import { seen } from '../map/grid.js';
 import { bodyRule } from './allow.js';
 import { tell } from './events.js';

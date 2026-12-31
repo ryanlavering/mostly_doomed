@@ -16,7 +16,7 @@ import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps, landed } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
-import { reduceOffturn } from './offturn.js';
+import { reduceOffturn, mayReact } from './offturn.js';
 import { runGut, reduceGut, gutOf } from './gullet.js';   // MD-186
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
@@ -132,7 +132,7 @@ export const game = {
     if (e !== undefined) return e !== g && ['g/init', 'g/leave'].includes(op.k) ? dropDice(e) : e;
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28
     if (pw !== undefined) return pw;
-    const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (bo !== undefined) return bo;   // MD-50
+    const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns, mayReact}); if (bo !== undefined) return bo;   // MD-50
     const lm = reduceLamps(g, op, {dm: g.dm || ctx.host, owns, active: activeKey}); if (lm !== undefined) return lm;   // MD-102
     const fl = reduceFlight(g, op, {dm: g.dm || ctx.host, owns}); if (fl !== undefined) return fl;   // MD-53
     const gu = reduceGuests(g, op, {dm: g.dm || ctx.host}); if (gu !== undefined) return gu;   // MD-129
