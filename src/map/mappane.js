@@ -54,7 +54,7 @@ import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { homeSheets } from '../table/sheets.js';
 import { drawMire } from './mireart.js';   // MD-209
-import { GROUND } from '../table/mire.js';
+import { GROUND, groundFor } from '../table/mire.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 import { layersFor, tokenLayer, layerControls, layersOff, playerViewOn, renderPlayerView } from './layers.js';
 
@@ -946,7 +946,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) return commit();
-      const r = findWay(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g));
+      const r = findWay(g.map ? groundFor(g, key) : m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g));
       if (!r && isDM && key[0] === 'm' && g.map && allDark(g.map, c.x, c.y, tok.sz || 1)) {   // PD-428: a monster may go where the party cannot see it; the way is found on the DM's own map
         const all = others.concat(Object.values(m.staged || {})), way = findWay(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g)), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
         if (no) { st.dest = null; st.hint = no; return redo(); }

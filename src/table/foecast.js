@@ -88,7 +88,7 @@ const blessedBy = (g, key, boon) => Object.keys(g.boons || {}).filter(k => (spel
 /** MD-231: a spell on its friends, with its slot: Bless for the action, Shield of Faith for the bonus action. False when it cannot. */
 export function favour(t, key, s, on, pd) {
   const g = t.view().game, to = on.filter(k => g.pos[k] && !isOut(g, k)); if (!to.length || !spendSpell(g, key, s, pd) || !t.submit('g/cast', { key, name: s.name, time: s.time || 'action', level: s.at, innate: true })) return false;
-  if (t.submit('g/boon', { key, name: s.boon, on: to })) holdOn(key, s, to[0], pd); return true;
+  if (t.submit('g/boon', { key, name: s.boon, on: to, ...(s.dmg ? { dc: s.dc, dmg: s.dmg, type: s.type } : {}) })) holdOn(key, s, to[0], pd); return true;
 }
 /** It gives up the one it concentrates on for another. */
 export function letGo(t, key, pd) { const row = keep(key, pd), h = row.holds; if (!h || !h.boon) return; delete row.holds; endBoon(t, key, h.boon); }

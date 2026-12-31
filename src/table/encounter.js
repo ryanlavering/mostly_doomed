@@ -4,6 +4,7 @@
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { addBody } from './bodies.js';
 import { distOf } from './range.js';
+import { groundFor } from './mire.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
 import { standing as anyUp } from './tally.js';
@@ -184,7 +185,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const rest = e.queue.filter(x => x !== q), tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos, walks = g.walks;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
-      if (tok && g.map && fits(g.map, last.x, last.y, sizeAt(tok, last)) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555', 0, distOf(g)).error) { const end = landed(g.map, tok, last, others); pos = {...g.pos, [q.key]: end}; walks = noteWalk(g, op.s, q.key, tok, q.path, false, end); }   // the whole path is walked: a closed door in the way stops it
+      if (tok && g.map && fits(g.map, last.x, last.y, sizeAt(tok, last)) && !pathCost(groundFor(g, q.key), tok, q.path, others, (g.mode && g.mode.diag) || '555', 0, distOf(g)).error) { const end = landed(g.map, tok, last, others); pos = {...g.pos, [q.key]: end}; walks = noteWalk(g, op.s, q.key, tok, q.path, false, end); }   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, ...(walks ? {walks} : {}), enc: {...e, queue: rest, report: null}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat

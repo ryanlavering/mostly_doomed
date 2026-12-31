@@ -6,7 +6,7 @@ import { wayDir } from '../map/entries.js';
 import { gap, clear, distOf } from './range.js';
 import { loadOf } from './npc.js';
 import { voters, fitOnes, atWay } from './flight.js';
-import { approach, trim, others, foesOf } from './bots.js';
+import { approach, trim, others, foesOf, afoot } from './bots.js';
 import { isMonsterKey, isOut } from './encounter.js';
 import { creeping } from './quiet.js';
 
@@ -39,7 +39,7 @@ export function toFetch(g, key, cap) {
 /** A turn on the run: fetch the wounded that are this one's to fetch, then to the way out. null when there is no getting through: then it fights.
     `cap(k)`: how many more k could carry with its weapons put away. */
 export function fleePlan(g, me, { cap = k => 1 - loadOf(g, k) } = {}) {
-  const key = me.key, at = g.flight && g.flight.at, diag = (g.mode && g.mode.diag) || '555', sp = me.speed ?? 30; if (!at || !g.pos[key]) return null;
+  g = afoot(g, me.key); const key = me.key, at = g.flight && g.flight.at, diag = (g.mode && g.mode.diag) || '555', sp = me.speed ?? 30; if (!at || !g.pos[key]) return null;
   if (sp < 5) return [{ t: 'dodge' }, { t: 'endturn' }];   // held: breaking free comes first (botrun.js)
   const first = []; let mine = toFetch(g, key, cap);
   if (me.word) { const w = Object.keys(g.dying || {}).filter(k => g.dying[k].st !== 'dead' && g.pos[k] && !(g.carry || {})[k] && gap(g.pos[key], g.pos[k], distOf(g)) <= (me.word.range || 60) && clear(g.map, g.pos[key], g.pos[k], distOf(g))).sort((a, b) => mine.includes(a) - mine.includes(b) || (a < b ? -1 : 1))[0]; if (w) { first.push({ t: 'word', target: w }); mine = mine.filter(k => k !== w); } }   // whoever can walk again need not be carried

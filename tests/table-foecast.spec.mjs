@@ -17,6 +17,8 @@ import { gripOf } from '../src/table/conds.js';
 import { legalActions } from '../src/table/palette.js';
 import { bestSpell } from '../src/table/castplan.js';
 import { tickCast } from '../src/table/castrun.js';
+import { catchesDue, layCatches, mirePart, groundFor } from '../src/table/mire.js';
+import { pathCost } from '../src/map/path.js';
 
 const M = Object.fromEntries(normalizePack(PACK_SRD51).pack.monsters.map(m => [m.name, m]));
 let worlds = 0;   // each with op numbers of its own: what is done with a spell is remembered by its number
@@ -121,4 +123,42 @@ test('MD-167: in the game itself a cult fanatic casts Hold Person on its turn; n
   await expect.poll(() => page.evaluate(() => (window.__pd.bag.init.rows[0].cast || {})[2] || 0), { timeout: 20000 }).toBeGreaterThan(0); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.events.some(e => e.k === 'spell' && e.w === 'Hold Person')), { timeout: 20000 }).toBe(true);
   await page.evaluate(() => { const r = window.__pd.bag.init.rows[0]; r.hp.cur = 0; r.dead = true; window.__pdTable.submit('g/down', { key: 'm:Cult Fanatic 1' }); });
   await expect.poll(() => page.evaluate(() => { const s = ((window.__pdTable.view().game.enc || {}).stance || {})['c:a'] || {}; return [!!(s.conds || {}).paralyzed, !!((window.__pd.bag.init.rows || [])[0] || {}).holds]; }), { timeout: 15000 }).toEqual([false, false]);
+});
+// MD-234: Spirit Guardians
+const P = 'm:Priest 1', at = (w, k) => { let i = 0; while (w.t.g.enc.order[w.t.g.enc.turn] !== k && i++ < 9) w.t.submit('g/endturn', {}); }, step = (w, k, ...path) => w.t.submit('g/move', { key: k, from: { x: w.t.g.pos[k].x, y: w.t.g.pos[k].y }, path: path.map(([x, y]) => ({ x, y })) }), line = (a, b, y) => Array.from({ length: Math.abs(b - a) }, (_, i) => [a + Math.sign(b - a) * (i + 1), y]);
+test('@quick MD-234: a priest with two heroes near calls up guardian spirits for a third-level slot; whoever begins a turn there saves once, for half', async () => {
+  const w = world({ [P]: { x: 10, y: 5 } }, { ada: { x: 12, y: 5 }, bo: { x: 13, y: 6 } }), hurt = []; w.pd.damageFor = (_, n, type) => { hurt.push([n, type]); return { applied: n }; }; await w.turn();
+  expect(w.did('g/cast')).toEqual([expect.objectContaining({ name: 'Spirit Guardians', level: 3 })]); expect(w.rows[0].cast).toEqual({ 3: 1 }); expect(w.rows[0].holds).toMatchObject({ spell: 'Spirit Guardians', boon: 'spirit-guardians' }); expect(w.did('g/tpl'), 'nobody is hurt by the casting').toEqual([]);
+  expect(w.t.g.map.mire).toMatchObject([{ by: P, boon: 'spirit-guardians', size: 35, dmg: '3d8', type: 'radiant', dc: 13 }]); at(w, 'c:ada'); expect(catchesDue(w.t.g).map(x => x.key)).toEqual(['c:ada']);
+  expect(layCatches(w.t, w.t.g, () => 14)).toBe(true); expect(w.t.g.tpl).toMatchObject([{ on: 'c:ada', by: P, spell: 'Spirit Guardians', save: 'wis', dc: 13, n: 14, half: true }]); expect(catchesDue(w.t.g), 'once a turn').toEqual([]); await settle(w); expect(hurt).toEqual([[14, 'radiant']]); expect(w.t.g.tpl).toEqual([]);
+  expect(caught(w, 'spirit-guardians'), 'nothing clings to the hero').toEqual([P]); at(w, P); expect(catchesDue(w.t.g), 'its own caster is spared').toEqual([]); expect(foeSpells(w.t.g, P, w.pd).map(s => s.name)).not.toContain('Spirit Guardians');
+  const s = world({ [P]: { x: 10, y: 5 } }, { ada: { x: 12, y: 5 }, bo: { x: 13, y: 6 } }, { fails: false }); s.pd.damageFor = (_, n) => { hurt.push(n); return { applied: n }; }; await s.turn(); at(s, 'c:ada'); layCatches(s.t, s.t.g, () => 14); await settle(s); expect(hurt.at(-1)).toBe(7);
+});
+test('@quick MD-234: the spirits go where the priest goes, slow only its foes, and are gone with its concentration', async () => {
+  const O = 'm:Orc 1', w = world({ [P]: { x: 10, y: 5 }, [O]: { x: 9, y: 5 } }, { ada: { x: 12, y: 5 }, bo: { x: 13, y: 6 } }); await w.turn(); const x0 = w.t.g.map.mire[0].x;
+  at(w, O); step(w, O, ...line(9, 7, 5)); expect(w.t.g.use[O].ft, 'a friend walks freely').toBe(10); expect(catchesDue(w.t.g)).toEqual([]);
+  at(w, 'c:ada'); layCatches(w.t, w.t.g); await settle(w); step(w, 'c:ada', [13, 5]); expect(w.t.g.use['c:ada'].ft, 'a foe at half speed').toBe(10);
+  at(w, P); step(w, P, ...line(10, 4, 5)); expect(w.t.g.map.mire[0].x).toBe(x0 - 6); expect(w.t.g.tpl).toEqual([]);
+  at(w, 'c:bo'); expect(catchesDue(w.t.g)).toEqual([]); step(w, 'c:bo', ...line(13, 5, 6)); expect(w.t.g.pos['c:bo'].x, 'stopped where they come in').toBe(7); expect(catchesDue(w.t.g).map(x => x.key)).toEqual(['c:bo']);
+  const snap = mirePart(JSON.parse(JSON.stringify(w.t.g.map.mire)), w.t.g.map); expect(snap.mire[0]).toMatchObject({ dmg: '3d8', type: 'radiant', dc: 13 });
+  w.rows[0].dead = true; await tickHolds(w.t, w.t.g, w.pd); expect(w.t.g.map.mire || []).toEqual([]); expect(caught(w, 'spirit-guardians')).toEqual([]);
+  const v = world({ [P]: { x: 10, y: 5 } }, { ada: { x: 12, y: 5 }, bo: { x: 13, y: 6 } }); await v.turn(); expect(v.t.submit('g/unplace', { key: P }) || v.t.submit('g/place', { key: P, off: true })).toBe(true); expect(v.t.g.map.mire || []).toEqual([]);
+});
+test('@quick MD-234: it walks up for two, not for one of two, and calls them for a last foe only while they are fresh; a person cannot lay them by hand', async () => {
+  const cast = async (heroes, hp = 40) => { const w = world({ [P]: { x: 2, y: 5 } }, heroes); w.t.g = { ...w.t.g, cards: Object.fromEntries(Object.entries(w.t.g.cards).map(([k, c]) => [k, { ...c, card: { ...c.card, hp: { cur: hp, max: 40 } } }])) }; w.rows[0].blade = { ...AFAR }; await w.turn(); return w.did('g/cast').map(c => c.name); };
+  expect(await cast({ ada: { x: 9, y: 5 }, bo: { x: 9, y: 6 } })).toEqual(['Spirit Guardians']); expect(await cast({ ada: { x: 4, y: 5 }, bo: { x: 25, y: 15 } })).not.toContain('Spirit Guardians'); expect(await cast({ ada: { x: 4, y: 5 } })).toEqual(['Spirit Guardians']); expect(await cast({ ada: { x: 4, y: 5 } }, 10)).not.toContain('Spirit Guardians');
+  const w = world({ [P]: { x: 2, y: 5 } }, { ada: { x: 4, y: 5 } }); expect(w.t.submit('g/boon', { key: 'c:ada', name: 'spirit-guardians', on: ['c:ada'] })).toBe(false);
+});
+test('@quick MD-234: spiders walk webs at full speed, as others do not', () => {
+  const G = 'm:Giant Spider 1', w = world({ [G]: { x: 2, y: 5 }, 'm:Orc 1': { x: 2, y: 9 } }, { ada: { x: 25, y: 5 } }); w.t.submit('g/tpl', { shape: 'cube', x: 4, y: 7, dir: 0, size: 40, by: 'c:ada', spell: 'Web', boon: 'web', save: 'dex', dc: 13, auto: true }); expect(w.t.g.map.mire).toHaveLength(1);
+  const big = w.t.g.pos[G].sz || 1; step(w, G, ...line(2, 6, 5)); expect(w.t.g.use[G].ft, `size ${big}`).toBe(20); expect(pathCost(groundFor(w.t.g, 'm:Orc 1'), w.t.g.pos['m:Orc 1'], line(2, 6, 9).map(([x, y]) => ({ x, y }))).ft).toBeGreaterThan(20);
+});
+test('MD-234: in the game itself the spirits are drawn round the priest, hurt the heroes near, and go when it falls', async ({ page, app }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(async () => { const { newCharacter } = await import('/src/characters.js'), t = window.__pdTable, pd = window.__pd; pd.bag.init = { rows: [{ name: 'Priest 1', total: 25, ac: 13, hp: { cur: 90, max: 90 } }] };
+    for (const [id, name, x, y] of [['a', 'Ada', 6, 3], ['b', 'Bo', 6, 5]]) { pd.bag.characters.push({ ...newCharacter(name), id, class: 'Fighter', species: 'Human', level: 5, hp: { cur: 90, max: 90 }, items: [] }); t.submit('g/seat', { bot: true, card: { cid: id, name, cls: 'Fighter', level: 5, hp: { cur: 90, max: 90 }, ac: 16, speed: 30, conds: [] } }); t.submit('g/place', { key: 'c:' + id, x, y }); }
+    t.submit('g/place', { key: 'm:Priest 1', x: 4, y: 4 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Priest 1', total: 25 }, { key: 'c:a', total: 9 }, { key: 'c:b', total: 5 }] }); t.emit('state'); });
+  await expect(page.locator('canvas[data-mire]')).toHaveCount(1, { timeout: 20000 }); const said = () => page.evaluate(() => window.__pdTable.view().game.events.filter(e => /Spirit Guardians/.test([e.w, e.x].join())).map(e => [e.k, e.t || '']));
+  await expect.poll(async () => (await said()).filter(([k]) => ['save', 'burn'].includes(k)).length, { timeout: 25000 }).toBeGreaterThan(1); if (process.env.SHOTS) { await page.screenshot({ path: process.env.SHOTS + '/spirits.png' }); console.log('LOG', JSON.stringify(await page.evaluate(() => window.__pdTable.view().game.elog))); }
+  await page.evaluate(() => { const r = window.__pd.bag.init.rows[0]; r.hp.cur = 0; r.dead = true; window.__pdTable.submit('g/down', { key: 'm:Priest 1' }); }); await expect(page.locator('canvas[data-mire]')).toHaveCount(0, { timeout: 15000 });
 });

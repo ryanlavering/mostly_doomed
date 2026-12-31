@@ -6,7 +6,7 @@ import { gap, distOf } from './range.js';
 import { mayReact } from './offturn.js';
 import { roundOf } from './encounter.js';
 import { out, nameOf, boonsOf, give, without } from './powers.js';
-import { GROUND, mires, inMire, endMire, turnMire, keepsMire } from './mire.js';   // MD-209
+import { GROUND, mires, inMire, endMire, turnMire, keepsMire, raiseMire } from './mire.js';   // MD-209
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves, `foe` = only by a failed save, `free` = no concentration. The ids are the sheet's switches (effects.js). */
@@ -22,6 +22,7 @@ export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: tr
   'hold-person': {name: 'Hold Person', word: 'held by magic', sign: 0, fight: true, foe: true, table: true, conds: ['paralyzed'], again: 'wis', says: 'is paralyzed'}, 'hold-monster': {name: 'Hold Monster', word: 'held by magic', sign: 0, fight: true, foe: true, table: true, conds: ['paralyzed'], again: 'wis', says: 'is paralyzed'},
   laughter: {name: 'Hideous Laughter', word: 'laughing helplessly', sign: 0, fight: true, foe: true, table: true, conds: ['incapacitated'], again: 'wis', sore: true, falls: true, says: 'falls over laughing'}, blindness: {name: 'Blindness/Deafness', word: 'blinded by magic', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['blinded'], again: 'con', says: 'is blinded'},
   command: {name: 'Command', word: 'under a command', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['incapacitated'], turn: true, says: 'must grovel on its next turn'}, web: {name: 'Web', word: 'stuck in webs', sign: 0, fight: true, foe: true, table: true, conds: ['restrained'], esc: true, says: 'is stuck in the webs: restrained'},
+  'spirit-guardians': {name: 'Spirit Guardians', word: 'among guardian spirits', sign: 0, fight: true, table: true, self: true, says: 'calls up guardian spirits'},   // MD-234: the ground around them is mire.js's
   blessing: {name: 'Bless', word: 'blessing all within 15 ft', sign: 0, fight: true, free: true, self: true, table: true, says: 'blesses everybody near'}};   // `table`: no switch on the sheet, the table adds it (auraPlus)
 const ROUNDS = 10;   // a minute
 export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
@@ -93,7 +94,8 @@ function setBoon(g, op, h) {
     return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});
   }
   const to = on.filter(k => g.pos[k] && (k[0] === 'm') === (d.key[0] === 'm') && !out(g, k)); if (!to.length) return g;
-  if (b.self) return tell(lay(g, d.key, d.name, d.key), b.says ? `${nameOf(g, d.key)} ${b.says}.` : `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: b.says || `takes up ${b.name}`});
+  const hurts = GROUND[d.name] && GROUND[d.name].r; if (hurts && !(isDM && Number.isInteger(d.dc) && d.dc > 0 && d.dc <= 30 && /^\d{1,2}d\d{1,2}$/.test(d.dmg) && /^[a-z]{3,20}$/.test(d.type))) return g;
+  if (b.self) return tell(lay(hurts ? raiseMire(g, d.key, d.name, op.a + ':' + op.s, d) : g, d.key, d.name, d.key), b.says ? `${nameOf(g, d.key)} ${b.says}.` : `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: b.says || `takes up ${b.name}`});
   return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
 }
 /** The save against a spell on the table (g/tpl with `boon`): a failure lays it, a corrected result takes it back. */
@@ -123,8 +125,8 @@ export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid
   const fight = !!g.enc && g.enc.phase === 'combat', done = x => t.submit('g/boon', {name: x.name, on: [x.k], end: true}), flip = (cid, name, on) => { const a = {...(sheet(cid).active || {})}; if (!!a[name] === on) return; if (on) a[name] = true; else delete a[name]; pd.charOps.edit(cid, {active: a}); pd.save(); try { pd.refreshSheet && pd.refreshSheet(); } catch { /* no sheet open */ } };
   for (const a of mires(g)) {   // MD-209: the ground goes with the spell
     const by = a.by.slice(2), caster = sheet(by); if (caster) laid.add(`${by}>${a.boon}`);
-    if ((caster && conc(caster) !== called(a.boon)) || (isDM && (!fight || g.enc.round >= a.until))) t.submit('g/boon', {name: a.boon, area: a.id, end: true});
-    else if (isDM && GROUND[a.boon].catches) for (const x of all) if (x.name === a.boon && x.by === a.by && g.pos[x.k] && !inMire(a, g.pos[x.k])) done(x);   // pushed out of the webs
+    if ((caster && conc(caster) !== called(a.boon)) || (isDM && (!fight || g.enc.round >= a.until || (GROUND[a.boon].r && !spellsOn(g, a.by)[a.boon])))) t.submit('g/boon', {name: a.boon, area: a.id, end: true});
+    else if (isDM && GROUND[a.boon].catches && !GROUND[a.boon].r) for (const x of all) if (x.name === a.boon && x.by === a.by && g.pos[x.k] && !inMire(a, g.pos[x.k])) done(x);   // pushed out of the webs
   }
   for (const x of all) {
     const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;

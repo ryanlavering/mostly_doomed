@@ -11,6 +11,7 @@ import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy, flanking } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
+import { groundFor } from './mire.js';
 import { stuckFriends } from './gullet.js';
 import { bestCast, bestArea, bestSpell, bestHinder, average, strikeWorth } from './castplan.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
@@ -92,8 +93,11 @@ function away(g, key, foes, budgetFt, diag) {
   return best;
 }
 
+/** The table as `key` walks it: ground that does not slow them is no hindrance (MD-234). */
+export const afoot = (g, key) => { const map = g.map && groundFor(g, key); return map === g.map ? g : {...g, map}; };
 /** The turn. A rage is kept for a turn with an attack in it: without one it would end with the turn (MD-50). */
 export function plan(g, me, opts = {}) {
+  g = afoot(g, me.key);
   const steps = turnPlan(g, me, opts), rage = steps.some(s => s.t === 'attack') ? null : (me.powers || []).find(p => p.kind === 'rage'); return rage ? steps.filter(s => !(s.t === 'power' && s.power === rage.id)) : steps;
 }
 function turnPlan(g, me, opts) {
@@ -134,6 +138,13 @@ function turnPlan(g, me, opts) {
   const busy = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, cast1 = !!(me.blade && me.blade.spell);
   // MD-197: a hero casts it for a fight that will last (two foes, or a fresh one), and not while a friend needs the healing.
   const later = cast1 && key[0] === 'c' && (patientsOf(state, key).some(k => fraction(state, k, opts.hp) <= .5) || !(foes.length > 1 || ((opts.hp || {})[foes[0]] ?? 1) > .5));
+  // MD-234: a priest among the party calls up guardian spirits: two foes within 15 ft, after a walk if need be, or the only one there is, still fresh. Before the weapon of force: casting that leaves only a cantrip for the action.
+  const spirits = !worded && !hurt && !me.routed && !busy.action && !busy.bspell && (me.casts || []).find(s => s.boon === 'spirit-guardians'); if (spirits) {
+    const inside = () => awake(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= spirits.r).length, enough = foes.length > 1 ? 2 : ((opts.hp || {})[foes[0]] ?? 1) > .5 ? 1 : 9, was = [here, state, steps.length];
+    if (inside() < enough && enough < 9 && speed > 0) { const f = near(), p = f && approach(state, key, f.k, 10, speed, diag); if (p && p.ft <= speed) move(p, speed); }
+    if (inside() >= enough) return [...steps, ...(me.blade && !cast1 && !busy.bonus ? [{t: 'blade', aim: me.blade}] : []), {t: 'foecast', spell: spirits, on: [key]}, {t: 'endturn'}];
+    [here, state] = was; steps.length = was[2];
+  }
   if (me.blade && !worded && !later && !busy.bonus && !(cast1 && (hurt || busy.leveled))) { steps.push({t: 'blade', aim: me.blade}); if (cast1) worded = true; }
   // MD-196: a healer among the monsters sees to a friend, or itself, at a third of its hit points or less, when it can get there this turn.
   const cure = !worded && !me.routed && !busy.action && (me.casts || []).find(s => s.kind === 'heal'); if (cure) {

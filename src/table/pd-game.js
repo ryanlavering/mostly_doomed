@@ -35,7 +35,7 @@ import { reduceFeats } from './feats.js';
 import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, boonLaid, spellsOn } from './boons.js';
-import { layMire, metMire, haltAt, mirePart, spared } from './mire.js';   // MD-209
+import { layMire, metMire, haltAt, mirePart, spared, groundFor, followMire } from './mire.js';   // MD-209
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, auraMet, spotted, walkPays, keepWounds } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell, harmWord } from './spells.js';
@@ -111,7 +111,7 @@ export const game = {
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({trail: {at: 0, by: {}}, tally: null, lamps: {}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runOrders(g, runGut(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(keepWounds(g, out, op)), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runGut(g, runFlight(g, rageTurn(followMire(game.reduceAll(g, op, ctx)), g, op), op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(keepWounds(g, out, op)), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -415,11 +415,11 @@ export const game = {
         const forced = isDM && d.forced === true;
         if (!forced && !(d.from && d.from.x === tok.x && d.from.y === tok.y)) return g;
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
-        const cut = forced ? null : haltAt(g, key, d.path, p => !pathCost(g.map, tok, p, othersOf(g, key), g.mode.diag, 0, rulesetOfTable(g).distance).error);   // MD-209: caught in the webs, or not: that is settled before the next step
+        const cut = forced ? null : haltAt(g, key, d.path, p => !pathCost(groundFor(g, key), tok, p, othersOf(g, key), g.mode.diag, 0, rulesetOfTable(g).distance).error);   // MD-209: caught in the webs, or not: that is settled before the next step
         if (cut) { const o = game.reduceAll(g, {...op, d: {...d, path: cut}}, ctx); return o === g || !o.use[key] ? o : {...o, use: {...o.use, [key]: {...o.use[key], came: true}}}; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: landed(g.map, tok, {x: last.x, y: last.y, q: !!tok.big}, othersOf(g, key))}}; }
-        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.step ? 0 : u.diagN, rulesetOfTable(g).distance);
+        const r = pathCost(groundFor(g, key), tok, d.path, othersOf(g, key), g.mode.diag, u.step ? 0 : u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, {...g.pos[k], any: rulesetOfTable(g).turn.reactsWithin})}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
@@ -452,7 +452,7 @@ export const game = {
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
         if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         let laid = {...(e.ends ? e.boon ? boonLaid(g, e.on, e.boon) : saveLaid(g, e.on, e.cond) : e.aura ? auraMet(g, e, tidOf(g)) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
-        laid = e.on && e.boon ? metMire(laid, e.on, e.boon) : layMire(laid, e);   // MD-209
+        laid = e.on && e.boon ? metMire(laid, e.on, e.boon) : e.on && a === dm && d.ground === 'spirit-guardians' ? metMire(laid, e.on, d.ground) : layMire(laid, e);   // MD-209
         { const shot = by ? cleanShot(d) : {}, s = shot.look && g.pos[by]; if (s && e.on !== by && (by[0] !== 'm' || lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g)))) laid = {...laid, strikes: [...(g.strikes || []), {n: op.s, key: by, target: e.on || '', far: true, ...shot, ...(e.on ? {} : {to: {x: t.x, y: t.y}, hits: e.hits})}].slice(-8)}; }   // MD-198: a spell on its way, for every device to show
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${harmWord(e)} rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: e.boon === 'sleep' ? e.spell : `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         if (e.boon && !e.on) laid = e.hits.filter(k => e.saves[k] === false).reduce((x, k) => failedBoon(x, k, e, false, undefined), laid);   // MD-207
