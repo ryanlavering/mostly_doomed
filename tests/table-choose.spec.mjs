@@ -88,7 +88,7 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   const dis = strip.locator('.abtns').getByRole('button', { name: 'Disengage' });
   for (const [x, y] of [[1, 4], [4, 3], [7, 3], [0, 3]]) {
     await expect(async () => { await page.evaluate(([c, x1, y1]) => { const cv = document.querySelector('canvas[data-map]'), W = +cv.dataset.w; cv.scrollIntoView({ block: 'end' }); const tap = (cx, cy) => { const v = document.querySelector('canvas[data-map]'), r = v.getBoundingClientRect(), C = r.width / W, o = { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + (cx + .5) * C, clientY: r.top + (cy + .5) * C }; v.dispatchEvent(new PointerEvent('pointerdown', o)); v.dispatchEvent(new PointerEvent('pointerup', o)); }; const p = window.__pdTable.view().game.pos['c:' + c]; tap(p.x, p.y); tap(x1, y1); }, [cid, x, y]); await expect(dis).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 15000 });
-    await expect(line).toContainText('provokes an opportunity attack'); await expect(dis).toBeVisible(); await expect(page.locator('#tabledrawer .hmap button:not(.htally):visible')).toHaveCount(0);
+    await expect(line).toContainText('provokes an opportunity attack'); await expect(dis).toBeVisible(); await expect(page.locator('#tabledrawer .hmap button:not(.htally):not(.hbook):visible')).toHaveCount(0);
     expect(await line.evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);
     if (y === 4) await page.screenshot({ path: 'test-results/shots/pd367-note.png' });
   }

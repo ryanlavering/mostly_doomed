@@ -5,13 +5,15 @@
      event  {e}                        a line of the log (events.js), as it is there; e.gone once it was taken back
      story  {how: 'note'|'fact'|'end'|'level', id, t, from?, at?}
      walk   {w: {key, path, spd, dash?}}
-     frame  {why: 'came'|'left'|'fight'|'round'|'over', map: text, pos: {key: [x, y, side]}, out?: [keys], who: {cid: [name, class, level]}}
+     frame  {why: 'came'|'saw' (a good deal more of the map)|'left'|'fight'|'round'|'over', map: text, kit?: what its cover looks like, pos: {key: [x, y, side]}, out?: [keys], who: {cid: [name, class, level]}}
    Between two frames of a place the walks and events say how everybody moved. */
 import { encode } from '../map/grid.js';
 import { factsOf } from './saga.js';
+import { kitOf } from '../map/tiles.js';
 
 export const EVERY = 4;                     // rounds between two frames of a fight
 export const MOST = 24000, WALKS_MOST = 6000;   // rows of one game; the oldest walks go first
+const dark = g => g.map.cells.reduce((n, c) => n + (c === 'u'), 0);
 const isOut = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const fighting = g => !!(g.enc && g.enc.phase === 'combat');
 const placeOf = g => (g.world && g.world.here) || '';
@@ -19,14 +21,14 @@ const nameOf = g => (g.map && g.map.label) || '';
 
 export function frameOf(g, why) {
   const m = g.map, out = Object.keys(g.pos || {}).filter(k => isOut(g, k));
-  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
+  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), ...(kitOf(m.mood) === 'wild' ? {} : { kit: kitOf(m.mood) }), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
     who: Object.fromEntries(Object.values(g.cards || {}).filter(c => c && c.card && !c.away).map(c => [c.card.cid, [c.card.name || '', c.card.cls || '', c.card.level || 1]])) };
 }
 const stampOf = g => ({ ...(g.clock ? { c: g.clock.t } : {}), ...(placeOf(g) ? { p: placeOf(g) } : {}), ...(fighting(g) ? { f: g.combats | 0, r: g.enc.round | 0 } : {}) });
 
 /** What a record has already: fill it from the rows that were stored (oldest first). */
 export function knownFrom(rows = []) {
-  const k = { ev: new Map(), story: new Set(), walk: 0, name: null, place: '', framed: '', next: 0, off: false, wait: null };
+  const k = { ev: new Map(), story: new Set(), walk: 0, name: null, place: '', framed: '', dark: Infinity, next: 0, off: false, wait: null };
   for (const r of rows) { k.next = r.i + 1; if (r.k === 'event') k.ev.set(r.e.id, r); else if (r.k === 'story') k.story.add(`${r.how}:${r.id}`); else if (r.k === 'walk') k.walk = Math.max(k.walk, r.w.n || 0); else if (r.k === 'place') { k.name = r.name; k.place = r.p || ''; } }
   return k;
 }
@@ -40,7 +42,7 @@ export function news(was, g, known) {
   const party = !!g.map && Object.keys(g.pos || {}).some(k => k[0] === 'c'), other = nameOf(g) !== known.name, kind = n => String(n).split(',')[0];
   const moved = party && (known.name === null || known.off || other && !(was && was.map && was.map.w === g.map.w && was.map.h === g.map.h && kind(known.name) === kind(nameOf(g))));
   if (moved && was && was.map && !known.off && known.name !== null) push(frameOf(was, 'left'), stampOf(was));
-  if (moved) { known.wait = placeOf(g) === known.place ? [] : null; push({ k: 'place', name: nameOf(g) }); push(frameOf(g, 'came')); known.off = false; }
+  if (moved) { known.wait = placeOf(g) === known.place ? [] : null; push({ k: 'place', name: nameOf(g) }); push(frameOf(g, 'came')); known.off = false; known.dark = dark(g); }
   if (party) known.name = nameOf(g);
   if (placeOf(g) !== known.place) { if (known.wait) for (const x of known.wait) if (placeOf(g)) { x.p = placeOf(g); if (!add.includes(x)) change.push(x); } known.wait = null; known.place = placeOf(g); }
   if (!was || g.events !== was.events) {
@@ -68,6 +70,7 @@ export function news(was, g, known) {
     if (fighting(g) && !(was && fighting(was))) { push(frameOf(g, 'fight')); known.framed = n; }
     else if (!fighting(g) && was && fighting(was)) push(frameOf(g, 'over'));
     else if (fighting(g) && g.enc.round % EVERY === 0 && known.framed !== n) { known.framed = n; push(frameOf(g, 'round')); }
+    else if (!fighting(g) && (!was || g.map !== was.map)) { const d = dark(g); if (known.dark === Infinity) known.dark = d; else if (known.dark - d >= Math.max(12, g.map.cells.length / 12)) { known.dark = d; push(frameOf(g, 'saw')); } }
   }
   return { add, change };
 }

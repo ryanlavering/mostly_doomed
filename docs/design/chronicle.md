@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away and stays chosen). The Journal page stays until the story maps list has a new home.
+Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away and stays chosen). Step 4 (the map of the moment beside the timeline, src/table/moment.js and momentpane.js). The Journal page stays until the story maps list has a new home.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -38,7 +38,7 @@ One list per game, written as things happen, each row stamped with: running numb
 - **event**: what `g.events` got, unchanged.
 - **story**: a note, a fact, a choice made, an end.
 - **walk**: key and path, as in `g.walks`.
-- **key frame**: the public map as far as seen, positions, who is down. At each arrival, at the start and end of each fight, and every few rounds in long ones. Between two frames the walks and events are enough to draw any moment.
+- **key frame**: the public map as far as seen, positions, who is down. At each arrival, at the start and end of each fight, and every few rounds in long ones. Also when a good part more of the place has come to light. Between two frames the walks and events are enough to draw any moment.
 
 Rules:
 
@@ -68,7 +68,10 @@ A single row can be opened further on the spot, without changing the depth of th
 Phone: the account below, a map above it that folds away. Desktop: side by side. The two are linked:
 
 - Scrolling the account moves the map to that moment: the place as it was seen then, tokens where they stood, whoever was down in grey (MD-260).
-- Tapping a token or a square leads to the rows about it.
+- The line that counts is marked. The mark goes down the page as one scrolls, so the first and the last line are both reached; a tapped line holds it until the next scroll.
+- Tapping a token leaves only the lines about it; tapping the ground brings the rest back.
+- Who does something to whom is ringed and joined by an arrow; a walk is drawn as a line.
+- **World** shows the world from above in the same box, with the places reached by then and the way between them; tapping a slab goes to its chapter.
 - **Play** runs from the current row on, with the board's own walks and strikes (motion.js on its own clock, MD-250).
 
 ## The world from above
@@ -77,7 +80,7 @@ Zooming out past the edge of a place shows the world in an isometric view: each 
 
 This is what the compass opens. Everything the flat map can do (floors, names of ways, going back to a place) has to work here too before it becomes the first choice; the flat map stays one tap away.
 
-Drawn from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`): each slab is a button laid on the slant, the lines are SVG. No 3D library. A way between floors runs behind the slabs. Not built yet: the path growing with the account as it is scrolled (step 4).
+Drawn from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`): each slab is a button laid on the slant, the lines are SVG. No 3D library. A way between floors runs behind the slabs. The path that grows with the account is drawn beside the timeline (momentpane.js), not here.
 
 ## Playtests
 

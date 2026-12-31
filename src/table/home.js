@@ -351,5 +351,5 @@ export const HOME_CSS = WORLD_CSS + STORYLINE_CSS + SCORE_CSS + CHEER_CSS + QUES
  #tabledrawer .hbody{flex-direction:row}
  #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}
  #tabledrawer .hact:has(.hglance){max-height:78%}#tabledrawer .hglance{padding:4px 0}#tabledrawer .hmid,#tabledrawer .hmid.folded{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
- #tabledrawer .hsheet{left:auto;width:350px;top:46px;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--gt-line)}#tabledrawer .hveil{right:350px;width:auto;background:transparent}
+ #tabledrawer .hsheet{left:auto;width:350px;top:46px;max-height:none!important;border-radius:0;box-shadow:none;border-left:1px solid var(--gt-line)}#tabledrawer .hveil{right:350px;width:auto;background:transparent}
 }`;

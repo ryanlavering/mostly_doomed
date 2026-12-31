@@ -5,8 +5,9 @@ import { lineEl, nameKeys, keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { dmNotes } from './events.js';
 import { gi } from '../art/icons.js';
+import { momentPane, MOMENT_CSS } from './momentpane.js';
 
-const KEY = 'md.table.depth', PAGE = 200;
+const KEY = 'md.table.depth', MAP = 'md.table.storymap', PAGE = 200;
 const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return i < 0 ? 2 : i + 1; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let at = { node: null };
@@ -21,9 +22,26 @@ function make(t, $, id, room) {
   const depths = $('div', { class: 'sldepth', role: 'group', 'aria-label': 'How much is told' }, ...DEPTHS.map(([d, label], i) => $('button', { type: 'button', 'data-depth': d, onclick: () => { try { localStorage.setItem(KEY, d); } catch {} me.depth = i + 1; keep(draw); } }, label)));
   const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); whole(); } });
   const body = () => me.node.closest('.sbody');
+  /* Step 4: the map shows the line at the reading mark. The mark goes down the page with the scrolling, so the first line and the last are both reached; a tapped line holds it until the next scroll. */
+  const pane = momentPane($, { token: k => { if (k === me.want || !k && me.want[1] !== ':') return; if (k && ![...want.options].some(o => o.value === k)) want.append($('option', { value: k }, keyName(t.view().game, k))); me.want = want.value = k; if (k && me.depth < 3) me.depth = 3; me.near = pane.i; draw(); me.near = undefined; goTo(pane.i); }, place: i => { me.near = i; draw(); me.near = undefined; goTo(i, 'start'); } });
+  const mapped = () => { try { return localStorage.getItem(MAP) !== 'off'; } catch { return true; } };
+  const mapBtn = $('button', { type: 'button', 'data-storymap': '', title: 'The map as it was at the line you read', onclick: () => { try { localStorage.setItem(MAP, mapped() ? 'off' : 'on'); } catch {} keep(showMap); look(); } }, 'Map');
+  const showMap = () => { const on = mapped(); me.node.classList.toggle('mapped', on); pane.box.hidden = !on; mapBtn.setAttribute('aria-pressed', String(on)); };
+  const lines = () => [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent), pane0 = () => bar.getBoundingClientRect().bottom;
+  function look() {
+    const b = body(); if (!b || !mapped() || !me.rows.length) return; const all = lines(); if (!all.length) return; const y0 = pane0(), y1 = b.getBoundingClientRect().bottom, room = b.scrollHeight - b.clientHeight, y = y0 + 6 + (y1 - y0 - 12) * (room > 1 ? Math.min(1, b.scrollTop / room) : 1);
+    let n = me.pick !== undefined ? all.find(x => Number(x.dataset.i) === me.pick) : null; if (!n) { let lo = 0, hi = all.length - 1; n = all[0]; while (lo <= hi) { const m = (lo + hi) >> 1; if (all[m].getBoundingClientRect().top <= y) { n = all[m]; lo = m + 1; } else hi = m - 1; } }
+    if (me.here !== n) { if (me.here) me.here.classList.remove('slhere'); me.here = n; n.classList.add('slhere'); }
+    const last = room > 1 && b.scrollTop >= room - 1 || room <= 1, i = me.pick === undefined && last && n === all.at(-1) && me.to >= me.count1 && !me.want ? me.top : Number(n.dataset.i); pane.show(me.rows, i, t.view().game);   // at the very end: the latest there is
+  }
+  /* Only the page of the account moves: scrollIntoView would push the whole screen as well. */
+  const bring = (n, block) => { const b = body(), y0 = pane0(), y1 = b.getBoundingClientRect().bottom, r = n.getBoundingClientRect(); b.scrollTop += r.top - (block === 'start' ? y0 + 6 : Math.max(y0 + 6, (y0 + y1 - r.height) / 2)); };
+  const goTo = (i, block = 'center') => { const n = lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]; if (!n) return; bring(n, block); bring(n, block); me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); };
+  let due = 0; const later = () => { const b = body(); if (b && me.still !== undefined && Math.abs(b.scrollTop - me.still) > 4) me.pick = me.still = undefined; if (!due) due = requestAnimationFrame(() => { due = 0; look(); }); };
+  list.addEventListener('click', ev => { const n = ev.target.closest('[data-i]'); if (!n || ev.target.closest('button')) return; me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); });
   /* The row at the top of the page is still there after a change, or the nearest one before it. */
   const keep = fn => {
-    const b = body(), y0 = b ? b.getBoundingClientRect().top + bar.offsetHeight : 0, first = b && [...list.querySelectorAll('[data-i]')].find(n => n.offsetParent && n.getBoundingClientRect().bottom > y0 + 4), i = first ? Number(first.dataset.i) : -1, dy = first ? first.getBoundingClientRect().top : 0;
+    const b = body(), y0 = b ? pane0() : 0, first = b && [...list.querySelectorAll('[data-i]')].find(n => n.offsetParent && n.getBoundingClientRect().bottom > y0 + 4), i = first ? Number(first.dataset.i) : -1, dy = first ? first.getBoundingClientRect().top : 0;
     if (i >= 0) me.near = i; fn(); me.near = undefined; if (i < 0) return;
     const now = [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent && Number(n.dataset.i) <= i).at(-1); if (now) b.scrollTop += now.getBoundingClientRect().top - dy;
   };
@@ -50,11 +68,11 @@ function make(t, $, id, room) {
     for (const b of depths.children) b.setAttribute('aria-pressed', String(b.dataset.depth === DEPTHS[me.depth - 1][0]));
     // a long game is drawn a page at a time, around the row that was asked for, else at its end
     const mark = me.near !== undefined ? items.findLastIndex(x => first(x) <= me.near) : -1; if (mark >= 0) { me.from = Math.max(0, mark - PAGE / 2); me.to = Math.min(items.length, mark + PAGE); } else if (!me.to) { me.to = items.length; me.from = Math.max(0, me.to - PAGE); }
-    me.to = Math.min(me.to, items.length); me.from = Math.min(me.from, me.to);
+    me.count1 = items.length; me.to = Math.min(me.to, items.length); me.from = Math.min(me.from, me.to);
     const page = (label, attr, run) => $('button', { type: 'button', class: 'slpage', [attr]: '', onclick: () => keep(() => { const k = me.near; me.near = undefined; run(); draw(); me.near = k; }) }, label);
     list.replaceChildren(...[me.from ? page(`Earlier (${me.from})`, 'data-earlier', () => { me.from = Math.max(0, me.from - PAGE); }) : null, ...items.slice(me.from, me.to).flatMap((x, i) => itemEl(x, items[me.from + i - 1], g, notes)), me.to < items.length ? page(`Later (${items.length - me.to})`, 'data-later', () => { me.to = Math.min(items.length, me.to + PAGE); }) : null].filter(Boolean));
     if (!items.length) list.append($('p', { class: 'muted' }, me.want ? 'Nothing of that kind so far.' : 'Nothing has happened yet.'));
-    out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`;
+    out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`; later();
   }
   async function load(end) {
     const r = await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
@@ -62,19 +80,21 @@ function make(t, $, id, room) {
     want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
     lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
     if (end) me.to = 0; draw(); me.near = undefined; me.count();
-    const b = body(), on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) on.scrollIntoView({ block: on.matches('.slplace') ? 'start' : 'center' }); else if (b) b.scrollTop = b.scrollHeight;
+    showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = undefined; if (here) { me.pick = here.i; }
+    const on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) for (let k = 0; k < 2; k++) bring(on, on.matches('.slplace') ? 'start' : 'center');   // twice: the bar sticks only once it is scrolled
+     else if (b) b.scrollTop = b.scrollHeight; if (here) me.still = b.scrollTop; look();
   }
   const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
-  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more));
-  me.node = $('div', { class: 'slbox' }, bar, lossy, out, list);
+  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn));
+  me.node = $('div', { class: 'slbox' }, pane.box, bar, lossy, out, list);
   me.count = () => { const n = me.top < 0 ? 0 : newestRow() - me.top; more.hidden = !(n > 0); const say = 'New ↓'; if (more.textContent !== say) more.textContent = say; };
   at = me; load(false); return me;
 }
-export const STORYLINE_CSS = `
+export const STORYLINE_CSS = MOMENT_CSS + `
 #tabledrawer .slbar{position:sticky;top:-2px;z-index:2;background:var(--gt-card);padding:4px 0 6px;border-bottom:1px solid var(--gt-line)}#tabledrawer .sldepth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #tabledrawer .home .sldepth button{min-height:44px;padding:0 2px;font-size:15px;border-radius:10px}#tabledrawer .home .sldepth [aria-pressed=true]{border-color:#ffd166;color:#ffd166}
 #tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore[hidden]{display:none}
-#tabledrawer .slplace{scroll-margin-top:110px;margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
+#tabledrawer .slplace{margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
 #tabledrawer .slfight{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 0;color:#ff9f8f}#tabledrawer .slfight>span{min-width:0}#tabledrawer .slfight b{color:var(--gt-fg)}#tabledrawer .slfight small{display:block;font-size:14px;color:var(--gt-mut)}
 #tabledrawer summary.slfight{cursor:pointer;list-style:none}#tabledrawer summary.slfight::-webkit-details-marker{display:none}#tabledrawer summary.slfight::after{content:'▸';margin-left:auto;padding:0 8px;color:var(--gt-mut)}#tabledrawer details[open]>summary.slfight::after{content:'▾'}#tabledrawer .slfold>div{border-left:2px solid #4a5262;margin-left:9px;padding-left:4px}
 #tabledrawer details.tlone>summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center}#tabledrawer details.tlone>summary::-webkit-details-marker{display:none}#tabledrawer details.tlone:not([open]) .ev .tx::after{content:' …';color:var(--gt-mut)}
