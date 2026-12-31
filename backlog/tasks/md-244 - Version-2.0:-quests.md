@@ -1,0 +1,24 @@
+---
+id: MD-244
+title: 'Version 2.0: quests'
+status: To Do
+assignee: []
+created_date: '2026-12-30T00:00:00Z'
+labels:
+  - story
+dependencies: []
+priority: high
+ordinal: 244000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Owner, 2026-12-31: "In version 2.0 we introduce quests: real short-to-mid-term objectives the players can obtain that are considered during planning and decisions. These can be obtained in the world."
+<!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+After 1.0. A design note comes first (docs/design/quests.md). To settle there: who gives them (tavern guests MD-242, innkeepers, captives, letters, notices), what kinds (fetch, find somebody, clear a place, deliver, escort), how a quest names a place of the world map, what it pays, when it lapses; and how bots weigh one: which way they go (onward.js, worldway), whether they stand or flee, what they buy, when they rest. How it lives beside the story (MD-33).
+<!-- SECTION:NOTES:END -->

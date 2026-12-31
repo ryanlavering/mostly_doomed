@@ -1,7 +1,7 @@
 ---
 id: MD-242
 title: 'Tavern guests are neutral until provoked'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -20,5 +20,7 @@ Owner, 2026-12-31: "In a tavern, my party met a band of nobles and others. It tu
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Plan: a group of monsters is neutral (public: `calm`), with a temper only the DM device knows. No initiative on sight, no red outline, no bar. Prickly ones warn once when somebody comes too close, then fight. Talking is Persuasion shifted by alignment; attacking always provokes the group. Bots choose by alignment whether to go near.
+Guests are people of the place (features with `who` and `kind`) until somebody provokes them; then the whole crew stands up as monsters. See docs/design/room-features.md, "Guests who may turn nasty". Two buttons on a phone: Talk, Start a fight. House rule "Rough company in taverns". Bots talk to one guest of each kind at most, more likely the better their alignments fit, and leave alone whoever has warned somebody. They sit still; they do not wander.
+Fixed on the way: a low-level party could find a room empty when every creature it had not met lately was too strong for it (map/scene.js); "The DM opens a chest, and it bites" named the DM instead of the hero.
+Tests: tests/table-patrons.spec.mjs, tests/table-chests.spec.mjs.
 <!-- SECTION:NOTES:END -->

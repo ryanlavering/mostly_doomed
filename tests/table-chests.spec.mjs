@@ -1,6 +1,7 @@
 // MD-175 (owner, 2026-12-29): "Chests for treasure that occasionally activate as a mimic when interacted with would be great."
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
+import { lineParts } from '../src/table/events.js';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { boxed, bearable, chestPart, A_CHEST } from '../src/map/chests.js';
@@ -19,7 +20,7 @@ test('@quick a chest is opened by whoever is next to it, and only the DM says wh
   const o = red(g, 'g/take', { id: 'reward', key: 'c:a' }, 'ann'); expect(o.loot[0].opening).toBe('c:a'); expect(o.found).toEqual([]); expect(o.fx).toEqual([]); expect(red(o, 'g/take', { id: 'reward', key: 'c:a' }, 'ann')).toBe(o);
   expect(red(o, 'g/chest', { id: 'reward', label: '40 gp' }, 'ann')).toBe(o);
   const f = red(o, 'g/chest', { id: 'reward', label: 'a pouch of 40 gp' }); expect(f.loot).toEqual([]); expect(f.found[0]).toMatchObject({ id: 'reward', label: 'a pouch of 40 gp', by: 'Ann' }); expect(f.fx[0]).toMatchObject({ key: 'c:a', kind: 'item', label: 'a pouch of 40 gp' }); expect(JSON.stringify(f.events)).toContain('opens a chest: a pouch of 40 gp');
-  const m = red(o, 'g/chest', { id: 'reward', mimic: true }); expect([m.loot, m.found, m.fx]).toEqual([[], [], []]); expect(JSON.stringify(m.events)).toContain('a mimic!');
+  const m = red(o, 'g/chest', { id: 'reward', mimic: true }); expect([m.loot, m.found, m.fx]).toEqual([[], [], []]); expect(JSON.stringify(m.events)).toContain('a mimic!'); expect(lineParts(m.events.at(-1))[0]).toEqual({ key: 'c:a' });   // MD-242: it said "The DM opens a chest"
   expect(JSON.stringify(red(o, 'g/chest', { id: 'reward' }).events)).toContain('it is empty');
 });
 test('@quick one chest in ten is a mimic, one at most in a scene, and only where the party can bear it', () => {

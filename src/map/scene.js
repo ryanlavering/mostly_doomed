@@ -45,7 +45,7 @@ export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6, avo
   const xpOf = cr => T.worth(crNum(cr), levels), top = Math.max(...levels, 1), budget = T.budget(levels) * share, small = m => xpOf(m.cr) * least * T.crowd(least) <= budget * 1.1, all = pool.filter(m => { const c = crNum(m.cr); return xpOf(m.cr) > 0 && c <= top + 1 && T.foe(c) && !LIVESTOCK.test(m.name || ''); });
   const crowd = least ? all.filter(small) : [], cands = crowd.length ? crowd : all;
   if (!cands.length) return [];
-  const fresh = cands.filter(m => !avoid.includes(m.name)), from = fresh.length >= 3 ? fresh : cands;   // vary between runs when there is room to
+  const fresh = cands.filter(m => !avoid.includes(m.name)), from = fresh.length >= 3 && fresh.some(m => xpOf(m.cr) * T.crowd(1) <= budget * 1.1) ? fresh : cands;   // vary between runs when there is room to; new ones that are all too strong for this party leave the room empty (MD-242)
   const any = l => l[Math.floor(rng() * l.length)], total = l => l.reduce((n, m) => n + xpOf(m.cr), 0) * T.crowd(l.length), within = l => total(l) <= budget * 1.1;
   if (many) { const n = c => { let k = 0; while (k < maxCount && within(Array(k + 1).fill(c))) k++; return k; }, small = from.filter(c => n(c) >= 3); if (small.length) { const c = any(small); return Array(n(c)).fill(c); } }
   if (!least && rng() < mini) { const l = pickBoss(from, levels, rng, {share: share * MINI_SHARE, over: 1, helpers: Math.min(3, maxCount - 1), hp, T}); if (l.reduce((n, m) => n + xpOf(m.cr), 0) >= budget * .35) return l; }   // too weak for this party: something else

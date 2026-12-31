@@ -20,5 +20,6 @@ Owner, 2026-12-31: "Sometimes trigger one on one, and if the trapped player fail
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+For version 2.0, with quests (owner, 2026-12-31).
 Plan: one hero alone against the trap; on a failure they are blinded and gone, and lie as the captive in the next new place; freed there, they are back in the party. House rule to switch it off.
 <!-- SECTION:NOTES:END -->

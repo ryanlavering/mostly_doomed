@@ -47,6 +47,7 @@ export const HOUSE = {
   sneak: {name: 'Sneak rooms: the party sees the enemies first', opts: {on: 'now and then; the party may creep by', off: 'no'}},   // MD-171
   vault: {name: 'Secret rooms', opts: {on: 'some maps have one, with a hint to it and a rich prize', off: 'no'}},   // MD-236
   keys: {name: 'Keys to locked doors', opts: {on: 'turn up, and open doors some places away too', off: 'no'}},   // MD-237
+  patrons: {name: 'Rough company in taverns', opts: {calm: 'keeps to itself until somebody provokes it, most of the time', foes: 'attacks on sight, like anywhere'}},   // MD-242
   mimic: {name: 'Mimics: a chest that bites', opts: {on: 'about one chest in ten, when the party can bear it', off: 'no'}},   // MD-175
   stops: {name: 'Taverns and markets, where nobody wants a fight', opts: {on: 'to begin with, and now and then between fights', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33

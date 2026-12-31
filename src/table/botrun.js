@@ -60,6 +60,7 @@ import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } 
 import { isMine, guestly } from './owners.js';
 import { blindHere, seesIn, lampChoices } from './lamps.js';
 import { hasFor, lightUp } from './lamppane.js';
+import { alOf, dares, leanOf } from '../map/patrons.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** The rules' critical damage dice, for who has no table at hand. */
@@ -673,13 +674,16 @@ function huntSecrets(t, g, pd, state, mine, now) {
   return true;
 }
 const LOOKS = 2, ASIDE = 15;
+/** The same number from 0 to 1 for the same words. */
+const toss = w => { let h = 2166136261; for (const c of w) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 /** MD-24: a party of only bots looks over what it passes: from next to it at once, or up to 15 ft aside; two of them at most have a look at each thing. It asks nobody. True while one is on the way or waits to hear. */
 function lookAbout(t, g, pd, state, mine, opts, now) {
   const at = ((t.meta && t.meta.roomId) || 'x') + '|' + ((g.map && g.map.label) || ''), s = state.looks && state.looks.at === at ? state.looks : (state.looks = { at, sent: {}, walks: {} }), all = openFeats(g); if (all.some(f => f.ask)) return true;
   const left = all.filter(f => !f.told && Object.keys(f.by || {}).length < LOOKS);
-  for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '') continue; s.sent[tag] = 1; botCheck(t, { op: 'g/featlook', base: { id: f.id, key: k }, key: k, r: rollCheck(pd && pd.bag, k, lookSkill(g, f)) }); return true; }
+  const chat = (f, k) => !f.kind || !f.wary && !all.some(o => o !== f && o.kind === f.kind && (o.told || o.by)) && !f.by && dares((alOf(f, k, pd).al), leanOf(((pd && pd.monsterPool && pd.monsterPool()) || []).find(m => m.name === f.kind) || { name: f.kind }), toss(at + f.id + k));   // MD-242
+  for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '' || !chat(f, k)) continue; s.sent[tag] = 1; botCheck(t, { op: 'g/featlook', base: { id: f.id, key: k, ...alOf(f, k, pd) }, key: k, r: rollCheck(pd && pd.bag, k, lookSkill(g, f)) }); return true; }
   if (state.exploring || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0) || !(now - (state.quiet || now) > (opts.exploreAfter ?? 900 * waitK(g)))) return false;
-  const near = left.filter(f => (s.walks[f.id] || 0) < 2 && !Object.keys(f.by || {}).length && mine.some(k => Math.max(Math.abs(g.pos[k].x - f.x), Math.abs(g.pos[k].y - f.y)) <= 4)).map(f => ({ ...f, sz: 1 })), p = near.length ? bodyPlan(g, mine, k => meOf(g, k, pd), new Set(), near, ASIDE) : null;
+  const near = left.filter(f => (s.walks[f.id] || 0) < 2 && !Object.keys(f.by || {}).length && mine.some(k => chat(f, k) && Math.max(Math.abs(g.pos[k].x - f.x), Math.abs(g.pos[k].y - f.y)) <= 4)).map(f => ({ ...f, sz: 1 })), p = near.length ? bodyPlan(g, mine, k => meOf(g, k, pd), new Set(), near, ASIDE) : null;
   if (!p) return false; s.walks[p.id] = (s.walks[p.id] || 0) + 1; state.quiet = now; t.submit('g/queue', { key: p.key, path: p.path }); return true;
 }
 /** MD-41 (owner, 2026-12-23): after a fight the bots see to whoever is down before anything else: Cure Wounds or a healing potion (their own, or the fallen's) from beside them, Healing Word from where they stand. True while somebody is on the way or at it. */

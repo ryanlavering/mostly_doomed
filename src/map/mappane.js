@@ -73,6 +73,7 @@ import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
+import { talkTo, leanOf, coldWords, insultWords } from './patrons.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
@@ -90,6 +91,12 @@ import { inHand, handKey, handEntry } from '../table/hand.js';
 /** PD-469: where a monster fell. */
 /** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it, dim when it has told what it hid. */
 function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); if (f.told) x.globalAlpha = .45; x.beginPath(); if (f.who) { x.arc(cx, cy - R * .42, R * .42, 0, 7); x.moveTo(cx + R * .8, cy + R); x.arc(cx, cy + R, R * .8, 0, Math.PI, true); } else for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
+/** MD-242: a guest of a tavern looks like what they are, with a plain rim: no foe until there is a fight. False without a picture. */
+function drawGuest(x, f, C, again) {
+  const em = f.kind ? picFor('m:' + f.kind, f.kind, '', '', again) : ''; if (!f.kind) return false; const cx = f.x * C + C / 2, cy = f.y * C + C / 2;
+  x.save(); x.beginPath(); x.arc(cx, cy, C / 2 - 3, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(f.kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke();
+  if (em) drawPic(x, em, cx, cy, C); else { x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.name[0], cx, cy); } x.restore(); return true;
+}
 /** MD-236: about here somebody said to search: a dashed ring over the squares around it. */
 function drawHunch(x, h, C) { const cx = h.x * C + C / 2, cy = h.y * C + C / 2, r = C * 1.7; x.save(); x.setLineDash([C * .35, C * .25]); for (const [w, c] of [[C * .16, 'rgba(0,0,0,.55)'], [C * .08, '#c9a0ff']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); } x.restore(); }
 function drawBody(x, b, C) { const n = b.sz * C, cx = b.x * C + n / 2, cy = b.y * C + n / 2, r = C * .2; x.save(); x.globalAlpha = b.done ? .35 : .9; x.lineCap = 'round'; for (const [w, c] of [[C * .16, '#000'], [C * .08, '#cfc6b0']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.moveTo(cx - r, cy - r); x.lineTo(cx + r, cy + r); x.moveTo(cx + r, cy - r); x.lineTo(cx - r, cy + r); x.stroke(); } x.restore(); }
@@ -190,11 +197,23 @@ function followWares(t, g) {
   const on = (g.feats || []).filter(f => f.trade); if (!on.length || isEditing(t)) return; if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !m.feats) return; let n = 0;
   m.feats = m.feats.map(f => { const o = on.find(x => x.id === f.id && x.name === f.name); if (!o || (o.off === f.off && JSON.stringify(o.wares) === JSON.stringify(f.wares))) return f; n++; return { ...f, wares: o.wares, ...(o.off ? { off: o.off } : {}) }; }); if (n) saveLocal(t, m);
 }
+/** MD-242: what a guest of a tavern says to somebody, and how the whole crew takes it from there: noted in the record. */
+function guestSays(m, f, ask, rng = Math.random) {
+  const rec = ((host() || {}).monsterPool ? host().monsterPool() : []).find(x => x.name === f.kind) || { name: f.kind }, how = talkTo(f.foe, ask.total, ask.al, leanOf(rec)), crew = m.feats.filter(x => x.foe && x.foe.crew === f.foe.crew), ids = crew.map(x => x.id);
+  const all = part => { m.feats = m.feats.map(x => ids.includes(x.id) ? part(x) : x); };
+  if (how === 'pal') { const text = (f.hides || {}).text || 'Good to meet you.'; all(({ wary: _w, ...x }) => ({ ...x, foe: { ...x.foe, pal: true }, ...(x.id === f.id ? { told: text } : {}) })); return { text, ids, wary: false }; }
+  if (how === 'cold') return { text: coldWords(rng), sour: true };
+  const fight = !f.foe.pal && (f.wary || f.foe.temper === 2); all(x => ({ ...x, wary: true, ...(fight ? { foe: { ...x.foe, mad: ask.key } } : {}) })); return { text: insultWords(rng), sour: true, ids, wary: true };
+}
+/** The guests in the DM's record (table/brawl.js), and a change to it: `fn` gives each as it is now, or null when they are gone. */
+export function patronsOf(t) { if (!st.local) st.local = loadLocal(t); return ((st.local || {}).feats || []).filter(f => f.foe); }
+export function patronsKeep(t, fn) { if (!patronsOf(t).length) return; st.local.feats = st.local.feats.map(f => f.foe ? fn(f) : f).filter(Boolean); saveLocal(t, st.local); }
 /** MD-24: the DM's device answers whoever looks something over, from its own record; a find that gives a secret door away opens it to everybody. True when the map changed. */
 export function settleFeats(t, g) {
   followWares(t, g); const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
   for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
+    const guest = (m.feats || []).find(x => x.id === f.id && x.foe); if (guest) { if (t.submit('g/feattold', { id: f.id, req: f.ask.id, ...guestSays(m, guest, f.ask) })) { done.add(tag); m.feats = m.feats.map(x => x.id === f.id ? { ...x, by: f.by } : x); } continue; }
     const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []), hunch = r.clue && aboutThere(m, r.clue); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(hunch ? { hunch } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
     done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}), ...(hunch ? { hunch } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
   saveLocal(t, m); if (door) { st.localSig = ''; st.losSig = ''; } return door;
@@ -751,7 +770,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, W, H);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; drawFeat(x, f, C); } x.globalAlpha = 1; if (!E && L.rewards && featsOn(g)) for (const h of hunches(g)) drawHunch(x, h, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
+    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; if (!drawGuest(x, f, C, again)) drawFeat(x, f, C); } x.globalAlpha = 1; if (!E && L.rewards && featsOn(g)) for (const h of hunches(g)) drawHunch(x, h, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { if (l.chest) { x.globalAlpha = inView('', l) ? 1 : .3; drawChest(x, l.x, l.y, C); x.globalAlpha = 1; continue; } const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; const em = l.kind === 'npc' ? picFor('n:', plainName(l.label), '', '', again) : ''; if (em) { x.fillStyle = '#9ad1ff'; x.beginPath(); x.arc(cx, cy, C * .46, 0, 7); x.fill(); x.stroke(); drawPic(x, em, cx, cy, C * .94); } else x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, W, H); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
@@ -1058,7 +1077,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const target = !!(st.peek && g.pos[st.peek] && g.enc && g.enc.phase === 'combat' && activeKey(g) && (st.peek[0] === 'm') !== (activeKey(g)[0] === 'm') && plays(g, activeKey(g), me, { isDM: boss, autoMon: autopilotOn(g) }) === 'me');
   { const k = st.sel || (target ? null : st.peek); if (k && g.pos[k]) { const l = condsFor(k), how = k[0] === 'm' ? about(k).hp : ''; if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ''}`)); } }
   if (st.thing && st.thing.body) { const b = openBodies(g).find(x => x.id === st.thing.body); if (!b) st.thing = null; else info.push($('p', {}, `The body of ${b.key.slice(2)}${g.pos && Object.keys(g.pos).some(k => k[0] === 'c' && atBody(g.pos[k], b)) ? '.' : ', out of reach.'}`)); }
-  if (st.thing && st.thing.feat) { const f = openFeats(g).find(x => x.id === st.thing.feat); if (!f) st.thing = null; else info.push($('p', { 'data-feat': f.id }, `${capFirst(f.name)}: ${f.text}${f.told ? ' ' + f.told : ''}`)); }
+  if (st.thing && st.thing.feat) { const f = openFeats(g).find(x => x.id === st.thing.feat); if (!f) st.thing = null; else info.push($('p', { 'data-feat': f.id }, `${capFirst(f.name)}: ${f.text}${f.told ? ' ' + f.told : f.wary ? ' Wants to be left alone.' : ''}`)); }
   if (st.thing && !st.thing.body && !st.thing.feat && !st.thing.spot) { const q = st.thing, l = q.loot && (g.loot || []).find(x => x.id === q.loot);
     if (q.loot && !l) st.thing = null; else { const kind = q.door ? kindAt(g.map || m, q.x, q.y) : '', near = !!nearOf(q), what = q.door ? ({ D: 'A closed door', O: 'An open door', L: 'A locked door' })[kind] : `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`;
       if (!what) st.thing = null; else info.push($('p', {}, `${what}${near ? '.' : ', out of reach.'}${l && l.about ? ' ' + l.about : ''}${l && l.fact ? ' ' + l.fact : ''}`)); } }

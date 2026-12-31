@@ -11,6 +11,8 @@ import { takeOverOf, members, memberCard } from './partyrow.js';
 import { lootDo, doorDo, condPick, searchDo, lookDo } from './encpane.js';
 import { openBodies } from './bodies.js';
 import { openFeats, lookWhy } from './feats.js';
+import { mayProvoke } from './brawl.js';
+import { askFirst } from './allowpane.js';
 import { hpControl, openHp } from './hppane.js';
 import { host } from './host.js';
 import { dealers } from './tradepane.js';
@@ -52,7 +54,7 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
       return [b('Search the body', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
     if (q.feat) { const x = openFeats(g).find(o => o.id === q.feat); if (!x) return null; const can = [k, ...Object.keys(g.pos)].find(o => plays(g, o, me, { isDM }) === 'me' && lookWhy(g, x, o) === '') || k, r = lookDo(t, g, x, can, isDM);   // MD-24
       const deals = dealers(g, x, me, isDM).length;   // MD-32
-      return [deals ? b('Trade', () => { aim.clear(); openSheet('trade', x.id); }, { class: 'primary' }) : null, x.told ? null : b(x.who ? 'Talk' : 'Look it over', () => { r.run(); aim.clear(); }, { ...(deals ? {} : { class: 'primary' }), ...off(r.why) }), go, let_go()]; }
+      return [deals ? b('Trade', () => { aim.clear(); openSheet('trade', x.id); }, { class: 'primary' }) : null, x.told ? null : b(x.who ? 'Talk' : 'Look it over', () => { r.run(); aim.clear(); }, { ...(deals ? {} : { class: 'primary' }), ...off(r.why) }), mayProvoke(g, x, can) ? b('Start a fight', () => { aim.clear(); askFirst(t, { type: 'attack', key: can, text: `${nameOf(g, can)}: start a fight with ${x.name}` }, () => t.submit('g/provoke', { id: x.id, key: can })); }) : null, go, let_go()]; }
     const l = (g.loot || []).find(x => x.id === q.loot); if (!l) return null;
     const act = lootDo(t, g, l, k, me, isDM), looking = (g.exams || []).some(x => x.item === l.id), dead = l.kind === 'npc' && l.ds && l.ds.st === 'dead';
     return [dead ? null : b(l.kind === 'npc' ? 'Free' : l.chest ? 'Open it' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),

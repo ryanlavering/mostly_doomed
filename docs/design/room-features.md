@@ -39,3 +39,12 @@ A feature is a thing on one square with a name ("a cracked altar"), a sentence a
 2. On the board: hidden until seen, the mark, Describe, the log line. A canary test that nothing hidden is sent.
 3. Looking one over, by hand and by bots; prizes and secret doors.
 4. The DM: place, rename and remove one in the map editor.
+
+## Guests who may turn nasty (MD-242)
+
+In a tavern that is no safe stop, five times in six, the monsters the scene would have are guests: people (`who`) with a public `kind` (the creature) and, once they have warned somebody, `wary`. They take no part in initiative and have no red ring or bar. The DM's record adds `foe: {crew, temper, pal?, mad?}` (`src/map/patrons.js`); it never leaves the DM's device.
+
+- Temper, one per crew: easy (DC 9), touchy (DC 11, minds somebody next to them), surly (DC 14, minds two squares). The first time somebody comes too close they say so; each time after that a brawl may follow (15% or 35%).
+- A talk is Persuasion plus rapport: 2 for each axis of alignment they share, minus 2 for each they do not. Won over: a tip or a drink, and the crew is at ease. Below the DC: they turn away. Far below (9, or 6 for the chaotic): an insult, which is a warning, or a brawl when they were warned or are surly.
+- A brawl (`src/table/brawl.js`, `g/patron`) takes the crew out of the people and stands them on the board as monsters; from there everything is as in any fight. Other crews stay out of it.
+- Not peaceful: ambushes, captives, hard and sneak rooms, bosses, the villain. House rule `patrons`.

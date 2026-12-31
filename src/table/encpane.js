@@ -10,7 +10,8 @@ import { handCheck } from './inspire.js';
 import { handsFor } from './hands.js';
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
-import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
+import { openFeats, lookWhy, lookSkill, lookWords, capFirst, featsOn } from './feats.js';
+import { patronsFor, sociable, PEACE, alOf } from '../map/patrons.js';
 import { undoPoint } from './undo.js';
 import { viewBox } from '../map/layers.js';
 import { nextName, namesInUse, rowOf } from '../map/newmon.js';
@@ -32,7 +33,7 @@ import { tickMorale } from './morale.js';
 import { tickHardy } from './hardy.js';
 import { tickGut } from './gutrun.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
-import { featuresFor } from '../map/features.js';
+import { featuresFor, FEATS_MAX } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { boxed, bearable, MIMIC } from '../map/chests.js';
 import { speakUp } from './decide.js';
@@ -138,8 +139,10 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const hp = full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0, due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp }) : [];   // MD-60
   const hard = !!scene && !moved && !boss.length && !tale.villain && hardNow(t, g, rng);   // MD-170
   const sneak = !!scene && !moved && !boss.length && !tale.villain && !hard && sneakNow(t, g, rng);   // MD-171
-  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, hp, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
+  const seats = scene && !moved && !boss.length && !tale.villain && !tale.carried && !hard && !sneak && entryFor('place', scene).id === 'tavern' && !['ambush', 'captive'].includes(entryFor('trouble', scene).id) && featsOn(g) && houseRule(g, 'patrons') === 'calm' ? near(top).filter(sociable) : [], peace = seats.length > 0 && rng() < PEACE;   // MD-242
+  const laid = scene && layScene(map, start, peace ? seats : near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: hard ? hardShare(tough) : tough, boss, hp, ...(hard ? { least: HARD_LEAST, most: HARD_MOST } : {}) });
   const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough, hp });
+  if (peace && picks.length) return settleIn(t, g, pd, { map: real || map, scene, laid, lv, start, taken, tale, rng });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
@@ -169,6 +172,15 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
   hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: v.feats, people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
+}
+
+/** MD-242: a tavern full of people who would be monsters anywhere else: they sit there until somebody provokes them (brawl.js). No prize lies about: what they own is theirs. */
+function settleIn(t, g, pd, { map, scene, laid, lv, start, taken, tale, rng }) {
+  const by = folkBy(g, pd, lv, rng), folk = patronsFor({ picks: laid.picks, spots: laid.spots, rng, newName: by.newName }), used = [...taken, ...folk], inn = innFor({ map, taken: used, near: start, ...by });
+  recent.push(...new Set(laid.picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6)); if (tale.feat) used.push(tale.feat);
+  const rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, feats = featuresFor({ map, place: 'tavern', ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: [...used, ...inn], ...rich });
+  const v = secretRoom(t, g, [...inn, ...folk, ...(tale.feat ? [tale.feat] : []), ...feats].slice(0, FEATS_MAX), rich, rng, [tale.feat, ...folk]);
+  hardLaid(t, g, false); sneakLaid(t, g, false); hideInScene(t, { feats: v.feats, ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody here starts a fight unless provoked. About: ${folk.map(f => f.name).join('; ')}.${v.note}`;
 }
 
 const state = { note: '', entering: null, leaving: '' };
@@ -419,7 +431,7 @@ function secretLine(t, l, $) { const s = speakUp(t) ? null : secretsOf(t, l); re
 /** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
 export function lookDo(t, g, f, k, isDM) {
   const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? f.who ? 'Talked to already' : 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
-  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => ownCheck(t, (host() || {}).bag, k, lookSkill(g, f), capFirst(lookSkill(g, f)), r => handCheck(t, { op: 'g/featlook', base: { id: f.id, key: k }, key: k, r, label: `${capFirst(lookSkill(g, f))}` }))) };
+  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => ownCheck(t, (host() || {}).bag, k, lookSkill(g, f), capFirst(lookSkill(g, f)), r => handCheck(t, { op: 'g/featlook', base: { id: f.id, key: k, ...alOf(f, k, host()) }, key: k, r, label: `${capFirst(lookSkill(g, f))}` }))) };
 }
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {

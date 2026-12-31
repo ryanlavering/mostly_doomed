@@ -36,6 +36,14 @@ function plaque(f, key, text, loot) {
   return t ? { say: { x: f.x, y: f.y, by: capFirst(f.name), t, on: writtenOn(f.name, t), ...(text ? {} : { soft: true }) } } : {};   // soft: play goes on under it
 }
 
+/** MD-242: what a guest who may turn nasty says to it: `sour` = not won over, so nothing is told; `ids` with `wary`: how the whole crew takes it. */
+function answered(g, f, d) {
+  const { ask, ...rest } = f, t = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', sour = d.sour === true, ids = Array.isArray(d.ids) ? d.ids : [];
+  const mood = x => { if (!x.kind || typeof d.wary !== 'boolean' || !ids.includes(x.id)) return x; const { wary: _w, ...o } = x; return d.wary ? { ...o, wary: true } : o; };
+  const o = { ...g, feats: g.feats.map(x => mood(x === f ? { ...rest, ...(t && !sour ? { told: t } : {}) } : x)) };
+  return tell(o, null, { k: 'check', a: ask.key, n: Math.max(0, ask.total), ...(t ? { say: { x: f.x, y: f.y, by: f.name.split(/,| the /)[0], t } } : {}), w: `talks to ${f.name}: ${t ? `“${t}”` : 'nothing worth hearing'}` });
+}
+
 export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
   const d = isObj(op.d) ? op.d : {}, a = op.a, had = g.feats || [];
   switch (op.k) {
@@ -51,10 +59,10 @@ export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
       const f = had.find(x => x.id === d.id), key = typeof d.key === 'string' ? d.key : '', e = g.enc;
       if (!f || !Number.isInteger(d.total) || d.total < -10 || d.total > 60 || !(a === h.dm || h.owns(g, a, key)) || lookWhy(g, f, key) !== '') return g;
       return { ...g, ...(e && e.phase === 'combat' ? { enc: { ...e, acts: { ...e.acts, [key]: { ...(e.acts[key] || { action: false, bonus: false }), action: true } } } } : {}),
-        feats: had.map(x => x === f ? { ...f, by: { ...(f.by || {}), [key]: d.total }, ask: { id: a + ':' + op.s, key, total: d.total } } : x) };
+        feats: had.map(x => x === f ? { ...f, by: { ...(f.by || {}), [key]: d.total }, ask: { id: a + ':' + op.s, key, total: d.total, ...(f.kind && /^([lnc][ge]|[lc]n|n)$/.test(d.al) ? { al: d.al } : {}) } } : x) };
     }
     case 'g/feattold': {   // {id, req, text?, loot?, hunch?}: the DM's device says what it showed, and about where to search (MD-236); no text = nothing more to see
-      const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g;
+      const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g; if (f.kind) return answered(g, f, d);
       const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key, hunch = (p => p && p.hunch ? { hunch: p.hunch } : {})(plainFeat({ ...rest, hunch: d.hunch }, g.map));
       const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text, ...(f.trade ? { off: 10 } : {}), ...hunch } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
       return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), ...(f.who ? { say: { x: f.x, y: f.y, by: f.name.split(',')[0], t: text.replace(/^“([^“”]*)”$/, '$1') } } : plaque(f, key, text, loot)), w: f.who ? `talks to ${f.name}: ${text ? `“${text}”` : 'nothing worth hearing'}${loot ? ` ${f.name} hands over ${loot}.` : ''}` : `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });

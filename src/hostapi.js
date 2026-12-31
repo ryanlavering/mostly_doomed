@@ -63,6 +63,7 @@ pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form||pd.powersOf(cid).some(
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?once('s:',c,()=>spellsReady(c,packRef(),poolsOf(c))):[]; };   // PD-413: the palette
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
 pd.heed=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.heed?r.heed(c):1; };   // MD-59
+pd.alignment=cid=>{ const c=ops().find(cid); return (c&&c.alignment)||''; };   // MD-242
 pd.nerve=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.nerve?r.nerve(c):0; };   // MD-53
 pd.settle=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c), s=r&&r.settle?r.settle(c):null; if(!s||!ops().edit(cid,s.patch).ok) return ''; save(); return s.words; };   // a bot's open choices, decided; says what was chosen
 pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use

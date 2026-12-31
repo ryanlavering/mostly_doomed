@@ -13,7 +13,7 @@ export function reduceChests(g, { k, d, a, s }, ctx, h) {
   switch (k) { case 'g/chest': break; default: return undefined; }
   const l = (g.loot || []).find(q => q.id === d.id && q.chest); if (a !== h.dm || !l || !(l.opening || (d.seen === true && l.known))) return g;
   const key = l.opening && l.opening !== 'dm' ? l.opening : '', who = nameOf(g, key), rest = {...g, exams: (g.exams || []).filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l)}, by = who ? {a: key} : {};
-  if (d.mimic === true) return tell(rest, null, {k: 'call', ...by, w: d.seen === true ? 'The chest has teeth: it is a mimic!' : who ? 'opens a chest, and it bites: a mimic!' : 'The chest bites: a mimic!'});
+  if (d.mimic === true) return tell(rest, null, {k: 'talk', ...by, w: d.seen === true ? 'The chest has teeth: it is a mimic!' : who ? 'opens a chest, and it bites: a mimic!' : 'The chest bites: a mimic!'});
   const label = typeof d.label === 'string' ? d.label.trim().slice(0, 60) : '';
   if (!label) return tell(rest, null, {k: 'loot', ...by, w: who ? 'opens a chest: it is empty' : 'The chest is empty'});
   return tell({...rest, found: [...g.found, {id: l.id, kind: 'loot', label, by: who}].slice(-20), ...(who ? {fx: [...g.fx, {id: a + ':' + s, key, kind: 'item', n: 1, label}].slice(-30)} : {})}, null, {k: 'loot', ...by, w: who ? `opens a chest: ${label}` : `The DM opens a chest: ${label}`});

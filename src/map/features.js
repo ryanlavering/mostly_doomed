@@ -2,6 +2,7 @@
    A row: [name, what anybody sees who looks at it, what a closer look finds when it hides something, where it stands].
    Where: 'w' against a wall or on cover, 'o' on open ground, 'r' beside water (anywhere dry when there is none).
    The third text, the DC and the door are for the DM's device only: nothing here may reach a player before it is found. */
+import { foePart } from './patrons.js';
 import { kindAt } from './grid.js';
 import { reach } from './gen.js';
 import { anyPrize } from './treasure.js';
@@ -170,12 +171,12 @@ const looks = v => Object.fromEntries(Object.entries(v && typeof v === 'object' 
 /** What everybody may know of one, checked: {id, x, y, name, text, by?: who has looked it over, told?: what that showed, hunch?: [x, y], about where that says to search (MD-236)}; null when it is no feature of that map. */
 export function plainFeat(f, m) {
   if (!f || typeof f !== 'object') return null; const id = str(f.id, 20), name = str(f.name, 40), at = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true } : {}), name, text: str(f.text, 140), ...tradePart(f), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}), ...(Array.isArray(f.hunch) && at(f.hunch[0], m.w) && at(f.hunch[1], m.h) ? { hunch: [f.hunch[0], f.hunch[1]] } : {}) } : null;
+  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true, ...(str(f.kind, 40) ? { kind: str(f.kind, 40), ...(f.wary === true ? { wary: true } : {}) } : {}) } : {}), name, text: str(f.text, 140), ...tradePart(f), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}), ...(Array.isArray(f.hunch) && at(f.hunch[0], m.w) && at(f.hunch[1], m.h) ? { hunch: [f.hunch[0], f.hunch[1]] } : {}) } : null;
 }
 /** The part of the DM's record of a map that holds them, whole and checked (`out`: the party has seen it); nothing when there are none. */
 export function featPart(j, m = j) {
   const list = (Array.isArray(j && j.feats) ? j.feats : []).slice(0, FEATS_MAX).map(f => { const p = plainFeat(f, m); if (!p) return null; const h = f.hides && typeof f.hides === 'object' ? f.hides : null;
-    return { ...p, dc: Math.max(5, Math.min(25, f.dc | 0)), ...(p.who && str(f.wants, 120) ? { wants: str(f.wants, 120) } : {}), ...(h ? { hides: { text: str(h.text, 160), ...(h.loot ? { loot: str(h.loot, 60) } : {}), ...(/^\d+,\d+$/.test(h.door) ? { door: h.door } : {}), ...(/^\d+,\d+$/.test(h.clue) ? { clue: h.clue } : {}) } } : {}), ...(f.out === true ? { out: true } : {}) }; }).filter(Boolean);
+    return { ...p, dc: Math.max(5, Math.min(25, f.dc | 0)), ...(p.who && str(f.wants, 120) ? { wants: str(f.wants, 120) } : {}), ...(h ? { hides: { text: str(h.text, 160), ...(h.loot ? { loot: str(h.loot, 60) } : {}), ...(/^\d+,\d+$/.test(h.door) ? { door: h.door } : {}), ...(/^\d+,\d+$/.test(h.clue) ? { clue: h.clue } : {}) } } : {}), ...(f.out === true ? { out: true } : {}), ...(p.kind ? foePart(f.foe) : {}) }; }).filter(Boolean);
   return list.length ? { feats: list } : {};
 }
 

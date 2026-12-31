@@ -30,6 +30,7 @@ import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
 import { tickChests } from './chests.js';
+import { tickPatrons } from './brawl.js';
 import { tickWorld } from './worldpane.js';
 import { noteRest, exportWorld, importWorld } from './journey.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
@@ -478,6 +479,7 @@ function tick() {
   if (dm === me) noteRest(table, table.view().game);   // MD-31
   if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me && !g.halt && tickChests(table, table.view().game, pd())) table.emit('state');   // MD-175: what an opened chest held
+  if (dm === me && !g.halt && tickPatrons(table, table.view().game, pd())) table.emit('state');   // MD-242
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && settleFeats(table, table.view().game)) table.emit('state');   // MD-24: what a look over something showed
   if (dm === me) tickStory(table, table.view().game);   // MD-33
