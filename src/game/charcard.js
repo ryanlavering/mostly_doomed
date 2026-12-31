@@ -22,7 +22,7 @@ function fromSheet(c, packRef) {
   const d = { name: String(c.name || '?'), sub: r.identity, note: r.note, cls: c.class, color: (seat && seat.token && seat.token.color) || hexOf(c.name), dead: dead ? deadTag(g, key, true) : '', hp: hpOf(c.hp), tags: [], conds: [], stats: [] };
   if (dead) return d;
   Object.assign(d, { stats: r.facts, down: r.down, attack: r.attack, pips: r.pips, conds: r.conditions, tags: [...r.tags], xp: r.progress && r.progress.text, known: rules.known });
-  if (c.temporary) d.tags.push({ text: 'Temporary' });
+  if (c.temporary) d.tags.push({ text: 'Temporary', temp: true });
   const conc = Object.keys(c.active || {}).find(k => k.startsWith('conc:') && c.active[k]);   // MD-255: for the card at a glance
   Object.assign(d, { abilities: ((rules.head && rules.head(c, ref)) || {}).abilities || [], gear: (c.items || []).filter(i => i.equipped).map(i => i.name), conc: conc ? conc.slice(5) : '' });
   return d;
@@ -51,7 +51,7 @@ function hpRow(d, small) {
   return row;
 }
 
-function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img, act, now = [] } = {}) {
+function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img, act, keep, now = [] } = {}) {
   const small = size === 'small', glance = size === 'glance', card = el('div', `chc ${small ? 'small' : glance ? 'full glance' : 'full'}${d.dead ? ' fallen' : ''}`);
   card.style.setProperty('--cc', d.dead ? '#4a4f5c' : color || d.color);
   if (open && d.known !== false) { const o = button('chc-open', null, () => open()); o.setAttribute('aria-label', `${d.name}${d.dead}: open`); card.append(o); }
@@ -60,7 +60,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   if (small && d.hp && !d.dead) head.append(el('span', 'chc-hpn', d.down ? d.down.toLowerCase() : `${d.hp.cur}/${d.hp.max}`));
   card.append(head);
   const all = [...d.tags, ...tags.filter(t => t && !d.tags.some(x => x.text === t)).map(text => ({ text }))];
-  if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(t.act && act && !small ? button('chc-tag due chc-act', t.text, () => act(t.act)) : el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); who.append(row); }
+  if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(t.act && act && !small ? button('chc-tag due chc-act', t.text, () => act(t.act)) : el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); if (keep && !small && all.some(t => t.temp)) { const b = button('chc-tag due chc-act chc-keep', 'Keep in my bag', () => keep()); b.setAttribute('aria-label', `Keep ${d.name} in my bag`); row.append(b); } who.append(row); }
   if (d.hp && !d.dead) card.append(hpRow(d, small));
   const list = d.dead ? [] : conds || d.conds;
   if (d.note) card.append(el('div', 'chc-note', d.note));
@@ -93,7 +93,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   return card;
 }
 
-/** `c` is a bag character. opts: {size: 'full'|'small'|'glance' (abilities, gear, concentration and `now`: [[what, words]]), packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there. */
+/** `c` is a bag character. opts: {size: 'full'|'small'|'glance' (abilities, gear, concentration and `now`: [[what, words]]), packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there; and `keep()`: a temporary character can be kept from its card (MD-265). */
 export function charCard(c, opts = {}) {
   const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; card.dataset.card = c.name; return card;
 }

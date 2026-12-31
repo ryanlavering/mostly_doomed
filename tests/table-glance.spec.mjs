@@ -24,3 +24,15 @@ test('MD-259: the menu has Full screen, in and out; not where the browser has no
   b = await menu(); await expect(b).toContainText('Leave full screen'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-320.png` }); await b.click(); await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await page.evaluate(() => Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => false })); await page.evaluate(() => Object.defineProperty(Document.prototype, 'webkitFullscreenEnabled', { configurable: true, get: () => false })); await page.evaluate(() => window.__pdTable.emit('state')); await expect(await menu()).toHaveCount(0);
 });
+
+// MD-265 (owner): a hero made for the game can be kept from each of its larger cards.
+const temps = async page => { await page.evaluate(() => { for (const c of window.__pd.bag.characters) window.__pd.charOps.edit(c.id, { temporary: { room: window.__pdTable.meta.roomId, at: Date.now(), since: 0 } }); window.__pdTable.emit('state'); }); }, isTemp = (page, cid) => page.evaluate(id => !!window.__pd.bag.characters.find(c => c.id === id).temporary, cid);
+test('MD-265: Keep on the card at a glance: one tap, and the card says it is in the bag', async ({ app, page }) => {
+  const h = await start(app, page, 1280), cid = h.key.slice(2); await temps(page); await page.locator(`#tabledrawer [data-mem="${h.key}"]`).click(); const card = page.locator(`#tabledrawer [data-now] [data-glance="${h.key}"]`), keep = card.getByRole('button', { name: `Keep ${h.name} in my bag` });
+  await expect(keep).toBeVisible(); expect((await keep.boundingBox()).height).toBeGreaterThanOrEqual(44); await page.screenshot({ path: 'test-results/shots/keep-glance-1280.png' }); await keep.click(); await expect(card).toContainText('In your bag'); await expect(keep).toHaveCount(0); await expect(card).not.toContainText('Temporary'); expect(await isTemp(page, cid)).toBe(false);
+});
+for (const w of [390, 320]) test(`MD-265 at ${w} px: Keep on the member's card and at the top of the full sheet`, async ({ app, page }) => {
+  const h = await start(app, page, w), cid = h.key.slice(2); await temps(page); await page.evaluate(async k => (await import('/src/table/sheets.js')).openSheet('member', k), h.key); const member = page.locator('#tabledrawer [data-sheet="member"]'), keep = member.getByRole('button', { name: `Keep ${h.name} in my bag` });
+  await expect(keep).toBeVisible(); await page.screenshot({ path: `test-results/shots/keep-member-${w}.png` }); await member.getByRole('button', { name: 'Open sheet' }).click(); const strip = page.locator('.ch-keep'); await expect(strip).toBeVisible(); await page.screenshot({ path: `test-results/shots/keep-sheet-${w}.png` });
+  const b = strip.getByRole('button'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.click(); await expect.poll(() => isTemp(page, cid)).toBe(false); await expect(page.locator('.ch-keep button')).toHaveCount(0); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

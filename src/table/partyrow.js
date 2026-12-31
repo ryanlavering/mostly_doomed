@@ -13,6 +13,7 @@ import { barOf } from '../map/motion.js';
 import { cheered } from './cheer.js';
 import { condPick } from './encpane.js';
 import { host } from './host.js';
+import { keepCharacter, mayKeep, wasKept } from './party.js';
 import { openSheet } from './sheets.js';
 import { uidOf, isMine } from './owners.js';
 import { handEntry, putAway } from './hand.js';
@@ -97,6 +98,7 @@ function sheetCard(t, g, m, { me, isDM, conds, glance = null }) {
   const c = m.c, key = m.key, cid = c.card.cid, held = (c.seat ? isDM : isMine(g, me, c) && !putAway(g, me, key)) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
   const tags = [c.bot ? 'A bot plays' : isMine(g, me, c) && !c.seat ? 'You' : null].filter(Boolean), color = c.token && c.token.color;
   const opts = { conds, color, tags, act: held ? view => openSheetFor(cid, view) : undefined, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
+  if (held) { if (mayKeep(host().bag.characters.find(x => x.id === cid))) opts.keep = () => keepCharacter(t, cid); else if (wasKept(cid)) tags.push('In your bag'); }   // MD-265
   if (glance) Object.assign(opts, { size: 'glance', actions: [], open: undefined, act: undefined, now: glance });
   const node = held ? host().memberCard(cid, opts) : host().publicMemberCard(c.card, opts);
   if (held && !glance) node.querySelector('.chc-acts button').dataset.sheet = cid;

@@ -116,12 +116,16 @@ export function renderWho({ table: t, g, $ }) {
 }
 
 /* MD-257 (owner, 2026-12-31): who joined for this game, from the menu whenever one likes (Party), and nothing that asks after a fight. Whoever is not kept goes with the game; before a new one starts they are offered once more (game/start.js). */
-let kept = { room: '', names: [] };
+let kept = { room: '', names: [], ids: [] };
+/** May this one be kept: made for the game, and not somebody else's that only visits. */
+export const mayKeep = c => !!(c && c.temporary && !c.temporary.visit);
+/** Was it kept in this game? */
+export const wasKept = cid => kept.ids.includes(cid);
 /** Keep a temporary character: it is an ordinary bag character from now on, as it stands. */
 export function keepCharacter(t, cid) {
   const pd = host(), c = chars().find(x => x.id === cid); if (!c || !c.temporary) return false;
   if (!pd.charOps.edit(cid, { temporary: undefined }).ok) return false;
-  pd.save(); if (kept.room !== roomOf(t)) kept = { room: roomOf(t), names: [] }; kept.names.push(c.name); t.emit('state'); return true;
+  pd.save(); if (kept.room !== roomOf(t)) kept = { room: roomOf(t), names: [], ids: [] }; kept.names.push(c.name); kept.ids.push(cid); t.emit('state'); return true;
 }
 /** Is there anybody to look at? */
 export const anyJoined = (t, g) => tempsAt(t, g).length > 0;

@@ -19,6 +19,7 @@ import { genBackstory, renderBackstory } from './backstory.js';
 import { offerUndo, showNote } from './undotoast.js';
 import { rulesetOf } from './rulesets/index.js';
 import { charCard } from './game/charcard.js';
+import { keepCharacter, mayKeep } from './table/party.js';
 import { expandedNames, TERRAINS } from './spellgrants.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
@@ -347,7 +348,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   }
 
   /** The character's dice chip beside its name in a heading (the dice are the character on the mat). */
-  const withChip = (b, c) => { const d = designThumb(c.design || null); if (d) { d.classList.add('ch-barthumb'); const t = b.querySelector('.ch-t'); if (t) t.prepend(d); } return b; };
+  const withChip = (b, c) => { const d = designThumb(c.design || null); if (d) { d.classList.add('ch-barthumb'); const t = b.querySelector('.ch-t'); if (t) t.prepend(d); }
+    if (mayKeep(c) && window.__pdTable) { const row = el('div', 'ch-keep'), k = btn('Keep in my bag', '', () => { if (keepCharacter(window.__pdTable, c.id)) { row.replaceChildren(el('span', '', `${c.name} is among your characters now.`)); row.setAttribute('role', 'status'); } }); k.setAttribute('aria-label', `Keep ${c.name} in my bag`); row.append(el('span', '', 'Made for this game, and gone with it.'), k); b.append(row); }   // MD-265
+    return b; };
   function bar(title, back, sub, ...right) { const b = el('div', 'ch-bar'), bk = el('button', 'ch-back', '‹'); bk.type = 'button'; bk.setAttribute('aria-label', 'Back'); bk.onclick = back; const t = el('span', 'ch-t', title); if (sub) t.append(el('small', 'ch-tsub', sub)); b.append(bk, t, ...right); return b; }
 
   function sheet(c) {
