@@ -1,7 +1,7 @@
 ---
 id: MD-16
 title: Dice choice, and a throw on the Pretty Dice mat over the table
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 updated_date: '2026-12-25T18:17:00Z'
@@ -29,4 +29,6 @@ Still rolled in code: taps on the character sheet's rows; area spell damage; ext
 Tests: tests/table-dicemat.spec.mjs (stand-in mat in tests/helpers/standmat, plus one test against the real page from ../pretty_dice-throw, skipped when that is not there, so skipped on GitHub). Not covered by a test: pause or the page put away mid-throw.
 
 Full fast suite on md-16 before commit: 1319 passed, 1 failed (module boundary; fixed by moving owndice.js into src/table, then boundary, rule-sets and dicemat specs rerun: 22 passed).
+
+Owner, 2026-12-31 (1.0 review): throwing is good, the time to read is right, and the dice still rolled in code are fine for 1.0.
 <!-- SECTION:NOTES:END -->

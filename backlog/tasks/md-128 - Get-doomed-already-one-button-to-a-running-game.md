@@ -1,7 +1,7 @@
 ---
 id: MD-128
 title: '"Get doomed already!": one button to a running game'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T07:00:00Z'
 labels:
@@ -26,4 +26,6 @@ The odds of the difficulty are `ODDS` in the same file.
 Tests: `doom`, `play-flow`.
 
 To look at: is ten seconds right, and does the card tell enough?
+
+Owner, 2026-12-31 (1.0 review): ten seconds is right and the card tells enough.
 <!-- SECTION:NOTES:END -->

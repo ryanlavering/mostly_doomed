@@ -22,3 +22,5 @@ Only the owner can answer these. Everything a test can prove is already closed.
 - The look of the new game (PD-476)
 - Two players on one phone: the words and look of the cover, and "Bryn's view" at the top (MD-19)
 <!-- SECTION:DESCRIPTION:END -->
+
+Owner, 2026-12-31 (1.0 review): the cover for two on one phone is good and all words for the dead stay. Not tried yet: editing the map, folding a screen away, how often Big moments stops. These do not hold 1.0.

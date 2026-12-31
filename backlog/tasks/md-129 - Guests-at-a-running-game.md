@@ -1,7 +1,7 @@
 ---
 id: MD-129
 title: 'Guests at a running game: join, take over a hero, leave'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T07:30:00Z'
 labels:
@@ -28,4 +28,6 @@ Tests: `guests`, `table-orders`, `guide`; `lib/game_table/test/invite.test.mjs`.
 To try on real devices (tested only with pages in one browser): scan the code from a phone, take a hero, play a turn, leave. Is 45 seconds right? Is the code beside the map the right size on a TV?
 
 Not built: a guest's own character coming in during a fight (it waits for the next scene).
+
+Owner, 2026-12-31 (1.0 review): scan, take a hero, play, leave works on real devices; 45 seconds and the size of the code are right.
 <!-- SECTION:NOTES:END -->

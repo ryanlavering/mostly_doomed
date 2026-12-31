@@ -1,7 +1,7 @@
 ---
 id: MD-124
 title: 'A guide to the game, for players and DMs'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T02:30:00Z'
 labels:
@@ -25,4 +25,6 @@ Owner, 2026-12-26: full docs for the UI, and moderately full docs of play for a 
 Tests: `tests/guide.spec.mjs` (every house rule with its choices is in the guide, pictures, links, three widths), `tests/pages-build.spec.mjs`. A new or reworded house rule must be put in the guide as well.
 
 For the owner: does it read right, and is anything missing? It names and links D&D and Pathfinder, as asked, and says that the second-edition rules cannot be chosen yet.
+
+Owner, 2026-12-31 (1.0 review): it reads right and its length is right.
 <!-- SECTION:NOTES:END -->

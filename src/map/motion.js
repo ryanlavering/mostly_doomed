@@ -11,7 +11,23 @@ export function motionMode() {
   if (v === '0' || (v !== '1' && navigator.webdriver)) return 'off';
   return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still' : 'full';
 }
-const clock = () => performance.now();
+/* MD-250 (owner, 2026-12-31: "Start of player movement animation still jumps on slow devices"): the clock of what is seen. A move is known, the device then works on the screen for a while, and a walk timed by the wall had a square behind it at its first picture.
+   So while something moves, this clock goes on by no more than GAP_MS between two pictures, and by FIRST_MS when a new walk or blow has just come: it starts from where it stood. A device that is slow all the time does not turn the game into slow motion: each new walk or blow can be held back by HOLD_MOST ms in all, and by less at the quick speeds. */
+export const GAP_MS = 100, FIRST_MS = 34, HOLD_MOST = 900;
+/** Pure but for its memory; `real`: the wall's time in ms. at(): the time to draw by; begin(k): something new is under way, at pace k; tick(): a picture is drawn; rest(): nothing moves. */
+export function heldClock(real) {
+  let lag = 0, from = null, step = GAP_MS, left = 0;
+  const at = () => { const t = real() - lag; if (from === null) return t; const over = t - from - step; return over > 0 ? t - Math.min(over, left) : t; };
+  return {
+    at,
+    begin(k = 1) { const t = at(); lag = real() - t; from = t; step = FIRST_MS; left = HOLD_MOST * Math.min(1, k); return t; },
+    tick() { if (from === null) return; const t = at(), was = lag; lag = real() - t; left = Math.max(0, left - (lag - was)); from = t; step = GAP_MS; },
+    rest() { lag = real() - at(); from = null; },
+  };
+}
+const held = heldClock(() => performance.now()), clock = held.at;
+/** After `ms` by that clock: the badge of a blow waits for the blow, also when the picture was held up. */
+export function after(ms, fn) { const due = clock() + ms, look = () => { const rest = due - clock(); if (rest > 25) setTimeout(look, rest); else fn(); }; setTimeout(look, Math.max(0, ms)); }
 const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), freed: null, redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
@@ -29,7 +45,7 @@ function noteLeavers(g, now) {
 }
 function setOff(key) {
   const l = reg.leavers.get(key), now = clock(); if (!l || l.start) return; if (now - l.from < LINGER_MOST && speaking()) { setTimeout(() => setOff(key), 250); return; }
-  if (l.path.length > 1) { l.start = now; l.ms = walkMs(l.path, { k: l.k }); const [x, y] = l.path.at(-1); l.p = { ...l.p, x, y }; reg.walks.set(key, [{ path: l.path, start: now, ms: l.ms, dash: false }]); } else reg.leavers.delete(key);
+  if (l.path.length > 1) { held.begin(l.k); l.start = now; l.ms = walkMs(l.path, { k: l.k }); const [x, y] = l.path.at(-1); l.p = { ...l.p, x, y }; reg.walks.set(key, [{ path: l.path, start: now, ms: l.ms, dash: false }]); } else reg.leavers.delete(key);
   if (reg.redraw) reg.redraw();
 }
 /** Is somebody who was just freed still to be seen on that square? */
@@ -67,9 +83,10 @@ export function note(t, g) {
     const was = reg.strikes.get(s.key); reg.strikes.set(was && was.look && x.look && Math.abs(was.start - x.start) < 300 ? `${s.key}|${s.n}` : s.key, x);   // a spell on several: all of them fly
     if (x.miss) tellMiss(x);
   }
+  if (mode !== 'off' && (wTop > reg.walkTop || sTop > reg.strikeTop) && (reg.walks.size || reg.strikes.size)) held.begin(k);
   reg.walkTop = Math.max(reg.walkTop, wTop); reg.strikeTop = Math.max(reg.strikeTop, sTop);
 }
-const tellMiss = s => setTimeout(() => onMiss({ key: s.target, ...s.at }), Math.max(0, impactAt(s) - clock()));
+const tellMiss = s => after(Math.max(0, impactAt(s) - clock()), () => onMiss({ key: s.target, ...s.at }));
 /** Before the strike op goes out: real dice are about to be thrown here, so the shake lasts until landed(). */
 export const awaitDice = key => { if (motionMode() !== 'off') reg.held.set(key, { dice: true }); };
 /** The dice have landed: strike now. */
@@ -158,9 +175,9 @@ export function inTheAir() {
 let cur = null, running = false, lastDraw = 0;
 const active = () => { prune(clock()); const now = clock(); return reg.walks.size > 0 || reg.strikes.size > 0 || [...reg.falls.values()].some(f => f.until > now); };
 function frame(ts) {
-  if (!cur || !cur.cv.isConnected) { running = false; return; }
+  held.tick(); if (!cur || !cur.cv.isConnected) { running = false; held.rest(); return; }
   const more = motionMode() !== 'off' && active();
-  if (!more) { running = false; reg.walks.clear(); reg.strikes.clear(); cur.draw(); return; }   // one last frame, at rest
+  if (!more) { running = false; held.rest(); reg.walks.clear(); reg.strikes.clear(); cur.draw(); return; }   // one last frame, at rest
   if (ts - lastDraw >= 30) { lastDraw = ts; cur.draw(); }
   requestAnimationFrame(frame);
 }

@@ -1,6 +1,6 @@
 /* MD-208 (owner, 2026-12-30): what somebody says stands in a bubble over them, and a coin is tossed over whoever gets the money (MD-223): the hero who finds it or sells, the trader when a hero buys. On every device, from the public events alone:
    `say` = {x, y, t?, by?} on an event (events.js): who stands there speaks, `by` name; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
-import { newsIn, lingers, setSpeaking } from '../map/motion.js';
+import { newsIn, after, lingers, setSpeaking } from '../map/motion.js';
 import { picFor, drawPic } from '../map/tokenpic.js';
 import { showSpot } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
@@ -24,7 +24,7 @@ export function showMoments(t, g) {
   const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; kept.map = ''; }
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
   const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
-  says.forEach(s => coming.push(s.to)); const map = g.map, arrived = s => { const i = coming.indexOf(s.to); if (i >= 0) coming.splice(i, 1); }, later = (key, f, first = () => {}) => setTimeout(() => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); }, key ? newsIn(t, g, key) : 0);
+  says.forEach(s => coming.push(s.to)); const map = g.map, arrived = s => { const i = coming.indexOf(s.to); if (i >= 0) coming.splice(i, 1); }, later = (key, f, first = () => {}) => after(key ? newsIn(t, g, key) : 0, () => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); });
   requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => (s.deal ? inTurn : now => now())(() => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) })), () => { due -= n; if (!s.deal) arrived(s); else setTimeout(() => arrived(s), Math.max(500, 1200 * (kept.k || 1))); }); }); coins.forEach(c => later(c.key, () => toss(c, c.at || t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
 /** A deal: the coin first, then the trader's word, so that the one does not cover the other. */

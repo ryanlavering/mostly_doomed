@@ -1,6 +1,6 @@
 /* MD-92 (owner, 2026-12-25): "It would be nice to have sound effects in the game." Made in the browser with Web Audio, no files. Every device plays what its own viewer may see, from the public events; a blow sounds when it lands.
    Low at first; Menu > Settings has a mute switch and a volume (MD-157). A browser starts sound only after a tap. A phone's silent switch is respected. At the two fastest speeds only what matters is heard. */
-import { newsIn } from '../map/motion.js';
+import { newsIn, after } from '../map/motion.js';
 import { goneFrom, lit } from '../map/walk.js';
 
 const KEY = 'md.sound', OLD = { off: 'm30', low: '30', full: '90' }, MOST = 4;   // kept as the volume, 5 to 100, with an m before it while muted; the three words are from before MD-157
@@ -66,6 +66,6 @@ export function tickSound(t, g, { all = false, cheer = false, lost = false } = {
   if (st.last === top) return; const at = ev.findIndex(e => e.id === st.last), fresh = at < 0 && st.last !== '' ? [] : ev.slice(at + 1); st.last = top;   // a rewind starts the log anew: nothing of it is news
   if (!fresh.length || quiet()) return;
   const gone = g.map ? goneFrom(g.map, g.pos, g) : null, see = k => { const p = g.pos[k]; return all || k[0] !== 'm' || !p || (!!g.map && lit(g.map, p.x, p.y, p.sz || 1, gone)); };
-  soundsFor(fresh, { pace: (g.mode || {}).pace, see }).forEach(({ s, t: k }, i) => { const wait = (k ? newsIn(t, g, k) : 0) + i * 70; if (wait) setTimeout(() => play(s), wait); else play(s); });
+  soundsFor(fresh, { pace: (g.mode || {}).pace, see }).forEach(({ s, t: k }, i) => { const wait = (k ? newsIn(t, g, k) : 0) + i * 70; if (wait) after(wait, () => play(s)); else play(s); });
 }
 if (typeof document !== 'undefined') { for (const e of ['pointerup', 'keydown']) document.addEventListener(e, wake, true); document.addEventListener('visibilitychange', () => { if (document.hidden && au.ctx) au.ctx.suspend().catch(() => {}); else if (au.ctx) wake(); }); }

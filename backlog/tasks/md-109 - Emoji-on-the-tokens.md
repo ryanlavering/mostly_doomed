@@ -1,7 +1,7 @@
 ---
 id: MD-109
 title: 'Emoji on the tokens'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-26T18:00:00Z'
 labels:
@@ -27,3 +27,5 @@ Owner, 2026-12-26: "How far can we go with standard emoji for player and monster
 Test: `tests/map-emoji.spec.mjs`.
 
 Owner, 2026-12-26: "Can the emoji overlap in front of the red ring?" Done: drawn after the ring and larger, but not so large that a small foe loses its red.
+
+Owner, 2026-12-31 (1.0 review): new players see simple pictures first, as now; the initials on heroes stay.

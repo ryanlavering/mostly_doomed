@@ -1,7 +1,7 @@
 ---
 id: MD-127
 title: 'New game offers the second-edition rules, as an early trial'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T05:00:00Z'
 labels:
@@ -25,4 +25,6 @@ New game, Rules: "Second edition rules", with a line on what is missing (spells,
 Tests: `pf2-table`, `pf2-sheet`, `characters-play`.
 
 To look at: is it fun to watch, and do the turns by hand read clearly?
+
+Owner, 2026-12-31 (1.0 review): fun; it stays in 1.0, marked as a trial.
 <!-- SECTION:NOTES:END -->

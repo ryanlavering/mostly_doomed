@@ -87,3 +87,24 @@ test('a bot walks square by square to its foe, shakes and lunges only after it h
     return [joined, after.moving, after.x < 3, mo.look('c:z', { x: 6, y: 0, sz: 1 }).x];
   })).toEqual([false, true, true, 6]);
 });
+
+/* ---- MD-250: a slow device ---- */
+test('@quick MD-250: the clock of what is seen starts a walk from where it stood, skips no more than a tenth of a second at a time, and never holds a walk back by more than a second', async () => {
+  const { heldClock, GAP_MS, FIRST_MS, HOLD_MOST } = await import('../src/map/motion.js'); let real = 5000; const c = heldClock(() => real);
+  real += 700; expect(c.at()).toBe(5700);   // nothing moves: the wall's time
+  const t0 = c.begin(); real += 500; expect(c.at() - t0).toBe(FIRST_MS); c.tick(); expect(c.at() - t0).toBe(FIRST_MS);   // half a second of work before the first picture
+  real += 16; c.tick(); expect(c.at() - t0).toBe(FIRST_MS + 16);   // a quick picture: as long as it took
+  const t1 = c.at(); real += 300; expect(c.at() - t1).toBe(GAP_MS);
+  c.tick(); const t2 = c.at(); let last = t2; for (let i = 0; i < 20; i++) { real += 400; c.tick(); expect(c.at()).toBeGreaterThan(last); last = c.at(); }
+  expect(real - 5700 - (last - t0)).toBe(HOLD_MOST);   // slow all the time: no slow motion for ever
+  const t4 = c.begin(.1); real += 2000; expect(Math.round(c.at() - t4)).toBe(2000 - HOLD_MOST / 10);   // at Ludicrous hardly at all
+  c.rest(); const t3 = c.at(); real += 5000; expect(c.at() - t3).toBe(5000);
+});
+test('MD-250: the device is busy for half a second when a walk begins: the token sets off from its square all the same, and gets there', async ({ app, page }) => {
+  await page.addInitScript(() => localStorage.setItem('md.table.motion', '1')); await app.open({ query: 'tablenet=loopback' });
+  const xs = await page.evaluate(async () => {
+    const mo = await import('/src/map/motion.js'), t = { meta: { roomId: 'busy' }, view: () => ({ ready: true }), emit() {} }, p = { x: 5, y: 0, sz: 1 }, g = { pos: { 'c:z': p }, walks: [] }, out = [], cv = document.createElement('canvas'); document.body.append(cv);
+    mo.note(t, g); g.walks = [{ n: 1, key: 'c:z', path: [0, 1, 2, 3, 4, 5].map(x => [x, 0]), spd: 30 }]; mo.note(t, g); const draw = () => out.push(mo.look('c:z', p).x); draw(); mo.animate(cv, draw);
+    const till = performance.now() + 600; while (performance.now() < till); await new Promise(r => setTimeout(r, 4500)); return out; });
+  expect(xs[0]).toBeLessThan(.05); expect(xs[1], 'first picture after the work').toBeLessThan(.2); expect(xs.at(-1)).toBe(5); expect(xs.every((x, i) => !i || x >= xs[i - 1]), 'never back').toBe(true);
+});
