@@ -1,7 +1,7 @@
 ---
 id: MD-243
 title: 'Version 1.0'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -25,4 +25,6 @@ MD-242 (tavern guests) is the last new feature; then only fixes, a round of long
 Owner, 2026-12-31: "Big ticket for 1.0 Vs 2.0 is: 1 is the core game rules. 2 is when we start making our own stories within those rules." And: "We can add esoteric rules in 2.x to keep extending 1.0." So Counterspell (MD-241), the rest of MD-147 and other rare rules are 2.x additions, not a reason to hold 1.0.
 
 Owner, 2026-12-31 (1.0 review): tag after the changes asked for there. The only one: the start of a walk still jumps on slow devices (MD-250). Fights, mix of foes, rests and points are right as they are.
+
+Tag v1.0, at https://ryanlavering.github.io/mostly_doomed/v1.0/ (its own saves, apart from those of /main/).
 <!-- SECTION:NOTES:END -->
