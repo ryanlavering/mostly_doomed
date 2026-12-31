@@ -277,7 +277,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     ui.body.scrollTop = ui.spots.get(at) || 0;
     if (id === 'log') requestAnimationFrame(() => { const on = ui.body.querySelector('.tlone.on'); if (on) on.scrollIntoView({ block: 'center' }); });
   } else if (!still) { const want = ui.spots.get(at) || 0; if (Math.abs(ui.body.scrollTop - want) > 1) ui.body.scrollTop = want; }   // drawn anew under the reader: the same lines stay in view
-  ui.tall = ui.body.scrollHeight; if (!still) ui.pushed = -1;
+  ui.tall = ui.body.scrollHeight; if (!still) ui.pushed = Math.abs(ui.body.scrollTop - (ui.spots.get(at) || 0)) > 1 ? ui.body.scrollTop : -1;   // drawn while it is too short for that spot: not the reader's doing
   put(ui.waits, waiting && id !== 'score' && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */

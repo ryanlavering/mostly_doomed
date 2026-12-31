@@ -1,8 +1,20 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: proposal, 2026-12-31. Nothing built.
+Status: accepted, 2026-12-31. Nothing built yet.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
+
+Owner, later the same day, on where it lives: the map button on the main screen opens the new world map, which becomes the main map view, "with flat as a backup / alternative"; beside that compass a new button with a book opens the timeline; and the running log on the main screen "is a different view on the same info in the chronicle".
+
+## One record, three views
+
+| View | Opened by | Shows |
+| --- | --- | --- |
+| Running log | always on the main screen | the newest rows, at the depth Turns |
+| Timeline | the book, beside the compass | the whole account, with depths and filters |
+| World map | the compass | the world from above with the party's path; a switch, remembered, shows the flat map of today instead |
+
+No view keeps a list of its own: all three read the record. The record in memory comes first and storage second, so the log works where nothing can be stored. A device that joins or reloads fills it from `g.events` before the first draw. A line that waits for its blow on the board, or is struck out by Undo, does so in the view, by the row's id.
 
 ## What there is, and what is missing
 
@@ -63,6 +75,8 @@ Phone: the account below, a map above it that folds away. Desktop: side by side.
 
 Zooming out past the edge of a place shows the world in an isometric view: each place a small slab with its own floor plan as far as seen, floors stacked by depth, ways between them. The party's path is one line through it in the order they went, growing as the account is scrolled; places not yet reached at that moment are not drawn. Marks for deaths, finds and story notes. Tapping a slab goes to the chapter; a place visited three times offers three.
 
+This is what the compass opens. Everything the flat map can do (floors, names of ways, going back to a place) has to work here too before it becomes the first choice; the flat map stays one tap away.
+
 Drawn on a plain canvas from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`). No 3D library.
 
 ## Playtests
@@ -78,9 +92,9 @@ It is an account, not a re-run: it does not promise to compute the same game aga
 ## Order of work
 
 1. The record, with sizes measured in a long game, and the test for secrets.
-2. The account with depths and filters, in place of the Journal page. The story maps fold moves with it.
-3. The map beside it, linked both ways.
-4. The world from above, with the path.
+2. The timeline behind the book button, with depths and filters, in place of the Journal page; the running log reads the record. The story maps fold moves along.
+3. The world from above behind the compass, with the path; the flat map as the alternative.
+4. The map of the moment beside the timeline, linked both ways.
 5. Play; export and import; long games write it.
 
 Steps 1 and 2 come before more of the 2.0 story work: facts and carriers (MD-244) then show up in the account from the day they exist, and games played from now on are worth reading later.
@@ -91,6 +105,6 @@ Steps 1 and 2 come before more of the 2.0 story work: facts and carriers (MD-244
 | --- | --- |
 | Who may see all of it? | Everybody at the table; it holds only what was public |
 | Name in the menu | "The story so far" |
-| Does it replace the log on the main screen? | No. The log is for now; a tap on its header opens the account at the same row |
+| From the log to the account | A tap on a line of the log opens the timeline at that row |
 | Games already running | Begin where they are, with a first row that says so |
 | Your own finished games | Kept until deleted, with the score sheet as the last page |

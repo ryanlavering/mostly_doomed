@@ -1,6 +1,7 @@
 // PD-342 E5: lite bot brains and a seeded end-to-end encounter through the real reducer. Pure model.
 import { test, expect } from '@playwright/test';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
+import { pathCost } from '../src/map/path.js';
 import { plan } from '../src/table/bots.js';
 import { play } from '../src/table/harness.js';
 
@@ -125,6 +126,18 @@ test('@quick a hurt bot does not run past the foe, treats a closed door as a wal
   const g = g0({}); cell(g, 1, 3, 1, 3); setKind(g.map, 4, 2, 'D');
   g.pos['c:f'] = { x: 1, y: 1, sz: 1 }; g.pos['m:G1'] = { x: 2, y: 2, sz: 1 };
   expect(types(plan(g, me({ hp: 1 })))).toEqual(['attack', 'endturn']);
+});
+// MD-264 (owner): heroes stood in a ring of foes as if it were shut. The book: never through a foe, but between two of them on the slant, for either side.
+const ringed = () => { const g = g0({}); g.map = makeMap(16, 9); for (let y = 0; y < 9; y++) for (let x = 11; x < 16; x++) if (y !== 4 || x > 13) setKind(g.map, x, y, 's');
+  g.pos = { 'c:f': { x: 8, y: 4, sz: 1 }, 'm:G1': { x: 9, y: 4, sz: 1 }, 'm:G2': { x: 7, y: 4, sz: 1 }, 'm:G3': { x: 8, y: 3, sz: 1 }, 'm:G4': { x: 8, y: 5, sz: 1 } }; return g; };
+test('@quick MD-264: foes on all four sides: the way between two of them is open, the way through one is not', () => {
+  const g = ringed(), foes = ['m:G1', 'm:G2', 'm:G3', 'm:G4'].map(k => ({ ...g.pos[k], hostile: true })), at = g.pos['c:f'];
+  expect(pathCost(g.map, at, [{ x: 9, y: 3 }], foes)).toMatchObject({ ft: 5 }); expect(pathCost(g.map, at, [{ x: 9, y: 3 }], foes).error).toBeUndefined(); expect(pathCost(g.map, at, [{ x: 9, y: 4 }, { x: 10, y: 4 }], foes).error).toBe('blocked');
+});
+test('@quick MD-264: a badly hurt bot in that ring slips out to where fewer can follow; a healthy one fights; eight around it leave no way', () => {
+  const g = ringed(), s = plan(g, me({ hp: 3 })), mv = s.find(x => x.t === 'move'); expect(types(s)).toEqual(['disengage', 'move', 'endturn']); expect(mv.path.length).toBeLessThanOrEqual(6); expect(mv.path.at(-1)).toMatchObject({ y: 4 }); expect(mv.path.at(-1).x).toBeGreaterThan(10);
+  expect(types(plan(g, me()))).toEqual(['attack', 'endturn']);
+  [[7, 3], [9, 3], [7, 5], [9, 5]].forEach(([x, y], i) => { g.pos['m:H' + i] = { x, y, sz: 1 }; }); expect(types(plan(g, me({ hp: 3 })))).toEqual(['attack', 'endturn']);
 });
 test('@quick a hurt bot heads for the unexplored edge of the map', () => {
   const g = g0({}); g.map = makeMap(20, 7); for (let y = 0; y < 7; y++) setKind(g.map, 14, y, 'u'); for (let y = 0; y < 7; y++) for (let x = 15; x < 20; x++) setKind(g.map, x, y, 'u');

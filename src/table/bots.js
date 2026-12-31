@@ -7,7 +7,7 @@ import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath, overlaps, sealed, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot, distOf, coverOf } from './range.js';
-import { wayOut, walks } from './flee.js';
+import { wayOut, breakOut, walks } from './flee.js';
 import { gripWhy, flankedBy, flanking } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { affords } from './mend.js';
@@ -208,8 +208,8 @@ function turnPlan(g, me, opts) {
         .filter(k => state.pos[k] && !apart(state, key, k) && f(k) <= 0.35 && gap(here, state.pos[k], distOf(g)) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
       if (pick) return [...steps, {t: 'heal', target: pick, heal: me.heal.key}, {t: 'endturn'}];
     }
-    // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits; cornered, it fights on below.
-    const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), null, 2, distOf(g));
+    // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits. MD-264: a hero hemmed in slips out to where fewer can follow; cornered for good, it fights on below.
+    const off = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), null, 2, distOf(g)), w = off || (!isMonsterKey(key) ? breakOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), alliesOf(state, key).map(k => state.pos[k]), speed, distOf(g)) : null);
     if (w === 'safe' || (!w && me.routed && (nearest(state, key, foes) || {d: 99}).d > 30)) return [...steps, {t: 'endturn', ...(me.routed ? {away: true} : {})}];   // MD-132: whoever lost heart does not come back from the far corner; out of reach counts as running, so it is soon gone
     if (w) {
       const nr = near(), close = nr && nr.d <= 5, slip = close && isMonsterKey(key) && fast('disengage'), budget = (close && !slip) || w.ft <= speed ? speed : speed * 2, n = steps.length;   // MD-163: a goblin slips away and still has its action to run

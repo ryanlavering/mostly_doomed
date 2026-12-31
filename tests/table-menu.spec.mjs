@@ -16,6 +16,9 @@ test('a sheet stays where it was scrolled to while the game redraws it, also whe
   // something in it goes away and comes back: the browser moves the sheet up, the next redraw puts it back
   await page.evaluate(async () => { const b = document.querySelector('#tabledrawer .sbody'); for (const s of b.children) s.style.display = 'none'; void b.scrollHeight; await new Promise(r => setTimeout(r, 250)); for (const s of b.children) s.style.display = ''; window.__pdTable.emit('state'); });
   await expect.poll(() => top(page)).toBe(at);
+  // the same with a redraw while it is short
+  await page.evaluate(async () => { const b = document.querySelector('#tabledrawer .sbody'), t = window.__pdTable, wait = ms => new Promise(r => setTimeout(r, ms)), s = document.createElement('style'); s.textContent = '#tabledrawer .sbody>*{display:none!important}'; document.head.append(s); void b.scrollHeight; await wait(60); t.emit('state'); await wait(60); t.emit('state'); await wait(60); s.remove(); t.emit('state'); });
+  await expect.poll(() => top(page)).toBe(at);
   await page.locator('#tabledrawer .sback').click(); await expect(sheetBody(page, 'menu')).toBeVisible(); await closeSheet(page);
   await openSheet(page, 'settings'); expect(await top(page)).toBe(0);   // closed and opened anew: from the top
   await closeSheet(page); await page.setViewportSize({ width: 390, height: 400 }); await openSheet(page, 'menu'); await page.evaluate(() => { document.querySelector('#tabledrawer .sbody').scrollTop = 60; }); await page.waitForTimeout(200); const was = await top(page); expect(was).toBeGreaterThan(20);
@@ -49,7 +52,7 @@ for (const width of [320, 390]) test(`Story, Help and Settings hold what hung un
   await table(app, page, { width, height: 700 }); const d = page.locator('#tabledrawer');
   // measured in one go: a redraw may replace a button between two looks
   const fits = async name => { expect(await d.locator('.sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); expect(await d.locator('.sbody').evaluate(b => [...b.querySelectorAll('button, select, label')].filter(n => n.offsetParent && n.getBoundingClientRect().height < 40).map(n => n.textContent)), name).toEqual([]); await page.screenshot({ path: `test-results/shots/menu-${name}-${width}.png` }); };
-  await openSheet(page, 'menu'); for (const b of await sheetBody(page, 'menu').locator('.mout').allTextContents()) expect(b).toMatch(/New game|Start screen/); await fits('menu');
+  await openSheet(page, 'menu'); for (const b of await sheetBody(page, 'menu').locator('.mout').allTextContents()) expect(b).toMatch(/New game|Start screen|Full screen/); await fits('menu');
   await d.locator('[data-go="story"]').click(); await expect(sheetBody(page, 'story').locator('button').first()).toHaveText('What happened'); await expect(sheetBody(page, 'story').locator('[data-tochain]')).toBeVisible(); await fits('story');
   await d.locator('.sback').click(); await d.locator('[data-go="help"]').click(); await expect(sheetBody(page, 'help').locator('[data-toguide]')).toBeVisible(); await fits('help');
   await openSheet(page, 'menu').catch(() => {}); await closeSheet(page); await openSheet(page, 'settings'); await fits('settings');

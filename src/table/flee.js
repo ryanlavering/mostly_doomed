@@ -1,6 +1,6 @@
 /* PD-366: where a badly hurt bot runs. Pure. Walking distance decides, not the straight line: beyond an open door or round a corner is far from a foe that has to walk there, and the corner of a closed room is not.
    Closed doors are no way out: a bot cannot open one. */
-import { stepCost, stepsFrom, overlaps, sizeAt } from '../map/path.js';
+import { stepCost, stepsFrom, overlaps, sizeAt, fits } from '../map/path.js';
 import { kindAt } from '../map/grid.js';
 import { gap } from './range.js';
 
@@ -47,4 +47,24 @@ export function wayOut(map, me, foes, others = [], friends = null, pull = 2, D =
   if (!best) return reach(here) > 60 ? 'safe' : null;
   const path = []; for (let n = best; n.prev; n = n.prev) path.push({x: n.x, y: n.y, ...(n.q ? {q: 1} : {})});
   return {path: path.reverse(), ft: best.ft};
+}
+/** MD-264: hemmed in and badly hurt, with nowhere the foes could not follow: the square within `ft` (the walk after a Disengage) where the fewest of them can be beside `me` after their next move, or null when that is no fewer than now.
+    A square counts as many foes as can get next to it, and no more than there is room for. Among equals the one nearest to a friend, then the farthest from the foes. */
+export function breakOut(map, me, foes, others = [], friends = [], ft = 30, D = undefined) {
+  const sz = me.sz || 1, near = (c, f) => gap({...c, sz}, f, D) <= 5, now = foes.filter(f => near(me, f)).length; if (now < 2) return null;
+  const theirs = foes.map(f => ({f, at: walks(map, f, [], f.spd || 30, D)})), full = c => others.some(o => overlaps(c.x, c.y, sizeAt(me, c), o));
+  const threat = c => {
+    let n = 0, room = 0; const ring = []; for (let y = c.y - 1; y <= c.y + sz; y++) for (let x = c.x - 1; x <= c.x + sz; x++) if ((x < c.x || x >= c.x + sz || y < c.y || y >= c.y + sz) && !friends.some(o => overlaps(x, y, 1, o))) { ring.push(x + ',' + y); if (fits(map, x, y, 1)) room++; }
+    for (const {f, at} of theirs) if (near(c, f) || ((f.sz || 1) > 1 ? [...at.values()].some(q => near(c, {...f, x: q.x, y: q.y})) : ring.some(k => at.has(k)))) n++;
+    return Math.min(n, room);
+  };
+  let best = null;
+  for (const c of walks(map, me, others, ft, D).values()) {
+    if (!c.ft || full(c) || foes.some(f => near(c, f))) continue;
+    const n = threat(c); if (n >= now || (best && n > best.n)) continue;
+    const pal = Math.min(FAR, ...friends.map(o => gap({...c, sz}, o, D))), far = Math.min(...foes.map(f => gap({...c, sz}, f, D)));
+    if (!best || n < best.n || pal < best.pal || (pal === best.pal && far > best.far)) best = {c, n, pal, far};
+  }
+  if (!best) return null; const path = []; for (let q = best.c; q.prev; q = q.prev) path.push({x: q.x, y: q.y, ...(q.q ? {q: 1} : {})});
+  return {path: path.reverse(), ft: best.c.ft};
 }

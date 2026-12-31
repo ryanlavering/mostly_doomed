@@ -9,7 +9,7 @@ import { STORIES } from '../map/stories.js';
 import { loadStories } from '../map/ownstories.js';
 
 export const hasJournal = g => storyOn(g) || !!g.story || !!factsOf(g).length;
-const mem = { open: false, sure: false, pick: '', place: '' };
+const mem = { open: false, maps: false, sure: false, pick: '', place: '' };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1), quote = s => /“/.test(s) ? s : `“${s}”`;
 const from = n => `${n.how === 'who' ? n.from : n.how === 'dm' ? 'Word gets round' : cap(n.from)}${n.at ? ` · ${n.at}` : ''}`;
 export function journalSheet({ t, g, isDM, $ }) {
@@ -29,7 +29,7 @@ export function journalSheet({ t, g, isDM, $ }) {
 function mapFold({ t, g, $ }) {
   const list = campaigns(() => t.emit('state')).flatMap(c => c.maps.map(m => ({ key: `${c.id}/${m.id}`, title: c.title, m }))); if (!list.length) return null;
   const pick = list.find(x => x.key === mem.place) || list[0], busy = !!(g.enc && g.enc.phase !== 'free'), free = Object.values(g.cards || {}).some(c => !c.away) && !busy;
-  return $('details', { class: 'jdm', 'data-storymaps': '' }, $('summary', {}, 'Story maps (a first try)'), $('p', {}, 'Places made by hand, where a story goes on. The party leaves where it is now and can come back.'),
+  return $('details', { class: 'jdm', 'data-storymaps': '', ...(mem.maps ? { open: '' } : {}), ontoggle: ev => { mem.maps = ev.target.open; } }, $('summary', {}, 'Story maps (a first try)'), $('p', {}, 'Places made by hand, where a story goes on. The party leaves where it is now and can come back.'),
     $('label', { class: 'jpick' }, $('span', {}, 'Where to'), $('select', { 'data-pickmap': '', onchange: ev => { mem.place = ev.target.value; } }, ...list.map(x => $('option', { value: x.key, ...(x === pick ? { selected: '' } : {}) }, x.m.label)))),
     $('div', { class: 'row' }, $('button', { type: 'button', 'data-gomap': '', ...(free ? {} : { disabled: '' }), onclick: () => { const x = list.find(y => y.key === mem.place) || pick; if (beginStoryMap(t, t.view().game, x.m)) homeSheets(); t.emit('state'); } }, 'Go there')),
     free ? null : $('p', { class: 'muted' }, busy ? 'Not in the middle of a fight.' : 'Somebody has to be at the table first.'));
