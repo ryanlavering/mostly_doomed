@@ -81,8 +81,11 @@ function big(p) { if (!p.big) { const c = p.big = document.createElement('canvas
 /** What to draw on a token, or '' for letters. `face`: what partyPics chose; `beast`: the form a druid is in; `again`: called when a sheet has come. */
 export function picFor(key, name, face = '', beast = '', again) {
   const look = tokenLook(); if (look === 'letters') return ''; if (look === 'emoji') return emojiFor(key, name, face, beast);
-  const p = beast ? foePic(beast, look) : key[0] === 'c' ? face || heroPics({ cid: key }, look)[0] : foePic(name, look) || (key[0] === 'n' ? heroPics({ cid: name }, look)[0] : ''); return p && ready(p.split('/')[0], again) ? p : '';
+  const p = beast ? foePic(beast, look) : key[0] === 'c' ? face || heroPics({ cid: key }, look)[0] : key[0] === 'n' ? villager(name, look) : foePic(name, look); return p && ready(p.split('/')[0], again) ? p : '';
 }
+/** MD-230 (owner, 2026-12-30: "a villager or basic human type picture, not letters"): somebody the party has freed, or could: plain folk, by their name one of a few. */
+const VILLAGERS = ['man1', 'woman1', 'man2', 'woman2'];
+export const villager = (name, set) => { const n = sum(name) % 4; return set === 'tiny' ? 'tiny/' + VILLAGERS[n] : `crawl/=human${n + 1}+=plain1`; };
 /** One of the drawn sets, not an emoji? */
 export const isPic = p => /^(crawl|tiny)\//.test(p);
 /** Draws it with its middle on (cx, cy) on a token `r` across. A small animal is drawn a little larger than its share, so that it can be made out. */

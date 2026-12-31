@@ -49,7 +49,7 @@ export function draws(e) {
 }
 /** The picture for a token, or '' for letters. `beast`: the form a druid is in. */
 export function emojiFor(key, name, face = '', beast = '') {
-  if (!emojiOn()) return ''; const e = beast ? foeEmoji(beast) : key[0] === 'c' ? face || '🧑' : foeEmoji(name) || (key[0] === 'n' ? '🧑' : ''); return e && draws(e) ? e : '';
+  if (!emojiOn()) return ''; const e = beast ? foeEmoji(beast) : key[0] === 'c' ? face || '🧑' : key[0] === 'n' ? ['🧑‍🌾', '🧑'].find(draws) || '' : foeEmoji(name); return e && draws(e) ? e : '';
 }
 /** A foe's picture lies on a pale disc: spiders, bats and rats are dark. */
 export const FOE_DISC = '#d3cbb8';

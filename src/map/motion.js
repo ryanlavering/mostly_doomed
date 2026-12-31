@@ -2,6 +2,7 @@
    Off in a hidden tab and under automated tests (localStorage md.table.motion = '1' turns it on there, '0' off anywhere); with reduced motion a walk is a jump and a strike only a glow. */
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, paceK, lit, goneFrom, SHAKE_MS } from './walk.js';
 import { flyMs, FLASH_MS } from './shots.js';
+import { walkOff } from './leave.js';
 
 const KEY = 'md.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
 export function motionMode() {
@@ -11,21 +12,41 @@ export function motionMode() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still' : 'full';
 }
 const clock = () => performance.now();
-const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), redraw: null };
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), freed: null, redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
+/* MD-230: whoever was freed is off the board at once, for the rules; to look at, they stay until their words are read, and then walk out by a way that leads home (leave.js). */
+const LINGER = 1100, LINGER_MOST = 25000; let speaking = () => false;
+export const setSpeaking = fn => { speaking = fn; };
+const freedOf = g => (g.found || []).filter(f => f.kind === 'npc' && Number.isInteger(f.x)).map(f => ({ tag: [f.id, f.label, f.x, f.y].join('|'), key: 'n:' + String(f.label || 'Captive').replace(/\s*\(.*\)$/, '').slice(0, 36), p: { x: f.x, y: f.y, sz: 1, reach: 5 }, out: !!f.out }));
+function noteLeavers(g, now) {
+  const place = (g.map || {}).label || '', all = freedOf(g); if (!reg.freed || reg.freed.place !== place) { reg.leavers.clear(); reg.freed = { place, had: new Set(all.map(f => f.tag)) }; return; }
+  for (const [k, l] of reg.leavers) if (!all.some(f => f.tag === l.tag)) { reg.leavers.delete(k); reg.walks.delete(k); }   // taken back (Undo)
+  for (const f of all) {
+    if (reg.freed.had.has(f.tag)) continue; reg.freed.had.add(f.tag); if (f.out || motionMode() !== 'full' || g.pos[f.key]) continue;
+    const path = walkOff(g.map, f.p); if (!path) continue; reg.leavers.set(f.key, { tag: f.tag, p: f.p, path, from: now, k: paceK(g), start: 0 }); setTimeout(() => setOff(f.key), LINGER * paceK(g));
+  }
+}
+function setOff(key) {
+  const l = reg.leavers.get(key), now = clock(); if (!l || l.start) return; if (now - l.from < LINGER_MOST && speaking()) { setTimeout(() => setOff(key), 250); return; }
+  if (l.path.length > 1) { l.start = now; l.ms = walkMs(l.path, { k: l.k }); const [x, y] = l.path.at(-1); l.p = { ...l.p, x, y }; reg.walks.set(key, [{ path: l.path, start: now, ms: l.ms, dash: false }]); } else reg.leavers.delete(key);
+  if (reg.redraw) reg.redraw();
+}
+/** Is somebody who was just freed still to be seen on that square? */
+export const lingers = s => [...reg.leavers.values()].some(l => l.p.x === s.x && l.p.y === s.y);
 
 const walkEnd = key => { const l = reg.walks.get(key); return l && l.length ? l[l.length - 1].start + l[l.length - 1].ms : 0; };
 function prune(now) {
+  for (const [k, l] of reg.leavers) if (l.start && l.start + l.ms <= now) { reg.leavers.delete(k); reg.walks.delete(k); }
   for (const [k, l] of reg.walks) { const rest = l.filter(w => w.start + w.ms > now); if (rest.length) reg.walks.set(k, rest); else reg.walks.delete(k); }
   for (const [k, s] of reg.strikes) { if (s.land == null && now - s.start > DICE_CAP) s.land = now; if (strikeEnd(s) <= now) reg.strikes.delete(k); }
 }
 /** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
 export function note(t, g) {
   const room = String((t.meta && t.meta.roomId) || '');
-  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls]) m.clear(); }
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls, reg.leavers]) m.clear(); reg.freed = null; }
   reg.redraw = () => t.emit('state');
-  if (!t.view().ready) return;
+  if (!t.view().ready) return; noteLeavers(g, clock());
   const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
   if (reg.walkTop === null) { reg.walkTop = wTop; reg.strikeTop = sTop; return; }
   const now = clock(), mode = motionMode(), k = paceK(g);
@@ -60,7 +81,7 @@ export function landed(key, miss = false) {
 /** How long until `key` (or, with no key, everybody) has stopped moving here; dice still in the air do not count. */
 export function busyMs(t, key = null) {
   note(t, t.view().game); const now = clock(); prune(now); let end = now;
-  for (const k of key ? [key] : reg.walks.keys()) end = Math.max(end, walkEnd(k));
+  for (const k of key ? [key] : reg.walks.keys()) if (!reg.leavers.has(k)) end = Math.max(end, walkEnd(k));
   for (const [k, s] of reg.strikes) if ((!key || s.key === key) && s.land != null) end = Math.max(end, strikeEnd(s));
   return Math.ceil(end - now);
 }
@@ -84,6 +105,7 @@ export function withStruck(tokens, map, pos, bodies = [], g = null) {
     const f = reg.falls.get(b.id); if (f.until > now && !more.some(([k]) => k === b.key) && lit(map, b.x, b.y, b.sz || 1, gone)) more.push([b.key, f.p]);
   }
   if (reg.falls.size > 80) for (const id of reg.falls.keys()) if (!(bodies || []).some(b => b.id === id)) reg.falls.delete(id);
+  if (motionMode() === 'full') for (const [k, l] of reg.leavers) if (!have.has(k) && !pos[k]) more.push([k, l.p]);
   return more.length ? [...tokens, ...more] : tokens;
 }
 /* MD-96: a bar (or a count of hit points) changes with the badge, not before it. A change that brings no badge shows after BAR_WAIT. */

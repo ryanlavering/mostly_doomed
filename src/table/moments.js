@@ -1,6 +1,7 @@
 /* MD-208 (owner, 2026-12-30): what somebody says stands in a bubble over them, and a coin is tossed over whoever gets the money (MD-223): the hero who finds it or sells, the trader when a hero buys. On every device, from the public events alone:
    `say` = {x, y, t?, by?} on an event (events.js): who stands there speaks, `by` name; without `t`, nothing worth hearing: three dots. The coin is read from the words of the line. */
-import { newsIn } from '../map/motion.js';
+import { newsIn, lingers, setSpeaking } from '../map/motion.js';
+import { picFor, drawPic } from '../map/tokenpic.js';
 import { showSpot } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
 import { moneyOf } from './events.js';
@@ -38,7 +39,7 @@ function settle(d, L) {
   if (tail) tail.setAttribute('d', `M${bx - 10} ${by}L${tx} ${ty}L${bx + 10} ${by}`);
 }
 /** Is somebody to be seen at that square? Whoever was just freed has left the map already. */
-const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x < p.x + (p.sz || 1) && s.y >= p.y && s.y < p.y + (p.sz || 1)) || [...(g.feats || []), ...(g.loot || [])].some(f => f.x === s.x && f.y === s.y);
+const seenAt = (g, s) => Object.values(g.pos || {}).some(p => s.x >= p.x && s.x < p.x + (p.sz || 1) && s.y >= p.y && s.y < p.y + (p.sz || 1)) || [...(g.feats || []), ...(g.loot || [])].some(f => f.x === s.x && f.y === s.y) || lingers(s);
 /* MD-210 (owner, 2026-12-30): one bubble at a time, and nothing goes on by itself until it has been read or tapped away: `talking` is asked by the one gate (decide.js waits).
    A deal's word takes the place of the last one from the same trader; everything else is heard in turn. */
 const line = []; let now = null;
@@ -47,6 +48,7 @@ const coming = [];   // whose words are on their way, held up or not
 let due = 0;   // on its way: the walker is not there yet
 /* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty. */
 export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
+setSpeaking(() => !!now || line.length > 0 || due > 0);
 /** MD-224 (owner, 2026-12-30): who has to stay where they are: whoever looks at something and has not heard yet what it is, and whoever the words on the map (now, or still to come) belong to, until they are gone. The others may walk. A Set of keys. */
 export function readers(t) {
   const g = t.view().game, ev = g.events || [], here = kept.room === String((t.meta && t.meta.roomId) || '') && kept.last !== null, at = here ? ev.findIndex(e => e.id === kept.last) : -1;
@@ -63,10 +65,15 @@ function pay(s) {
   const a = setTimeout(s.toss, beat), b = setTimeout(me.end, beat + Math.max(500, 1200 * k));
 }
 function next() { while (!now && line.length) bubble(line.shift()); }
+/** MD-230: who speaks and is not to be seen any more: a face in the ring, a letter while there is none to draw. */
+function drawnFace(ring, by) {
+  const em = picFor('n:', by, '', '', () => { if (ring.isConnected) drawnFace(ring, by); }); if (!em) { ring.textContent = (by || '?')[0]; return; }
+  const c = document.createElement('canvas'); c.width = c.height = 96; drawPic(c.getContext('2d'), em, 48, 48, 104); ring.replaceChildren(c); ring.dataset.face = em;
+}
 function bubble(s) {
   const L = layerNow(); if (!L) { if (s.toss) s.toss(); return; }   // the map is not to be seen: no bubble, and nothing waits for it
   const d = document.createElement('div'), b = document.createElement('div'), ring = document.createElement('i'), me = now = { s, end: null }; let left = 0, again = 0;
-  d.className = 'npcsay' + (s.t ? '' : ' dots') + (s.on ? ' written ' + s.on : ''); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; b.lang = 'en'; ring.className = 'npcring'; if (!s.there && !s.on) { ring.classList.add('who'); ring.textContent = (s.by || '?')[0]; }
+  d.className = 'npcsay' + (s.t ? '' : ' dots') + (s.on ? ' written ' + s.on : ''); d.dataset.spot = s.x + ',' + s.y; b.className = 'npcword'; b.lang = 'en'; ring.className = 'npcring'; if (!s.there && !s.on) { ring.classList.add('who'); drawnFace(ring, s.by || ''); }
   if (s.by) { const n = document.createElement('b'); n.textContent = s.by; b.append(n); } { const w = document.createElement('span'); w.textContent = s.t || '…'; b.append(w); }
   if (s.on) b.append(document.createElement('i'), document.createElement('i')); else d.innerHTML = '<svg class="npctail" width="1" height="1"><path/></svg>';   // MD-214: nobody speaks, so no tail: the ring shows what it stands on. The two <i>: the rods of a scroll
   d.prepend(ring, b);
@@ -86,7 +93,7 @@ function toss(c, p) {
   setTimeout(() => d.remove(), 1700);
 }
 export const MOMENTS_CSS = `.npcsay{position:absolute;width:0;height:0;z-index:3;pointer-events:none}.npcsay.on .npcword,.npcsay.on .npctail{animation:npcsay .28s ease-out}.npcword::after{content:' ×';opacity:.55}.dots .npcword::after{content:none}.npcword{pointer-events:auto;cursor:pointer;position:absolute;box-sizing:border-box;width:max-content;max-width:min(240px,calc(100cqw - 12px));padding:11px 12px;border-radius:14px;background:#fffdf5;color:#1c1a17;border:2px solid #1c1a17;font:600 14px/1.3 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 8px #0008}
-.npcword b{display:block;font-weight:800;color:#8a4b08}.npctail{position:absolute;left:0;top:0;overflow:visible}.npctail path{fill:#fffdf5;stroke:#1c1a17;stroke-width:2;stroke-linejoin:round}.npcring{position:absolute;box-sizing:border-box;width:var(--sq,40px);height:var(--sq,40px);left:calc(var(--sq,40px)/-2);top:calc(var(--sq,40px)/-2);border:3px solid #fffdf5;border-radius:50%;box-shadow:0 0 0 2px #1c1a17}.npcring.who{display:flex;align-items:center;justify-content:center;background:#9ad1ff;color:#10202e;font:800 calc(var(--sq,40px)*.5)/1 system-ui,sans-serif}.dots .npcword span{display:block;font-size:22px;line-height:.8;padding:0 8px 6px;letter-spacing:2px}
+.npcword b{display:block;font-weight:800;color:#8a4b08}.npctail{position:absolute;left:0;top:0;overflow:visible}.npctail path{fill:#fffdf5;stroke:#1c1a17;stroke-width:2;stroke-linejoin:round}.npcring{position:absolute;box-sizing:border-box;width:var(--sq,40px);height:var(--sq,40px);left:calc(var(--sq,40px)/-2);top:calc(var(--sq,40px)/-2);border:3px solid #fffdf5;border-radius:50%;box-shadow:0 0 0 2px #1c1a17}.npcring canvas{width:100%;height:100%}.npcring.who{display:flex;align-items:center;justify-content:center;background:#9ad1ff;color:#10202e;font:800 calc(var(--sq,40px)*.5)/1 system-ui,sans-serif}.dots .npcword span{display:block;font-size:22px;line-height:.8;padding:0 8px 6px;letter-spacing:2px}
 .written .npcword{font-family:Georgia,'Times New Roman',serif;font-weight:500;padding:16px 22px}.written .npcword b{font-weight:700}.written .npcword i{display:none}.written .npcword::after{content:'×';position:absolute;right:7px;top:1px;font:700 16px/1.2 system-ui,sans-serif}
 .plaque .npcword{color:#fbeecb;border:2px solid #2a1a0a;border-radius:4px;background:radial-gradient(circle at 9px 9px,#e9c987 2.5px,#0000 3px),radial-gradient(circle at 9px calc(100% - 9px),#e9c987 2.5px,#0000 3px),radial-gradient(circle at calc(100% - 9px) calc(100% - 9px),#e9c987 2.5px,#0000 3px),linear-gradient(160deg,#6d4c24,#4a3115 55%,#5d3f1c);box-shadow:inset 0 0 0 2px #b98d4a,0 3px 9px #000a}.plaque .npcword b{color:#ffd98a}
 .book .npcword{width:min(340px,calc(100cqw - 12px),calc(100vw - 24px));max-width:none;min-height:96px;padding:18px 12px 14px;columns:2;column-gap:32px;text-align:left;hyphens:auto;-webkit-hyphens:auto;color:#2b2013;border:4px solid #6b2a1f;border-radius:6px;background:linear-gradient(90deg,#f7edd2 0 43%,#cdb88b 50%,#f7edd2 57%)}.book .npcword b{color:#6b2a1f;font-style:italic;text-align:center;margin-bottom:4px;break-inside:avoid}
