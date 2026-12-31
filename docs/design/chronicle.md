@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). The Journal page stays until the story maps list has a new home.
+Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away and stays chosen). The Journal page stays until the story maps list has a new home.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -77,7 +77,7 @@ Zooming out past the edge of a place shows the world in an isometric view: each 
 
 This is what the compass opens. Everything the flat map can do (floors, names of ways, going back to a place) has to work here too before it becomes the first choice; the flat map stays one tap away.
 
-Drawn on a plain canvas from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`). No 3D library.
+Drawn from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`): each slab is a button laid on the slant, the lines are SVG. No 3D library. A way between floors runs behind the slabs. Not built yet: the path growing with the account as it is scrolled (step 4).
 
 ## Playtests
 

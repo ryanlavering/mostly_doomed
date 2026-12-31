@@ -50,7 +50,7 @@ export function tellAll(rows, depth, want = '') {
   }
   return { items, out };
 }
-/** The row a line of the log leads to: its own, or, when it only said that there is something new of the story, that. */
-export function rowFor(rows, id) { const n = rows.findIndex(x => x.e && x.e.id === id), r = rows[n]; if (!r || r.e.k !== 'story') return r; return rows.slice(Math.max(0, n - 6), n + 7).filter(x => x.k === 'story').sort((a, b) => Math.abs(a.i - r.i) - Math.abs(b.i - r.i))[0] || r; }
+/** The row a line of the log leads to (or '#12', the row with that number): its own, or, when it only said that there is something new of the story, that. */
+export function rowFor(rows, id) { if (id && id[0] === '#') return rows.find(x => x.i === Number(id.slice(1))); const n = rows.findIndex(x => x.e && x.e.id === id), r = rows[n]; if (!r || r.e.k !== 'story') return r; return rows.slice(Math.max(0, n - 6), n + 7).filter(x => x.k === 'story').sort((a, b) => Math.abs(a.i - r.i) - Math.abs(b.i - r.i))[0] || r; }
 /** The smallest depth at which the line `id` is told. */
 export const depthFor = (rows, id) => { const r = rowFor(rows, id); return r ? Math.min(4, r.f ? Math.max(3, depthOf(r)) : depthOf(r)) : 0; };

@@ -5,6 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { MAX_PICTURES, MAX_PLACES } from '../src/table/worldstate.js';
 import { layout, floorsOf, floorName, waysText } from '../src/table/worldpane.js';
 import { makeMap, encode } from '../src/map/grid.js';
+import { isoLayout, trailOf, pathOf, HALF_W, HALF_H } from '../src/map/isoworld.js';
 
 const enc = encode(makeMap(12, 10)), place = (id, at, ways = [], kind = 'forest') => ({ id, place: kind, name: `${kind} ${id}`, at, enc, ways: ways.map(([dir, taken]) => ({ x: 1, y: 1, dir, name: '', ...(taken ? { taken: true } : {}) })) });
 const start = () => { let n = 0, g = { ...game.init(), dm: 'dm' }; return { get g() { return g; }, set g(v) { g = v; }, red: (d, a = 'dm') => (g = game.reduce(g, { k: 'g/world', d, a, s: ++n }, { host: 'dm', isActive: () => true })) }; };
@@ -26,7 +27,7 @@ test('@quick the layout: a line for a way taken, a stub for one that is not, flo
 for (const width of [320, 390]) test(`the world map at ${width} px: it opens from the map and the menu, places open large, floors, zoom, Here, and back`, async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await expect(page.locator('[data-worldbtn]')).toBeHidden();
+  await expect(page.locator('[data-worldbtn]')).toBeHidden(); await page.evaluate(() => localStorage.setItem('md.table.worldview', 'flat'));   // the flat map; the one from above has its own test
   const go = async how => {   // a place by hand, or past a side
     await page.evaluate(async ({ place, dir }) => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), { OPPOSITE } = await import('/src/map/entries.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'big'); window.__was = t.view().game.map; t.submit('g/pause', { on: false });
       if (dir) S.beginNext(t, t.view().game, null, OPPOSITE[dir]); else S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 8, place: 1 + T.tableOf('place').list.findIndex(p => p.id === place) }); }, how);
@@ -51,4 +52,35 @@ for (const width of [320, 390]) test(`the world map at ${width} px: it opens fro
   await sheet.locator('[data-wmback]').click(); await expect(sheet.locator('.wmbox')).toBeVisible(); await expect(sheet.locator('[data-place="p1"]')).toBeVisible();
   // from the menu
   await page.keyboard.press('Escape'); await expect(sheet).toBeHidden(); await page.locator('[data-menubtn]').click(); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('[data-toworld]').click(); await expect(here).toBeVisible();
+});
+
+// MD-263: the world from above
+const five = () => [place('p1', [0, 0, 0], [['e', true], ['n', false], ['down', true]]), place('p2', [1, 0, 0], [['w', true], ['s', true]], 'coast'), place('p3', [1, 1, 0], [['n', true]], 'swamp'), place('p4', [0, 0, -1], [['up', true], ['e', true]], 'cave'), place('p5', [1, 0, -1], [['w', true]], 'crypt')];
+test('@quick MD-263: from above no slab lies under another, a floor below is drawn lower and first, ways and stairs join their places', () => {
+  const w = { w: 'a', here: 'p5', places: Object.fromEntries(five().map(p => [p.id, p])) }, l = isoLayout(w), at = Object.fromEntries(l.spots.map(s => [s.p.id, s]));
+  for (const a of l.spots) for (const b of l.spots) if (a !== b) expect(Math.abs(a.x - b.x) / HALF_W + Math.abs(a.y - b.y) / HALF_H, `${a.p.id} ${b.p.id}`).toBeGreaterThanOrEqual(2);
+  for (const s of l.spots) { expect(s.x - HALF_W).toBeGreaterThan(0); expect(s.y - HALF_H).toBeGreaterThan(0); expect(s.x + HALF_W).toBeLessThan(l.W); expect(s.y + HALF_H).toBeLessThan(l.H); }
+  expect(at.p4.y).toBeGreaterThan(at.p1.y); expect(at.p4.x).toBe(at.p1.x); expect(l.spots.slice(0, 2).map(s => s.p.at[2])).toEqual([-1, -1]); expect(l.lines.map(([a, b, k]) => [a.p.id, b.p.id].sort().join('') + k).sort()).toEqual(['p1p2way', 'p1p4stairs', 'p2p3way', 'p4p5way']); expect(l.stubs.map(s => s.dir)).toEqual(['n']);
+});
+test('@quick MD-263: the way is the places in the order they were come to; a way walked twice is two lines; the marks count what happened there', () => {
+  const w = { w: 'a', here: 'p2', places: Object.fromEntries(five().map(p => [p.id, p])) }, at = (i, p) => ({ i, k: 'place', p, name: p }), rows = [at(0, 'p1'), { i: 1, k: 'story', how: 'note', p: 'p1' }, at(2, 'p2'), { i: 3, k: 'event', p: 'p2', e: { k: 'down', t: 'c:a' } }, { i: 4, k: 'event', p: 'p2', e: { k: 'down', t: 'm:Rat 1' } }, at(5, 'p3'), at(6, 'p2'), at(7, 'gone')], t = trailOf(rows, w);
+  expect(t.stops.map(s => s.id)).toEqual(['p1', 'p2', 'p3', 'p2']); expect(t.at.get('p2')).toMatchObject({ fell: 1, notes: 0 }); expect(t.at.get('p2').visits.map(v => v.i)).toEqual([2, 6]); expect(t.at.get('p1').notes).toBe(1);
+  const l = pathOf(t.stops, isoLayout(w).spots); expect(l).toHaveLength(3); expect([l[1].x1, l[1].y1]).not.toEqual([l[2].x2, l[2].y2]); expect(l.map(p => p.age)).toEqual([0, .5, 1]);
+});
+for (const width of [320, 390, 1280]) test(`MD-263 at ${width} px: the compass opens the world from above with the way through it; a slab leads to its chapter; the flat map is one tap away and stays chosen`, async ({ app, page }) => {
+  test.setTimeout(45000); await page.setViewportSize({ width, height: 740 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(async places => {
+    const M = await import('/src/map/mappane.js'), G = await import('/src/map/grid.js'), t = window.__pdTable, k = 'c:' + Object.values(t.view().game.cards)[0].card.cid, wait = ms => new Promise(r => setTimeout(r, ms)); t.submit('g/pause', { on: true });
+    for (const id of ['p1', 'p2', 'p3', 'p2', 'p1', 'p4', 'p5']) {
+      const p = places.find(x => x.id === id), cells = Array.from({ length: 120 }, (_, i) => (i * 7 + Number(id[1]) * 13) % 11 === 0 ? 's' : (i * 5) % 17 === 0 ? 'w' : 'o'), enc = G.encode({ w: 12, h: 10, cells }); M.putRawLocal(t, JSON.stringify({ enc, unrevealed: [], secret: [], label: p.name + ', noon', bg: null, staged: {}, loot: [], hiddenRows: [], autoPlaced: [], losSeen: [] }));
+      M.publishMap(t, t.view().game); for (let i = 0; i < 60 && !(t.view().game.map || {}).label?.startsWith(p.name); i++) await wait(20); for (let i = 12; i < 30 && !t.submit('g/place', { key: k, x: i % 12, y: i / 12 | 0 }); i++); t.submit('g/world', { w: 'a', here: id, place: { ...p, enc } }); await wait(60);
+    }
+  }, five());
+  await page.locator('[data-worldbtn]').click(); const sheet = page.locator('[data-sheet="world"]'), slab = id => sheet.locator(`[data-place="${id}"]`); await expect(sheet.locator('.wmiso')).toHaveCount(5); await expect(sheet.locator('line.trail')).toHaveCount(6); await page.screenshot({ path: `test-results/shots/world-above-${width}.png` });
+  expect(await page.evaluate(async () => { const b = document.querySelector('.wmiso'); await new Promise(r => setTimeout(r, 400)); return b.isConnected; }), 'the slabs stay while nothing changes').toBe(true);
+  const near = await page.evaluate(() => { const a = document.querySelector('.wmhere').getBoundingClientRect(), b = document.querySelector('.wmbox').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }); expect(near).toBe(true);
+  await slab('p2').evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); await slab('p2').click(); await expect(sheet.locator('.wmone h3').first()).toContainText('coast p2'); await expect(sheet.locator('[data-visit]')).toHaveCount(2); await page.screenshot({ path: `test-results/shots/world-one-${width}.png` });
+  await sheet.locator('[data-visit]').last().click(); await expect(page.locator('[data-sheet="log"] .slplace', { hasText: 'coast p2' }).last()).toBeInViewport(); await page.locator('#tabledrawer .hsheet .sx').click();
+  await page.locator('[data-worldbtn]').click(); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(0); await expect(sheet.locator('.wmp').first()).toBeVisible(); await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('[data-worldbtn]').click(); await expect(sheet.locator('[data-worldview]')).toHaveText('From above');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

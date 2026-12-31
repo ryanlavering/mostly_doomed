@@ -62,7 +62,7 @@ function make(t, $, id, room) {
     want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
     lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
     if (end) me.to = 0; draw(); me.near = undefined; me.count();
-    const b = body(), on = list.querySelector('.tlone.on, .slstory.on'); if (on && !end) on.scrollIntoView({ block: 'center' }); else if (b) b.scrollTop = b.scrollHeight;
+    const b = body(), on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) on.scrollIntoView({ block: on.matches('.slplace') ? 'start' : 'center' }); else if (b) b.scrollTop = b.scrollHeight;
   }
   const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
   const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more));
@@ -74,7 +74,7 @@ export const STORYLINE_CSS = `
 #tabledrawer .slbar{position:sticky;top:-2px;z-index:2;background:var(--gt-card);padding:4px 0 6px;border-bottom:1px solid var(--gt-line)}#tabledrawer .sldepth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #tabledrawer .home .sldepth button{min-height:44px;padding:0 2px;font-size:15px;border-radius:10px}#tabledrawer .home .sldepth [aria-pressed=true]{border-color:#ffd166;color:#ffd166}
 #tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore[hidden]{display:none}
-#tabledrawer .slplace{margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
+#tabledrawer .slplace{scroll-margin-top:110px;margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
 #tabledrawer .slfight{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 0;color:#ff9f8f}#tabledrawer .slfight>span{min-width:0}#tabledrawer .slfight b{color:var(--gt-fg)}#tabledrawer .slfight small{display:block;font-size:14px;color:var(--gt-mut)}
 #tabledrawer summary.slfight{cursor:pointer;list-style:none}#tabledrawer summary.slfight::-webkit-details-marker{display:none}#tabledrawer summary.slfight::after{content:'▸';margin-left:auto;padding:0 8px;color:var(--gt-mut)}#tabledrawer details[open]>summary.slfight::after{content:'▾'}#tabledrawer .slfold>div{border-left:2px solid #4a5262;margin-left:9px;padding-left:4px}
 #tabledrawer details.tlone>summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center}#tabledrawer details.tlone>summary::-webkit-details-marker{display:none}#tabledrawer details.tlone:not([open]) .ev .tx::after{content:' …';color:var(--gt-mut)}
