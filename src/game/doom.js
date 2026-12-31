@@ -7,7 +7,7 @@ import { LEANINGS, quickCharacter, arrayForClass } from '../creator.js';
 import { classesFor, partyLevel, PARTY_SIZE } from '../table/party.js';
 import { SHEETS, levelOf } from '../characters.js';
 import { mulberry32 } from '../rand.js';
-import { ROWS, entryFor, rollAll, rollRow, rolled, sceneLabel, sceneWords } from '../map/scenetables.js';
+import { ROWS, entryFor, opening, rollAll, rollRow, rolled, sceneLabel, sceneWords } from '../map/scenetables.js';
 import { TOUGH } from '../map/scene.js';
 
 export const WAIT = 10;
@@ -32,7 +32,8 @@ export function rollOffer({ rules, avoid = [], rng = Math.random, was = null, ke
   const heroes = Array.from({ length: PARTY_SIZE }, (_, i) => was && (keep.heroes || []).includes(i) ? was.heroes[i] : null), have = heroes.filter(Boolean).map(h => look(h).class), classes = classesFor(rules, have, PARTY_SIZE - have.length, rng);
   heroes.forEach((h, i) => { if (!h) heroes[i] = rollHero({ rules, cls: classes.shift(), avoid: [...avoid, ...namesOf(heroes)], rng }); });
   const rolls = { ...rollAll(rng), seed: 1 + Math.floor(rng() * 2 ** 30) }; for (const id of (was && keep.rolls) || []) rolls[id] = was.rolls[id];
-  return { rules, danger: was && keep.danger ? was.danger : pick(Object.keys(TOUGH), rng), rolls, heroes: levelled(heroes) };
+  return { rules, danger: was && keep.danger ? was.danger : pick(Object.keys(TOUGH), rng), rolls: opening(rolls, (was && keep.rolls) || [], rng),   // MD-228
+     heroes: levelled(heroes) };
 }
 /** The offer with another hero in place `i`: rolled, of class `cls` or one the others lack, or `own`. */
 export function swapHero(offer, i, { cls = '', own = null, avoid = [], rng = Math.random } = {}) {
@@ -93,7 +94,7 @@ export function doomCard(body, { rules, names = [], mine = () => [], play, kept 
       set: v => { fixed.danger = !!v; offer = { ...offer, danger: v || pick(Object.keys(TOUGH), Math.random) }; } });
     for (const T of ROWS) row(T.id, T.name, { now: () => ({ id: String(offer.rolls[T.id]), name: entryFor(T.id, offer.rolls).name }), isFixed: () => fixed.rolls.has(T.id),
       list: () => T.list.map((e, i) => [String(i + 1), entryFor(T.id, { ...offer.rolls, [T.id]: i + 1 }).name]).filter(([v, name], i, all) => (fixed.rolls.has(T.id) && v === String(offer.rolls[T.id])) || all.findIndex(x => x[1] === name) === i),
-      set: v => { fixed.rolls[v ? 'add' : 'delete'](T.id); offer = { ...offer, rolls: { ...offer.rolls, [T.id]: v ? +v : rollRow(T.id) } }; } });
+      set: v => { fixed.rolls[v ? 'add' : 'delete'](T.id); offer = { ...offer, rolls: opening({ ...offer.rolls, [T.id]: v ? +v : rollRow(T.id) }, [...fixed.rolls]) }; } });
     for (const f of fills) f(); open('place', `[data-doom="${at}"]`, [top, words, rows, about], rows.querySelector(`[data-row="${at}"]`));
   }
   function heroPage(i) {

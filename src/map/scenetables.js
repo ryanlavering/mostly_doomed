@@ -77,6 +77,14 @@ export function entryFor(id, rolls) {
 export const rolled = rolls => TABLES.every(t => !!entryFor(t.id, rolls || {}));
 export const rollRow = (id, rng = Math.random) => { const n = 1 + Math.floor(rng() * tableOf(id).die); return id === 'size' ? OF_TEN[n - 1] : n; };
 export const rollAll = (rng = Math.random) => Object.fromEntries([...TABLES, SIZE].map(t => [t.id, rollRow(t.id, rng)]));
+/** Where nobody wants a fight (MD-32). */
+export const STOPS = ['tavern', 'street-market'];
+/** MD-228 (owner, 2026-12-30): a game starts in a safe place, a tavern or a market where nobody wants a fight, and the first clue of the story is there to be found. `rolls` made so. `kept`: the rows the player chose, which stay: with a trouble of their own it is as they say, and a place that is no stop has an ordinary trouble. */
+export function opening(rolls, kept = [], rng = Math.random) {
+  if (kept.includes('trouble')) return rolls; const list = tableOf('place').list, calm = TROUBLES.findIndex(x => x.id === 'welcome') + 1, stop = r => STOPS.includes(entryFor('place', r).id);
+  const to = STOPS[Math.floor(rng() * STOPS.length)], r = kept.includes('place') || stop(rolls) ? { ...rolls } : { ...rolls, place: list.findIndex(p => p.id === to) + 1 };
+  return stop(r) ? { ...r, trouble: calm } : r.trouble === calm ? { ...r, trouble: rollRow('trouble', rng) } : r;
+}
 /** The one throw that rolls every row, and which row each die belongs to: [['place', 12], ...]. */
 export const THROW = TABLES.map(t => [t.id, t.die]);
 /** Numbers as they landed, by die size ({12: [4], 6: [2, 5, 1], 8: [3, 3]}), given to the rows in order; null when a die is missing. */

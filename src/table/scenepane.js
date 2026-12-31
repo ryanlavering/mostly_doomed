@@ -11,7 +11,7 @@ import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { featsOn } from './feats.js';
 import { lairNow } from './story.js';
-import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf } from '../map/scenetables.js';
+import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf, opening, STOPS } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
@@ -49,10 +49,12 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};
+/** MD-228: the first place of a game is still to be rolled, and it is to be a safe one. */
+const isFirst = (t, g) => !g.map && !g.clock && !Object.keys(loadWorld(t).nodes || {}).length && houseRule(g, 'stops') === 'on' && featsOn(g);
 async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, { ...load(t), ...rollAll(), ...got, ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
+  const all = { ...rollAll(), ...got }; keep(t, { ...load(t), ...(isFirst(t, t.view().game) ? opening(all) : all), ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
 }
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like.
@@ -81,7 +83,7 @@ function begin(t, g, rng, rest) {
   const by = nextBy(t, way.dir); leavePlace(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
 }
 /** MD-32: is the next place a stop, where nobody wants a fight? `n` = scenes fought in since the last one: from the third one time in two, from the fifth always. */
-export const STOPS = ['tavern', 'street-market'];
+export { STOPS };
 export const stopDue = (g, n, rng = Math.random) => houseRule(g, 'stops') === 'on' && featsOn(g) && (n >= 5 || n >= 3 && rng() < .5);
 /** MD-65: after two places of one kind another kind, when one makes sense there. */
 export const notThrice = (places, kinds) => { const o = kinds.length > 1 && kinds.at(-1) === kinds.at(-2) ? places.filter(p => p !== kinds.at(-1)) : places; return o.length ? o : places; };
@@ -113,7 +115,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
   if (runs && !load(t).pin && load(t).time !== runs) keep(t, { ...load(t), time: runs });
   const rolls = load(t), all = rolled(rolls), who = Object.values(g.cards).filter(c => !c.away).length;
   const ways = g.map ? waysFrom(t) : [], way = wayOn(t, g), word = d => DIR_WORDS[d][0].toUpperCase() + DIR_WORDS[d].slice(1), kept = !!(way && way.known);   // MD-5
-  const set = (id, n) => { const had = load(t); keep(t, { ...(had.seed ? {} : seeded(rngFor)), ...had, [id]: n, ...(id === 'time' ? { pin: true } : {}) }); t.emit('state'); }, off = state.busy ? { disabled: '' } : {};
+  const set = (id, n) => { const had = load(t), now = { ...had, [id]: n }; keep(t, { ...(had.seed ? {} : seeded(rngFor)), ...(id === 'place' && rolled(now) && isFirst(t, g) ? opening(now, ['place']) : now), ...(id === 'time' ? { pin: true } : {}) }); t.emit('state'); }, off = state.busy ? { disabled: '' } : {};
   const row = T => { const n = rolls[T.id] | 0; return $('div', { class: 'scenerow', 'data-scenerow': T.id }, $('span', { class: 'nm' }, T.name),
     $('select', Object.assign({ 'aria-label': `${T.name}: pick by hand`, 'data-keep': 'scene-' + T.id, onchange: ev => { if (+ev.target.value) set(T.id, +ev.target.value); } }, off), n ? null : $('option', { value: '' }, T.id === 'size' ? 'any' : 'not rolled'),
       ...T.list.map((_, i) => $('option', Object.assign({ value: i + 1 }, i + 1 === n ? { selected: '' } : {}), `${i + 1} · ${entryFor(T.id, { ...rolls, [T.id]: i + 1 }).name}`))),

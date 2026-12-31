@@ -46,7 +46,7 @@ export const HOUSE = {
   hard: {name: 'Hard rooms: far more enemies, far better loot', opts: {on: 'now and then; the party may run at once', off: 'no'}},   // MD-170
   sneak: {name: 'Sneak rooms: the party sees the enemies first', opts: {on: 'now and then; the party may creep by', off: 'no'}},   // MD-171
   mimic: {name: 'Mimics: a chest that bites', opts: {on: 'about one chest in ten, when the party can bear it', off: 'no'}},   // MD-175
-  stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
+  stops: {name: 'Taverns and markets, where nobody wants a fight', opts: {on: 'to begin with, and now and then between fights', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33
   heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
   depth: {name: 'Deeper down or higher up', opts: {on: 'more danger, better loot', off: 'the same as on the ground'}},   // MD-139

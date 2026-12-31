@@ -74,3 +74,19 @@ test('MD-135: other rules roll other heroes, and the game is played by them; a r
   await row(page, 'rules').selectOption('pf2'); await at(page, 'done').click(); const now = await names(page); expect(now.some(n => was.includes(n))).toBe(false); await expect(card(page).locator('.dtip')).toHaveText(/^Reroll keeps: Second edition/);
   await at(page, 'reroll').click(); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 25000 }).toBeTruthy(); expect(await page.evaluate(() => [window.__pdTable.view().game.rules, ...new Set(window.__pd.bag.characters.map(c => c.system))])).toEqual(['pf2', 'pf2']);
 });
+
+/* MD-228 (owner, 2026-12-30): "it would be nice if the party started out in a "safe" map like a tavern or a street market with no monsters. They should get one story clue in the first map (if they find it) to give them some type of "impetus" for setting out." */
+test('@quick MD-228: a game starts in a tavern or on a market where nobody wants a fight, unless the player chose otherwise', async () => {
+  const { opening, rollAll, entryFor, tableOf } = await import('../src/map/scenetables.js'), id = (t, r) => entryFor(t, r).id, no = (t, x) => tableOf(t).list.findIndex(e => e.id === x) + 1, seen = new Set();
+  for (let i = 1; i <= 60; i++) { const o = rollOffer({ rules: '5e', rng: seeded(i * 31) }); seen.add(id('place', o.rolls)); expect(id('trouble', o.rolls)).toBe('welcome');
+    const rng = seeded(i), r = rollAll(rng), crypt = opening({ ...r, place: no('place', 'crypt'), trouble: no('trouble', 'welcome') }, ['place'], rng); expect(id('place', crypt)).toBe('crypt'); expect(id('trouble', crypt)).not.toBe('welcome');
+    expect(id('trouble', opening({ ...r, place: no('place', 'tavern') }, ['place'], rng))).toBe('welcome'); const nest = { ...r, trouble: no('trouble', 'nest') }; expect(opening(nest, ['trouble'], rng)).toEqual(nest); }
+  expect([...seen].sort()).toEqual(['street-market', 'tavern']);
+});
+test('MD-228: the first map has no monsters and the first clue of a story, and the party goes on from there by itself', async ({ app, page }) => {
+  test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 780 }); await app.open({ query: 'tablenet=loopback' }); await tap(page).click(); await expect(card(page).locator('h1')).toHaveText(/^(Tavern|Street market)/); await at(page, 'play').click(); await expect.poll(() => game(page), { timeout: 15000 }).toBeTruthy();
+  const here = () => page.evaluate(async () => { const t = window.__pdTable, g = t.view().game, m = (await import('/src/map/mappane.js')).loadLocal(t); return { label: g.map && g.map.label, foes: [...Object.keys(g.pos), ...Object.keys(m.staged || {})].filter(k => k[0] === 'm').length, clue: (m.feats || []).filter(f => f.id === 'f0').length, notes: (((g.story || {}).list || [])[0] || { notes: [] }).notes.length, fights: g.combats | 0 }; });
+  await expect.poll(async () => (await here()).clue, { timeout: 15000 }).toBe(1); const first = await here(); expect(first.foes).toBe(0); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/first-390.png` });
+  await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'ludicrous' })); let last = first; await expect.poll(async () => { const h = await here(); if (h.label === first.label) last = h; return !!h.label && h.label !== first.label; }, { timeout: 110000, intervals: [300] }).toBe(true);
+  expect(last.fights).toBe(0); console.log('LOG clue found in the first place:', last.notes);
+});
