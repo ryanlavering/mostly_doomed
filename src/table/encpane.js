@@ -36,7 +36,8 @@ import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { boxed, bearable, MIMIC } from '../map/chests.js';
 import { speakUp } from './decide.js';
-import { prizeOf, anyPrize, KINDS } from '../map/treasure.js';
+import { prizeOf, anyPrize, vaultPrizes, KINDS } from '../map/treasure.js';
+import { vaultOf, hinted } from '../map/vault.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { marksOn } from './conds.js';
@@ -96,6 +97,13 @@ function keepInn(t, g, pd) {
   if (inn.length) hideInScene(t, { feats: [...inn, ...feats] });
 }
 const BUSY = ['ambush', 'nest', 'two-groups'].map(id => 1 + tableOf('trouble').list.findIndex(x => x.id === id));   // what is up when new ones have moved in
+/** MD-236: what the secret room of this map holds, and who or what hints at it: {feats, loot, note}. `feats` = what stands about already. */
+const vaultOn = g => houseRule(g, 'vault') === 'on';
+function secretRoom(t, g, feats, rich, rng, keep = []) {   // keep: the ones with something of their own to say (a story)
+  const m = vaultOn(g) && loadLocal(t), v = m && vaultOf(m); if (!v) return { feats, loot: [], note: '' };
+  const spots = v.spots.length > 1 ? v.spots : [v.spots[0]], loot = vaultPrizes(rich, rng).slice(0, spots.length).map((label, i) => ({ id: 'vault' + (i + 1), ...spots[i], kind: 'loot', label }));
+  return { feats: hinted(feats, v.door, rng, keep), loot, note: ` There is a secret room behind the hidden door at ${v.door}: ${loot.map(l => l.label).join(' and ')}.` };
+}
 const recent = [];   // names picked lately: the next Populate steers away from them
 const DANGER = Object.keys(TOUGH);
 export function populate(t, g, pd, rng = Math.random, scene = null, moved = false) {   // moved: into a place the party knows (MD-31): one level easier, a lesser prize, no captive, and the place stays as they left it
@@ -117,7 +125,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
     const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, taken: Object.values(g.pos), near: start, ...folkBy(g, pd, lv, rng) });
     const clue = storyScene(t, g, { map: real || map, place, taken: [...Object.values(g.pos), ...folk], fight: false, pd }).feat; if (clue) folk.push(clue);
     const old = thanksAt(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], levels: lv }); if (old) folk.push(old);
-    hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
+    const v = secretRoom(t, g, folk, { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, rng, [clue, old]);
+    hideInScene(t, { feats: v.feats, ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.${v.note}`;
   }
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
   const hp = full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0, due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp }) : [];   // MD-60
@@ -146,12 +155,13 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   hardLaid(t, g, hard && hidden.length > 0); sneakLaid(t, g, sneak && hidden.length > 0);
   if (due && boss.length && spots[0]) bossLaid(t, g, hidden[0].key);
   if (tale.villain && hidden.length) villainLaid(t, boss.length && spots[0] ? hidden[0].key : strongest());
-  const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
+  const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   if (tale.carried && hidden.length) clueCarried(t, strongest());
   if (tale.feat && !loot.some(l => l.x === tale.feat.x && l.y === tale.feat.y)) { const at = feats.findIndex(f => f.x === tale.feat.x && f.y === tale.feat.y); if (at >= 0) feats.splice(at, 1); feats.push(tale.feat); }
   if (scene && entryFor('place', scene).id === 'tavern') feats.unshift(...innFor({ map: real || map, taken: [...used, ...loot, ...feats], near: start, ...folkBy(g, pd, lv, rng) }));   // MD-227: beds upstairs, whatever goes on in the taproom
-  hideInScene(t, { monsters: hidden, ...boxed(loot, bites, rng), feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
-  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
+  const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat]) : { feats, loot: [], note: '' }, box = boxed(loot, bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
+  hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot], chests: { ...box.chests, ...safe.chests }, feats: v.feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
 }
 
 const state = { note: '', entering: null, leaving: '' };

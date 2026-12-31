@@ -15,6 +15,7 @@ A feature is a thing on one square with a name ("a cracked altar"), a sentence a
 | Found | What it hid is told, and a prize goes the way of all prizes (`g/loot`, `g/take`). |
 
 - About one feature in three hides something; of those half a sentence only, a third a small prize (the `less` prizes), the rest a secret door on this map.
+- Secret rooms (MD-236, `src/map/vault.js`, house rule `vault`): about two built maps in five and one cave in four have a closed room behind a hidden door, with an item and riches far above the usual, and no monsters or mimic. One feature or person always hints at it (DC 9 at most): `hides.clue` = the door, on the DM's device only; what everybody gets is `hunch`, a square within 10 ft of it, drawn as a dashed ring. Bots search there up to eight rounds, open the door and go in (`src/table/secrets.js`). A hidden door that only joined two known places is no longer made in scenes.
 - How many: one for about 60 squares of floor, 2 to 9 (no name comes twice, and a list has nine). A tiny map gets 2 or 3, a huge one 9.
 - Which: a list for each place in `src/map/features.js` (14 places, at least 8 each, two sentences each).
 - Where: against a wall or on cover for furniture, on open ground for graves and wells; never on a way in or out, in a door, or where it would close a passage. A feature does not block movement.

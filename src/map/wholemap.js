@@ -68,7 +68,7 @@ export function waysSheet(ctx) {
 /** MD-24: the things on the map to look over: what anybody sees, and what a look finds (that part is the DM's alone). A change to what one hides makes it new: who has looked may look again. */
 export function featsSheet(ctx) {
   const { $, m, change } = ctx, list = m.feats || [];
-  const put = (f, p, anew) => change(() => { m.feats = (m.feats || []).map(q => { if (q.id !== f.id) return q; const n = { ...q, ...p }; if (anew) { delete n.by; delete n.told; } if (n.hides && !n.hides.text && !n.hides.loot && !n.hides.door) delete n.hides; return n; }); });
+  const put = (f, p, anew) => change(() => { m.feats = (m.feats || []).map(q => { if (q.id !== f.id) return q; const n = { ...q, ...p }; if (anew) { delete n.by; delete n.told; delete n.hunch; } if (n.hides && !n.hides.text && !n.hides.loot && !n.hides.door) delete n.hides; return n; }); });
   const line = (f, label, value, max, set) => $('label', { class: 'row' }, $('span', { style: 'flex:0 0 5.2em' }, label), $('input', { type: 'text', maxlength: String(max), 'aria-label': `${label}: ${f.name}`, 'data-keep': `feat:${f.id}:${label}`, value, onchange: e => set(e.target.value.trim()) }));
   const now = f => ((m.feats || []).find(q => q.id === f.id) || f).hides || {};
   return { title: 'Things and people', body: list.length ? list.flatMap(f => { const h = f.hides || {}; return [$('h3', {}, `${f.name} · ${f.x},${f.y}`), line(f, 'Name', f.name, 40, v => put(f, { name: v || 'a thing' })), line(f, 'One sees', f.text, 140, v => put(f, { text: v })),

@@ -32,5 +32,11 @@ function prize(id, { levels = [1], tough = TOUGH.hard, less = false, more = fals
   }
 }
 export const KINDS = ['coins', 'potion', 'dagger', 'scroll', 'cup', 'shield', 'potions'];
+/** MD-236: what lies in a secret room: [an item, something worth money], far better than a boss guards; one time in eight something for the end of the game, whatever the level. */
+const RELICS = ['a +3 longsword', 'a +3 greatsword', 'a +3 longbow', 'a +3 shield', 'a crown worth 5000 gp', 'a dragon\'s egg of gold worth 7500 gp'];
+export function vaultPrizes(o = {}, rng = Math.random) {
+  const any = l => l[Math.floor(rng() * l.length)], best = { ...o, more: true, tough: (o.tough || TOUGH.hard) * 4, deep: (o.deep || 0) + 3 };
+  return [rng() < 1 / 8 ? inCoins(any(RELICS), o.coin) : prizeOf(any(['dagger', 'shield', 'scroll', 'potions']), best), prizeOf(any(['coins', 'cup', 'cup']), best)];
+}
 /** Any prize. */
 export const anyPrize = (o, rng = Math.random) => prizeOf(KINDS[Math.min(KINDS.length - 1, Math.floor(rng() * KINDS.length))], o);

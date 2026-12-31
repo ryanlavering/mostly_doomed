@@ -28,6 +28,7 @@ import { dmCall } from './allow.js';
 import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { newHunt, watchWalls, huntPlan, hunches, huntNoted } from './secrets.js';
 import { powerWhy, soakOf, boost, boostSave, formOn, payActs } from './powers.js';
 import { BOONS, spellDie, spellsOn, auraPlus, spellAc, spellPlus, markMoves, wakesOn, sleepersBy, soreOn } from './boons.js';
 import { heroHarm, heroHinder, foeHinder, thriftOf } from './castplan.js';
@@ -659,6 +660,17 @@ function searchBodies(t, g, pd, state, mine, opts, now, rng) {
   setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) for (const p of plans) t.submit('g/queue', { key: p.key, path: p.path }); } catch (e) { console.warn('search', e); } }, (100 + Math.floor(rng() * 200)) * waitK(g));
   return true;
 }
+/** MD-236: a party of only bots follows a hint to a secret door until it is found, and goes in. True while there is something to do about it. */
+function huntSecrets(t, g, pd, state, mine, now) {
+  if (!g.map) return false; const id = ((t.meta && t.meta.roomId) || 'x') + '|' + (g.map.label || ''), s = state.hunt && state.hunt.id === id ? state.hunt : (state.hunt = newHunt(id)); watchWalls(s, g.map);
+  if (!Object.keys(s.doors).length && !hunches(g).length) return false;
+  if (now < s.next || state.exploring || g.enc.queue.length || (g.dreq || []).length || (motionMode() === 'full' && busyMs(t) > 0)) { const on = s.on === true; if (on) huntNoted(now); return on; }
+  const p = huntPlan(g, mine, k => meOf(g, k, pd), s); s.on = !!p; if (!p) return false; huntNoted(now); s.next = now + 700 * waitK(g); state.quiet = now;
+  if (p.door) t.submit('g/dreq', { key: p.door.key, act: 'open', x: p.door.x, y: p.door.y });
+  for (const w of p.walks || []) t.submit('g/queue', { key: w.key, path: w.path });
+  for (const key of p.search || []) t.submit('g/dreq', { key, act: 'search' });
+  return true;
+}
 const LOOKS = 2, ASIDE = 15;
 /** MD-24: a party of only bots looks over what it passes: from next to it at once, or up to 15 ft aside; two of them at most have a look at each thing. It asks nobody. True while one is on the way or waits to hear. */
 function lookAbout(t, g, pd, state, mine, opts, now) {
@@ -757,6 +769,7 @@ function tickFree(t, g, pd, state, opts) {
   if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (!humans && lookAbout(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now)) return;   // MD-24
   if (!humans && isDM && opts.solo && shopAbout(t, g, pd, state, mine, k => meOf(g, k, pd), now)) return;   // MD-32
+  if (!humans && isDM && huntSecrets(t, g, pd, state, mine, now)) return;   // MD-236
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (alone) return tickSweep(t, g, pd, state, mine, opts, now, held);
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? (decides(t) ? 2500 : 900) * waitK(g)) && !state.exploring && !(motionMode() === 'full' && busyMs(t) > 0)) {   // in Full auto nobody is about to step in: a shorter pause

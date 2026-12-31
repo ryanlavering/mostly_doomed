@@ -167,15 +167,15 @@ export const FEATURES = {
 export const FEATS_MAX = 20;
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '';
 const looks = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, n]) => /^c:.{1,38}$/.test(k) && Number.isInteger(n)).slice(0, 12));
-/** What everybody may know of one, checked: {id, x, y, name, text, by?: who has looked it over, told?: what that showed}; null when it is no feature of that map. */
+/** What everybody may know of one, checked: {id, x, y, name, text, by?: who has looked it over, told?: what that showed, hunch?: [x, y], about where that says to search (MD-236)}; null when it is no feature of that map. */
 export function plainFeat(f, m) {
   if (!f || typeof f !== 'object') return null; const id = str(f.id, 20), name = str(f.name, 40), at = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true } : {}), name, text: str(f.text, 140), ...tradePart(f), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}) } : null;
+  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true } : {}), name, text: str(f.text, 140), ...tradePart(f), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}), ...(Array.isArray(f.hunch) && at(f.hunch[0], m.w) && at(f.hunch[1], m.h) ? { hunch: [f.hunch[0], f.hunch[1]] } : {}) } : null;
 }
 /** The part of the DM's record of a map that holds them, whole and checked (`out`: the party has seen it); nothing when there are none. */
 export function featPart(j, m = j) {
   const list = (Array.isArray(j && j.feats) ? j.feats : []).slice(0, FEATS_MAX).map(f => { const p = plainFeat(f, m); if (!p) return null; const h = f.hides && typeof f.hides === 'object' ? f.hides : null;
-    return { ...p, dc: Math.max(5, Math.min(25, f.dc | 0)), ...(p.who && str(f.wants, 120) ? { wants: str(f.wants, 120) } : {}), ...(h ? { hides: { text: str(h.text, 160), ...(h.loot ? { loot: str(h.loot, 60) } : {}), ...(/^\d+,\d+$/.test(h.door) ? { door: h.door } : {}) } } : {}), ...(f.out === true ? { out: true } : {}) }; }).filter(Boolean);
+    return { ...p, dc: Math.max(5, Math.min(25, f.dc | 0)), ...(p.who && str(f.wants, 120) ? { wants: str(f.wants, 120) } : {}), ...(h ? { hides: { text: str(h.text, 160), ...(h.loot ? { loot: str(h.loot, 60) } : {}), ...(/^\d+,\d+$/.test(h.door) ? { door: h.door } : {}), ...(/^\d+,\d+$/.test(h.clue) ? { clue: h.clue } : {}) } } : {}), ...(f.out === true ? { out: true } : {}) }; }).filter(Boolean);
   return list.length ? { feats: list } : {};
 }
 
@@ -200,9 +200,9 @@ const FITS = { w: s => s.wall, o: s => s.open, r: s => s.wet };
 
 /** The features of a map: [{id, x, y, name, text, dc, hides?}]. `m` = {w, h, cells, entries, secret}; `danger` 0 (easy) to 5 (doomed) moves the DC between 10 and 15; `levels` and `tough` size the prizes (treasure.js); `taken` = squares in use ([{x, y}]).
     hides = {text} and, for some, `loot` (a small prize) or `door` ('x,y', a secret door of this map). About one in three hides something: half of those a sentence, a third a prize, the rest a door. */
-export function featuresFor({ map: m, place, rng = Math.random, danger = 2, taken = [], levels = [1], tough , coin}) {
+export function featuresFor({ map: m, place, rng = Math.random, danger = 2, taken = [], levels = [1], tough , coin, hidden = true}) {   // hidden: may one of them give a hidden door away outright? Not where the map's hint is a clue of its own (MD-236)
   const rows = FEATURES[place]; if (!rows || !m.entries || !m.entries[0]) return [];
-  const pick = l => l[Math.floor(rng() * l.length)], used = [...taken], out = [], left = [...rows], doors = [...(m.secret || [])];
+  const pick = l => l[Math.floor(rng() * l.length)], used = [...taken], out = [], left = [...rows], doors = hidden ? [...(m.secret || [])] : [];
   const floor = m.cells.filter(k => 'odhtw'.includes(k)).length, spots = spotsFor(m), want = Math.min(countFor(floor), rows.length);
   while (out.length < want && left.length) {
     const [name, text, found, at] = left.splice(Math.floor(rng() * left.length), 1)[0];

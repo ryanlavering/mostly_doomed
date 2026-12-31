@@ -13,6 +13,7 @@ import { featsOn } from './feats.js';
 import { lairNow } from './story.js';
 import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf, opening, STOPS } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
+import { withVault } from '../map/vault.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
@@ -45,7 +46,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
-  const made = sceneMap(rolls, rng), rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
+  const plain = sceneMap(rolls, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};

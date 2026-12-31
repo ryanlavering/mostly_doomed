@@ -76,6 +76,8 @@ import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
+import { hunches, answered } from '../table/secrets.js';
+import { aboutThere } from './vault.js';
 import { mostSharp, lookAfter } from './sharp.js';
 import { drawWay, drawExit, drawPin, drawAim } from './waymark.js';
 import { listeners, guestMay } from '../table/orders.js';
@@ -87,6 +89,8 @@ import { inHand, handKey, handEntry } from '../table/hand.js';
 /** PD-469: where a monster fell. */
 /** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it, dim when it has told what it hid. */
 function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); if (f.told) x.globalAlpha = .45; x.beginPath(); if (f.who) { x.arc(cx, cy - R * .42, R * .42, 0, 7); x.moveTo(cx + R * .8, cy + R); x.arc(cx, cy + R, R * .8, 0, Math.PI, true); } else for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
+/** MD-236: about here somebody said to search: a dashed ring over the squares around it. */
+function drawHunch(x, h, C) { const cx = h.x * C + C / 2, cy = h.y * C + C / 2, r = C * 1.7; x.save(); x.setLineDash([C * .35, C * .25]); for (const [w, c] of [[C * .16, 'rgba(0,0,0,.55)'], [C * .08, '#c9a0ff']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); } x.restore(); }
 function drawBody(x, b, C) { const n = b.sz * C, cx = b.x * C + n / 2, cy = b.y * C + n / 2, r = C * .2; x.save(); x.globalAlpha = b.done ? .35 : .9; x.lineCap = 'round'; for (const [w, c] of [[C * .16, '#000'], [C * .08, '#cfc6b0']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.moveTo(cx - r, cy - r); x.lineTo(cx + r, cy + r); x.moveTo(cx + r, cy - r); x.lineTo(cx - r, cy + r); x.stroke(); } x.restore(); }
 const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
@@ -162,7 +166,7 @@ export function resolveDoors(t, g, rng = Math.random) {
   let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
   for (const r of g.dreq) {
     const tag = lsKey(t) + '|' + r.id; if (done.has(tag)) continue; done.add(tag);   // request ids start over at every table: keyed by room, or a second table's first doors and searches went unanswered
-    const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg;
+    const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg, found = false;
     if (!tok) msg = `${who} is not on the board.`;
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} ${r.key[0] === 'm' ? 'gets the door open' : 'opens the door'}.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
@@ -171,11 +175,11 @@ export function resolveDoors(t, g, rng = Math.random) {
       msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
       t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}${die ? `, inspiration +${die}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
     else {   // search: one roll for every secret within 10 ft
-      const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) <= 2; });
+      const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return [tok, ...hunches(m).filter(h => Math.max(Math.abs(tok.x - h.x), Math.abs(tok.y - h.y)) <= 1)].some(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= 2); });   // MD-236: or 10 ft of the spot a hint speaks of, for one who searches there
       const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = d20() + (Number.isFinite(pp) ? pp - 10 : 0) + (r.die || 0);   // a Perception check with the character's own bonus
-      if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); n++; msg = `${who} finds a hidden door.`; } else msg = `${who} searches and finds nothing.`;   // the same words whether or not there was one to find: a number here gave it away (run 8)
+      if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); m.feats = m.feats && answered(m.feats, tok); found = true; n++; msg = `${who} finds a hidden door.`; } else msg = `${who} searches and finds nothing.`;   // the same words whether or not there was one to find: a number here gave it away (run 8)
     }
-    t.submit('g/dres', { id: r.id, msg });
+    t.submit('g/dres', { id: r.id, msg, ...(found ? { found } : {}) });
   }
   if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
   return n;
@@ -190,8 +194,8 @@ export function settleFeats(t, g) {
   followWares(t, g); const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
   for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
-    const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
-    done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
+    const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []), hunch = r.clue && aboutThere(m, r.clue); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(hunch ? { hunch } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
+    done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}), ...(hunch ? { hunch } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
   saveLocal(t, m); if (door) { st.localSig = ''; st.losSig = ''; } return door;
 }
 /** MD-25: those who are free, awake and have not told what they know yet: [{id, name, wants, text, door?}]. For the DM's device alone. */
@@ -745,7 +749,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, W, H);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; drawFeat(x, f, C); } x.globalAlpha = 1; for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
+    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; drawFeat(x, f, C); } x.globalAlpha = 1; if (!E && L.rewards && featsOn(g)) for (const h of hunches(g)) drawHunch(x, h, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { if (l.chest) { x.globalAlpha = inView('', l) ? 1 : .3; drawChest(x, l.x, l.y, C); x.globalAlpha = 1; continue; } const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; const em = l.kind === 'npc' ? picFor('n:', plainName(l.label), '', '', again) : ''; if (em) { x.fillStyle = '#9ad1ff'; x.beginPath(); x.arc(cx, cy, C * .46, 0, 7); x.fill(); x.stroke(); drawPic(x, em, cx, cy, C * .94); } else x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, W, H); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59

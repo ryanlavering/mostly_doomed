@@ -53,19 +53,19 @@ export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
       return { ...g, ...(e && e.phase === 'combat' ? { enc: { ...e, acts: { ...e.acts, [key]: { ...(e.acts[key] || { action: false, bonus: false }), action: true } } } } : {}),
         feats: had.map(x => x === f ? { ...f, by: { ...(f.by || {}), [key]: d.total }, ask: { id: a + ':' + op.s, key, total: d.total } } : x) };
     }
-    case 'g/feattold': {   // {id, req, text?, loot?}: the DM's device says what it showed; no text = nothing more to see
+    case 'g/feattold': {   // {id, req, text?, loot?, hunch?}: the DM's device says what it showed, and about where to search (MD-236); no text = nothing more to see
       const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g;
-      const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key;
-      const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text, ...(f.trade ? { off: 10 } : {}) } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
+      const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key, hunch = (p => p && p.hunch ? { hunch: p.hunch } : {})(plainFeat({ ...rest, hunch: d.hunch }, g.map));
+      const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text, ...(f.trade ? { off: 10 } : {}), ...hunch } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
       return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), ...(f.who ? { say: { x: f.x, y: f.y, by: f.name.split(',')[0], t: text.replace(/^“([^“”]*)”$/, '$1') } } : plaque(f, key, text, loot)), w: f.who ? `talks to ${f.name}: ${text ? `“${text}”` : 'nothing worth hearing'}${loot ? ` ${f.name} hands over ${loot}.` : ''}` : `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });
     }
     default: return undefined;
   }
 }
-/** What the DM's device answers to a look, from its own record `f` of the thing: {text, loot?, door?}, or {} for nothing. `secret`: the doors still to be found. */
+/** What the DM's device answers to a look, from its own record `f` of the thing: {text, loot?, door?, clue?}, or {} for nothing. A clue only says where to search (MD-236). `secret`: the doors still to be found. */
 export function lookFinds(f, total, secret = []) {
   const h = f && f.hides; if (!h || total < f.dc) return {};
   const door = h.door && secret.includes(h.door) ? h.door : '', [x, y] = door ? door.split(',').map(Number) : [f.x, f.y], dx = x - f.x, dy = y - f.y;
   const way = Math.abs(dx) >= Math.abs(dy) ? dx < 0 ? 'west' : 'east' : dy < 0 ? 'north' : 'south';
-  return { text: (h.text || 'Something is tucked away here.') + (door ? ` It gives away a hidden door to the ${way}.` : ''), ...(h.loot ? { loot: h.loot } : {}), ...(door ? { door } : {}) };
+  return { text: (h.text || 'Something is tucked away here.') + (door ? ` It gives away a hidden door to the ${way}.` : ''), ...(h.loot ? { loot: h.loot } : {}), ...(door ? { door } : {}), ...(h.clue && secret.includes(h.clue) ? { clue: h.clue } : {}) };
 }
