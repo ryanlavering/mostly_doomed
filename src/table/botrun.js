@@ -43,7 +43,7 @@ import { spellTargets, takesTo, kindOf as kindSeen, turnWhy, diceAt } from './sp
 import { castTemplate, laySweep, castAt, layLegend } from './castrun.js';
 import { routed } from './morale.js';
 import { regain, areasOf, useArea, areaSpell } from './breath.js';
-import { foeSpells, spendSpell, asAttack, holdOn, tickHolds, mendable, mendFoe, bladeAim, swingBlade, throwShield } from './foecast.js';
+import { foeSpells, spendSpell, asAttack, holdOn, tickHolds, mendable, mendFoe, bladeAim, swingBlade, throwShield, favour, letGo } from './foecast.js';
 import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { shopAbout } from './shopbots.js';
@@ -91,7 +91,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {}, K = rulesetOfTable(g).threat.knacks(baseName(key.slice(2))) || {};   // MD-163
     const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save, ...(K.sneak ? { sneak: K.sneak } : {}) }));
-    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: K.frenzy || K.first ? { ...info.tactics, ...(K.frenzy ? { frenzy: true } : { first: true }) } : info.tactics, ...(K.reckless ? { reckless: true } : {}), ...(K.rampage ? { rampage: K.rampage } : {}), ...(K.quick ? { powers: [{ id: 'quick', kind: 'quick', acts: K.quick }] } : {}), ...(info.multi ? { multi: headsOf(g, key, row) ? info.multi.map(m => Array(headsOf(g, key, row)).fill(m[0])) : info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), ...(rulesetOfTable(g).threat.spells(baseName(key.slice(2))) ? { casts: foeSpells(g, key, pd), mends: mendable(g, key, pd), blade: bladeAim(g, key, foesOf(g, key), pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
+    return { key, ...(routed(g, key, pd) ? { routed: true } : {}), ...(spellsOn(g, key).turned || condsIn(g, key).includes('fleeing') ? { flee: true } : {}), ...(opensDoors(info) ? { doors: true } : {}), tactics: K.frenzy || K.first ? { ...info.tactics, ...(K.frenzy ? { frenzy: true } : { first: true }) } : info.tactics, ...(K.reckless ? { reckless: true } : {}), ...(K.rampage ? { rampage: K.rampage } : {}), ...(K.quick ? { powers: [{ id: 'quick', kind: 'quick', acts: K.quick }] } : {}), ...(info.multi ? { multi: headsOf(g, key, row) ? info.multi.map(m => Array(headsOf(g, key, row)).fill(m[0])) : info.multi } : {}), ...(info.areas ? { areas: areasOf(key, pd) } : {}), ...(rulesetOfTable(g).threat.spells(baseName(key.slice(2))) ? { casts: foeSpells(g, key, pd), wards: Object.fromEntries(foeSpells(g, key, pd).filter(s => s.kind === 'boon' && s.time === 'bonus').map(s => [s.boon, s])), mends: mendable(g, key, pd), blade: bladeAim(g, key, foesOf(g, key), pd) } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.pace ?? info.speed ?? 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length || info.name ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };   // MD-148: a Shrieker has no attack; the plain one is for a name no pack knows
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -449,6 +449,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       for (const k of on) { const g1 = t.view().game, th = hpNow(g1, k, pd, t.view().me, isDM), got = th ? Math.min(n, Math.max(0, th.max - th.cur)) : n; if (got) healNow(t, g1, key, k, n, pd, `${name(key)} heals ${name(k)}`, ` for ${got} (${s.spell.name})`, say, isDM); }
     } else if (s.t === 'ward') {   // MD-203: Shield of Faith, Divine Favor, Hunter's Mark; a mark whose owner has fallen moves on without a slot
       const now = t.view().game; if (!now.pos[s.on] || isOut(now, s.on) || isOut(now, key)) continue;
+      if (isMonsterKey(key)) { if (!turnWhy(((now.enc || {}).acts || {})[key], s.spell)) favour(t, key, s.spell, [s.on], pd); continue; }   // MD-231
       if (s.spell.free) { if ((((now.enc || {}).acts || {})[key] || {}).bonus || !t.submit('g/eact', { key, act: 'bonus' })) continue; }
       else { if (turnWhy(((now.enc || {}).acts || {})[key], s.spell)) continue; const r = pd.castNow(key.slice(2), s.spell.id); if (!r || !r.ok) continue; t.submit('g/cast', { key, name: s.spell.name, time: 'bonus', level: r.level }); }
       t.submit('g/boon', { key, name: s.boon, on: [s.on] });
@@ -486,6 +487,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     } else if (s.t === 'foecast') {   // MD-167
       const now = t.view().game, c = s.spell, on = s.area ? [] : s.on.filter(k => now.pos[k] && !isOut(now, k)); if (acted() || (!s.area && !on.length)) continue;
       if (c.kind === 'attack') { steps.splice(i + 1, 0, { t: 'attack', target: on[0], at: asAttack(c) }); continue; }
+      if (c.kind === 'boon') { favour(t, key, c, on, pd); continue; }   // MD-231
+      if (c.conc) letGo(t, key, pd);
       if (!spendSpell(now, key, c, pd) || !t.submit('g/cast', { key, name: c.name, time: 'action', level: c.at, innate: true, ...(on.length ? { on: on[0] } : {}) })) continue;
       if (c.kind === 'heal') { mendFoe(t, key, on[0], rollDice(c.dmg, rng), pd); continue; }   // MD-196
       const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...(s.area && c.push ? { push: c.push } : {}), ...lookOfSpell(c) };

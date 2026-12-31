@@ -92,7 +92,7 @@ function setBoon(g, op, h) {
     const k = on[0]; if (on.length !== 1 || !g.pos[k] || (k[0] === 'm') === (d.key[0] === 'm') || out(g, k)) return g;
     return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});
   }
-  const to = on.filter(k => g.pos[k] && k[0] !== 'm' && !out(g, k)); if (!to.length) return g;
+  const to = on.filter(k => g.pos[k] && (k[0] === 'm') === (d.key[0] === 'm') && !out(g, k)); if (!to.length) return g;
   if (b.self) return tell(lay(g, d.key, d.name, d.key), b.says ? `${nameOf(g, d.key)} ${b.says}.` : `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: b.says || `takes up ${b.name}`});
   return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
 }
@@ -129,7 +129,7 @@ export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid
   for (const x of all) {
     const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;
     if (caster && !BOONS[x.name].free) laid.add(`${by}>${x.name}`);
-    if ((caster && !BOONS[x.name].free && conc(caster) !== called(x.name)) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight) || (BOONS[x.name].self && out(g, x.k)) || (BOONS[x.name].foe && x.k[0] === 'm' && out(g, x.k))))) { done(x); continue; }
+    if ((caster && !BOONS[x.name].free && conc(caster) !== called(x.name)) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight) || (BOONS[x.name].self && out(g, x.k)) || (x.k[0] === 'm' && out(g, x.k))))) { done(x); continue; }
     if (!mine || BOONS[x.name].table) continue;
     if (!laid.has(tag)) { laid.add(tag); flip(cid, x.name, true); } else if (!(mine.active || {})[x.name]) { laid.delete(tag); done(x); }   // used up by a roll, or switched off by hand
   }

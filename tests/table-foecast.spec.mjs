@@ -9,8 +9,9 @@ import { normalizePack } from '../src/packs.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 import { TEXT } from '../src/monster-text.js';
 import { spells } from '../src/rulesets/5e/threat.js';
-import { playTurn } from '../src/table/botrun.js';
-import { foeSpells, tickHolds } from '../src/table/foecast.js';
+import { playTurn, acOfKey } from '../src/table/botrun.js';
+import { foeSpells, tickHolds, letGo } from '../src/table/foecast.js';
+import { spellDie } from '../src/table/boons.js';
 import { condsIn } from '../src/table/stance.js';
 
 const M = Object.fromEntries(normalizePack(PACK_SRD51).pack.monsters.map(m => [m.name, m]));
@@ -64,6 +65,22 @@ test('@quick MD-167: a cult fanatic holds a hero, one at a time; a blow it does 
 test('@quick MD-167: up close a cult fanatic uses Inflict Wounds; a spell is no part of its two dagger blows', async () => {
   const F = 'm:Cult Fanatic 1', w = world({ [F]: { x: 5, y: 5 } }, { ada: { x: 6, y: 5 } }); w.rows[0].holds = { spell: 'Hold Person', cond: 'paralyzed', on: 'c:ada', hp: 60 }; w.rows[0].blade = { ...AFAR }; await w.turn();
   expect(w.said.join(' ')).toContain('with Inflict Wounds'); expect(w.did('g/strike')).toHaveLength(1); expect(w.rows[0].cast).toEqual({ 1: 1 });
+});
+test('@quick MD-231: an acolyte blesses its friends early in a fight, never the heroes; hurt, it may lose the spell, and with its fall it is over', async () => {
+  const A = 'm:Acolyte 1', G = ['m:Goblin 1', 'm:Goblin 2'], start = o => world({ [A]: { x: 2, y: 5 }, [G[0]]: { x: 6, y: 5 }, [G[1]]: { x: 6, y: 7 } }, { ada: { x: 14, y: 5 } }, o), blessed = w => Object.keys(w.t.g.boons || {}).filter(k => (w.t.g.boons[k].spells || {}).bless).sort();
+  const w = start(); await w.turn(); expect(blessed(w)).toEqual([A, ...G]); expect(w.rows[0].cast).toEqual({ 1: 1 }); expect(w.rows[0].holds).toMatchObject({ spell: 'Bless', boon: 'bless' }); expect(w.t.g.elog.join(' ')).toContain('Acolyte 1 casts Bless.');
+  expect(foeSpells(w.t.g, A, w.pd).map(s => s.name), 'one at a time').not.toContain('Bless'); expect(spellDie(w.t.g, G[0], () => .5)).toBe(3); expect(cleanRow({ name: 'x', total: 1, holds: w.rows[0].holds }).holds).toEqual(w.rows[0].holds);
+  await tickHolds(w.t, w.t.g, w.pd); expect(blessed(w)).toHaveLength(3); w.rows[0].hp.cur = 1; await tickHolds(w.t, w.t.g, w.pd); expect(w.dcs).toEqual([29]); expect(blessed(w)).toEqual([]); expect(w.rows[0].holds).toBeUndefined();
+  const f = start(); await f.turn(); f.rows[0].dead = true; await tickHolds(f.t, f.t.g, f.pd); expect(blessed(f)).toEqual([]);
+  const late = start(); late.t.g = { ...late.t.g, enc: { ...late.t.g.enc, round: 3 } }; await late.turn(); expect(blessed(late)).toEqual([]);
+  const alone = world({ [A]: { x: 2, y: 5 } }, { ada: { x: 10, y: 5 } }); await alone.turn(); expect(blessed(alone)).toEqual([]);
+  const by = start(); by.t.submit('g/boon', { key: A, name: 'bless', on: ['c:ada'] }); expect(blessed(by)).toEqual([]);
+});
+test('@quick MD-231: a guardian naga up close calls a Shield of Faith on itself: +2 AC; it lets go of it to hold somebody', async () => {
+  const N = 'm:Guardian Naga 1', w = world({ [N]: { x: 2, y: 5 } }, { ada: { x: 3, y: 5 } }); w.rows[0].cast = { 2: 3, 3: 3, 4: 3, 5: 2, 6: 1 }; const ac = acOfKey(w.t.g, N, w.pd); await w.turn();
+  expect(w.t.g.boons[N].spells).toHaveProperty('shield-of-faith'); expect(acOfKey(w.t.g, N, w.pd)).toBe(ac + 2); expect(w.rows[0].cast[1]).toBe(1); expect(w.did('g/cast')).toEqual([expect.objectContaining({ name: 'Shield of Faith', time: 'bonus' }), expect.objectContaining({ name: 'Sacred Flame', time: 'action' })]);
+  w.rows[0].cast = { 1: 1 }; const names = foeSpells(w.t.g, N, w.pd).map(s => s.name); expect(names).toContain('Hold Person'); expect(names).not.toContain('Shield of Faith');
+  letGo(w.t, N, w.pd); expect(((w.t.g.boons || {})[N] || {}).spells).toBeUndefined(); expect(w.rows[0].holds).toBeUndefined();
 });
 test('MD-167: in the game itself a cult fanatic casts Hold Person on its turn; nobody stays held once it has fallen', async ({ page, app }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);

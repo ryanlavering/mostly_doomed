@@ -39,7 +39,7 @@ test('@quick MD-196: the house rule may tell the number, or nothing at all', asy
 });
 test('@quick MD-196: no healing for the undead, the fallen, the lightly hurt, or without a slot; itself it may heal', async () => {
   const one = async (f, prep = () => {}) => { const w = world({ 'm:Acolyte 1': { x: 2, y: 5 }, ...f }, { ada: { x: 14, y: 5 } }); prep(w); await w.turn(); return casts(w); };
-  expect(await one({ 'm:Zombie 1': { x: 3, y: 5, cur: 2 } })).toEqual(['Sacred Flame']); expect(await one({ 'm:Goblin 1': { x: 3, y: 5, cur: 15 } })).toEqual(['Sacred Flame']);
+  expect(await one({ 'm:Zombie 1': { x: 3, y: 5, cur: 2 } })).toEqual(['Bless']); expect(await one({ 'm:Goblin 1': { x: 3, y: 5, cur: 15 } })).toEqual(['Bless']);
   expect(await one({ 'm:Goblin 1': { x: 3, y: 5, cur: 0 } }, w => w.t.submit('g/down', { key: 'm:Goblin 1' }))).toEqual(['Sacred Flame']); expect(await one({ 'm:Goblin 1': { x: 3, y: 5, cur: 2 } }, w => { w.rows[0].cast = { 1: 3 }; })).toEqual(['Sacred Flame']);
   expect(await one({}, w => { w.rows[0].hp.cur = 9; })).toEqual(['Cure Wounds']);
 });

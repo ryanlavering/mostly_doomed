@@ -143,6 +143,11 @@ function turnPlan(g, me, opts) {
       return [...steps, {t: 'foecast', spell: cure, on: [k]}, {t: 'endturn'}];
     }
   }
+  // MD-231: an acolyte's Bless, early in a fight, on whoever of its own stands nearest to the foes.
+  const bless = !worded && !hurt && g.enc && g.enc.round <= 2 && !busy.action && !busy.bspell && (me.casts || []).find(s => s.boon === 'bless'); if (bless) {
+    const on = [key, ...alliesOf(state, key)].filter(k => !spellsOn(g, k).bless && (k === key || (gap(here, state.pos[k], distOf(g)) <= bless.range && clear(g.map, here, state.pos[k], distOf(g))))).map(k => ({k, d: Math.min(...foes.map(f => gap(state.pos[k], g.pos[f], distOf(g))))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, bless.many).map(x => x.k);
+    if (on.length > 1) return [...steps, {t: 'foecast', spell: bless, on}, {t: 'endturn'}];
+  }
   // MD-194: a friend is dissolving in a cube: whoever can stand the acid gets there and pulls. It takes the action.
   if (key[0] === 'c' && !me.formed && !hurt && !pos.in && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) for (const s of stuckFriends(g, key)) {
     if (me.hp <= Math.ceil(average(s.dmg)) || !(s.down || fraction(state, s.k, opts.hp) <= .75)) continue;
@@ -240,14 +245,17 @@ function turnPlan(g, me, opts) {
       const p = approach(state, key, foe.k, ft, speed, diag); if (!p || p.ft > speed) continue; if (move(p, speed)) { const x = look(); if (x && x.worth > (c ? c.worth : 0) + 2) { c = x; path = steps.at(-1); } } [here, state] = was; steps.length = was[2]; }
     if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), {t: 'breath', spell: c.spell, area: c.area}, {t: 'endturn'}];
   }
+  // MD-203: a shield of faith goes on whoever has the most foes at their side: {k, n}.
+  const faithOn = shield => { const beside = k => foes.filter(f => gap(state.pos[k], state.pos[f], distOf(g)) <= 5).length; return [key, ...alliesOf(state, key)].filter(k => k === key || (gap(here, state.pos[k], distOf(g)) <= shield.range && clear(g.map, here, state.pos[k], distOf(g)))).filter(k => !spellsOn(g, k)['shield-of-faith'] && !((g.npcs || {})[k] && g.npcs[k].mode !== 'fight')).map(k => ({k, n: beside(k), f: k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp)})).sort((a, b) => b.n - a.n || a.f - b.f || (a.k < b.k ? -1 : 1))[0]; };
   // 2e. MD-167: a monster's spell, the same way. It walks for one only when that is well worth it.
   // MD-204: a hero's damage spells too; no slot for a last foe who is nearly down.
-  const spent = !!((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell || worded, harm = (me.casts || me.harm || []).filter(s => !['heal', 'blade'].includes(s.kind) && !(spent && s.level) && !(me.harm && s.level && foes.length === 1 && ((opts.hp || {})[foes[0]] ?? 1) <= .35)), slow = spent || hurt ? [] : me.hinder || [], all = [...harm, ...slow]; if (all.length && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) {
+  const spent = !!((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell || worded, harm = (me.casts || me.harm || []).filter(s => !['heal', 'blade', 'boon'].includes(s.kind) && !(spent && s.level) && !(me.harm && s.level && foes.length === 1 && ((opts.hp || {})[foes[0]] ?? 1) <= .35)), slow = spent || hurt ? [] : me.hinder || [], all = [...harm, ...slow]; if (all.length && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action) {
     const look = () => { const a = harm.length ? bestSpell(state, key, harm, {hp: opts.hp, focus: aimed, immune: opts.immune}) : null, b = slow.length ? bestHinder(state, key, slow, {hp: opts.hp, points: me.points, immune: opts.immune, tough: opts.tough}) : null; return b && (!a || b.worth > a.worth) ? b : a; }, foe = near(), was = [here, state, steps.length], per = a => (average(a.dmg) + (a.plus || []).reduce((n, x) => n + average(x.damage), 0)) * Math.max(.05, Math.min(.95, ((a.bonus || 0) + 5) / 20)), blows = typeof me.multi === 'number' ? me.multi : Array.isArray(me.multi) ? Math.max(...me.multi.map(w => w.length)) : 1;
     const arm = foe && atks.some(a => foe.d <= rangeOf(a) + speed) ? Math.max(...atks.map(per)) * blows : 0; let c = look(), path = null;
     if (foe && speed > 0) for (const ft of new Set([Math.max(...all.map(s => s.range || s.size)), 30, 5])) {
       const p = approach(state, key, foe.k, ft, speed, diag); if (!p || (p.ft > speed && c)) continue; if (move(p, speed)) { const x = look(); if (x && x.worth > (c ? c.worth : 0) + 2) { c = x; path = steps.at(-1); } } [here, state] = was; steps.length = was[2]; }
-    if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), me.casts ? {t: 'foecast', spell: c.spell, on: c.on, ...(c.area ? {area: c.area} : {})} : c.spell.kind === 'attack' ? {t: 'attack', target: c.on[0], attack: c.spell.key} : {t: 'cast', spell: c.spell, at: c.spell.at, dmg: c.spell.dmg, on: c.on, ...(c.area ? {area: c.area} : {})}, {t: 'endturn'}];
+    const faith = c && c.worth > arm && me.casts && !c.spell.level && !spent && !busy.bonus && !busy.leveled && !steps.some(s => s.bonus || s.t === 'blade') && (me.wards || {})['shield-of-faith'], under = faith && (foes.length > 1 || ((opts.hp || {})[foes[0]] ?? 1) > .5) && faithOn(faith);   // MD-231: beside a cantrip the bonus action is free for it
+    if (c && c.worth > arm) return [...steps, ...(path ? [path] : []), ...(under && under.n ? [{t: 'ward', boon: 'shield-of-faith', spell: faith, on: under.k}] : []), me.casts ? {t: 'foecast', spell: c.spell, on: c.on, ...(c.area ? {area: c.area} : {})} : c.spell.kind === 'attack' ? {t: 'attack', target: c.on[0], attack: c.spell.key} : {t: 'cast', spell: c.spell, at: c.spell.at, dmg: c.spell.dmg, on: c.on, ...(c.area ? {area: c.area} : {})}, {t: 'endturn'}];
   }
   const n0 = near();
   if (hands.length && !freeUsed && !held.length) {   // 2c. Empty hands: draw before anything else (the free interaction)
@@ -304,7 +312,7 @@ function turnPlan(g, me, opts) {
     if (mark && arms && (mark.free || last) && gap(here, state.pos[blow.target], distOf(g)) <= mark.range) ward('hunters-mark', mark, blow.target);
     else if (favor && arms && last) ward('divine-favor', favor, key);
     else if (shield && last) {
-      const beside = k => foes.filter(f => gap(state.pos[k], state.pos[f], distOf(g)) <= 5).length, to = [key, ...alliesOf(state, key)].filter(k => k === key || (gap(here, state.pos[k], distOf(g)) <= shield.range && clear(g.map, here, state.pos[k], distOf(g)))).filter(k => !spellsOn(g, k)['shield-of-faith'] && !((g.npcs || {})[k] && g.npcs[k].mode !== 'fight')).map(k => ({k, n: beside(k), f: k === key ? me.hp / me.maxHp : fraction(state, k, opts.hp)})).sort((a, b) => b.n - a.n || a.f - b.f || (a.k < b.k ? -1 : 1))[0];
+      const to = faithOn(shield);
       if (to && to.n >= (favor ? 2 : 1)) ward('shield-of-faith', shield, to.k);
     }
   }
