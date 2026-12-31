@@ -94,8 +94,7 @@ test('two on one phone in a fight: turns, a save and a vote pass it between them
   const [first, second] = await cards(page), T = `c:${first.cid}`, B = `c:${second.cid}`;
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   for (const [key, x] of [[T, 1], [B, 2], ['m:Orc 1', 6]]) expect(await submit(page, 'g/place', { key, x, y: 2 })).not.toBe(false);
-  await submit(page, 'g/enc', {});
-  await submit(page, 'g/init', { rolls: [{ key: T, total: 20 }, { key: B, total: 15 }, { key: 'm:Orc 1', total: 1 }] });
+  await page.evaluate(rolls => { const t = window.__pdTable; t.submit('g/enc', {}); t.submit('g/init', { rolls }); }, [{ key: T, total: 20 }, { key: B, total: 15 }, { key: 'm:Orc 1', total: 1 }]);   // in one go: between two steps the game rolled its own on a slow machine, and the orc began (GitHub, 2026-12-31)
   await whose(b, 'Thorn'); await expect(b.locator('#passcover')).toHaveCount(0);
   await b.locator('#tabledrawer').getByRole('button', { name: 'End turn', exact: true }).click();
   await covered(b, 'Bryn', 'Thorn'); await takeIt(b, 'Bryn'); await whose(b, 'Bryn');

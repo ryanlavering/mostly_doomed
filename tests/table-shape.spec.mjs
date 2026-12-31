@@ -86,7 +86,7 @@ test('in the page: a druid takes a beast form from More, the beast takes the blo
   await page.evaluate(id => window.__pd.charOps.hp(id, 'damage', 12), c); await expect.poll(st).toEqual({ hp: 14, form: '', shown: null });
   await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); }, c); await expect.poll(st).toEqual({ hp: 14, form: 'Wolf 11', shown: 11 });
   await page.evaluate(() => window.__pdTable.submit('g/enc', { stop: true })); await expect.poll(st).toEqual({ hp: 14, form: '', shown: null });
-  await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); window.__pd.showSheet(id); }, c); const chip = page.locator('[data-sit="form"]');   // the sheet says so too, and the way back is there
-  if (await chip.count()) { await chip.evaluate(b => b.scrollIntoView({ block: 'nearest' }));   // in one go: a redraw between two steps took the element away (GitHub, 2026-12-25)
-    await page.screenshot({ path: 'test-results/shots/shape-sheet.png' }); }
+  await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); window.__pd.showSheet(id); }, c);   // the sheet says so too, and the way back is there
+  if (await page.evaluate(() => { const b = document.querySelector('[data-sit="form"]'); if (b) b.scrollIntoView({ block: 'nearest' }); return !!b; }))   // looked for and scrolled to in one go: a redraw between two steps took the element away (GitHub, 2026-12-25 and 31)
+    await page.screenshot({ path: 'test-results/shots/shape-sheet.png' });
 });
