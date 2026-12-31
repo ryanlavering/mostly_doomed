@@ -32,6 +32,17 @@ const state = (page, key) => page.evaluate(k => { const g = window.__pdTable.vie
 const rolls = page => page.evaluate(() => window.__pd.bag.log.filter(e => e.items && e.items.length).map(e => ({ label: e.label, total: e.total, detail: e.detail })));
 const acted = (page, key) => page.waitForFunction(k => !!((window.__pdTable.view().game.enc.acts || {})[k] || {}).action, key, { timeout: 8000 });
 
+test('MD-249: put away, the mat is out of sight and out of reach, but its frame keeps its size, so the dice of the next throw are seen', async ({ app, page }) => {
+  await fight(app, page); await attackBtn(page).click(); await expect(throwBtn(page)).toBeEnabled({ timeout: 15000 });
+  const inside = fn => page.frames().find(f => /standmat/.test(f.url())).evaluate(fn), size = () => inside(() => [document.documentElement.clientWidth, document.documentElement.getBoundingClientRect().width]), was = await size(); expect(was[1]).toBeGreaterThan(300);
+  await inside(() => { window.__least = 9999; new ResizeObserver(() => { window.__least = Math.min(window.__least, document.documentElement.clientWidth); }).observe(document.documentElement); window.__drawn = 0; const draw = () => { window.__drawn++; requestAnimationFrame(draw); }; draw(); });
+  await expect.poll(() => inside(() => window.__drawn)).toBeGreaterThan(5);
+  await mat(page).getByRole('button', { name: '‹ Map' }).click(); await expect(mat(page)).toBeHidden(); await page.waitForTimeout(400); expect(await size()).toEqual(was);
+  const n = await inside(() => window.__drawn); await page.waitForTimeout(500); expect(await inside(() => window.__drawn)).toBe(n);   // it does not draw while nobody sees it
+  expect(await page.evaluate(() => [[195, 700], [60, 820]].some(([x, y]) => document.elementFromPoint(x, y).closest('#dicemat')))).toBe(false);
+  await attackBtn(page).click(); await expect(throwBtn(page)).toBeEnabled({ timeout: 15000 }); expect(await inside(() => window.__least)).toBe(was[1]);
+  await expect.poll(() => inside(() => window.__drawn)).toBeGreaterThan(n + 5);
+});
 test('Rolled for you (the default) rolls at once and loads nothing of Pretty Dice', async ({ app, page }) => {
   const seen = []; page.on('request', r => seen.push(r.url()));
   const { key } = await fight(app, page, { mode: 'code' });
@@ -274,6 +285,7 @@ test('the real Pretty Dice throw page: a save, then an attack after the mat was 
   await throwAll();
   await expect(mat(page)).toBeHidden({ timeout: 15000 });
   expect(asked.length).toBeGreaterThan(first);
+  expect(await page.frameLocator('#dicemat iframe').locator('body').evaluate(() => Number.isFinite(window.__throwView()))).toBe(true);   // MD-249: the dice are still in the picture
   const logged = (await rolls(page)).filter(r => /d20/.test(r.detail));
   for (const [i, v] of [asked[0], asked[first]].entries()) { expect(v[0]).toBeGreaterThanOrEqual(1); expect(v[0]).toBeLessThanOrEqual(20); expect(logged[i].detail).toContain(String(v[0])); }
 });

@@ -40,10 +40,14 @@ async function frame() {
   if (!at) { done({ code: true }); return; }
   ui.ready = false; ui.frame = el('iframe', { src: at + '?throw=1', title: 'Pretty Dice: your throw' }); ui.hold.append(ui.frame);
 }
+/* MD-249: out of sight the frame keeps its size, and would go on drawing: its next pictures wait until it is shown. Same address, so its window is ours to reach. */
+const still = [];
+function restful(w) { const real = w.requestAnimationFrame.bind(w); w.requestAnimationFrame = f => ui && ui.root.hidden ? (still.push([real, f]), -1) : real(f); }
+const wake = () => { for (const [real, f] of still.splice(0)) real(f); };
 function onMessage(e) {
   if (!ui || !ui.frame || e.source !== ui.frame.contentWindow || e.origin !== location.origin) return;
   const m = e.data; if (!m || typeof m !== 'object') return;
-  if (m.pd === 'ready') { ui.ready = true; if (cur && cur.phase === 'wait') lay(); return; }
+  if (m.pd === 'ready') { ui.ready = true; still.length = 0; restful(ui.frame.contentWindow); if (cur && cur.phase === 'wait') lay(); return; }
   if (!cur) return;
   if (m.pd === 'no' && (m.id === cur.id || m.id === null)) { done({ code: true }); return; }
   if (m.id !== cur.id) return;
@@ -100,7 +104,7 @@ function show(ask) {
     clearTimeout(hideT); ui.root.classList.remove('dm-out'); ui.go.textContent = 'Throw';
     cur = { id: 'md' + (++seq), dice: ask.dice, line: ask.line, phase: 'wait', resolve };
     ui.title.textContent = ask.title; ui.sub.textContent = ask.sub || ''; ui.line.textContent = 'Fetching your dice…';
-    ui.back.hidden = !ask.back; ui.back.textContent = ask.backWord || '‹ Map'; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
+    ui.back.hidden = !ask.back; ui.back.textContent = ask.backWord || '‹ Map'; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; wake(); frame();
     document.addEventListener('visibilitychange', away);
     const c = cur; if (ask.alive) c.poll = setInterval(() => { if (cur === c && !ask.alive()) done({ code: true }); }, 250);
     if (ui.ready) lay(); else c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, READY_MS);
@@ -114,11 +118,12 @@ export function openMat(ask) {
 /** The choice changed, or the table was left: what waits is rolled in code and the frame goes. */
 export function dropMat() {
   if (!ui) return; if (held) held.end(); done({ code: true });
-  if (ui.frame) { ui.frame.remove(); ui.frame = null; ui.ready = false; } ui.root.hidden = true;
+  if (ui.frame) { ui.frame.remove(); ui.frame = null; ui.ready = false; still.length = 0; } ui.root.hidden = true;
 }
 
 const CSS = `#dicemat{position:fixed;inset:0;z-index:78;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#e8ecf4;font-size:15px}
-#dicemat[hidden]{display:none}
+/* MD-249: put away, the frame keeps its size: at no size at all (display:none) the camera of Pretty Dice came to no number, and every later throw was an empty mat. */
+#dicemat[hidden]{display:flex!important;visibility:hidden}
 #dicemat>*{pointer-events:auto}
 #dicemat .dm-head{display:flex;gap:10px;align-items:center;padding:8px;background:#14171f;border-bottom:1px solid #2b303d}
 #dicemat .dm-title{display:flex;flex-direction:column;min-width:0}#dicemat .dm-title b{font-size:17px}#dicemat .dm-title span{color:#9aa1b2;font-size:14px}

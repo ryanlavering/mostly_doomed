@@ -21,4 +21,6 @@ Owner, 2026-12-31: "In version 2.0 we introduce quests: real short-to-mid-term o
 
 <!-- SECTION:NOTES:BEGIN -->
 After 1.0. A design note comes first (docs/design/quests.md). To settle there: who gives them (tavern guests MD-242, innkeepers, captives, letters, notices), what kinds (fetch, find somebody, clear a place, deliver, escort), how a quest names a place of the world map, what it pays, when it lapses; and how bots weigh one: which way they go (onward.js, worldway), whether they stand or flee, what they buy, when they rest. How it lives beside the story (MD-33).
+
+Owner, 2026-12-31: version 2 "is when we start making our own stories within those rules". Quests serve that: the design note starts from stories, not from rewards.
 <!-- SECTION:NOTES:END -->
