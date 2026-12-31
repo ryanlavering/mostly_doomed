@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Step 1 (the record, src/table/chronicle.js) is built; nothing shows it yet.
+Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). The Journal page stays until the story maps list has a new home.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -10,7 +10,7 @@ Owner, later the same day, on where it lives: the map button on the main screen 
 
 | View | Opened by | Shows |
 | --- | --- | --- |
-| Running log | always on the main screen | the newest rows, at the depth Turns |
+| Running log | always on the main screen | the newest lines, at the depth Turns |
 | Timeline | the book, beside the compass | the whole account, with depths and filters |
 | World map | the compass | the world from above with the party's path; a switch, remembered, shows the flat map of today instead |
 
@@ -57,7 +57,7 @@ The depth is a slider with four stops. Each stop adds rows between the ones alre
 | 1 Story | chapters, story rows, deaths and returns, levels, choices |
 | 2 Scenes | + one line per fight ("Beat 4 goblins in 5 rounds; Thorn went down"), rests, finds, people met |
 | 3 Turns | + every event of the log |
-| 4 Everything | + rolls and each step |
+| 4 Detail | + rolls and each step |
 
 A single row can be opened further on the spot, without changing the depth of the rest.
 

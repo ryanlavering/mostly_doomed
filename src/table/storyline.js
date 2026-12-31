@@ -1,0 +1,83 @@
+/* MD-263: the story so far: the whole account of the game, oldest first (docs/design/chronicle.md). How much is told is the depth's; what is told, the filter's. It stands still while it is read: what happens meanwhile is counted, and a tap brings it. */
+import { account, newestRow } from './chronicle.js';
+import { DEPTHS, FILTERS, tellAll, depthFor, rowFor, fightWords } from './account.js';
+import { lineEl, nameKeys, keyName } from './logview.js';
+import { momentOf } from './clock.js';
+import { dmNotes } from './events.js';
+import { gi } from '../art/icons.js';
+
+const KEY = 'md.table.depth', PAGE = 200;
+const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return i < 0 ? 2 : i + 1; };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+let at = { node: null };
+export function storySheet(t, $, id) {
+  const room = String((t.meta && t.meta.roomId) || '');
+  if (!(at.node && at.node.isConnected && at.id === id && at.room === room)) at = make(t, $, id, room);
+  at.count(); return at.node;
+}
+function make(t, $, id, room) {
+  const me = { id, room, rows: [], stored: true, top: -1, depth: depthNow(), want: '', from: 0, to: 0, open: new Set() };
+  const list = $('div', { class: 'tlfull' }), out = $('p', { class: 'muted slout', hidden: '' }), more = $('button', { type: 'button', class: 'tlmore', hidden: '', onclick: () => load(true) });
+  const depths = $('div', { class: 'sldepth', role: 'group', 'aria-label': 'How much is told' }, ...DEPTHS.map(([d, label], i) => $('button', { type: 'button', 'data-depth': d, onclick: () => { try { localStorage.setItem(KEY, d); } catch {} me.depth = i + 1; keep(draw); } }, label)));
+  const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); whole(); } });
+  const body = () => me.node.closest('.sbody');
+  /* The row at the top of the page is still there after a change, or the nearest one before it. */
+  const keep = fn => {
+    const b = body(), y0 = b ? b.getBoundingClientRect().top + bar.offsetHeight : 0, first = b && [...list.querySelectorAll('[data-i]')].find(n => n.offsetParent && n.getBoundingClientRect().bottom > y0 + 4), i = first ? Number(first.dataset.i) : -1, dy = first ? first.getBoundingClientRect().top : 0;
+    if (i >= 0) me.near = i; fn(); me.near = undefined; if (i < 0) return;
+    const now = [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent && Number(n.dataset.i) <= i).at(-1); if (now) b.scrollTop += now.getBoundingClientRect().top - dy;
+  };
+  const whole = () => { me.to = 0; draw(); const b = body(); if (b) b.scrollTop = b.scrollHeight; };
+  function rowEl(r, g, notes) {
+    if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
+    if (r.k === 'walk') return $('div', { class: 'slwalk', 'data-i': r.i }, `${keyName(g, r.w.key)} ${r.w.dash ? 'dashes' : 'walks'} ${(r.w.path.length - 1) * 5} ft`);
+    const e = r.e, on = r.i === me.on, note = notes[e.id], line = lineEl($, g, e, { cls: e.gone ? 'gone' : '', tag: 'div' }), base = { class: 'tlone' + (on ? ' on' : ''), 'data-full': e.id, 'data-i': r.i };
+    if (!e.x && !note) return $('div', base, line);
+    return $('details', { ...base, ...(on || me.depth > 3 ? { open: '' } : {}) }, $('summary', {}, line), e.x ? $('div', { class: 'tldice' }, e.x) : null, note ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), note) : null);
+  }
+  function itemEl(x, prev, g, notes) {
+    if (x.t === 'place') return [$('h3', { class: 'slplace', 'data-i': x.row.i }, x.row.name || 'Somewhere', x.row.c === undefined && !x.again ? null : $('small', {}, [x.again ? 'again' : '', x.row.c === undefined ? '' : momentOf(x.row.c)].filter(Boolean).join(', ')))];
+    if (x.t === 'fight') {
+      const w = fightWords(x.fight, k => keyName(g, k)), head = [gi('sword', 18), $('span', {}, $('b', {}, w.head), $('small', {}, w.tail))]; if (!x.closed) return [$('div', { class: 'slfight', 'data-i': x.fight.i, 'data-fight': x.fight.f }, ...head)];
+      const inside = $('div', {}), fill = () => { if (!inside.childNodes.length) inside.append(...x.rows.map(r => rowEl(r, g, notes))); }, was = me.open.has(x.fight.f); if (was) fill();
+      return [$('details', { class: 'slfold', 'data-i': x.fight.i, 'data-fight': x.fight.f, ...(was ? { open: '' } : {}), ontoggle: ev => { if (ev.target.open) { fill(); me.open.add(x.fight.f); } else me.open.delete(x.fight.f); } }, $('summary', { class: 'slfight' }, ...head), inside)];
+    }
+    const r = x.row, p = prev && prev.t === 'row' ? prev.row : null;
+    return [r.r && me.depth > 2 && !(p && p.f === r.f && p.r === r.r) ? $('div', { class: 'rd' }, `Round ${r.r}`) : null, rowEl(r, g, notes)];
+  }
+  function draw() {
+    const v = t.view(), g = v.game, notes = v.me === (g.dm || v.host) ? dmNotes(t) : {}, { items, out: n } = tellAll(me.rows, me.depth, me.want), first = x => (x.row || x.fight).i;
+    for (const b of depths.children) b.setAttribute('aria-pressed', String(b.dataset.depth === DEPTHS[me.depth - 1][0]));
+    // a long game is drawn a page at a time, around the row that was asked for, else at its end
+    const mark = me.near !== undefined ? items.findLastIndex(x => first(x) <= me.near) : -1; if (mark >= 0) { me.from = Math.max(0, mark - PAGE / 2); me.to = Math.min(items.length, mark + PAGE); } else if (!me.to) { me.to = items.length; me.from = Math.max(0, me.to - PAGE); }
+    me.to = Math.min(me.to, items.length); me.from = Math.min(me.from, me.to);
+    const page = (label, attr, run) => $('button', { type: 'button', class: 'slpage', [attr]: '', onclick: () => keep(() => { const k = me.near; me.near = undefined; run(); draw(); me.near = k; }) }, label);
+    list.replaceChildren(...[me.from ? page(`Earlier (${me.from})`, 'data-earlier', () => { me.from = Math.max(0, me.from - PAGE); }) : null, ...items.slice(me.from, me.to).flatMap((x, i) => itemEl(x, items[me.from + i - 1], g, notes)), me.to < items.length ? page(`Later (${items.length - me.to})`, 'data-later', () => { me.to = Math.min(items.length, me.to + PAGE); }) : null].filter(Boolean));
+    if (!items.length) list.append($('p', { class: 'muted' }, me.want ? 'Nothing of that kind so far.' : 'Nothing has happened yet.'));
+    out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`;
+  }
+  async function load(end) {
+    const r = await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
+    const names = new Map(); for (const x of r.rows) if (x.who) for (const [cid, [n]] of Object.entries(x.who)) names.set('c:' + cid, n); nameKeys(names);
+    want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
+    lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
+    if (end) me.to = 0; draw(); me.near = undefined; me.count();
+    const b = body(), on = list.querySelector('.tlone.on, .slstory.on'); if (on && !end) on.scrollIntoView({ block: 'center' }); else if (b) b.scrollTop = b.scrollHeight;
+  }
+  const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
+  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more));
+  me.node = $('div', { class: 'slbox' }, bar, lossy, out, list);
+  me.count = () => { const n = me.top < 0 ? 0 : newestRow() - me.top; more.hidden = !(n > 0); const say = 'New ↓'; if (more.textContent !== say) more.textContent = say; };
+  at = me; load(false); return me;
+}
+export const STORYLINE_CSS = `
+#tabledrawer .slbar{position:sticky;top:-2px;z-index:2;background:var(--gt-card);padding:4px 0 6px;border-bottom:1px solid var(--gt-line)}#tabledrawer .sldepth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#tabledrawer .home .sldepth button{min-height:44px;padding:0 2px;font-size:15px;border-radius:10px}#tabledrawer .home .sldepth [aria-pressed=true]{border-color:#ffd166;color:#ffd166}
+#tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore[hidden]{display:none}
+#tabledrawer .slplace{margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
+#tabledrawer .slfight{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 0;color:#ff9f8f}#tabledrawer .slfight>span{min-width:0}#tabledrawer .slfight b{color:var(--gt-fg)}#tabledrawer .slfight small{display:block;font-size:14px;color:var(--gt-mut)}
+#tabledrawer summary.slfight{cursor:pointer;list-style:none}#tabledrawer summary.slfight::-webkit-details-marker{display:none}#tabledrawer summary.slfight::after{content:'▸';margin-left:auto;padding:0 8px;color:var(--gt-mut)}#tabledrawer details[open]>summary.slfight::after{content:'▾'}#tabledrawer .slfold>div{border-left:2px solid #4a5262;margin-left:9px;padding-left:4px}
+#tabledrawer details.tlone>summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center}#tabledrawer details.tlone>summary::-webkit-details-marker{display:none}#tabledrawer details.tlone:not([open]) .ev .tx::after{content:' …';color:var(--gt-mut)}
+#tabledrawer .slwalk{margin-left:38px;font-size:14px;color:var(--gt-mut)}#tabledrawer .slstory{margin:8px 0}#tabledrawer .slstory.on{background:#ffd16618}#tabledrawer .slstory .gi{vertical-align:-3px;margin-right:4px;color:#ffd166}#tabledrawer .home .slpage{display:block;width:100%;min-height:44px;margin:6px 0}
+#tabledrawer .home :not(:has(>.hworld))>.hbook{right:8px!important}#tabledrawer .home .hbook{position:absolute;right:58px;bottom:8px;width:44px;height:44px;padding:0;border-radius:50%;background:#1d2026e6;z-index:1}
+`;

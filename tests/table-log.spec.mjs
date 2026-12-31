@@ -141,7 +141,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     const rows = await log.evaluate(l => ({ dice: [...l.querySelectorAll('.dx')].some(n => n.getClientRects().length), over: [...l.querySelectorAll('.tllines > *')].filter((n, i, all) => all[i + 1] && Math.max(...[n, ...n.querySelectorAll('*')].map(x => x.getBoundingClientRect().bottom)) > all[i + 1].getBoundingClientRect().top + 5).length }));
     if (w === 1280) expect(rows.over).toBe(0); if (w < 1280) expect(rows.dice).toBe(false); await page.screenshot({ path: `test-results/shots/log-${w}x${h}.png` });
     await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await log.locator('.ev[data-kind="crit"]').click(); const full = page.locator('#tabledrawer .tlfull'); await expect(full).toContainText('Greataxe, 24 to hit'); await expect(full.locator('.tlone.on')).toContainText('hard');
-    await expect(full).toContainText('moves');   // folded away on the board's side, kept here
+    await page.locator('#tabledrawer [data-depth="detail"]').click(); await expect(full).toContainText('moves');   // folded away on the board's side, kept here
     await page.screenshot({ path: `test-results/shots/log-full-${w}x${h}.png` });
     const close = page.locator('#tabledrawer').getByRole('button', { name: 'Close the log' });   // PD-460: the sheet's own ✕
     expect(await close.evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(40);
@@ -175,8 +175,8 @@ test('the open log stands still while the fight goes on, counts what is new, and
   const full = page.locator('#tabledrawer .tlfull'), more = page.locator('#tabledrawer .tlmore'), line = full.locator('.tlone', { hasText: 'line 125 ' }); await expect(full).toContainText('the end of 139'); await expect(more).toBeHidden();
   expect(await line.locator('.tx').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); await line.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
   const y = async () => Math.round((await line.boundingBox()).y), was = await y(); await say(200, 45); await page.waitForTimeout(500);
-  expect(await y()).toBe(was); await expect(more).toHaveText('45 new ↑'); await page.screenshot({ path: 'test-results/shots/log-still-390x700.png' });
-  await more.click(); await expect(full.locator('.tlone').first()).toContainText('line 244'); await expect(more).toBeHidden(); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
+  expect(await y()).toBe(was); await expect(more).toHaveText('New ↓'); await page.screenshot({ path: 'test-results/shots/log-still-390x700.png' });
+  await more.click(); await expect(full.locator('.tlone').last()).toContainText('line 244'); await expect(more).toBeHidden(); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
   expect(await page.evaluate(() => { const b = document.querySelector('#tabledrawer .sbody'); return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });
 test('@quick a long name does not cut off what was rolled (playtest: "Unarmed strike damage (1d4 Martial Arts")', () => {

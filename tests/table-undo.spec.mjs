@@ -92,7 +92,7 @@ test('a killing blow taken back: the goblin stands again, the XP and the tracker
   expect(await page.evaluate(() => window.__pd.bag.init.rows[0])).toMatchObject({ hp: { cur: 1 } }); expect(await page.evaluate(() => !!window.__pd.bag.init.rows[0].dead)).toBe(false);
   expect(await page.evaluate(() => ({ xp: window.__pd.charOps.list().map(c => c.xp || 0), award: window.__pdTable.view().game.award || null }))).toEqual(before);
   await expect(page.locator('#tabledrawer [data-log]')).toContainText('Taken back: damage Goblin');
-  await openSheet(page, 'log'); await expect(page.locator('#tabledrawer [data-sheet="log"] .ev.gone').first()).toBeVisible(); await page.screenshot({ path: 'test-results/shots/pd464-log-390x844.png' });
+  await openSheet(page, 'log'); await page.locator('[data-depth="turns"]').click(); await expect(page.locator('#tabledrawer [data-sheet="log"] .ev.gone').first()).toBeVisible(); await page.screenshot({ path: 'test-results/shots/pd464-log-390x844.png' });
   expect(errors).toEqual([]);
 });
 

@@ -3,7 +3,7 @@
    A row: {i: running number, k, c?: the game's clock in seconds, p?: place id in g.world, f?: number of the fight, r?: round, ...} with k one of
      place  {name}                     the party is somewhere else now
      event  {e}                        a line of the log (events.js), as it is there; e.gone once it was taken back
-     story  {how: 'note'|'fact'|'end', id, t, from?, at?}
+     story  {how: 'note'|'fact'|'end'|'level', id, t, from?, at?}
      walk   {w: {key, path, spd, dash?}}
      frame  {why: 'came'|'left'|'fight'|'round'|'over', map: text, pos: {key: [x, y, side]}, out?: [keys], who: {cid: [name, class, level]}}
    Between two frames of a place the walks and events say how everybody moved. */
@@ -38,6 +38,7 @@ export function news(was, g, known) {
   if (moved && was && was.map && known.name !== null && nameOf(was) === known.name) push(frameOf(was, 'left'), stampOf(was));
   if (moved) { push({ k: 'place', name: nameOf(g) }); known.name = nameOf(g); known.place = placeOf(g); push(frameOf(g, 'came')); } else if (placeOf(g)) known.place = placeOf(g);
   if (!was || g.events !== was.events) {
+    const { f: _f, r: _r, ...calm } = at;
     const here = new Set((g.events || []).map(e => e.id)); let last = null;
     for (const e of g.events || []) {
       if (!e.id) continue; const had = known.ev.get(e.id);
@@ -45,7 +46,7 @@ export function news(was, g, known) {
       if (e.k === 'move') {   // steps one after another make one line with a new id (events.js): the row grows with it
         const old = [...known.ev.values()].at(-1); if (old && old.e.k === 'move' && old.e.a === e.a && old.e.r === e.r && old.e.tn === e.tn && !here.has(old.e.id)) { known.ev.delete(old.e.id); old.e = e; known.ev.set(e.id, old); change.push(old); last = old; continue; }
       }
-      last = push({ k: 'event', e }); known.ev.set(e.id, last);
+      last = push({ k: 'event', e }, e.r ? { ...calm, f: g.combats | 0, r: e.r } : calm); known.ev.set(e.id, last);   // the blow that ends a fight is still part of it
     }
     while (known.ev.size > 400) known.ev.delete(known.ev.keys().next().value);
   }
@@ -54,6 +55,7 @@ export function news(was, g, known) {
     for (const s of (g.story || {}).list || []) { s.notes.forEach((n, i) => tell('note', `${s.id}.${i}`, { t: n.text, from: n.from || '', at: n.at || '' })); if (s.end) tell('end', s.id, { t: s.end }); }
     for (const f of factsOf(g)) tell('fact', f.id, { t: f.t, from: f.from || '', at: f.at || '' });
   }
+  if (was && g.cards !== was.cards) for (const { card: c } of Object.values(g.cards || {})) { const old = c && Object.values(was.cards || {}).find(x => x.card && x.card.cid === c.cid); if (old && (c.level || 1) > (old.card.level || 1)) push({ k: 'story', how: 'level', id: `${c.cid}.${c.level}`, t: `${c.name} reaches level ${c.level}.` }); }
   if (!was || g.walks !== was.walks) for (const w of g.walks || []) if (w.n > known.walk) { known.walk = w.n; if (was) push({ k: 'walk', w }); }
   if (g.map && !moved) {
     const n = `${g.combats | 0}.${fighting(g) ? g.enc.round : 0}`;
@@ -78,26 +80,33 @@ const all = room => IDBKeyRange.bound([room, 0], [room, Infinity]);
 export const readAll = room => run('readonly', s => s.getAll(all(room)));
 export const forget = room => run('readwrite', s => s.delete(all(room))).catch(() => {});
 
-const now = { room: '', was: null, known: null, rows: [], dirty: new Map(), timer: 0, ready: false, stored: true };
-const flush = () => {
+const TAIL = 400;   // rows kept in memory; the rest is read when somebody opens the account
+const now = { room: '', was: null, known: null, rows: [], n: 0, dirty: new Map(), timer: 0, ready: false, stored: true };
+const lost = (room, e) => { console.warn('chronicle not written', e); if (now.room === room) now.stored = false; };   // the game goes on; the record lasts as long as the page
+function flush() {
   clearTimeout(now.timer); now.timer = 0; if (!now.ready || !now.dirty.size || !now.stored) return Promise.resolve();
-  const room = now.room, put = [...now.dirty.values()], gone = now.rows.length > MOST * 1.05 ? spare(now.rows) : new Set(); now.dirty = new Map(); if (gone.size) now.rows = now.rows.filter(r => !gone.has(r.i));
-  return run('readwrite', s => { for (const r of put) if (!gone.has(r.i)) s.put(r, [room, r.i]); for (const i of gone) s.delete([room, i]); }).catch(e => { console.warn('chronicle not written', e); if (now.room === room) now.stored = false; });   // the game goes on; the record lasts as long as the page
-};
+  const room = now.room, put = [...now.dirty.values()]; now.dirty = new Map();
+  return run('readwrite', s => { for (const r of put) s.put(r, [room, r.i]); }).then(() => now.room === room && now.n > MOST * 1.05 ? thin(room) : null).catch(e => lost(room, e));
+}
+async function thin(room) { const rows = await readAll(room), gone = spare(rows); await run('readwrite', s => { for (const i of gone) s.delete([room, i]); }); if (now.room === room) now.n = rows.length - gone.size; }
 function start(room) {
-  Object.assign(now, { room, was: null, known: knownFrom(), rows: [], dirty: new Map(), ready: false, stored: true });
-  (globalThis.indexedDB ? readAll(room) : Promise.reject(new Error('no IndexedDB'))).catch(() => { now.stored = false; return []; }).then(rows => { if (now.room !== room) return; now.rows = rows; now.known = knownFrom(rows); now.ready = true; if (now.last) note(now.last); });
+  Object.assign(now, { room, was: null, known: knownFrom(), rows: [], n: 0, dirty: new Map(), ready: false, stored: true });
+  (globalThis.indexedDB ? readAll(room) : Promise.reject(new Error('no IndexedDB'))).catch(() => { now.stored = false; return []; }).then(rows => { if (now.room !== room) return; now.rows = rows.slice(-TAIL); now.n = rows.length; now.known = knownFrom(rows); now.ready = true; if (now.last) note(now.last); });
 }
 /** At every change of the table: write down what is new. Cheap when nothing is. */
 export function note(t) {
   const room = String((t.meta && t.meta.roomId) || ''), v = t.view(); now.last = t; if (!room || !v.ready) return;
   if (room !== now.room) { flush(); start(room); return; } if (!now.ready || v.game === now.was) return;
-  const g = v.game, was = now.was; if (was && was.world && !g.world && now.rows.length) { forget(room); now.known = knownFrom(); now.rows = []; now.dirty.clear(); }   // a new game at the same table
+  const g = v.game, was = now.was; if (was && was.world && !g.world && now.rows.length) { forget(room); now.known = knownFrom(); now.rows = []; now.n = 0; now.dirty.clear(); }   // a new game at the same table
   const { add, change } = news(was, g, now.known); now.was = g; if (!add.length && !change.length) return;
-  now.rows.push(...add); for (const r of [...add, ...change]) now.dirty.set(r.i, r);
+  now.rows.push(...add); now.n += add.length; if (now.stored ? now.rows.length > TAIL * 1.5 : now.rows.length > MOST) now.rows = now.stored ? now.rows.slice(-TAIL) : now.rows.slice(-MOST / 2); for (const r of [...add, ...change]) now.dirty.set(r.i, r);
   if (!now.timer) now.timer = setTimeout(flush, 1500);
 }
-/** The record of the game on the table, oldest first; `stored`: whether it outlasts this page. */
-export const chronicle = () => ({ rows: now.rows, stored: now.stored, ready: now.ready });
+/** The whole record of the game on the table, oldest first, and whether it outlasts this page. */
+export async function account() { await flush(); if (!now.stored) return { rows: now.rows, stored: false }; try { return { rows: await readAll(now.room), stored: true }; } catch { return { rows: now.rows, stored: false }; } }
+/** The newest lines of the log, oldest first: what the running log on the main screen shows. The table's own few until the record is read. */
+export function lately(t, most = 60) { note(t); const g = t.view().game; if (!now.ready || now.was !== g) return g.events || []; return now.rows.filter(r => r.k === 'event').slice(-most).map(r => r.e); }
+/** The number of the newest row. */
+export const newestRow = () => now.known ? now.known.next - 1 : -1;
 if (typeof addEventListener === 'function') addEventListener('pagehide', () => { flush(); });
 export { flush };

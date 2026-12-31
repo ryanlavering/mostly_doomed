@@ -1,7 +1,7 @@
 ---
 id: MD-263
 title: 'The story so far: one account to zoom into with maps and the path through the world'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -21,4 +21,5 @@ Owner, 2026-12-31: redesign the story view of the menu: a single linear account 
 
 <!-- SECTION:NOTES:BEGIN -->
 Design: docs/design/chronicle.md. First step: a lasting record on each device (only the last 60 events are kept today).
+Steps 1 and 2 built (2026-12-31): the record (src/table/chronicle.js), the timeline behind the book button (account.js, storyline.js), the running log reads the record. Tests: tests/chronicle.spec.mjs. Next: 3 the world from above behind the compass, 4 the map of the moment beside the timeline, 5 play and export.
 <!-- SECTION:NOTES:END -->

@@ -1,7 +1,8 @@
 // MD-263: the lasting record of a game: what is written, what is not, and that it outlasts a reload.
 import { test, expect } from './helpers/app.mjs';
-import { justMe, randomIntoParty, until } from './helpers/table.mjs';
+import { justMe, randomIntoParty, until, createMap } from './helpers/table.mjs';
 import { makeMap } from '../src/map/grid.js';
+import { tellAll, fightWords, depthFor } from '../src/table/account.js';
 import { news, knownFrom, spare, EVERY } from '../src/table/chronicle.js';
 
 const base = () => ({ map: { ...makeMap(6, 4), label: 'The mill' }, pos: { 'c:a': { x: 1, y: 1, sz: 1 } }, cards: { u: { card: { cid: 'a', name: 'Ash', cls: 'bard', level: 2 } } }, events: [], walks: [], world: { w: 'w', here: 'n1', places: {} }, clock: { t: 3600 }, combats: 0, enc: { phase: 'free' } });
@@ -40,4 +41,31 @@ test('MD-263: nothing hidden gets into the record; it outlasts a reload and goes
   await page.reload(); await page.waitForFunction(() => window.__pdTable && window.__pdTable.view().ready && window.__pdTable.view().game.map, null, { timeout: 15000 }); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'After the break.' }));
   await expect.poll(async () => JSON.stringify(await rec(page))).toContain('After the break.'); const more = await rec(page); expect(more.map(r => r.i)).toEqual(more.map((_, i) => i)); expect(more.filter(r => r.k === 'place')).toHaveLength(1); const ids = more.filter(r => r.k === 'event').map(r => r.e.id); expect(new Set(ids).size).toBe(ids.length);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/world', { w: 'one', here: '' }); t.submit('g/world', { clear: true }); }); await expect.poll(async () => JSON.stringify(await rec(page))).not.toContain('A quiet room.');
+});
+
+const row = (i, k, o = {}) => ({ i, k, ...o }), line = (i, e, o = {}) => row(i, 'event', { e: { id: 'e' + i, ...e }, ...o });
+const TALE = [row(0, 'place', { name: 'The mill', p: 'a' }), row(1, 'story', { how: 'note', id: 's.0', t: 'Beware.', from: 'a wall' }), line(2, { k: 'check', a: 'c:a', w: 'looks around' }),
+  row(3, 'frame', { f: 1, r: 1, pos: { 'm:Rat 1': [1, 1, 1], 'm:Rat 2': [2, 1, 1], 'c:a': [3, 1, 1] } }), line(4, { k: 'hit', a: 'c:a', t: 'm:Rat 1', n: 3 }, { f: 1, r: 1 }), line(5, { k: 'down', t: 'm:Rat 1' }, { f: 1, r: 1 }), line(6, { k: 'down', t: 'c:b' }, { f: 1, r: 2 }), line(7, { k: 'down', t: 'm:Rat 2' }, { f: 1, r: 3 }),
+  line(8, { k: 'loot', a: 'c:b', w: 'finds 3 gp' }), row(9, 'walk', { w: { key: 'c:a', path: [[1, 1], [2, 1]] } }), row(10, 'place', { name: 'The weir', p: 'b' }), row(11, 'place', { name: 'The mill', p: 'a' })];
+const told = (depth, want) => tellAll(TALE, depth, want).items.map(x => x.t === 'fight' ? 'fight' : (x.t === 'place' ? 'at ' : '') + x.row.i).join(' ');
+test('@quick MD-263: each depth adds rows between the ones that were there and takes none away; a fight is one line first', () => {
+  expect(told(1)).toBe('at 0 1 6 at 10 at 11'); expect(told(2)).toBe('at 0 1 fight 6 8 at 10 at 11'); expect(told(3)).toBe('at 0 1 2 fight 4 5 6 7 8 at 10 at 11'); expect(told(4)).toBe('at 0 1 2 fight 4 5 6 7 8 9 at 10 at 11');
+  const { items } = tellAll(TALE, 2), x = items.find(i => i.t === 'fight'); expect(fightWords(x.fight, () => 'Bo')).toEqual({ head: 'Fight against 2 × Rat', tail: '3 rounds, all of them fell, Bo went down' }); expect(x.rows.map(r => r.i)).toEqual([4, 5, 6, 7]); expect(items.at(-1).again).toBe(true);
+  expect([depthFor(TALE, 'e4'), depthFor(TALE, 'e2'), depthFor(TALE, 'e8')]).toEqual([3, 3, 2]);
+});
+test('@quick MD-263: a filter leaves out the rest, says how much, and keeps the places something happened in', () => {
+  expect(told(2, 'finds')).toBe('at 0 8'); expect(tellAll(TALE, 2, 'finds').out).toBe(2); expect(told(2, 'fights')).toBe('at 0 fight 6'); expect(told(3, 'c:a')).toBe('at 0 2 fight 4'); expect(told(1, 'story')).toBe('at 0 1');
+});
+for (const width of [390, 320]) test(`MD-263 at ${width} px: the book beside the compass opens the account; the depth keeps the place; a filter; a line of the log leads to itself`, async ({ app, page }) => {
+  await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=5' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1); await createMap(page);
+  await page.evaluate(() => { const t = window.__pdTable, k = 'c:' + Object.values(t.view().game.cards)[0].card.cid; t.submit('g/place', { key: k, x: 2, y: 2 }); t.submit('g/place', { key: 'm:Rat 1', x: 3, y: 2 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: k, total: 20 }, { key: 'm:Rat 1', total: 2 }] }); });
+  await page.evaluate(() => { const t = window.__pdTable, k = 'c:' + Object.values(t.view().game.cards)[0].card.cid; for (let i = 0; i < 30; i++) t.submit('g/elog', { text: 'x', ev: { k: 'hit', a: k, t: 'm:Rat 1', n: i + 1, w: 'club', x: `Club, ${i} to hit` } }); t.submit('g/saga', { fact: { id: 'pie', t: 'The ninth pie was the best one.', from: 'a thief', at: 'The pie stall' } }); });
+  const book = page.locator('[data-bookbtn]'), sheet = page.locator('[data-sheet="log"]'), depth = d => sheet.locator(`[data-depth="${d}"]`); await book.click(); await expect(depth('scenes')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('.slplace')).toHaveCount(1); await expect(sheet.locator('[data-fight]')).toContainText('Fight against a Rat'); await expect(sheet.locator('[data-how="fact"]')).toContainText('A thief · The pie stall'); await expect(sheet.locator('.tlone').first()).toBeHidden(); await page.screenshot({ path: `test-results/shots/story-scenes-${width}.png` });
+  await sheet.locator('[data-fight] summary').first().click(); await expect(sheet.locator('.tlone').first()).toBeVisible(); await page.screenshot({ path: `test-results/shots/story-open-${width}.png` });
+  await depth('turns').click(); const l = sheet.locator('.tlone').nth(12); await l.evaluate(n => n.scrollIntoView({ block: 'start' })); await page.locator('#tabledrawer .sbody').evaluate(b => { b.scrollTop -= 130; }); const y = async () => (await l.boundingBox()).y, was = await y(); await depth('detail').click(); expect(Math.abs(await y() - was)).toBeLessThan(80);
+  await expect(l).toContainText('to hit'); await page.screenshot({ path: `test-results/shots/story-detail-${width}.png` }); await sheet.locator('[data-storyfilter]').selectOption('story'); await expect(sheet.locator('.tlone')).toHaveCount(0); await expect(sheet.locator('.slout')).toContainText('left out');
+  expect(await page.locator('#tabledrawer .sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); expect(await sheet.locator('.slbar button:visible, .slbar select').evaluateAll(l => l.filter(n => n.getBoundingClientRect().height < 44).length)).toBe(0);
+  await page.locator('#tabledrawer .hsheet .sx').click(); await page.screenshot({ path: `test-results/shots/story-home-${width}.png` }); await page.locator('#tabledrawer [data-log] .ev', { hasText: 'ninth pie' }).click(); await expect(sheet.locator('.slstory.on')).toContainText('ninth pie');
+  await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('#tabledrawer [data-log] .ev[data-kind="hit"]').first().click(); await expect(sheet.locator('.tlone.on')).toBeInViewport();
 });
