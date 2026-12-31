@@ -491,7 +491,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (c.conc) letGo(t, key, pd);
       if (!spendSpell(now, key, c, pd) || !t.submit('g/cast', { key, name: c.name, time: 'action', level: c.at, innate: true, ...(on.length ? { on: on[0] } : {}) })) continue;
       if (c.kind === 'heal') { mendFoe(t, key, on[0], rollDice(c.dmg, rng), pd); continue; }   // MD-196
-      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...(s.area && c.push ? { push: c.push } : {}), ...(s.area && c.boon ? { boon: c.boon } : {}), ...lookOfSpell(c) };
+      const d = { by: key, spell: c.name, ...(c.save ? { save: c.save, dc: c.dc } : {}), ...(c.dmg ? { dmg: c.dmg, type: c.type, half: !!c.half } : {}), ...(c.cond ? { cond: c.cond, again: !!c.again } : {}), ...(s.area && c.push ? { push: c.push } : {}), ...(c.boon ? { boon: c.boon } : {}), ...lookOfSpell(c) };
       if (s.area) { castTemplate(t, { ...s.area, ...d }, rng); if (c.conc) holdOn(key, c, '', pd); } else { if (c.conc) holdOn(key, c, on[0], pd); castAt(t, d, on, c.dmg ? rollDice(c.dmg, rng) : undefined); }
     } else if (s.t === 'breath') {   // MD-150
       if (!acted() && useArea(t, key, s.spell, pd)) castTemplate(t, { ...s.area, ...areaSpell(key, s.spell) }, rng);

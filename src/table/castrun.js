@@ -12,6 +12,7 @@ import { soakOf, boostSave, payActs } from './powers.js';
 import { swallowsOf } from './conds.js';
 import { sweepOf } from './gullet.js';
 import { spellDie, spellsOn, drowsy, BOONS } from './boons.js';
+import { throwShield } from './foecast.js';
 import { shove } from './shove.js';
 import { crNum } from '../map/scene.js';
 import { resultOn } from './result.js';
@@ -93,6 +94,7 @@ function sleepers(g, x, all, pd) {
 export function applyHit(t, g, x, k, all, pd) {
   if (x.mend) { if (all) changeHp(t, g, k, 'heal', all, pd, true, null, true); t.submit('g/elog', { text: `${x.spell} reaches ${nameOf(g, k)} too.`, ev: false }); return `${nameOf(g, k)} is healed`; }   // MD-140: how much is not said (healRule)
   if (x.boon === 'sleep') { const yes = sleepers(g, x, all, pd).includes(k); if (yes) t.submit('g/boon', { by: x.by || '', name: 'sleep', on: [k] }); else t.submit('g/elog', { text: `${nameOf(g, k)} stays awake.`, ev: { k: 'save', t: k, w: 'stays awake', x: x.spell } }); return `${nameOf(g, k)} ${yes ? 'falls asleep' : 'stays awake'}`; }
+  if (x.spell === BOONS.shield.stops && k[0] === 'm' && (spellsOn(g, k).shield || throwShield(t, k, pd))) { t.submit('g/elog', { text: `${nameOf(g, k)}'s Shield stops ${x.spell}.`, ev: { k: 'save', t: k, w: 'is behind a Shield: nothing gets through', x: x.spell } }); return `${nameOf(g, k)} takes nothing: Shield`; }   // MD-233
   const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k], k) : undefined, why = '';
   const slips = n !== undefined && n !== takes(x, all, saved, g, (x.degs || {})[k]) ? ' (Evasion)' : '';   // MD-191
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { if (r.why === 'immune') shrugged(k, x.type); n = r.applied; why = r.why ? ` (${r.why})` : ''; } }

@@ -15,6 +15,7 @@ import { spellDie } from '../src/table/boons.js';
 import { condsIn, edges } from '../src/table/stance.js';
 import { gripOf } from '../src/table/conds.js';
 import { legalActions } from '../src/table/palette.js';
+import { bestSpell } from '../src/table/castplan.js';
 import { tickCast } from '../src/table/castrun.js';
 
 const M = Object.fromEntries(normalizePack(PACK_SRD51).pack.monsters.map(m => [m.name, m]));
@@ -34,7 +35,7 @@ function world(foes, heroes, { map = makeMap(30, 20), fails = true } = {}) {
 const AFAR = { name: 'Spiritual Weapon', dmg: '1d8+1', type: 'force', bonus: 3, fly: 20, fight: 1, end: 10, x: 29, y: 19 };
 
 test('@quick MD-167: the table of spells says what the stat blocks say', () => {
-  const names = Object.keys(M).filter(n => spells(n)); expect(names.length).toBe(24);
+  const names = Object.keys(M).filter(n => spells(n)); expect(names.length).toBe(25);
   for (const n of names) {
     const S = spells(n), text = TEXT[n].traits.find(([w]) => /Spellcasting/.test(w))[1].replace(/\s+/g, ' '); if (S.dc) expect(text, n).toContain(`spell save DC ${S.dc}`); else expect(S.list.every(s => !s.save)).toBe(true); if (S.list.some(s => s.kind === 'attack')) expect(text, n).toContain(`+${S.hit} to hit with spell attacks`);
     for (const [lv, k] of Object.entries(S.slots || {})) expect(text, `${n}, level ${lv}`).toMatch(new RegExp(`${lv}(st|nd|rd|th) level \\(${k} slots?\\)`));
@@ -101,6 +102,16 @@ test('@quick MD-232: a drow outlines the party in light, once a day; a dust meph
   const w = world({ 'm:Elf, Drow 1': { x: 2, y: 5 }, 'm:Bugbear 1': { x: 4, y: 9 }, 'm:Bugbear 2': { x: 4, y: 1 } }, { ada: { x: 13, y: 5 }, bo: { x: 14, y: 6 } }); await w.turn(); await settle(w); expect(caught(w, 'faerie-fire')).toEqual(['c:ada', 'c:bo']); expect(edges(w.t.g, 'm:Bugbear 1', 'c:ada').adv.join()).toContain('Faerie Fire'); w.rows[0].holds = undefined; expect(foeSpells(w.t.g, 'm:Elf, Drow 1', w.pd)).toEqual([]);
   const nap = async (hp, species = 'Human') => { const m = world({ 'm:Dust Mephit 1': { x: 6, y: 5 } }, { ada: { x: 17, y: 5 }, bo: { x: 18, y: 6 } }); m.pd.bag.characters = ['ada', 'bo'].map(id => ({ id, name: id, species: id === 'bo' ? species : 'Human', hp: { cur: hp, max: 40 } })); await m.turn(); await settle(m); return m; };
   expect(caught(await nap(8), 'sleep')).toEqual(['c:ada', 'c:bo']); expect(caught(await nap(8, 'High Elf'), 'sleep')).toEqual(['c:ada']); expect((await nap(40)).did('g/cast')).toEqual([]);
+});
+test('@quick MD-233: a cult fanatic commands a hero to grovel, early in a fight, and nobody twice at once; a deep gnome blinds', async () => {
+  const F = 'm:Cult Fanatic 1', start = () => { const w = world({ [F]: { x: 2, y: 5 } }, { ada: { x: 13, y: 5 } }); w.rows[0].blade = { ...AFAR }; w.rows[0].cast = { 2: 3 }; return w; };
+  const w = start(); await w.turn(); expect(w.did('g/cast')).toEqual([expect.objectContaining({ name: 'Command', on: 'c:ada' })]); expect(w.did('g/tpl')[0]).toMatchObject({ on: 'c:ada', boon: 'command', save: 'wis', dc: 11 }); expect(w.rows[0].cast).toEqual({ 1: 1, 2: 3 }); expect(w.rows[0].holds).toBeUndefined(); await settle(w); expect(caught(w, 'command')).toEqual(['c:ada']);
+  expect(bestSpell(w.t.g, F, foeSpells(w.t.g, F, w.pd)).spell.name, 'not twice').not.toBe('Command'); const late = start(); late.t.g = { ...late.t.g, enc: { ...late.t.g.enc, round: 4 } }; await late.turn(); expect(late.did('g/cast').map(c => c.name)).not.toContain('Command');
+  const G = 'm:Gnome, Deep (Svirfneblin) 1', b = world({ [G]: { x: 2, y: 5 } }, { ada: { x: 8, y: 5 } }); expect(foeSpells(b.t.g, G, b.pd)).toEqual([expect.objectContaining({ name: 'Blindness/Deafness', dc: 11 })]); await b.turn(); await settle(b); expect(b.did('g/cast').map(c => c.name)).toEqual(['Blindness/Deafness']); expect(condsIn(b.t.g, 'c:ada')).toContain('blinded');
+});
+test('@quick MD-233: a mage throws up a Shield against Magic Missile and takes nothing; without a slot, or a reaction, it is hurt', async () => {
+  const M1 = 'm:Mage 1', shot = async prep => { const w = world({ 'm:Goblin 1': { x: 2, y: 9 }, [M1]: { x: 2, y: 5 } }, { ada: { x: 8, y: 5 } }); prep(w); w.pd.damageFor = (_, n) => ({ applied: n }); w.t.submit('g/tpl', { shape: 'sphere', x: 2, y: 5, dir: 0, size: 5, by: 'c:ada', spell: 'Magic Missile', on: M1, dmg: '3d4+3', type: 'force', n: 10, auto: true }); await settle(w); return [w.rows[1].hp.cur, (w.rows[1].cast || {})[1] | 0, w.t.g.elog.join(' ')]; };
+  const up = await shot(() => {}); expect(up.slice(0, 2)).toEqual([60, 1]); expect(up[2]).toContain("Mage 1's Shield stops Magic Missile."); expect((await shot(w => { w.rows[1].cast = { 1: 4, 2: 3, 3: 3, 4: 3, 5: 1 }; }))[0]).toBe(50); expect((await shot(w => { w.t.g = { ...w.t.g, reacted: { [M1]: w.t.g.enc.round } }; }))[0]).toBe(50);
 });
 test('MD-167: in the game itself a cult fanatic casts Hold Person on its turn; nobody stays held once it has fallen', async ({ page, app }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);

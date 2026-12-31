@@ -21,7 +21,7 @@ function areas(g, key, s) {
   for (const k of foesOf(g, key)) { const f = g.pos[k], z = f.sz || 1; if (clear(g.map, p, f, D)) for (const x of [f.x, f.x + z]) for (const y of [f.y, f.y + z]) if (originOk(p, s, x, y)) out.set(x + ',' + y, { shape: s.shape, x, y, dir: 0, size: s.size }); }
   return [...out.values()];
 }
-const HARM = { paralyzed: 16, stunned: 16, blinded: 7, restrained: 6, frightened: 5, poisoned: 5 };
+const HARM = { paralyzed: 16, stunned: 16, blinded: 7, restrained: 6, frightened: 5, poisoned: 5 }, LAID = { command: 8, blindness: 7 };   // MD-233: a lost turn, a hero who cannot see
 /** MD-150: where a breath weapon does the most from where `key` stands: {spell, area, on, worth}, or null. Never over one of its own, over somebody lying there, or through a wall. `worth` is in points of damage; a condition that is there already is worth nothing. */
 export function bestArea(g, key, list, { immune = () => false } = {}) {
   let best = null; const p = g.pos[key], n = p.sz || 1, foes = foesOf(g, key), D = distOf(g), deg = (x, y) => (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
@@ -75,8 +75,9 @@ export function bestSpell(g, key, list, { hp = {}, focus = '', immune = () => fa
   for (const s of list) {
     if (!['attack', 'save', 'sure', 'area'].includes(s.kind)) continue;   // MD-196: healing and the weapon in the air are planned apart (bots.js)
     if (s.kind === 'area') { if (s.range) for (const a of areas(g, key, s, foes)) { const hit = targets(a, g.pos).filter(k => ((g.dying || {})[k] || {}).st !== 'dead' && !(g.enc && g.enc.down && g.enc.down[k] && k[0] === 'm')), on = hit.filter(k => !immune(k, s.type)); if (on.length && hit.every(k => foes.includes(k))) try1({ spell: s, area: a, on, worth: on.length * average(s.dmg) * (s.half ? .8 : .6) - (s.price || 0) }); } continue; }
-    const each = s.kind === 'attack' ? average(s.dmg) * Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * (close && !s.touch ? .6 : 1) : s.kind === 'sure' ? average(s.dmg) : (s.dmg ? average(s.dmg) * (s.half ? .8 : .6) : 0) + (s.cond ? (HARM[s.cond] || 4) * .6 : 0);
-    const k = foes.filter(k => gap(p, g.pos[k], D) <= s.range && clear(g.map, p, g.pos[k], D) && !immune(k, s.type || s.cond) && !(s.cond && (valsOf(g, k)[s.cond] || marksOn(g, k)[s.cond]))).sort((a, b) => (b === focus) - (a === focus) || (hp[a] ?? 1) - (hp[b] ?? 1) || gap(p, g.pos[a], D) - gap(p, g.pos[b], D) || (a < b ? -1 : 1))[0];
+    const each = s.kind === 'attack' ? average(s.dmg) * Math.max(.05, Math.min(.95, (s.bonus + 5) / 20)) * (close && !s.touch ? .6 : 1) : s.kind === 'sure' ? average(s.dmg) : (s.dmg ? average(s.dmg) * (s.half ? .8 : .6) : 0) + (s.cond ? (HARM[s.cond] || 4) * .6 : 0) + (s.boon ? (LAID[s.boon] || 4) * .6 : 0);
+    if (s.boon && (!g.enc || g.enc.round > 3)) continue;   // as with the spells that hinder a group: early in a fight
+    const k = foes.filter(k => gap(p, g.pos[k], D) <= s.range && clear(g.map, p, g.pos[k], D) && !immune(k, s.type || s.cond) && !(s.cond && (valsOf(g, k)[s.cond] || marksOn(g, k)[s.cond])) && !(s.boon && Object.keys(spellsOn(g, k)).some(n => (BOONS[n] || {}).conds))).sort((a, b) => (b === focus) - (a === focus) || (hp[a] ?? 1) - (hp[b] ?? 1) || gap(p, g.pos[a], D) - gap(p, g.pos[b], D) || (a < b ? -1 : 1))[0];
     if (k) try1({ spell: s, on: [k], worth: each - (s.price || 0) });
   }
   return best;
