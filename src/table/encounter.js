@@ -2,7 +2,7 @@
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
-import { isMonsterKey, isOut, isLost, tidOf, roundOf, reactionSpent, activeKey } from './turns.js';
+import { isMonsterKey, isOut, isLost, tidOf, activeKey } from './turns.js';
 import { addBody } from './bodies.js';
 import { distOf } from './range.js';
 import { groundFor } from './mire.js';
