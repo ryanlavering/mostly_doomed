@@ -5,6 +5,7 @@
 import { normalizeCharacter } from '../characters.js';
 import { host } from '../table/host.js';
 import { placeOf } from '../table/tally.js';
+import { forget } from '../table/chronicle.js';
 
 export const TABLE_KEY = 'md.game_table/v1', HERE = 'md.save.here', FORMAT = 'mostly-doomed-game', VERSION = 1, BIGGEST = 8e6;
 const ALSO = ['md.table.cid', 'md.table.hand', 'md.table.held', 'md.table.boons'];   // the game on the table, without its room in the name
@@ -51,7 +52,9 @@ const open = () => new Promise((res, rej) => { const r = indexedDB.open('mostlyd
 async function run(mode, fn) { const db = await open(); try { return await new Promise((res, rej) => { const tx = db.transaction('games', mode), q = fn(tx.objectStore('games')); tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('not saved')); }); } finally { db.close(); } }
 export const all = async () => { try { return (await run('readonly', s => s.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } };
 const get = id => run('readonly', s => s.get(id)), store = rec => run('readwrite', s => s.put(rec));
-export const remove = id => run('readwrite', s => { s.delete(id); });
+const drop = id => run('readwrite', s => { s.delete(id); });
+/** Deleted by hand: what was written down of that game goes too (MD-263). */
+export async function remove(id) { const r = await get(id); await drop(id); if (r) await forget(r.room); }
 export async function rename(id, name) { const r = await get(id); if (r) await store({ ...r, name: str(name, 60) }); }
 const newId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export async function addFile(text) { const r = fromFile(text); if (r.error) return r; const rec = { ...r.rec, id: newId() }; await store(rec); return { rec }; }
@@ -74,7 +77,7 @@ export async function load(t, id) {
   const c = cleanRecord(await get(id)); if (c.error) return c; const ran = t.active; if (ran) try { await aside(t); } catch (e) { console.warn('save game', e); return again('failed'); }
   const bag = bagOf(), was = bag.characters; bag.characters = together(bag.characters || [], c.rec); bag.init = c.rec.init || { rows: [], turn: 0, round: 1 };
   if (!put(localStorage, c.rec)) { bag.characters = was; bag.init = { rows: [], turn: 0, round: 1 }; return again('full'); }
-  host().save(); try { localStorage.setItem(HERE, JSON.stringify({ room: c.rec.room, name: c.rec.name })); } catch {} await remove(id); return again('play');
+  host().save(); try { localStorage.setItem(HERE, JSON.stringify({ room: c.rec.room, name: c.rec.name })); } catch {} await drop(id); return again('play');
 }
 /** What the page before a reload asked for: 'new', 'join', 'play'; 'failed' or 'full' when it did not work; or ''. Once. */
 export function asked() { try { const v = sessionStorage.getItem('md.save.then') || ''; sessionStorage.removeItem('md.save.then'); return v; } catch { return ''; } }

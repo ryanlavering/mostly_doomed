@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Nothing built yet.
+Status: accepted, 2026-12-31. Step 1 (the record, src/table/chronicle.js) is built; nothing shows it yet.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -44,9 +44,9 @@ Rules:
 
 - **Public only.** It is written from the public state (`pubOf`, `cleanEvent`), never from the DM's record. What was hidden at the time is not in it, also not afterwards. A test plays a scene with secrets and searches the record for them, as `tests/table-secrets.spec.mjs` does for the ops.
 - **On each device, by itself.** Not an op and not in the snapshot sent to others: every device sees the same public state and writes its own. Who joins late has the account from then on; sending the earlier part along is a later step.
-- **In IndexedDB** (`md.chronicle.<room>`), because localStorage is shared by everything and small. When it cannot be written the game goes on without it, and the page says so.
-- **Bounded.** The size per hour of Full auto play is to be measured first. When a game grows too large, the oldest walks go first, then their rounds; chapters, story and turning points stay.
-- **Saved games** carry it along; deleting a game deletes it.
+- **In IndexedDB** (database `mostlydoomed.chronicle`, a row under room and number), because localStorage is shared by everything and small. When it cannot be written the game goes on without it, and the page says so.
+- **Bounded.** Measured at the fastest speed, where most happens: about 600 rows and 105 KB in 110 seconds, so some 3 MB an hour; at normal speed far less. A game keeps at most 24,000 rows. Past that the oldest walks go first, then the frames within a fight, steps, other lines of the log and the remaining frames; chapters and story stay.
+- **Saved games** keep theirs on the device; deleting a game deletes it, and a new game at the same table starts a new one. A game saved to a file does not carry it yet (step 5).
 
 ## One account, four depths
 

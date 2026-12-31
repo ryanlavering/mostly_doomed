@@ -94,6 +94,7 @@ import { dmCall } from './allow.js';
 import { cardFor, hexOf, isSolo, renderWho, PARTY_CSS } from './party.js';   // PD-451
 import { uidOf, firstOf, isMine, entriesOf, guestEntry, isGuests, guestly } from './owners.js';
 import { inHand, putAway, handEntry, setShut } from './hand.js';
+import { note as chronicle } from './chronicle.js';   // MD-263
 import { ensureCover, tickPhone, several, onePerson, setOnePerson } from './phone.js';   // MD-19
 
 const POLL_MS = 500;
@@ -356,6 +357,7 @@ function renderGame({ table: t, view, $ }) {
 
 function wireWhispers(table) {
   table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), saga: exportSaga(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
+  table.on('state', () => chronicle(table));
   table.on('refused', ({ k, late }) => { const v = table.view(), g = v.game; if (late) stripNote(table, 'Some of what you did while away came too late, and was left out.'); else if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
