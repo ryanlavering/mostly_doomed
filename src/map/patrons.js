@@ -5,7 +5,7 @@ import { bandOf } from './bands.js';
 import { person } from './people.js';
 
 /** dc: to win one over; near: within so many squares they feel crowded; brawl: how likely the next one who comes that close after a warning has a fight on their hands. */
-export const TEMPERS = [{ id: 'easy', dc: 9, near: 0, brawl: 0 }, { id: 'touchy', dc: 11, near: 1, brawl: .15 }, { id: 'surly', dc: 14, near: 2, brawl: .35 }];
+export const TEMPERS = [{ id: 'easy', dc: 9, near: 0, brawl: 0 }, { id: 'touchy', dc: 11, near: 1, brawl: .05 }, { id: 'surly', dc: 14, near: 2, brawl: .1 }];
 /** How often a tavern that is no safe stop is a peaceful one until somebody spoils it. */
 export const PEACE = .85;
 /** Somebody to sit in a tavern: a person of ordinary size. */
