@@ -51,6 +51,8 @@ export function heroHarm(spells, attacks, spare = true, thrift = 1) {
 const HOLDS = { 'hold-person': [6, 3], 'hold-monster': [6, 3], laughter: [4, 2], blindness: [3, 1.5], command: [3, 1] };
 /** MD-206: the spells that hinder everybody in an area (they name what they leave: `boon`). One needs concentration that is free. */
 export const heroHinder = (spells, spare = true, thrift = 1) => (spells || []).filter(s => spare && (s.kind === 'area' ? s.boon : HOLDS[s.boon] && s.save) && s.time === 'action' && !s.acts && !s.innate && !s.ends && s.slots.length).map(s => ({ ...s, at: s.slots[0], price: (2 + 2 * s.slots[0]) * thrift, ...(s.dmg ? { dmg: diceAt(s.dmg, s, s.slots[0]) } : {}) }));
+/** MD-232: a monster's, from foeSpells. */
+export const foeHinder = casts => casts.filter(s => s.kind === 'area' && s.boon).map(s => ({ ...s, price: 2 + 2 * Math.max(1, s.at) }));
 /** Where one of them does the most: {spell, area, on, worth}, or null; `worth` in points of damage. Early in a fight, on two foes or a tough one, and never over a friend. `points`: hit points of the foes that can fall asleep. */
 export function bestHinder(g, key, list, { hp = {}, points = {}, immune = () => false, tough = () => false } = {}) {
   let best = null; const foes = foesOf(g, key), side = Math.min(5, 1 + alliesOf(g, key).length); if (!g.enc || g.enc.round > 3) return null;

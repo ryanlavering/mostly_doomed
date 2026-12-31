@@ -9,6 +9,7 @@ import { distOf, gap, clear } from './range.js';
 import { changeHp } from './hppane.js';
 import { healRule } from './allow.js';
 import { spellsOn, spellDie } from './boons.js';
+import { mires } from './mire.js';
 
 const loose = new Map();   // for a creature without a row
 const keep = (key, pd) => { const r = rowOf(key, pd); if (r) return r; if (!loose.has(key)) loose.set(key, {}); return loose.get(key); };
@@ -19,7 +20,7 @@ export function foeSpells(g, key, pd) {
   const S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(key.slice(2).replace(/\s+\d+$/, '')); if (!S) return [];
   const row = keep(key, pd), used = row.cast || {}, out = [];
   for (const s of S.list) {
-    if (s.conc && row.holds && (s.kind === 'boon' || !row.holds.boon)) continue;   // MD-231: it lets go of a shield of faith to hold somebody
+    if (s.conc && row.holds && (s.boon || !row.holds.boon)) continue;   // MD-231: it lets go of a shield of faith to hold somebody
     let at = s.level, pay = ''; if (s.day) { if ((used[s.name] | 0) >= s.day) continue; pay = s.name; }
     else if (s.level) { at = Object.keys(S.slots || {}).map(Number).sort((a, b) => a - b).find(n => n >= s.level && (used[n] | 0) < S.slots[n]); if (!at) continue; pay = String(at); }
     out.push({ ...s, at, pay, ...(s.dmg ? { dmg: higher(s, at - s.level) } : {}), ...(['attack', 'blade'].includes(s.kind) ? { bonus: S.hit } : s.save ? { dc: S.dc } : {}) });
@@ -82,7 +83,7 @@ export function swingBlade(t, key, aim, pd) {
 }
 /** It concentrates from now on. */
 export function holdOn(key, s, on, pd) { const row = keep(key, pd); row.holds = { spell: s.name, cond: s.cond || '', ...(s.boon ? { boon: s.boon } : {}), on, hp: row.hp ? row.hp.cur : 0 }; try { pd.save(); } catch {} }
-/** MD-231: the friends its Bless or Shield of Faith is on. */
+/** MD-231: whom its spell is on: a Bless, vines. */
 const blessedBy = (g, key, boon) => Object.keys(g.boons || {}).filter(k => (spellsOn(g, k)[boon] || {}).by === key);
 /** MD-231: a spell on its friends, with its slot: Bless for the action, Shield of Faith for the bonus action. False when it cannot. */
 export function favour(t, key, s, on, pd) {
@@ -90,7 +91,12 @@ export function favour(t, key, s, on, pd) {
   if (t.submit('g/boon', { key, name: s.boon, on: to })) holdOn(key, s, to[0], pd); return true;
 }
 /** It gives up the one it concentrates on for another. */
-export function letGo(t, key, pd) { const row = keep(key, pd), h = row.holds; if (!h || !h.boon) return; delete row.holds; const on = blessedBy(t.view().game, key, h.boon); if (on.length) t.submit('g/boon', { name: h.boon, on, end: true }); }
+export function letGo(t, key, pd) { const row = keep(key, pd), h = row.holds; if (!h || !h.boon) return; delete row.holds; endBoon(t, key, h.boon); }
+/** The spell is over for everybody it is on, and so is the ground it left (MD-232). */
+function endBoon(t, key, boon) {
+  const g = t.view().game, on = blessedBy(g, key, boon); if (on.length) t.submit('g/boon', { name: boon, on, end: true });
+  for (const a of mires(g)) if (a.by === key && a.boon === boon) t.submit('g/boon', { name: boon, area: a.id, end: true });
+}
 /** Concentration, every tick on the DM's device. Over when the caster is down or helpless, or fails a Constitution save (10, or half of what it took); the spell's condition then ends. Over too when nobody is held any more. */
 export async function tickHolds(t, g, pd) {
   readBlades(t); if (!g.enc || g.enc.phase !== 'combat') { let had = false; for (const x of loose.values()) { had = had || !!x.blade; delete x.blade; } if (had) keepBlades(t); }   // MD-197: the fight is over: nothing of it goes into another game
@@ -98,9 +104,9 @@ export async function tickHolds(t, g, pd) {
     const h = row.holds, key = 'm:' + row.name; if (!h || row.asks) continue;
     const drop = () => { delete row.holds; try { pd.save(); } catch {} };
     if (!g.enc || g.enc.phase !== 'combat') { drop(); continue; }
-    if ((g.tpl || []).some(x => x.by === key && x.spell === h.spell && x.on === h.on && x.saves[h.on] === undefined)) continue;   // still to be saved against
-    const on = h.boon ? blessedBy(g, key, h.boon) : null; if (on ? !on.length : !condsIn(g, h.on).includes(h.cond)) { drop(); continue; }
-    const end = why => { drop(); if (on) t.submit('g/boon', { name: h.boon, on: blessedBy(t.view().game, key, h.boon), end: true }); else t.submit('g/cond', { key: h.on, name: h.cond, on: false }); t.submit('g/elog', { text: `${row.name} ${why} ${h.spell}.`, ev: { k: 'talk', a: key, w: `${why} ${h.spell}` } }); };
+    if ((g.tpl || []).some(x => x.by === key && x.spell === h.spell && (h.boon ? x.boon === h.boon : x.on === h.on && x.saves[h.on] === undefined))) continue;   // still to be saved against
+    const on = h.boon ? blessedBy(g, key, h.boon) : null; if (on ? !on.length : !condsIn(g, h.on).includes(h.cond)) { drop(); if (on) endBoon(t, key, h.boon); continue; }
+    const end = why => { drop(); if (on) endBoon(t, key, h.boon); else t.submit('g/cond', { key: h.on, name: h.cond, on: false }); t.submit('g/elog', { text: `${row.name} ${why} ${h.spell}.`, ev: { k: 'talk', a: key, w: `${why} ${h.spell}` } }); };
     if (row.dead || !g.pos[key] || isOut(g, key) || helpless(g, key)) { end('can no longer keep up'); continue; }
     const cur = row.hp ? row.hp.cur : 0, took = h.hp - cur; if (took <= 0) { h.hp = cur; continue; }
     h.hp = cur; const dc = Math.max(10, Math.floor(took / 2)); Object.defineProperty(row, 'asks', { value: true, configurable: true, enumerable: false });
