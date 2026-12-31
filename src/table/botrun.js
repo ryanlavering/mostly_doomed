@@ -83,7 +83,8 @@ export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) r
 
 /** A swarm at half its hit points or fewer bites with fewer dice; its stat block says so in words. Those words are then done with, whatever the swarm's state. */
 const THINNED = /\s*Or \d+ \(([^)]+)\) \w+ damage if the swarm has half of its hit points or fewer\.\s*/i;
-export function swarmed(a, hp, max) { const m = THINNED.exec(a.rider || ''); return m ? { ...a, rider: a.rider.replace(THINNED, ' ').trim(), ...(hp * 2 <= max ? { damage: m[1].replace(/\s/g, '') } : {}) } : a; }
+/** A swarm's attack: half the dice at half its hit points; the book's next section, run on into the text ("Variant: Insect Swarms …", MD-247), is no part of the hit. */
+export function swarmed(a, hp, max) { const m = THINNED.exec(a.rider || ''); return m ? { ...a, rider: a.rider.replace(THINNED, ' ').replace(/\s*\bVariant: .*$/s, '').trim(), ...(hp * 2 <= max ? { damage: m[1].replace(/\s/g, '') } : {}) } : a; }
 /** What raising the shield in hand would add to the AC, 0 for none or when it is up already. */
 export const shieldFor = (g, key, pd) => { const T = rulesetOfTable(g).turn, foe = isMonsterKey(key); return shieldAc(g, key) || !T.stanceCost('raise') || isAlly(key) ? 0 : T.raises(foe ? { foe, name: key.slice(2) } : { shield: (((pd && pd.handsOf && pd.handsOf(key.slice(2))) || []).find(h => h.kind === 'shield' && h.state === 'held') || {}).name }); };
 /** A bot's last action: the shield goes up, rather than a third Strike that hardly ever hits. */

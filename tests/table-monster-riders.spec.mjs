@@ -61,7 +61,7 @@ test('@quick run 15: healing starts on the fallen, then on whoever lost the most
 });
 test('@quick a swarm at half its hit points bites with half the dice, and the rule is not read out in the log', () => {
   const swarms = P.monsters.filter(m => /^Swarm/.test(m.name)); expect(swarms.length).toBeGreaterThan(4);
-  for (const m of swarms) { const T = table(m.name), row = T.pd.bag.init.rows[0], a = m.attacks[0], dice = cur => { row.hp = { cur, max: 21 }; const x = meOf(T.g, T.key, T.pd).attacks[0]; expect(x.rider || '', m.name).not.toMatch(/half of its hit points/); return x.dmg; };
+  for (const m of swarms) { const T = table(m.name), row = T.pd.bag.init.rows[0], a = m.attacks[0], dice = cur => { row.hp = { cur, max: 21 }; const x = meOf(T.g, T.key, T.pd).attacks[0]; expect(x.rider || '', m.name).not.toMatch(/half of its hit points|Variant:/); return x.dmg; };
     expect(dice(21), m.name).toBe(a.damage); expect(dice(11), m.name).toBe(a.damage); expect(dice(10), m.name).toBe(/\((\d+d\d+)\)/.exec(a.rider)[1]); }
   const T = table('Swarm of Rats'); expect(T.hit()).not.toMatch(/half of its/); expect(meOf(T.g, T.key, T.pd).attacks[0].rider).toBeFalsy();
   { const V = table('Swarm of Poisonous Snakes'); expect(meOf(V.g, V.key, V.pd).attacks[0].rider).toMatch(/^The target must make a/); }   // the rest of the rider stays
