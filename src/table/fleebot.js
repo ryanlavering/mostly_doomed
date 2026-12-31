@@ -20,11 +20,11 @@ export function standChance(g, key, nerve, frac = 1) {
 export function castVote(g, key, nerve, frac, rng = Math.random) { const p = standChance(g, key, nerve, frac), n = 1 + Math.floor(rng() * 100); return { v: n <= p ? 'stand' : 'flee', why: `${p}% to stand, rolled ${n}` }; }
 
 /** The nearest way out the party has seen, for all who are up together: {x, y, dir}, or null. `entries`: the ways of the DM's map; out of doors the edge of the map is one too. */
-export function nearestWay(g, entries = [], out = false) {
+export function nearestWay(g, entries = [], out = false, shun = new Set()) {   // shun: sides that lead back to enemies they ran from: worth 80 ft of a detour each (MD-246)
   const m = g.map, reach = voters(g).map(k => walks(m, g.pos[k], [], 400)); if (!reach.length) return null;
   const cells = entries.map(e => ({ x: e.x, y: e.y, dir: wayDir(m, e) })).filter(e => kindAt(m, e.x, e.y) !== 'u');
   if (out) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (Math.min(x, y, m.w - 1 - x, m.h - 1 - y) === 0 && ['o', 'd'].includes(m.cells[y * m.w + x])) cells.push({ x, y, dir: wayDir(m, { x, y }) });
-  let best = null; for (const c of cells) { const ft = reach.map(w => (w.get(c.x + ',' + c.y) || { ft: null }).ft); if (ft.every(f => f === null)) continue; const sum = ft.reduce((a, f) => a + (f ?? 500), 0); if (!best || sum < best.sum) best = { ...c, sum }; }
+  let best = null; for (const c of cells) { const ft = reach.map(w => (w.get(c.x + ',' + c.y) || { ft: null }).ft); if (ft.every(f => f === null)) continue; const sum = ft.reduce((a, f) => a + (f ?? 500), 0) + (shun.has(c.dir) ? 80 * ft.length : 0); if (!best || sum < best.sum) best = { ...c, sum }; }
   return best && { x: best.x, y: best.y, dir: best.dir };
 }
 

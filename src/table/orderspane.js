@@ -2,6 +2,7 @@
 import { gi } from '../art/icons.js';
 import { listeners, mayTarget, orderWords, whoIsDeaf, guestMay } from './orders.js';
 import { nearestWay } from './fleebot.js';
+import { ranFrom } from './journey.js';
 import { waysFrom, depthNow } from './journey.js';
 import { isSolo } from './party.js';
 import { nameOf } from './flight.js';
@@ -24,7 +25,7 @@ export function order(t, g, d) {
 /** Every tick on the table's device: a guest's call is weighed here. */
 export function tickCalls(t, g) {
   for (const what of (g.orders && g.orders.weigh) || []) {
-    const now = t.view().game, at = what === 'will' && now.orders && now.orders.will === 'flee' ? nearestWay(now, entries(t), outside(now)) : null;
+    const now = t.view().game, at = what === 'will' && now.orders && now.orders.will === 'flee' ? nearestWay(now, entries(t), outside(now), ranFrom(t)) : null;
     t.submit('g/order', { k: 'heard', what, deaf: heeding(now, host()), ...(at || {}) });
   }
 }
@@ -37,7 +38,7 @@ export function choicesNow(t, g) {
   const o = g.orders || {}, l = [], call = visitor(t, g);
   if (fight(g)) {
     const run = g.flight && g.flight.st === 'flee'; if (o.will !== 'stand' && !(run && g.flight.out.length)) l.push({ v: 'stand', label: 'Stand and fight', d: { k: 'stand' } });
-    const at = !run && (call ? o.will !== 'flee' && {} : nearestWay(g, entries(t), outside(g))); if (at) l.push({ v: 'flee', label: 'Flee', d: { k: 'flee', ...at } });
+    const at = !run && (call ? o.will !== 'flee' && {} : nearestWay(g, entries(t), outside(g), ranFrom(t))); if (at) l.push({ v: 'flee', label: 'Flee', d: { k: 'flee', ...at } });
     if (!run) for (const k of g.enc.order) if (o.foe !== k && mayTarget(g, k)) l.push({ v: k, label: nameOf(g, k), d: { k: 'foe', key: k }, group: 'Target' });
   } else if (call) l.push({ v: 'explore', label: 'Explore: tap a square on the map', d: null });   // no way out of the scene for a guest
   else if (isSolo(t, t.view())) {

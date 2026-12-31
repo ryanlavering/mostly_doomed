@@ -67,6 +67,7 @@ test('@quick bots vote by alignment, class and species, and the dice decide', ()
 });
 test('@quick the nearest way out for all together, seen ones only; out of doors the edge counts', () => {
   const g = down(fight(), 'c', 'd'), ways = [{ x: 23, y: 3, name: 'Far' }, { x: 0, y: 3, name: 'Near' }]; expect(nearestWay(g, ways)).toEqual({ x: 0, y: 3, dir: 'w' }); expect(nearestWay(g, [])).toBe(null); expect(nearestWay(g, [], true).dir).toBe('n');
+  expect(nearestWay(g, ways, false, new Set(['w']))).toEqual({ x: 23, y: 3, dir: 'e' }); expect(nearestWay(g, [ways[1]], false, new Set(['w']))).toEqual({ x: 0, y: 3, dir: 'w' });   // MD-246: back to those they ran from only when there is no other way
   const m = { ...g.map, cells: [...g.map.cells] }; m.cells[3 * 24] = 'u'; expect(nearestWay({ ...g, map: m }, ways)).toEqual({ x: 23, y: 3, dir: 'e' });
   const wall = makeMap(24, 7); for (let y = 0; y < 7; y++) setKind(wall, 3, y, 's'); expect(nearestWay({ ...g, map: wall }, ways)).toEqual({ x: 23, y: 3, dir: 'e' });
 });

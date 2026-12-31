@@ -1,6 +1,7 @@
 /* MD-53: the vote to stand or flee, on screen and by itself (the rules: flight.js; the bots: fleebot.js). The DM's device names the way out, because only it knows where the ways are; the op carries none the party has not seen. */
 import { voteOpen, gotAway, voters, tied, tallyOf, wayWords, names, nameOf, halfWords } from './flight.js';
 import { castVote, nearestWay } from './fleebot.js';
+import { ranFrom } from './journey.js';
 import { decides, playsItself } from './decide.js';
 import { dmCall } from './allow.js';
 import { undoPending } from './undo.js';
@@ -24,7 +25,7 @@ const tieId = g => `flight:${sort(g.flight)}${g.flight.n}:${g.flight.downs}:${g.
 export function tickFlight(t, g, me, isDM, now = Date.now(), rng = Math.random) {
   if (isDM && voteOpen(g) && g.halt && g.flight.hold) tieClock(tieId(g), true);
   if (!voteOpen(g) || g.halt || undoPending() || dmCall(g, g.dm || t.view().host)) return;
-  const f = g.flight; if (!f.at) { if (isDM) { const way = f.quiet ? wayPast(t, g) : nearestWay(g, (loadLocal(t) || {}).entries || [], !!(g.map.mood && g.map.mood.out)); if (way === undefined) return; t.submit('g/flightway', way ? { ...way, ...(playsItself(t) && tieOn() && !mineToAsk(t, g, me, isDM).length ? { hold: true } : {}) } : { none: true }); } return; }
+  const f = g.flight; if (!f.at) { if (isDM) { const way = f.quiet ? wayPast(t, g) : nearestWay(g, (loadLocal(t) || {}).entries || [], !!(g.map.mood && g.map.mood.out), ranFrom(t)); if (way === undefined) return; t.submit('g/flightway', way ? { ...way, ...(playsItself(t) && tieOn() && !mineToAsk(t, g, me, isDM).length ? { hold: true } : {}) } : { none: true }); } return; }
   if (isDM && !tallyOf(g).open) { if (!tied(g) || !f.hold || !(playsItself(t) && tieOn()) || mineToAsk(t, g, me, isDM).length || tieClock(tieId(g))) toss(t, rng); return; }   // MD-211: a majority has decided; only a tie is asked about, and nobody's answer is a coin
   const id = `${sort(f)}${f.n}:${f.downs}:${g.restored ? g.restored.at : ''}`; if (mem.id !== id) mem = { id, at: now };
   if (now - mem.at < THINK_MS * waitK(g)) return;
