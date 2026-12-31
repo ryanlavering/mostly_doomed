@@ -1,0 +1,102 @@
+# Version 2.0: campaigns and quests (MD-244)
+
+A design note, 2026-12-31. Nothing here is built. The plots to choose from are in campaign-plots.md; what the owner has to decide is at the end.
+
+Owner, 2026-12-31:
+- "2 is when we start making our own stories within those rules."
+- "Real short-to-mid-term objectives the players can obtain that are considered during planning and decisions. These can be obtained in the world."
+- "Story artifacts and quest rewards (…) build toward understanding a larger campaign, where eventually the party can figure out the real back story and start traveling to premade named 'story maps' that are placed in the world that contain scripted keyframe portions of the story."
+- "Let things unfold organically while maintaining reasonable control over the plot and progression." "Map out the end goal and overarching story, then map the backward into the game adding mechanics we need along the way."
+- "Recurring NPC characters." "Familiars, tamable wild, farm, and wild animals."
+
+## The idea in five lines
+1. A **campaign** is a truth: what really happened, and an end where it matters.
+2. The truth is cut into five to ten **facts**. Understanding the campaign means holding enough of them.
+3. A fact can reach the party in many ways: a letter, a thing with a history, a person, a captive, a quest's reward.
+4. Enough facts open a **story map**: a place made by hand, with a name, put into the world near the party. There the plot moves, by script.
+5. Between story maps the game plays as it does now. **Quests** give those days a direction.
+
+So the plot is fixed at a few points and free between them. We decide *what* the party learns and *in which order the big scenes come*. The dice, the world and the party decide where, from whom, and who is still alive to hear it.
+
+## Facts: how it stays organic and still arrives
+A fact is `{id, says, carriers: […], needs: [fact ids]}`. `says` is one line for the journal. Each fact has at least three carriers, so that a missed letter never blocks the plot.
+
+- When a new place is rolled, the DM's device picks a fact that is due and a carrier that fits: a letter in a cellar, a person in a tavern, a thing on a body.
+- **Nudges.** If nothing was learned for some time: after 2 places, the next carrier is laid where it cannot be missed. After 4, a person from the cast comes to the party and says it. This is the rule of today's stories (docs/design/stories.md), one size larger.
+- **Too fast.** At most one new fact in a place. A story map does not open until the party's level is near what it was made for.
+- The six stories of today stay. A campaign may use them as chapters: finishing one gives a fact.
+
+## Story maps and keyframes
+A story map is a sample map (as in src/map/samples.js) with a name, a fixed cast and a list of **beats**:
+
+`{when, once, do}`
+
+| when | do |
+|---|---|
+| the party enters; somebody reaches or sees a square; talks to; opens; a fight is over; a hero falls; a choice was made | somebody speaks; a plaque, scroll or book is shown; a person walks, comes or leaves; monsters wake; a door opens; light changes; a thing or a fact is given; a **choice** is asked |
+
+A small fixed list, on purpose. Speech bubbles, plaques, books, votes with a countdown, fled captives and mimics do nearly all of it already. A beat waits until the one before has been read, and the hero who set it off stays put.
+
+- **Placed in the world.** It gets a real spot, 2 to 4 places away, in a land where it makes sense, and shows on the world map with its name as "heard of". The party may go now, later, or run from it: it waits.
+- **Choices** go to the players. In Full auto the party votes by alignment, with the usual countdown for somebody who watches. A choice is remembered and the end reads it.
+- **Never stuck.** Every keyframe has a way on when the party flees, when a person in it has died, and when it is won by brute force.
+- **New heroes.** What the party knows belongs to the journal, not to a hero. Whoever joins has read it.
+
+## Quests
+`{id, title, giver, kind, goal, at, pays, ends, fact?}`
+
+- **Kinds, first five:** fetch a thing, find a person, clear a place, deliver, bring somebody (or some animal) safely to a place.
+- **From:** people in taverns and markets, freed captives, letters, notices, the cast.
+- **Length:** short is done within 1 to 3 places, middle within 4 to 8. The campaign itself is the long one.
+- **Pays:** coin, gear, a favour (a bed, a price, a guide), an animal, or a **thing with a history**, which carries a fact.
+- **Ends** well, badly, or by lapsing. A lapse has a consequence, never a silent delete: the giver is gone, or cross.
+- **Limits:** 3 open at most, 1 in hand. The party sees goal, giver, pay and "about three places east". What it leads to stays on the DM's device.
+
+A quest made for the plot and one rolled from a table look the same to the players. That is how the plot hides.
+
+## How bots weigh a quest
+One number for each open quest: what it is worth to this party (pay, a fact that is due, the giver's welfare for the good, the coin for the greedy) less what it costs (places to walk, danger against the party's shape, days left).
+
+- **The way.** The order of today stays, and the quest gets its step: a player's order, flight, a shop errand, **a story map that is open, the quest in hand**, the pull to the surface, then the unknown.
+- **Stand or flee.** Somebody to protect, or the goal in the room, moves a vote toward standing; a goal elsewhere moves it toward leaving.
+- **Buying and resting.** Buy what the goal needs. Rest before a story map; press on when a quest is about to lapse.
+- **Saying so.** One short line in the log when the party takes, drops or turns to a quest, so that a watcher knows why it goes east.
+- A player may pick the quest in hand, take one or refuse one.
+
+## People who come back
+A **cast member** is a person with a record that travels with the campaign: name, look, manner, what they say at each stage, what they think of the party, where they were last seen. They turn up at stops, on the road, as captives, as quest givers.
+- They remember three things at most: helped, harmed, lied to.
+- They can die. Each part in the plot has an heir ("her sister", "the new clerk"), except where the campaign says that this person is safe until a keyframe.
+- Small ones are made by the game: a captive who was freed may come back with a name we know (today's "thanks" is the start of it).
+
+## Animals
+Three steps, each good by itself.
+1. **Farm and wild animals** live in places where they belong. Neutral, like tavern guests: hens scatter, deer run, a boar warns first. No red ring until there is a fight.
+2. **Animals that come along.** Bought (a mule, a dog), won over with Animal Handling, or given. The rules know calming an animal but not taming one for good, so that part is a house rule: three successes on different days, food helps, harm undoes it. One for each hero at most. Followers move with their hero, carry or warn or help, and bite only if it is their nature.
+3. **Familiars** by the book: the spell Find Familiar, with its forms. It scouts, helps and does not attack; at 0 HP it is gone until it is called again.
+
+Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
+
+## What stays hidden
+The truth, facts not yet found, story maps not yet heard of, a quest's tie to the plot, what a cast member hides, what a choice will do. All of it on the DM's device only, as stories are. The campaign's name is not shown before the end: it gives the plot away.
+
+## Order of work: from the end backward
+We write the end and the story maps on paper first, then build only what they need.
+1. **The plot** on paper: truth, facts, story maps, cast. No code. *(the owner picks from campaign-plots.md)*
+2. **One story map, playable by hand:** the beats, and a choice. The most uncertain part, so it comes first.
+3. **Facts and carriers;** story maps placed in the world; the journal shows what is known.
+4. **Quests:** the five kinds, the list, what bots make of them.
+5. **The cast.**
+6. **Animals,** steps 1 to 3; earlier if the plot leans on them.
+7. **Traps** (MD-238 to 240). The one that takes a hero prisoner doubles as a quest: get them back.
+8. The other story maps, then long unattended games: does a party of bots reach the end, how long does it take, does it ever get stuck?
+
+Done when: ten unattended games in a row reach an end, good or bad, without a stall; and the owner, watching one, can say what happened and why.
+
+## For the owner to decide
+1. **Which plot?** See campaign-plots.md. Recommended: The Estate Sale. Our six stories are already its chapters, and it needs the least before the first playable end.
+2. **How long is a campaign?** Recommended: about 25 to 40 places, five story maps, from level 1 to about 8. A few evenings of watching.
+3. **When the whole party dies?** Recommended: the journal survives. A new party finds it, a level lower, and goes on. A house rule for "it is over".
+4. **How much do the endings differ?** Recommended: three endings, opened by facts and choices, one of them only for a party that understood everything.
+5. **May a beloved animal die?** Recommended: it can be hurt and run off, and comes back later; a house rule for the hard way.
+6. **Free play stays?** Recommended: yes, a campaign is a choice at New game; "Get doomed already!" stays as it is.

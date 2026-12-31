@@ -3,8 +3,7 @@
 name: pages
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main]   # only main may deploy here (the repo's rule for github-pages). After a release tag: gh workflow run pages.yml --ref main, which builds every tag
   workflow_dispatch:
 permissions:
   contents: read
