@@ -1,6 +1,4 @@
-/* MD-32: a party of only bots at a stop: each goes to the traders it has something to do with, one deal at a time; then somebody pays for beds when the party needs a night's rest. On the device that runs the table. */
-import { bedtime } from './clock.js';
-import { houseRule } from './allow.js';
+/* MD-32: a party of only bots at a stop: each goes to the traders it has something to do with, one deal at a time; then somebody pays for beds when the party needs a long rest, by day too (MD-227). On the device that runs the table. */
 import { bodyPlan } from './botfree.js';
 import { tradeWhy, bedsAt, priceAt } from './trade.js';
 import { fuelCounts } from './lamps.js';
@@ -12,7 +10,7 @@ import { motionMode, busyMs } from '../map/motion.js';
 import { waitK } from '../map/walk.js';
 
 const DEALS = 6, WALKS = 4, FAR = 150, HURT = .6;
-const needsNight = (g, pd) => restFor(g, pd).kind === 'long' || (houseRule(g, 'nights') === 'spent' || !g.clock || bedtime(g.clock).night) && Object.values(g.cards || {}).some(c => !c.away && c.card.hp && c.card.hp.cur > 0 && c.card.hp.cur < c.card.hp.max * HURT);
+const needsNight = (g, pd) => restFor(g, pd).kind === 'long' || Object.values(g.cards || {}).some(c => !c.away && (c.card.hp && c.card.hp.cur > 0 && c.card.hp.cur < c.card.hp.max * HURT || pd.spent && pd.spent(c.card.cid) || pd.worn && pd.worn(c.card.cid).tired));
 /** True while somebody is on the way to a trader or dealing. */
 export function shopAbout(t, g, pd, state, mine, meFor, now) {
   if (!pd || !pd.shopping) return false; const traders = openFeats(g).filter(f => f.trade); if (!traders.length || !mine.length) return false;

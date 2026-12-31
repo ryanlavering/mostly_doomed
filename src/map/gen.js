@@ -354,10 +354,11 @@ function moreWays(m, place, R) {
   const list = [...m.entries], want = R.pick([0, 1, 1, 2]), got = reach(m, list[0].x, list[0].y, m.secret), spots = [];
   for (const i of got) { const x = i % m.w, y = Math.floor(i / m.w), ends = [x, y, m.w - 1 - x, m.h - 1 - y].sort((a, b) => a - b); if (m.cells[i] === 'o') spots.push({ x, y, side: ends[0] <= 1 && ends[1] >= 3 }); }
   const names = [...PLACE[place].more];
-  while (list.length < 2 + want && names.length) {
-    const [name, dir] = names.splice(R.int(0, names.length - 1), 1)[0], used = list.map(e => wayDir(m, e)); if (dir && used.includes(dir) || list.some(e => e.name === name)) continue;
-    const free = spots.filter(s => list.every(e => Math.max(Math.abs(s.x - e.x), Math.abs(s.y - e.y)) >= 6) && (dir || s.side && !used.includes(wayDir(m, s))));
-    for (let k = 0; k < 12 && free.length; k++) { const s = free.splice(R.int(0, free.length - 1), 1)[0], six = startSpots(m, [1, 2, 3, 4, 5, 6], [s.x, s.y]); if (six.length === 6 && six.every(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 3)) { list.push({ x: s.x, y: s.y, name, ...(dir ? { dir } : {}) }); break; } }
+  const inn = place === 'tavern' && !list.some(e => wayDir(m, e) === 'up'); if (inn) names.push(names.splice(names.findIndex(n => n[1] === 'up'), 1)[0]);   // MD-227: there are always rooms upstairs
+  for (let first = inn; names.length && (first || list.length < 2 + want); first = false) {
+    const [name, dir] = names.splice(first ? names.length - 1 : R.int(0, names.length - 1), 1)[0], used = list.map(e => wayDir(m, e)); if (dir && used.includes(dir) || list.some(e => e.name === name)) continue;
+    for (const far of first ? [6, 5, 4] : [6]) { if (first && list.some(e => e.name === name)) break; const free = spots.filter(s => list.every(e => Math.max(Math.abs(s.x - e.x), Math.abs(s.y - e.y)) >= far) && (dir || s.side && !used.includes(wayDir(m, s))));
+    for (let k = 0; k < (first ? 400 : 12) && free.length; k++) { const s = free.splice(R.int(0, free.length - 1), 1)[0], six = startSpots(m, [1, 2, 3, 4, 5, 6], [s.x, s.y]); if (six.length === 6 && six.every(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 3)) { list.push({ x: s.x, y: s.y, name, ...(dir ? { dir } : {}) }); break; } } }
   }
   return list;
 }

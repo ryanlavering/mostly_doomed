@@ -85,6 +85,8 @@ export const STOPS = ['tavern', 'street-market'];
 export const stopDue = (g, n, rng = Math.random) => houseRule(g, 'stops') === 'on' && featsOn(g) && (n >= 5 || n >= 3 && rng() < .5);
 /** MD-65: after two places of one kind another kind, when one makes sense there. */
 export const notThrice = (places, kinds) => { const o = kinds.length > 1 && kinds.at(-1) === kinds.at(-2) ? places.filter(p => p !== kinds.at(-1)) : places; return o.length ? o : places; };
+/** MD-227: the rooms over a tavern are private: three times in four there is nobody up there to fight. */
+export const quietUp = (from, dir, place, rng = Math.random) => from === 'tavern' && dir === 'up' && place === 'upper-floor' && rng() < .75;
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
@@ -93,8 +95,8 @@ export function beginNext(t, g, rngFor = null, arrive = null, resting = true) { 
   const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
   if (stop && by && by.places) by.places = may;
   const kinds = [...(load(t).kinds || []), here].filter(Boolean).slice(-2); if (by && by.places && !stop && !near.length) by.places = notThrice(by.places, kinds);
-  const place = back ? back.place : near.length && !(by && by.places) ? near[Math.floor(Math.random() * near.length)] : stop && !(by && by.places) ? may[Math.floor(Math.random() * may.length)] : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
-  const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...(stop ? { trouble: tableOf('trouble').list.findIndex(x => x.id === 'welcome') + 1 } : {}), fought: stop ? 0 : n, kinds, ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
+  const place = back ? back.place : near.length && !(by && by.places) ? near[Math.floor(Math.random() * near.length)] : stop && !(by && by.places) ? may[Math.floor(Math.random() * may.length)] : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1, calm = stop || !back && !near.length && !!by && quietUp(here, by.dir, place);
+  const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...(calm ? { trouble: tableOf('trouble').list.findIndex(x => x.id === 'welcome') + 1 } : {}), fought: stop ? 0 : n, kinds, ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
 }
 
 /** Do the thing, then back to the map. */

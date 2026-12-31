@@ -50,7 +50,7 @@ test('@quick MD-222: money found while looking comes after the words; a price on
   expect(coinOf(sign)).toBe(''); expect(foundNumber(sign)).toBe(null); expect(coinOf(look({ text: 'It is worth a look.', loot: '1,040 sp' }))).toBe('sp');
   expect(foundNumber({ k: 'loot', a: 'c:a', w: 'searches Orc 1: 12 gp and a comb' }).text).toBe('+12 gp'); expect(foundNumber({ k: 'loot', a: 'c:a', w: 'buys a Rope for 1 gp' })).toBe(null);
   const deal = { id: 'z', k: 'loot', a: 'c:a', w: 'buys a Rope from Bo for 1 gp', say: { x: 1, y: 1, t: 'Fine!' } }; expect(newMoments([{ id: '0' }, deal], '0')).toMatchObject({ says: [{ deal: true }], coins: [{ key: 'c:a', metal: 'gp', at: { x: 1, y: 1 } }] });   // MD-223: the trader is paid
-  const sold = { ...deal, w: 'sells a Rope to Bo for 1 gp' }, bed = { ...deal, w: "pays Bo 2 gp for a night's rest" }; expect(newMoments([{ id: '0' }, sold], '0').coins).toEqual([{ key: 'c:a', metal: 'gp' }]); expect(newMoments([{ id: '0' }, bed], '0').coins[0].at).toEqual({ x: 1, y: 1 });
+  const sold = { ...deal, w: 'sells a Rope to Bo for 1 gp' }, bed = { ...deal, w: "pays Bo 2 gp for beds upstairs" }; expect(newMoments([{ id: '0' }, sold], '0').coins).toEqual([{ key: 'c:a', metal: 'gp' }]); expect(newMoments([{ id: '0' }, bed], '0').coins[0].at).toEqual({ x: 1, y: 1 });
 });
 
 test('MD-222: a bot finds a pouch: it is in the purse; the note goes, a beat, the coin is tossed, and only then play goes on', async ({ page, app }) => {

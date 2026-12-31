@@ -23,7 +23,7 @@ import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
 import { hurtable } from './canhurt.js';
-import { folkFor } from '../map/traders.js';
+import { folkFor, innFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
 import { pickMode } from './habits.js';   // MD-178
 import { sneakNow, sneakLaid } from './sneak.js';   // MD-171
@@ -87,6 +87,14 @@ const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
 /** The DM's own map: what is under the fog, with secret doors as walls. null when this device has none. */
 const realMap = t => { const m = loadLocal(t); return m && { ...m, cells: m.cells.map((c, i) => (m.secret || []).includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) }; };
+/** What the people of a place need to be made: a night's price, the wares by the party's level, names. */
+const folkBy = (g, pd, lv, rng) => ({ rng, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
+/** MD-227: back in a tavern that has no innkeeper (one left before there was always one): somebody has taken the place over. */
+function keepInn(t, g, pd) {
+  const m = realMap(t), feats = (m && m.feats) || []; if (!m || !pd || feats.some(f => f.trade === 'inn')) return;
+  const lv = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), inn = innFor({ map: m, taken: [...Object.values(g.pos), ...Object.values(m.staged || {}), ...(m.loot || []), ...feats], ...folkBy(g, pd, lv.length ? lv : [1], Math.random) });
+  if (inn.length) hideInScene(t, { feats: [...inn, ...feats] });
+}
 const BUSY = ['ambush', 'nest', 'two-groups'].map(id => 1 + tableOf('trouble').list.findIndex(x => x.id === id));   // what is up when new ones have moved in
 const recent = [];   // names picked lately: the next Populate steers away from them
 const DANGER = Object.keys(TOUGH);
@@ -106,7 +114,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) > 0 && T.foe(crNum(m.cr)) && crNum(m.cr) <= n), full = here.filter(c => c.card.hp).map(c => c.card.hp.max);
   const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
   if (stop) {
-    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
+    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, taken: Object.values(g.pos), near: start, ...folkBy(g, pd, lv, rng) });
     const clue = storyScene(t, g, { map: real || map, place, taken: [...Object.values(g.pos), ...folk], fight: false, pd }).feat; if (clue) folk.push(clue);
     const old = thanksAt(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], levels: lv }); if (old) folk.push(old);
     hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
@@ -141,6 +149,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   if (tale.carried && hidden.length) clueCarried(t, strongest());
   if (tale.feat && !loot.some(l => l.x === tale.feat.x && l.y === tale.feat.y)) { const at = feats.findIndex(f => f.x === tale.feat.x && f.y === tale.feat.y); if (at >= 0) feats.splice(at, 1); feats.push(tale.feat); }
+  if (scene && entryFor('place', scene).id === 'tavern') feats.unshift(...innFor({ map: real || map, taken: [...used, ...loot, ...feats], near: start, ...folkBy(g, pd, lv, rng) }));   // MD-227: beds upstairs, whatever goes on in the taproom
   hideInScene(t, { monsters: hidden, ...boxed(loot, bites, rng), feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -198,7 +207,7 @@ export function tickEntry(t, g) {
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
     if (g.rest && g.rest.rows.some(r => r.st === 'ask') && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
     state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return;
-    if (e.back) { if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); if (e.back.refill) populate(t, g, host(), Math.random, { ...e.scene, trouble: BUSY[Math.floor(Math.random() * BUSY.length)] }, true); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
+    if (e.back) { if (e.back.place === 'tavern') keepInn(t, g, host()); if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); if (e.back.refill) populate(t, g, host(), Math.random, { ...e.scene, trouble: BUSY[Math.floor(Math.random() * BUSY.length)] }, true); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
     state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
   }
   if (e.scene) { e.placed = Date.now(); return; }

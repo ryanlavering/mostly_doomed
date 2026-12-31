@@ -32,3 +32,5 @@ Tapping a trader, or "Trade with Marta" in the actions of a character next to th
 3. The sheet, 390 and 320 px, looked at.
 4. Bots and `beginNext`; a Full auto run through a stop.
 House rule `stops`: 'on' (default) | 'hand' (only when picked) .
+
+**MD-227 (owner, 2026-12-30):** every tavern has its innkeeper, also one with a fight in it, and beds at any time of day; there are always stairs up, and three times in four nobody up there wants a fight.

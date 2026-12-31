@@ -1,6 +1,6 @@
 // MD-32 (owner, 2026-12-23): shops and taverns: places to meet people without a fight.
 import { test, expect } from './helpers/app.mjs';
-import { folkFor, tradePart, tradesAt, TRADES } from '../src/map/traders.js';
+import { folkFor, innFor, tradePart, tradesAt, TRADES } from '../src/map/traders.js';
 import { plainFeat, featPart } from '../src/map/features.js';
 import { stockOf, dearest } from '../src/rulesets/5e/wares.js';
 import { TROUBLES, TABLES, rollAll } from '../src/map/scenetables.js';
@@ -60,7 +60,7 @@ test('@quick a deal: next to the trader, at the trader\'s price, while there is 
 });
 test('@quick a night at the inn: the price is for everybody alive, and a long rest is offered to all of them', () => {
   const g = table({ clock: { t: 20 * 3600, moon: -14 } }), bed = (g, cp, a) => red(g, 'g/trade', { id: 'p1', key: 'c:a', act: 'bed', cp }, a); expect(bedsAt(g, INN)).toBe(100); expect(bedsAt(g, SMITH)).toBe(0); expect(bed(g, 50)).toBe(g);
-  const o = bed(g, 100); expect(o.rest).toMatchObject({ kind: 'long' }); expect(o.rest.rows.map(r => r.st)).toEqual(['ask', 'ask']); expect(o.fx.filter(f => f.kind === 'rest').length).toBe(2); expect(o.clock.t).toBeGreaterThan(g.clock.t); expect(o.events.map(e => e.w)).toContain("pays Marta 1 gp for a night's rest");
+  const o = bed(g, 100); expect(o.rest).toMatchObject({ kind: 'long' }); expect(o.rest.rows.map(r => r.st)).toEqual(['ask', 'ask']); expect(o.fx.filter(f => f.kind === 'rest').length).toBe(2); expect(o.clock.t).toBeGreaterThan(g.clock.t); expect(o.events.map(e => e.w)).toContain("pays Marta 1 gp for beds upstairs");
   expect(bedsAt(table({ dying: { 'c:b': { st: 'dead' } } }), INN)).toBe(50); expect(red({ ...g, dm: 'dm' }, 'g/rest', { kind: 'long' })).not.toMatchObject({ rest: { kind: 'long' } });   // paying is the only way for a player
 });
 test('@quick what a trader gives: half the list price, all of what treasure is worth, nothing for what is in use or has no price', () => {
@@ -73,7 +73,7 @@ for (const [w, h] of [[390, 800], [320, 640]]) test(`the trader's sheet at ${w} 
   await page.evaluate(async ([INN, SMITH]) => { const { encode, makeMap } = await import('/src/map/grid.js'), M = await import('/src/map/mappane.js'), t = window.__pdTable, pd = window.__pd, cid = window.__cid = Object.values(t.view().game.cards)[0].card.cid; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'manual');
     pd.charOps.edit(cid, { purse: { gp: 12, sp: 5 }, items: [{ id: 'i1', name: 'Dagger', type: 'melee' }] }); M.loadMapRecord(t, { enc: encode(makeMap(12, 10)), name: 'Market' }); t.submit('g/map', { enc: encode(makeMap(12, 10)), label: 'Market' }); t.submit('g/place', { key: 'c:' + cid, x: 3, y: 3 }); M.hideInScene(t, { feats: [{ ...INN, dc: 10 }, { ...SMITH, dc: 10 }] }); t.submit('g/feats', { list: [INN, SMITH] }); (await import('/src/table/sheets.js')).openSheet('trade', 'p2'); }, [INN, SMITH]);
   const sh = page.locator('[data-sheet="trade"]'), buy = sh.getByRole('button', { name: 'Buy Shield' }), state = () => page.evaluate(async () => { const c = window.__pd.charOps.find(window.__cid); return [window.__pd.purseOf(window.__cid).cp, c.items.map(i => i.name).sort().join(), window.__pdTable.view().game.feats.find(f => f.id === 'p2').wares[0].q]; });
-  await expect(sh.locator('[data-purse]')).toHaveText('12 gp 5 sp'); const tall = await buy.evaluate(b => b.getBoundingClientRect().height);   /* in one step: the sheet may be drawn anew in between */ expect(tall).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trade-${w}.png` });
+  await expect(sh.locator('[data-purse]')).toHaveText('12 gp 5 sp'); await expect.poll(() => buy.evaluate(b => b.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);   /* asked again: the sheet may be drawn anew at that moment */ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trade-${w}.png` });
   await page.waitForTimeout(900);   // MD-208: a page shows nothing of what was there before its first look (every half second)
   await buy.click(); await expect(page.locator('.cointoss.onpurse')).toHaveCount(1); expect(await page.evaluate(() => { const c = document.querySelector('.cointoss').style.left, r = document.querySelector('[data-till]').getBoundingClientRect(); return Math.abs(parseFloat(c) - r.left - r.width / 2); }), 'MD-223: over the trader').toBeLessThan(2); if (process.env.SHOTS) { await page.waitForTimeout(430); await page.screenshot({ path: `${process.env.SHOTS}/coin-${w}.png` }); } await expect(page.locator('.cointoss')).toHaveCount(0);   /* MD-208 */ await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]); await expect(sh.getByText('Bought: Shield.')).toBeVisible(); await expect(sh.getByRole('button', { name: 'Buy Shield' })).toBeDisabled();
   await expect.poll(() => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).feats.find(f => f.id === 'p2').wares[0].q)).toBe(0);
@@ -103,6 +103,30 @@ test('Full auto: after enough fights the party comes to a stop, shops, sleeps, a
   const log = () => page.evaluate(() => (window.__pdTable.view().game.events || []).map(e => e.w || '').join(' | ')), label = () => page.evaluate(() => ((window.__pdTable.view().game.map || {}).label) || '');
   await expect.poll(label, { timeout: 15000 }).toMatch(/^(Tavern|Street market)/); const here = await label(); await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.feats || []).filter(f => f.trade).length), { timeout: 15000 }).toBeGreaterThan(0);
   let seen = ''; await expect.poll(async () => { seen += await log(); return (await label()) !== here; }, { timeout: 70000, intervals: [300] }).toBe(true);
-  if (/Street market/.test(here)) expect(seen).toMatch(/sells A silver cup worth 40 gp to \S+ for 40 gp/); else expect(seen).toMatch(/pays \S+ .* for a night's rest/);
+  if (/Street market/.test(here)) expect(seen).toMatch(/sells A silver cup worth 40 gp to \S+ for 40 gp/); else expect(seen).toMatch(/pays \S+ .* for beds upstairs/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('md.table.scene.' + window.__pdTable.meta.roomId)).fought)).toBeLessThan(2);
+});
+
+/* MD-227 (owner, 2026-12-30): "A tavern should always have an inn upstairs, which provides private (usually monster free) rooms with beds that give the party access to a long rest at any time. The party must pay for their beds from the innkeep, who always is availble in the tavern." */
+test('@quick every tavern has stairs up and room for its innkeeper, at every size; upstairs is mostly quiet', async () => {
+  const { quietUp } = await import('../src/table/scenepane.js'), { wayDir } = await import('../src/map/entries.js');
+  for (const layout of LAYOUTS) for (const [w, h] of [[12, 12], [16, 13], [24, 18], [40, 30]]) for (const arrive of [null, 'n', 'e', 'up', 'down']) for (let seed = 1; seed <= 6; seed++) {
+    const map = generate({ place: 'tavern', layout, w, h, seed, arrive }), tag = `${layout} ${w}x${h} ${arrive} ${seed}`, e = map.entries[0], ok = new Set(reach(map, e.x, e.y, map.secret || [])), ups = map.entries.filter(x => wayDir(map, x) === 'up');
+    expect(ups.length, tag).toBe(1); expect(ok.has(ups[0].y * map.w + ups[0].x), tag).toBe(true); expect(new Set(map.entries.map(x => x.name)).size, tag).toBe(map.entries.length);
+    const l = innFor({ map, rng: mulberry32(seed), bed: 50, newName: () => 'Marta' }); expect(l, tag).toHaveLength(1); expect(l[0], tag).toMatchObject({ id: 'inn', name: 'Marta, the innkeeper', trade: 'inn', bed: 50 }); expect(ok.has(l[0].y * map.w + l[0].x), tag).toBe(true);
+  }
+  expect([quietUp('tavern', 'up', 'upper-floor', () => .74), quietUp('tavern', 'up', 'upper-floor', () => .76), quietUp('ruined-keep', 'up', 'upper-floor', () => 0), quietUp('tavern', 'down', 'cellar', () => 0)]).toEqual([true, false, false, false]);
+});
+test('a tavern with a fight in it has its innkeeper too, one left without gets one, and bots pay for beds at noon', async ({ app, page }) => {
+  test.setTimeout(90000); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'manual'); S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 1, size: 1, layout: 1, place: 1 + T.tableOf('place').list.findIndex(p => p.id === 'tavern') }, (await import('/src/rand.js')).mulberry32(5)); });
+  const inns = () => page.evaluate(async () => ((await import('/src/map/mappane.js')).loadLocal(window.__pdTable).feats || []).filter(f => f.trade === 'inn').map(f => [f.id, f.bed > 0])); await expect.poll(inns, { timeout: 20000 }).toEqual([['inn', true]]);
+  expect(await page.evaluate(async () => Object.keys((await import('/src/map/mappane.js')).loadLocal(window.__pdTable).staged).length + (window.__pd.bag.init.rows || []).filter(r => r.kind !== 'pc' && !r.cid).length)).toBeGreaterThan(0);
+  await page.evaluate(async () => { const M = await import('/src/map/mappane.js'), E = await import('/src/table/encpane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; M.hideInScene(t, { feats: [] }); const m = M.loadLocal(t), rec = JSON.parse(M.rawLocal(t)); E.enterMap(t, t.view().game, { ...rec, feats: [], name: 'Tavern again', entries: m.entries, staged: {} }, T.rollAll(), null, { place: 'tavern', rows: [], bodies: [], quiet: true }); });
+  await expect.poll(inns, { timeout: 20000 }).toEqual([['inn', true]]);
+  // at noon: the wounded sleep
+  const t0 = await page.evaluate(async ([INN]) => { const { encode, makeMap } = await import('/src/map/grid.js'), M = await import('/src/map/mappane.js'), { shopAbout } = await import('/src/table/shopbots.js'), t = window.__pdTable, pd = window.__pd, cid = Object.values(t.view().game.cards)[0].card.cid, day = o => ({ ...t.view().game, clock: { t: 12 * 3600, moon: 0 }, feats: [INN], map: { ...t.view().game.map, label: 'Noon' }, enc: { phase: 'free', queue: [], down: {}, order: [], acts: {} }, rest: null, pos: { ['c:' + cid]: { x: 3, y: 3, sz: 1 } }, ...o });
+    pd.charOps.edit(cid, { purse: { gp: 12 } }); const sent = [], fake = { meta: t.meta, view: () => t.view(), submit: (k, d) => { sent.push([k, d.act]); return null; } }, run = hp => { const g = day({}); g.cards = Object.fromEntries(Object.entries(g.cards).map(([a, c]) => [a, { ...c, card: { ...c.card, hp } }])); shopAbout(fake, g, pd, {}, ['c:' + cid], () => ({}), Date.now()); return sent.splice(0).filter(x => x[1] === 'bed').length; };
+    return [run({ cur: 10, max: 10 }), run({ cur: 3, max: 10 })]; }, [INN]);
+  expect(t0).toEqual([0, 1]);
 });

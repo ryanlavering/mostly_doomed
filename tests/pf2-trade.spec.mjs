@@ -55,5 +55,5 @@ test('MD-154: in Full auto a second-edition party deals at a stop', async ({ app
   const label = () => page.evaluate(() => ((window.__pdTable.view().game.map || {}).label) || ''); await expect.poll(label, { timeout: 15000 }).toMatch(/^(Tavern|Street market)/); const here = await label();
   const wares = () => page.evaluate(() => (window.__pdTable.view().game.feats || []).filter(f => f.trade).flatMap(f => f.wares.map(w => [w.name, w.cp]))); await expect.poll(async () => (await wares()).length, { timeout: 15000 }).toBeGreaterThan(3); for (const [n, cp] of await wares()) expect(priced(n), n).toMatchObject({ cp });
   let seen = ''; await expect.poll(async () => { seen += await page.evaluate(() => (window.__pdTable.view().game.events || []).map(e => e.w || '').join(' | ')); return (await label()) !== here; }, { timeout: 70000, intervals: [300] }).toBe(true);
-  if (/Street market/.test(here)) expect(seen).toMatch(/sells A silver cup worth 8 gp to \S+ for 8 gp/); else expect(seen).toMatch(/pays \S+ .* for a night's rest/);
+  if (/Street market/.test(here)) expect(seen).toMatch(/sells A silver cup worth 8 gp to \S+ for 8 gp/); else expect(seen).toMatch(/pays \S+ .* for beds upstairs/);
 });
