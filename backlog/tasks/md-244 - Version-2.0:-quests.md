@@ -24,5 +24,5 @@ After 1.0. A design note comes first (docs/design/quests.md). To settle there: w
 
 Owner, 2026-12-31: version 2 "is when we start making our own stories within those rules". Quests serve that: the design note starts from stories, not from rewards.
 
-Design note docs/design/quests.md and five sample plots docs/design/campaign-plots.md written 2026-12-31; the owner judges the plots and six decisions first. Parts: MD-251 story maps, MD-252 people who come back, MD-253 animals, MD-238 to 240 traps.
+Design note docs/design/quests.md written 2026-12-31. Owner, same day: the plots go in a side repository (private, mostly_doomed_campaigns) that can be brought in with git subtree, whole or one campaign at a time. The owner judges the plots and six decisions first. Parts: MD-251 story maps, MD-252 people who come back, MD-253 animals, MD-238 to 240 traps.
 <!-- SECTION:NOTES:END -->

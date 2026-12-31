@@ -1,6 +1,6 @@
 # Version 2.0: campaigns and quests (MD-244)
 
-A design note, 2026-12-31. Nothing here is built. The plots to choose from are in campaign-plots.md; what the owner has to decide is at the end.
+A design note, 2026-12-31. Nothing here is built. The plots are spoilers and live in a private repository of their own (see "Where campaigns live"); what the owner has to decide is at the end.
 
 Owner, 2026-12-31:
 - "2 is when we start making our own stories within those rules."
@@ -77,12 +77,20 @@ Three steps, each good by itself.
 
 Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
 
+## Where campaigns live
+Owner, 2026-12-31: "keep these in a side repo that can be optionally subtree'd (or partially subtreed, to grab just one campaign or story at a time) into the main MD."
+
+- Plots, story maps and texts are in the private repository `mostly_doomed_campaigns`: `campaigns/<name>/`, each folder complete in itself. The engine that plays them is here.
+- `git subtree add --squash --prefix=campaigns/<name> <that repository> only/<name>` brings one campaign, `main` brings all. The commands are in its README. What is brought here is public.
+- **The game never needs one.** No `campaigns/` folder, no campaign offered at New game; everything else as before. Tests of the engine use a small made-up campaign that lives with the tests.
+- A campaign is data, no code: checked on reading like own stories and own monsters (src/map/ownstories.js), and a bad one is left out with a word why. So a campaign can later also be loaded from a file.
+
 ## What stays hidden
 The truth, facts not yet found, story maps not yet heard of, a quest's tie to the plot, what a cast member hides, what a choice will do. All of it on the DM's device only, as stories are. The campaign's name is not shown before the end: it gives the plot away.
 
 ## Order of work: from the end backward
 We write the end and the story maps on paper first, then build only what they need.
-1. **The plot** on paper: truth, facts, story maps, cast. No code. *(the owner picks from campaign-plots.md)*
+1. **The plot** on paper: truth, facts, story maps, cast. No code. *(the owner picks)*
 2. **One story map, playable by hand:** the beats, and a choice. The most uncertain part, so it comes first.
 3. **Facts and carriers;** story maps placed in the world; the journal shows what is known.
 4. **Quests:** the five kinds, the list, what bots make of them.
@@ -94,7 +102,7 @@ We write the end and the story maps on paper first, then build only what they ne
 Done when: ten unattended games in a row reach an end, good or bad, without a stall; and the owner, watching one, can say what happened and why.
 
 ## For the owner to decide
-1. **Which plot?** See campaign-plots.md. Recommended: The Estate Sale. Our six stories are already its chapters, and it needs the least before the first playable end.
+1. **Which plot?** The samples and a recommendation are in the campaigns repository.
 2. **How long is a campaign?** Recommended: about 25 to 40 places, five story maps, from level 1 to about 8. A few evenings of watching.
 3. **When the whole party dies?** Recommended: the journal survives. A new party finds it, a level lower, and goes on. A house rule for "it is over".
 4. **How much do the endings differ?** Recommended: three endings, opened by facts and choices, one of them only for a party that understood everything.
