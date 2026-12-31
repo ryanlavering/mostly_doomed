@@ -1,7 +1,7 @@
 /* MD-95 (owner, 2026-12-25): "list somewhere how many maps/encounters have been completed, and when the game wraps up (everyone dies) I want a score sheet". Pure (no DOM), the same on every device.
    g.events keeps only the last 60, so what the score sheet needs is added up as it happens:
    g.tally = {maps: places left alive, won: fights that ended with somebody standing, ran: fights fled, foes, big: the hardest blow {nm, n, foe}, from: the first place, t0: the clock at the start, back: brought back from the dead, neu: newcomers,
-              lost: [{cid, nm, by, at}] the dead who stayed dead, who: {cid: {nm, foes, dmg, crit, miss, down}},
+              lost: [{cid, nm, by, at, lv?: their level, t?: the clock when they died}] the dead who stayed dead, who: {cid: {nm, foes, dmg, crit, miss, down}},
               first: {cid: nm} who set out (nobody who came after the first fight was won, the first map left or the first hero lost), end: {nm, maps} the last of them, and how far they came (MD-116),
               saved: {n, cid, nm} how often a 20 on a death save got somebody up when the whole party was down, and who did it last (MD-118)}
    Only what the table was told is counted: events never name a creature nobody has seen. */
@@ -18,7 +18,7 @@ export function cleanTally(v) {
   if (Object.keys(obj(v.first)).length) o.first = Object.fromEntries(Object.entries(v.first).slice(0, WHO_MAX).map(([k, nm]) => [k.slice(0, 40), str(nm)])); if (str(obj(v.end).nm)) o.end = {nm: str(v.end.nm), maps: num(v.end.maps)};
   if (num(obj(v.saved).n)) o.saved = {n: num(v.saved.n), cid: str(v.saved.cid), nm: str(v.saved.nm)};
   const b = obj(v.big); if (num(b.n)) o.big = {nm: str(b.nm), n: num(b.n), foe: str(b.foe)};
-  o.lost = (Array.isArray(v.lost) ? v.lost : []).slice(-LOST_MAX).map(x => ({cid: str(obj(x).cid), nm: str(obj(x).nm), by: str(obj(x).by), at: str(obj(x).at)}));
+  o.lost = (Array.isArray(v.lost) ? v.lost : []).slice(-LOST_MAX).map(x => ({cid: str(obj(x).cid), nm: str(obj(x).nm), by: str(obj(x).by), at: str(obj(x).at), ...(num(obj(x).lv) ? {lv: num(x.lv)} : {}), ...(Number.isFinite(obj(x).t) && x.t >= 0 ? {t: x.t} : {})}));
   for (const [cid, w] of Object.entries(obj(v.who)).slice(0, WHO_MAX)) o.who[cid.slice(0, 40)] = {nm: str(obj(w).nm), ...Object.fromEntries(['foes', 'dmg', 'crit', 'miss', 'down'].map(k => [k, num(obj(w)[k])]))};
   return o;
 }
@@ -67,7 +67,7 @@ export function runTally(g, n, op) {
     if (!was) one(key, {down: 1});
     if (x.st === 'dead' && !(was && was.st === 'dead')) {
       const c = cardOf(n, key), hit = [...(n.events || [])].reverse().find(e => e.t === key && e.a && e.a[0] === 'm' && BLOWS.has(e.k));
-      o = {...T(), lost: [...T().lost, {cid: key.slice(2), nm: str(c && c.name) || 'Somebody', by: hit ? str(kindOf(hit.a)) : '', at: str(placeOf(n) || placeOf(g))}].slice(-LOST_MAX)};
+      o = {...T(), lost: [...T().lost, {cid: key.slice(2), nm: str(c && c.name) || 'Somebody', by: hit ? str(kindOf(hit.a)) : '', at: str(placeOf(n) || placeOf(g)), ...(num(c && c.level) ? {lv: num(c.level)} : {}), ...(n.clock ? {t: n.clock.t} : {})}].slice(-LOST_MAX)};
       if (o.first && !o.end && o.first[key.slice(2)] !== undefined && !firstUp(n, o)) o = {...o, end: {nm: o.first[key.slice(2)] || 'Somebody', maps: o.maps}};
     }
   }

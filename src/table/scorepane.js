@@ -25,11 +25,11 @@ export function scoreSheet({ t, g, $, solo = false }) {
   return [$('p', { class: 'srank' }, rank(g)), over ? epitaphBox(g, $) : null, ...deus,
     $('dl', { class: 'score', 'data-score': '' }, ...totals(g).flatMap(([k, v]) => [$('dt', {}, k), $('dd', {}, String(v))])),
     g.tally.big ? $('p', {}, `Hardest blow: ${g.tally.big.nm} hit ${an(g.tally.big.foe)} for ${g.tally.big.n}.`) : null,
-    rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, ...(r.dead ? giLabel('skull', r.nm) : [r.nm])), $('span', {}, r.text)))].filter(Boolean);
+    rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, ...(r.dead ? giLabel('skull', r.nm) : [r.nm]), r.lv ? $('small', {}, ` level ${r.lv}`) : ''), $('span', {}, r.text), r.died ? $('span', { class: 'muted', 'data-died': '' }, `Died ${r.died}`) : null))].filter(Boolean);
 }
 export const SCORE_CSS = `
 #tabledrawer .htally{position:absolute;left:0;top:0;z-index:1;height:44px;min-width:44px;padding:0 6px;border:0;background:none;color:inherit;font-size:14px;white-space:pre}#tabledrawer .htally span{display:block;padding:4px 9px;border-radius:12px;background:#1d2026d9;border:1px solid var(--gt-line)}
 #tabledrawer .epitaph{font-size:15px;line-height:21px;margin:6px 0;padding:8px 12px;border-left:3px solid #ffd166;background:#ffffff0a;font-style:italic}
 #tabledrawer .srank{font-size:20px;line-height:26px;font-weight:700;color:#ffd166;margin:4px 0}
 #tabledrawer .score{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:8px 0;font-size:16px;line-height:22px}#tabledrawer .score dt,#tabledrawer .score dd{margin:0}#tabledrawer .score dd{text-align:right;font-weight:700}
-#tabledrawer .shero{margin:6px 0;font-size:15px;line-height:20px}#tabledrawer .shero b,#tabledrawer .shero span{display:block}`;
+#tabledrawer .shero{margin:6px 0;font-size:15px;line-height:20px}#tabledrawer .shero b,#tabledrawer .shero>span{display:block}#tabledrawer .shero small{font-size:14px;font-weight:400}`;

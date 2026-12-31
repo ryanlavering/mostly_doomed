@@ -1,6 +1,7 @@
 /* MD-95: the party's adventure in a few sentences, for the score sheet. Short and cheeky (the owner on the words for the dead: shorter is better, go further, and parrots are always welcome).
    Pure: made from g.tally alone, and the same words on every device (the pick comes from the names and the numbers, not from a die). */
 import { emptyTally, heirs } from './tally.js';
+import { momentOf } from './clock.js';
 
 const list = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 export const an = w => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`, first = nm => String(nm || 'Somebody').split(' ')[0], low = s => s ? s[0].toLowerCase() + s.slice(1) : s;
@@ -49,9 +50,10 @@ export function epitaph(g, names = []) {
 }
 /** A rank for how far they came. */
 export const rank = g => { const n = ((g.tally || {}).maps) | 0; return ['Doomed at the door', 'Briefly brave', 'Briefly brave', 'Mostly doomed', 'Mostly doomed', 'Mostly doomed', 'Stubbornly alive', 'Stubbornly alive', 'Stubbornly alive', 'Stubbornly alive'][n] || (n < 20 ? 'Nearly heroes' : 'Heroes, technically'); };
-/** One line for each hero: {nm, text}. The dead who left the table are here too. */
+/** One line for each hero: {nm, text, dead, lv?: the level now, or the one they died at, died?: when, in the game's time}. Also whoever did nothing yet, and the dead who left the table. */
 export function heroLines(g) {
-  const t = {...emptyTally(), ...(g.tally || {})};
-  return Object.entries(t.who).map(([cid, w]) => { const d = t.lost.find(x => x.cid === cid);
-    return {nm: w.nm, dead: !!d, text: [w.foes ? `beat ${w.foes}` : 'beat nobody', `${w.dmg} damage`, d ? `${d.by ? `felled by ${an(d.by)}` : 'died'}${d.at ? ` (${d.at})` : ''}` : ''].filter(Boolean).join(' · ')}; });
+  const t = {...emptyTally(), ...(g.tally || {})}, cards = Object.values(g.cards || {}).filter(c => !c.away).map(c => c.card), none = nm => ({nm, foes: 0, dmg: 0});
+  const all = {...t.who}; for (const [cid, nm] of [...Object.entries(t.first || {}), ...cards.map(c => [c.cid, c.name]), ...t.lost.map(x => [x.cid, x.nm])]) if (cid && nm && !Object.hasOwn(all, cid)) all[cid] = none(nm);
+  return Object.entries(all).map(([cid, w]) => { const d = t.lost.findLast(x => x.cid === cid), lv = (d && d.lv) || (cards.find(c => c.cid === cid) || {}).level;
+    return {nm: w.nm, dead: !!d, ...(lv ? {lv} : {}), ...(d && d.t !== undefined ? {died: momentOf(d.t)} : {}), text: [w.foes ? `beat ${w.foes}` : 'beat nobody', `${w.dmg} damage`, d ? `${d.by ? `felled by ${an(d.by)}` : 'died'}${d.at ? ` (${d.at})` : ''}` : ''].filter(Boolean).join(' · ')}; });
 }

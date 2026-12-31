@@ -5,6 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { totals, lasted, cleanTally, tallied } from '../src/table/tally.js';
+import { momentOf } from '../src/table/clock.js';
 import { epitaph, heroLines, rank } from '../src/table/epitaph.js';
 import { partyOver, overWords } from '../src/table/over.js';
 import { risen, cheerWords, savedNow, savedWords } from '../src/table/cheer.js';
@@ -23,7 +24,7 @@ test('@quick MD-95: maps, fights, foes, blows and the dead are counted as they h
   g = blow(g, { k: 'miss', a: 'c:a', t: 'm:Dire Wolf 1' }); g = blow(g, { k: 'crit', a: 'c:a', t: 'm:Dire Wolf 1', n: 14 }); g = red(g, 'g/down', { key: 'm:Dire Wolf 1' });
   expect(g.tally).toMatchObject({ foes: 1, won: 0, big: { nm: 'Vex Fern', n: 14, foe: 'Dire Wolf' }, who: { a: { foes: 1, dmg: 14, crit: 1, miss: 1 } } });
   const snap = JSON.parse(JSON.stringify(capture(g)));
-  g = blow(g, { k: 'hit', a: 'm:Dire Wolf 2', t: 'c:b', n: 9 }); g = red(g, 'g/down', { key: 'c:b', dead: true }); expect(g.tally.lost).toEqual([{ cid: 'b', nm: 'Ursa', by: 'Dire Wolf', at: 'Crypt' }]); expect(g.tally.who.b).toMatchObject({ down: 1, dmg: 0 });
+  g = blow(g, { k: 'hit', a: 'm:Dire Wolf 2', t: 'c:b', n: 9 }); g = red(g, 'g/down', { key: 'c:b', dead: true }); expect(g.tally.lost).toEqual([{ cid: 'b', nm: 'Ursa', by: 'Dire Wolf', at: 'Crypt', lv: 1, t: 12 * 3600 }]); expect(g.tally.who.b).toMatchObject({ down: 1, dmg: 0 });
   g = red(g, 'g/down', { key: 'm:Dire Wolf 2', fled: true }); expect(g.enc.phase).toBe('free'); expect(g.tally).toMatchObject({ won: 1, foes: 1, maps: 0 });   // who fled was not beaten
   for (let i = 0; i < 80; i++) g = blow(g, { k: 'talk', w: 'hm' }); const away = red(g, 'g/leave', {}); expect(away.tally).toMatchObject({ maps: 1, won: 1, foes: 1 });
   expect(red(away, 'g/leave', {}).tally.maps, 'nobody on a map: nothing finished').toBe(1);
@@ -75,11 +76,20 @@ test('@quick MD-118: a 20 on a death save with the whole party down is told, cou
   expect(new Set(Array.from({ length: 20 }, (_, m) => epitaph({ tally: { ...g.tally, maps: m } }, ['Vex']).find(x => /got up/.test(x)))).size).toBeGreaterThan(1);
 });
 
+/* MD-229 (owner, 2026-12-30): "In score sheet, list character levels and (if dead) the time of death (in game time)." */
+test('@quick MD-229: the score sheet knows every hero\'s level, and when the dead died, also after a snapshot and after they left the table', () => {
+  expect([0, 12 * 3600, 86400 + 21 * 3600 + 40 * 60 + 59, 86399].map(momentOf)).toEqual(['day 1, 12:00 am', 'day 1, 12:00 pm', 'day 2, 9:40 pm', 'day 1, 11:59 pm']);
+  let g = fight(); g = { ...g, cards: Object.fromEntries(Object.entries(g.cards).map(([k, c]) => [k, { ...c, card: { ...c.card, level: c.card.cid === 'b' ? 3 : 2 } }])), clock: { ...g.clock, t: 86400 + 75600 } };
+  g = red(g, 'g/down', { key: 'c:b', dead: true }); expect(heroLines(g)).toEqual([{ nm: 'Ursa', dead: true, lv: 3, died: 'day 2, 9:00 pm', text: 'beat nobody · 0 damage · died (Crypt)' }, { nm: 'Vex Fern', dead: false, lv: 2, text: 'beat nobody · 0 damage' }]);
+  const kept = cleanTally(JSON.parse(JSON.stringify(g.tally))); expect(kept.lost).toEqual(g.tally.lost); const later = { ...g, tally: kept, clock: { ...g.clock, t: 9e5 }, cards: Object.fromEntries(Object.entries(g.cards).filter(([, c]) => c.card.cid !== 'b')) }; expect(heroLines(later).find(h => h.nm === 'Ursa')).toMatchObject({ lv: 3, died: 'day 2, 9:00 pm' });
+  expect(cleanTally({ lost: [{ cid: 'b', nm: 'Ursa', t: 'x', lv: -1 }] }).lost).toEqual([{ cid: 'b', nm: 'Ursa', by: '', at: '' }]);   // from before
+});
+
 const fits = async (page, sel) => { for (const width of [390, 320]) { await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(150); expect(await page.evaluate(sel => { const l = []; for (const x of document.querySelectorAll(sel)) { const r = x.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1) l.push(x.className + ' sideways'); if (x.tagName === 'BUTTON' && r.height < 44) l.push(x.className + ' low'); } return l; }, sel), String(width)).toEqual([]); } };
 test('MD-95, MD-99: the count on the map opens the score sheet; levels on the tiles; the cheer; the end', async ({ app, page }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual')); for (let i = 0; i < 4; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); const go = label => { t.submit('g/map', { enc: encode(makeMap(12, 8)), label }); Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1 + i, y: 1 })); }; go('Crypt, noon'); t.submit('g/enc', {}); t.submit('g/leave', {}); go('Cave, noon'); t.submit('g/enc', {}); t.emit('state'); });
+  await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); const go = label => { t.submit('g/map', { enc: encode(makeMap(12, 8)), label }); Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1 + i, y: 1 })); }; go('Crypt, noon'); t.submit('g/clock', { time: 'noon' }); t.submit('g/enc', {}); t.submit('g/leave', {}); go('Cave, noon'); t.submit('g/enc', {}); t.emit('state'); });
   const uncut = async () => { for (const width of [390, 320]) { await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(100); expect(await page.evaluate(() => [...document.querySelectorAll('#tabledrawer .mem .mst > span:first-child, #tabledrawer .mem .mlv')].filter(x => { const r = x.getBoundingClientRect(), p = x.parentElement.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > p.right + 1; }).map(x => x.textContent)), `cut at ${width}`).toEqual([]); } };
   const d = page.locator('#tabledrawer'), chip = d.locator('[data-tally]'); await expect(chip).toHaveAttribute('data-tally', '1 0'); await expect(d.locator('[data-mem] .mlv').first()).toHaveText('L1'); await fits(page, '#tabledrawer .htally, #tabledrawer .mem, #tabledrawer .mem .mlv, #tabledrawer .mem .pl');
   await uncut(); await chip.click(); await expect(d.locator('[data-score]')).toContainText('Maps finished'); await expect(d.locator('[data-epitaph]')).toHaveCount(0); await d.getByRole('button', { name: 'Close this sheet' }).click();
@@ -87,7 +97,7 @@ test('MD-95, MD-99: the count on the map opens the score sheet; levels on the ti
   await expect(d.locator('[data-cheer]')).toContainText('level 2!'); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/cheer.png' }); await expect(d.locator('[data-mem] .mlv').first()).toHaveText('L2'); await expect(d.locator('[data-cheer]')).toHaveCount(0, { timeout: 6000 }); await expect(d.locator('.mem.cheered')).toHaveCount(0);
   await page.evaluate(() => { const t = window.__pdTable; for (const c of Object.values(t.view().game.cards)) t.submit('g/down', { key: 'c:' + c.card.cid, dead: true }); t.emit('state'); });
   const over = d.locator('[data-overkind="dead"]'); await expect(over.locator('[data-epitaph]')).toBeVisible(); await fits(page, '#tabledrawer [data-overkind] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/end.png' });
-  await over.getByRole('button', { name: 'Score sheet' }).click(); await expect(d.locator('[data-sheet=score]')).toContainText('Heroes lost'); await fits(page, '#tabledrawer [data-sheet=score] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/score.png' });
+  await over.getByRole('button', { name: 'Score sheet' }).click(); await expect(d.locator('[data-sheet=score]')).toContainText('Heroes lost'); await expect(d.locator('.shero')).toHaveCount(4); expect((await d.locator('.shero small').allTextContents()).map(x => x.trim()).sort()).toEqual(['level 1', 'level 1', 'level 2', 'level 2']); await expect(d.locator('.shero [data-died]')).toHaveText(Array(4).fill(/^Died day 1, 12:\d\d pm$/)); await fits(page, '#tabledrawer [data-sheet=score] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/score.png' });
 });
 test('MD-118: the banner says who got the party back, fits a phone, and goes away', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);

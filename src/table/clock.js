@@ -10,6 +10,8 @@ const H = 3600, DAY = 24 * H, MONTH = 29;
 const FROM = [['night', 0], ['dawn', 5], ['morning', 7], ['noon', 11], ['afternoon', 14], ['evening', 18], ['night', 21]];
 const START = {dawn: 6, morning: 8, noon: 12, afternoon: 15, evening: 19, night: 22, moonless: 22};   // the hour a scene at that time begins, when nothing says more
 const mod = (a, b) => ((a % b) + b) % b;
+/** MD-229: a moment in the game's own time: "day 2, 9:40 pm". */
+export function momentOf(t) { const m = Math.floor(mod(t, DAY) / 60), h = Math.floor(m / 60); return `day ${Math.floor(t / DAY) + 1}, ${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 const nightOf = t => Math.floor((t - 5 * H) / DAY);   // the hours after midnight belong to the evening before
 const dark = (t, moon) => [0, 1, MONTH - 1].includes(mod(nightOf(t) - moon, MONTH));
 /** The id of the time of day (scenetables.js). */
