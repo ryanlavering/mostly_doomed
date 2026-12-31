@@ -21,6 +21,13 @@ test('@quick a round that began with everyone down is not one to go back to', ()
   const s = (hp, st) => ({ pub: { dying: st ? { 'c:a': { st } } : {} }, party: { a: { hp: { cur: hp, max: 9 } } } }); expect([standing(s(5)), standing(s(0)), standing(s(5, 'dead')), standing(null)]).toEqual([true, false, false, false]);
 });
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
+test('@quick a fight is not lost while a hero who has just come waits for the next round; nor when one comes after all have fallen (MD-245)', () => {
+  let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(14, 6)), label: 'T' }); for (const [c, p] of [['a', 'p1'], ['b', 'p2']]) g = red(g, 'g/card', { card: { cid: c, name: c, hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }, p);
+  g = red(g, 'g/place', { key: 'c:a', x: 1, y: 1 }); g = red(g, 'g/place', { key: 'm:Orc 1', x: 2, y: 1 }); g = red(red(g, 'g/enc'), 'g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 10 }] }); const fall = x => red(x, 'g/down', { key: 'c:a' });
+  expect(fall(g).enc.defeat).toBeTruthy(); let on = red(red(g, 'g/place', { key: 'c:b', x: 5, y: 3 }), 'g/join', { key: 'c:b', total: 30 }); expect(on.enc.join).toHaveLength(1); on = fall(on); expect(on.enc.defeat).toBeUndefined(); expect(partyOver(on)).toBe(null);
+  for (let i = 0; i < 4 && !on.enc.order.includes('c:b'); i++) on = red(on, 'g/endturn', {}); expect(on.enc.order).toContain('c:b'); expect(red(on, 'g/down', { key: 'c:b' }).enc.defeat).toBeTruthy();
+  const late = red(fall(g), 'g/place', { key: 'c:b', x: 5, y: 3 }); expect(late.enc.defeat).toBeUndefined(); expect(late.enc.phase).toBe('combat');
+});
 /** A snake bites Vex: what is left on the table after a few ticks. */
 async function bite({ bot, pass = false, after = false }) {
   const mon = x => P.monsters.find(m => m.name === x), foe = 'Giant Poisonous Snake', key = `m:${foe} 1`; let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(14, 6)), label: 'T' });

@@ -123,11 +123,14 @@ const rescueAfter = (was, g) => {
 export const dropAll = (g, key) => Object.keys(g.npcs || {}).filter(n => g.npcs[n].by === key).reduce((x, n) => putDown(x, n, openCell), g);
 /** Who a death effect catches: those in its area at the moment of the death. Whoever walks in or out before the DM deals with it changes nothing (run 12 friction 033). */
 const caught = (g, key, name) => { const a = cleanTpl(areaFor(g.pos[key], deathOf(name)), g.map.w, g.map.h); return a ? targets(a, g.pos).filter(k => k !== key && !(isMonsterKey(k) && g.enc.down[k])) : []; };
+/** Is a hero on the map, and up, who has no place in the order yet? */
+const newcomer = (g, e) => Object.keys(g.pos).some(k => k[0] === 'c' && !e.order.includes(k) && !isOut(g, k));
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
-  if (!e.defeat) { const party = e.order.filter(k => k[0] === 'c' || (isAlly(k) && ((g.npcs || {})[k] || {}).mode === 'fight')); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => gone(g, e, k))) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
+  if (e.defeat && newcomer(g, e)) { const {defeat: _d, ...on} = e; return checkEnd({...g, enc: on}); }   // somebody comes to a lost fight
+  if (!e.defeat) { const party = e.order.filter(k => k[0] === 'c' || (isAlly(k) && ((g.npcs || {})[k] || {}).mode === 'fight')); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !newcomer(g, e) && !e.order.filter(isMonsterKey).every(k => gone(g, e, k))) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on. Whoever has just come and joins from the next round is up: without them the fight was lost for this and going on for over.js, and Full auto stood still for good (MD-245)
   const foes = e.order.filter(isMonsterKey), late = (e.join || []).some(j => isMonsterKey(j.key) && !gone(g, e, j.key));
   const left = e.burst || [], calm = x => left.length ? x : rescueAfter(g, tend(x));   // a death effect comes before anybody can see to the fallen (run 11 friction 019)
   if (!late && foes.every(k => gone(g, e, k))) return calm({...g, ...awardOf(g, e, foes), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, ...(left.length ? {burst: left} : {}), report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}});   // the summary the card shows

@@ -1,7 +1,7 @@
 ---
 id: MD-243
 title: 'Version 1.0'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
