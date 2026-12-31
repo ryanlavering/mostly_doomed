@@ -36,5 +36,5 @@ export function betterGear(ch, ref, itemId, by = null) {
   }
   return best;
 }
-/** The words for the log, without a name in front: "puts on Chain Mail (AC 13 to 16)". */
-export const gearWords = (name, r) => r.shield ? `takes ${name} in hand` : r.what === 'armor' ? `puts on ${name} (AC ${r.ac[0]} to ${r.ac[1]})` : `takes up ${name}${r.off.length ? ` and puts ${r.off.join(' and ')} away` : ''}`;
+/** The words for the log, without a name in front: "puts on Chain Mail (armor class 13 to 16)". Not "AC 13": the log strips that from every line, for the monsters' sake (scrub in table/events.js), and left "( to 16)" (MD-248). */
+export const gearWords = (name, r) => r.shield ? `takes ${name} in hand` : r.what === 'armor' ? `puts on ${name} (armor class ${r.ac[0]} to ${r.ac[1]})` : `takes up ${name}${r.off.length ? ` and puts ${r.off.join(' and ')} away` : ''}`;
