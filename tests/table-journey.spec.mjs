@@ -11,7 +11,7 @@ import { encode, decode } from '../src/map/grid.js';
 async function table(app, page) {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); });   // it goes only when this test says so
+  await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); window.__pdTable.submit('g/allowset', { patrons: 'foes' }); });   // it goes only when this test says so; a tavern has monsters here, not guests (MD-242)
 }
 /** Set out: `place` rolled by hand, or past the side `dir` of where the party is. */
 const go = async (page, how) => {
@@ -68,7 +68,7 @@ test('there and back: the next place fits the way, the old one is as it was left
 });
 test('monsters left at the way in do not keep the party out: everybody gets a free square, and the scene begins', async ({ app, page }) => {
   test.setTimeout(120000); await table(app, page); await go(page, { place: 'tavern' }); let w = await world(page); const home = w.nodes[w.here], dir = home.ways[1].dir, back = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' }[dir];
-  const foes = await page.evaluate(async ([dir]) => { const M = await import('/src/map/mappane.js'), { startSpots } = await import('/src/map/scene.js'), t = window.__pdTable, l = M.loadLocal(t), way = l.entries.find(e => e.dir === dir) || l.entries[1];
+  const foes = await page.evaluate(async ([dir]) => { const M = await import('/src/map/mappane.js'), { startSpots } = await import('/src/map/scene.js'), t = window.__pdTable, l = M.loadLocal(t), way = l.entries.find(e => e.dir === dir) || l.entries[1]; window.__pd.bag.init = window.__pd.bag.init || { round: 1, turn: 0, rows: [] };
     const at = startSpots(l, [1, 2, 3, 4, 5, 6, 7, 8], [way.x, way.y], []).slice(3); window.__pd.bag.init.rows.push(...at.map((_, i) => ({ name: 'Orc ' + (71 + i), total: 0, kind: 'npc', ac: 13, hp: { cur: 15, max: 15 } }))); M.hideInScene(t, { monsters: at.map((s, i) => ({ key: 'm:Orc ' + (71 + i), x: s.x, y: s.y })) }); return at.length; }, [dir]);
   expect(foes).toBe(5); await go(page, { dir });
   // the first square they would take is lost to a monster that got onto the board before them
