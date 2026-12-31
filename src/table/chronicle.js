@@ -5,6 +5,7 @@
      event  {e}                        a line of the log (events.js), as it is there; e.gone once it was taken back
      story  {how: 'note'|'fact'|'end'|'level', id, t, from?, at?}
      walk   {w: {key, path, spd, dash?}}
+     put    {pos: {key: [x, y, side] or 0}} who stands somewhere, or is gone, without having walked
      frame  {why: 'came'|'saw' (a good deal more of the map)|'left'|'fight'|'round'|'over', map: text, kit?: what its cover looks like, pos: {key: [x, y, side]}, out?: [keys], who: {cid: [name, class, level]}}
    Between two frames of a place the walks and events say how everybody moved. */
 import { encode } from '../map/grid.js';
@@ -65,6 +66,7 @@ export function news(was, g, known) {
   }
   if (was && g.cards !== was.cards) for (const { card: c } of Object.values(g.cards || {})) { const old = c && Object.values(was.cards || {}).find(x => x.card && x.card.cid === c.cid); if (old && (c.level || 1) > (old.card.level || 1)) push({ k: 'story', how: 'level', id: `${c.cid}.${c.level}`, t: `${c.name} reaches level ${c.level}.` }); }
   if (!was || g.walks !== was.walks) for (const w of g.walks || []) if (w.n > known.walk) { known.walk = w.n; if (was) push({ k: 'walk', w }); }
+  const before = add.length, went = new Map(add.filter(r => r.k === 'walk').map(r => [r.w.key, r.w.path.at(-1)]));
   if (g.map && !moved) {
     const n = `${g.combats | 0}.${fighting(g) ? g.enc.round : 0}`;
     if (fighting(g) && !(was && fighting(was))) { push(frameOf(g, 'fight')); known.framed = n; }
@@ -72,12 +74,18 @@ export function news(was, g, known) {
     else if (fighting(g) && g.enc.round % EVERY === 0 && known.framed !== n) { known.framed = n; push(frameOf(g, 'round')); }
     else if (!fighting(g) && (!was || g.map !== was.map)) { const d = dark(g); if (known.dark === Infinity) known.dark = d; else if (known.dark - d >= Math.max(12, g.map.cells.length / 12)) { known.dark = d; push(frameOf(g, 'saw')); } }
   }
+  if (g.map && was && was.map && !moved && was.pos !== g.pos && !add.slice(before).some(r => r.k === 'frame')) {
+    const put = {}, a = was.pos || {}, b = g.pos || {};
+    for (const [k, p] of Object.entries(b)) { const w = went.get(k), o = a[k]; if (w ? w[0] !== p.x || w[1] !== p.y : !o || o.x !== p.x || o.y !== p.y || (o.sz || 1) !== (p.sz || 1)) put[k] = [p.x, p.y, p.sz || 1]; }
+    for (const k of Object.keys(a)) if (!b[k]) put[k] = 0;
+    if (Object.keys(put).length) push({ k: 'put', pos: put });
+  }
   return { add, change };
 }
 /** The numbers of the rows to let go of when there are too many: walks first, oldest first; then frames within a fight; chapters, story and the rest of the log last. */
 export function spare(rows, most = MOST, walks = WALKS_MOST) {
-  const w = rows.filter(r => r.k === 'walk'), gone = new Set(w.slice(0, Math.max(0, w.length - walks)).map(r => r.i));
-  for (const ok of [r => r.k === 'walk', r => r.k === 'frame' && r.why === 'round', r => r.k === 'event' && r.e.k === 'move', r => r.k === 'event', r => r.k === 'frame']) for (const r of rows) { if (rows.length - gone.size <= most) return gone; if (ok(r)) gone.add(r.i); }
+  const w = rows.filter(r => r.k === 'walk' || r.k === 'put'), gone = new Set(w.slice(0, Math.max(0, w.length - walks)).map(r => r.i));
+  for (const ok of [r => r.k === 'walk' || r.k === 'put', r => r.k === 'frame' && r.why === 'round', r => r.k === 'event' && r.e.k === 'move', r => r.k === 'event', r => r.k === 'frame']) for (const r of rows) { if (rows.length - gone.size <= most) return gone; if (ok(r)) gone.add(r.i); }
   return gone;
 }
 

@@ -12,9 +12,11 @@ export function momentAt(rows, i) {
   if (row.f && rows[f].f !== row.f) for (let j = n + 1; j < rows.length && rows[j].k !== 'place'; j++) if (rows[j].k === 'frame' && rows[j].f === row.f) { f = j; break; }   // the first words of a fight come before its first picture
   const at = rows[f], map = decode(at.map); if (!map) return null;
   const pos = new Map(Object.entries(at.pos).map(([k, [x, y, sz]]) => [k, { x, y, sz }])), out = new Set(at.out || []);
+  const tread = (key, x, y) => { if (key[0] !== 'm' && x >= 0 && y >= 0 && x < map.w && y < map.h && map.cells[y * map.w + x] === 'u') map.cells[y * map.w + x] = 'o'; };   // seen since the picture was taken: one of the party stood there
   for (let j = f + 1; j <= n; j++) {
     const { k, w, e } = rows[j];
-    if (k === 'walk') { const [x, y] = w.path.at(-1); pos.set(w.key, { x, y, sz: (pos.get(w.key) || {}).sz || 1 }); }
+    if (k === 'walk') { const [x, y] = w.path.at(-1); for (const [a, b] of w.path) tread(w.key, a, b); pos.set(w.key, { x, y, sz: (pos.get(w.key) || {}).sz || 1 }); }
+    else if (k === 'put') { for (const [key, p] of Object.entries(rows[j].pos)) if (p) { tread(key, p[0], p[1]); pos.set(key, { x: p[0], y: p[1], sz: p[2] }); } else pos.delete(key); }
     else if (k === 'event' && !e.gone && e.k === 'down' && e.t) out.add(e.t); else if (k === 'event' && !e.gone && e.k === 'up') out.delete(e.t || e.a);
   }
   for (const [k, p] of pos) if (!seen(map, p)) pos.delete(k);

@@ -38,6 +38,7 @@ One list per game, written as things happen, each row stamped with: running numb
 - **event**: what `g.events` got, unchanged.
 - **story**: a note, a fact, a choice made, an end.
 - **walk**: key and path, as in `g.walks`.
+- **put**: who stands somewhere, or is gone, without having walked: set down, moved by a hand, taken off the map.
 - **key frame**: the public map as far as seen, positions, who is down. At each arrival, at the start and end of each fight, and every few rounds in long ones. Also when a good part more of the place has come to light. Between two frames the walks and events are enough to draw any moment.
 
 Rules:

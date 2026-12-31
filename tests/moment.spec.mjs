@@ -12,7 +12,9 @@ const at = n => momentAt(rows, n * 2);
 test('@quick MD-263: a moment is the last picture and the steps and falls since; nobody stands in the dark; what was taken back did not happen', () => {
   expect([...at(0).pos]).toEqual([['c:a', { x: 1, y: 1, sz: 1 }]]); expect(at(2)).toMatchObject({ name: 'The mill', from: 'c:a', walk: [[1, 1], [2, 1], [3, 1]] }); expect(at(2).pos.get('c:a').x).toBe(3);
   expect([...at(3).pos.keys()]).toEqual(['c:a', 'm:Rat 1']); expect(at(5)).toMatchObject({ from: 'm:Rat 1', to: 'c:a', r: 1 }); expect([...at(6).out]).toEqual(['c:a']); expect([...at(7).out]).toEqual([]); expect([...at(8).out]).toEqual([]);
-  expect(at(9).pos.get('c:a').x).toBe(0); expect(at(10)).toMatchObject({ name: 'The weir' }); expect(at(10).pos.get('c:a').x).toBe(2); expect(momentAt(rows, 5).name).toBe('The mill'); expect(momentAt([], 3)).toBeNull(); expect(momentAt([{ i: 0, k: 'place', name: 'x' }], 0)).toBeNull();
+  expect(at(9).pos.get('c:a').x).toBe(0); expect(at(10)).toMatchObject({ name: 'The weir' }); expect(at(10).pos.get('c:a').x).toBe(2); expect(momentAt(rows, 5).name).toBe('The mill'); expect(momentAt([], 3)).toBeNull();
+  const lit = momentAt([...rows.slice(0, 2), { i: 4, k: 'walk', w: { key: 'c:a', path: [[4, 0], [5, 0]] } }], 4); expect(lit.pos.get('c:a').x).toBe(5); expect(lit.map.cells[5]).toBe('o');   // where a hero stands is no longer dark
+  expect(momentAt([{ i: 0, k: 'place', name: 'x' }], 0)).toBeNull();
 });
 test('@quick MD-263: a small map is shown whole, of a large one the part where it happens, never past its edge', () => {
   const small = framing(at(2), 360, 200); expect(small.C).toBe(50); expect(small.x).toBeLessThanOrEqual(0); const big = { map: makeMap(60, 40), pos: new Map([['c:a', { x: 59, y: 20, sz: 1 }]]), from: 'c:a' }, f = framing(big, 340, 204); expect(f.C).toBe(17); expect(f.x).toBe(40); expect(f.y).toBeCloseTo(14.5);
@@ -20,6 +22,11 @@ test('@quick MD-263: a small map is shown whole, of a large one the part where i
 test('@quick MD-263: while they explore, a picture is taken when a good deal more has come to light, not at every step', () => {
   const seen = n => { const g = makeMap(10, 10, 'u'); g.cells.fill('o', 0, n); return { map: { ...g, label: 'Cellar' }, pos: { 'c:a': { x: 0, y: 0 } }, cards: {}, events: [], walks: [], combats: 0, enc: { phase: 'free' } }; };
   const known = knownFrom(), out = []; let was = null; for (const n of [10, 14, 18, 23, 26, 60]) { const g = seen(n); out.push(news(was, g, known).add.filter(r => r.k === 'frame').map(r => r.why).join()); was = g; } expect(out).toEqual(['came', '', '', 'saw', '', 'saw']);
+});
+test('@quick MD-263: who is set down, moved by a hand or taken off the map without a walk is written down too; a walk is not written twice', () => {
+  const g = (pos, walks = []) => ({ map: { ...makeMap(6, 4), label: 'Yard' }, pos: Object.fromEntries(Object.entries(pos).map(([k, [x, y]]) => [k, { x, y, sz: 1 }])), cards: {}, events: [], walks, combats: 0, enc: { phase: 'free' } }), known = knownFrom(), rows = []; let was = null;
+  const w = { n: 1, key: 'c:a', path: [[1, 1], [2, 1]] }; for (const s of [g({ 'c:a': [1, 1] }), g({ 'c:a': [1, 1], 'c:b': [1, 2] }), g({ 'c:a': [2, 1], 'c:b': [1, 2] }, [w]), g({ 'c:a': [2, 1], 'c:b': [4, 2] }, [w]), g({ 'c:a': [2, 1] }, [w])]) { rows.push(...news(was, s, known).add); was = s; }
+  expect(rows.slice(2).map(r => r.k === 'put' ? r.pos : r.k)).toEqual([{ 'c:b': [1, 2, 1] }, 'walk', { 'c:b': [4, 2, 1] }, { 'c:b': 0 }]); expect([...momentAt(rows, 3).pos.keys()]).toEqual(['c:a', 'c:b']); expect(momentAt(rows, 4).pos.get('c:b').x).toBe(4); expect([...momentAt(rows, 5).pos.keys()]).toEqual(['c:a']);
 });
 const scene = async (app, page, width) => {
   await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=5' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1); await createMap(page);
