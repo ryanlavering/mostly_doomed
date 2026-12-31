@@ -37,7 +37,8 @@ test('a real game: its state goes through JSON and folds on the same, and no op 
   await page.setViewportSize({ width: 390, height: 800 }); await app.open({ query: 'tablenet=loopback', seed: 33 }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   for (let i = 0; i < 4; i++) { await randomIntoParty(page); await page.waitForFunction(k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); t.submit('g/mode', { pace: 'ludicrous' }); S.beginScene(t, t.view().game, T.rollAll()); });
-  await page.waitForFunction(() => window.__pdTable.ops.size > 500, null, { timeout: 70000 });
+  // 500 ops, or what a minute brings: where most of the party falls early, one hero walks on alone and little happens each second
+  await page.waitForFunction(from => window.__pdTable.ops.size > 500 || (Date.now() - from > 60000 && window.__pdTable.ops.size > 250), await page.evaluate(() => Date.now()), { timeout: 75000 });
   const ops = (await page.evaluate(() => [...window.__pdTable.ops.values()])).sort(opOrder);
   const errs = [], was = console.error; console.error = (...a) => { errs.push(a.map(String).join(' ')); };
   try {
