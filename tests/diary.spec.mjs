@@ -42,6 +42,11 @@ test('@quick MD-279: a fight still going on is not won, everybody down is lost, 
   const end = rows.slice(0, at + 1).concat([{ k: 'event', f: 1, r: 1, e: { id: 'x', k: 'down', t: 'c:ash', r: 1 } }, { k: 'event', f: 1, r: 1, e: { id: 'y', k: 'down', t: 'c:bo', r: 1 } }, { k: 'event', e: { id: 'z', k: 'talk', w: 'Quiet.' } }].map((r, n) => ({ i: 500 + n, ...r }))); expect(diaryOf(end).find(x => x.t === 'fight')).toMatchObject({ how: 'lost' });
   const named = rows.map(r => r.f !== 2 || !r.pos ? r : { ...r, pos: { 'c:ash': [1, 1, 1], 'm:Mother Pike 1': [2, 2, 1] } }), all = diaryOf(named, { known: n => n !== 'Mother Pike' }).map(words).join('\n'); expect(all).toContain('Mother Pike'); expect(all).not.toMatch(/a mother pike/i);
 });
+test('@quick MD-287: who joins later is introduced once, by the event or by being there; a place called "A market" reads like any other', () => {
+  const who = (...l) => Object.fromEntries(l.map(c => [c, [c === 'kim' ? 'Kim Post' : c === 'lee' ? 'Lee Marsh' : WHO[c][0], 'Bard', 1]])), frame = (...l) => ({ k: 'frame', why: 'came', map: enc, pos: {}, who: who(...l) });
+  const b = diaryOf([{ k: 'place', name: 'A market, morning, clear', p: 'p1' }, frame('ash', 'bo'), { k: 'place', name: 'Cave, noon, clear', p: 'p2' }, { k: 'event', f: 1, r: 2, e: { id: 'j', k: 'join', a: 'c:kim', r: 2, w: 'comes to take the place of Bo Reed' } }, { k: 'event', f: 1, r: 2, e: { id: 'j2', k: 'join', a: 'c:kim', r: 2 } }, frame('ash', 'kim'), frame('ash', 'kim', 'lee'), frame('ash', 'kim', 'lee')].map((r, i) => ({ i, c: 9 * H, ...r }))), all = b.map(words).join('\n');
+  expect(all).toContain('It began in a market.'); expect(all).toContain('Kim Post came to take the place of Bo.'); expect(all.match(/Kim/g)).toHaveLength(1); expect(all).toMatch(/Lee Marsh (joined us|came with us)/); expect(all.match(/Lee/g)).toHaveLength(1);
+});
 test('@quick MD-279: who comes late is told in one piece what was known before', () => {
   const rows = [{ k: 'place', name: 'Cave, noon, clear' }, ...[1, 2, 3].map(n => ({ k: 'story', how: 'note', id: 's.' + n, t: `Piece ${n}` }))].map((r, i) => ({ i, c: 43200, ...r })), b = diaryOf(rows); expect(b.filter(x => x.t === 'clue')).toEqual([]); expect(b.find(x => x.t === 'known').list).toHaveLength(3);
 });

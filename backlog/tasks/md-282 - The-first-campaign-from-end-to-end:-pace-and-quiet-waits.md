@@ -1,7 +1,7 @@
 ---
 id: MD-282
 title: 'The first campaign from end to end: pace, and quiet waits'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -20,5 +20,5 @@ Two unattended games of the first campaign (2027-01-01, four bots, Easy, fastest
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Scripts and logs: ~/playtests/pd-348/soak/2027-01-01-campaign/.
+An unattended party of four (seed 203, easy) played the campaign to its end in 24 minutes at the fastest pace: 73 places, 51 fights, level 6, nobody dead, never still for 15 seconds, no errors. A second party (seed 201) died out after 30 places. The quiet waits were an XP offer left open for named foes (MD-285). The last two story maps open at levels 5 and 6, and the last fight is easier for four. Scripts and logs: ~/playtests/pd-348/soak/2027-01-01-campaign/.
 <!-- SECTION:NOTES:END -->

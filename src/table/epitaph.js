@@ -41,7 +41,7 @@ export function epitaph(g, names = []) {
   const t = {...emptyTally(), ...(g.tally || {})}, who = Object.values(t.who), all = [...new Set(names.length ? names : t.lost.map(x => x.nm))].map(first);
   let h = 7; for (const ch of all.join() + t.maps + '|' + t.foes + '|' + t.won) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   const pick = l => { h = (h * 1103515245 + 12345) >>> 0; return l[(h >>> 8) % l.length]; };
-  const party = all.length > 3 ? `${all[0]} and company` : list(all) || 'The party', out = [pick(START)(party, low(t.from || 'dark'))];
+  const party = all.length > 3 ? `${all[0]} and company` : list(all) || 'The party', out = [pick(START)(party, low(String(t.from || 'dark').replace(/^(an?|the) /i, '')))];
   out.push(t.maps ? pick(t.won && t.foes ? FAR : NOFIGHT)(t) : pick(SHORT)(t));
   const clumsy = [...who].sort((a, b) => b.miss - a.miss)[0], more = [t.big && t.big.foe && t.big.nm && pick(BIG)(t.big), clumsy && clumsy.miss >= 3 && pick(MISS)(clumsy), t.saved && pick(SAVED)(t.saved), t.ran && pick(RAN)(t), t.back && pick(BACK)(t), t.neu && t.end && pick(HEIRS)(t.end)].filter(Boolean);
   while (more.length > 2) more.splice(h % more.length, 1); out.push(...more);

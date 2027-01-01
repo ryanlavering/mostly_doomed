@@ -31,7 +31,7 @@ const TITLES = /^(the|old|young|sir|lady|lord|madam|master|mistress|captain|brot
 const SKY = { wind: 'A hard wind had come up.', rain: 'It had begun to rain.', storm: 'A storm broke.', fog: 'Fog came down.', 'thick fog': 'The fog was so thick that we saw little else.', snow: 'It had begun to snow.', heat: 'It had grown hot.', clear: 'The sky had cleared.' };
 const sides = name => { const [what, ...r] = String(name || '').split(',').map(x => x.trim()); return { what, time: r[0] || '', sky: r[1] || '' }; };
 /** "Crypt" → "a crypt" and "the crypt"; a place with a name of its own stays as it is. */
-function placeWords(name) { const { what } = sides(name), p = tableOf('place').list.find(x => x.name.toLowerCase() === what.toLowerCase()); const at = /^(upper floor|coast)$/i.test(what) ? 'on' : /^(street market|farm)$/i.test(what) ? 'at' : 'in'; return p ? { own: false, in: `${at} the ${low(p.name)}`, a: low(p.the || a(p.name)), the: `the ${low(p.name)}`, many: many(low(p.name)) } : { own: true, in: what ? `in ${what}` : '', a: what || 'somewhere', the: what || 'somewhere', many: what }; }
+function placeWords(name) { const { what } = sides(name), p = tableOf('place').list.find(x => x.name.toLowerCase() === what.toLowerCase()); const at = /^(upper floor|coast)$/i.test(what) ? 'on' : /^(street market|farm)$/i.test(what) ? 'at' : 'in'; return p ? { own: false, in: `${at} the ${low(p.name)}`, a: low(p.the || a(p.name)), the: `the ${low(p.name)}`, many: many(low(p.name)) } : /^an? /i.test(what) ? { own: false, in: `in the ${what.replace(/^an? /i, '')}`, a: low(what), the: `the ${what.replace(/^an? /i, '')}`, many: many(what.replace(/^an? /i, '')) } : { own: true, in: what ? `in ${what}` : '', a: what || 'somewhere', the: what || 'somewhere', many: what }; }
 
 export function diaryOf(rows, { known = () => true } = {}) {
   const out = [], names = new Map(), lvl = new Map(), first = new Map(), intro = new Set(), met = new Set();
@@ -120,6 +120,7 @@ export function diaryOf(rows, { known = () => true } = {}) {
     const e = r.e, i = r.i, w = e.w || ''; if (e.gone) return; const fate = fateOf(e); let m;
     if (fate === 'life') { arrive(); return say(i, who(e.t), ' was dead, and came back to life. Nobody asked how.'); }
     if (fate) { const k = e.t || e.a, l = lvl.get(k); arrive(); day.tally.lost.push(short(k)); const at = whenOf(); return block({ t: 'death', i, name: full(k), is: l ? `${a(low(l[0] || 'hero'))} of level ${l[1]}` : '', when: [fate === 'left' ? 'Left behind' : 'Died', at ? ` on the ${at.words}` : '', here && here.w.in ? `, ${here.w.in}` : '', '.'].join('') }); }
+    if (e.k === 'join' && e.a && e.a[0] === 'c' && (m = /^comes to take the place of (.+)$/.exec(w)) && !intro.has(e.a)) { const old = [...names].find(([, n]) => n === m[1]); return say(i, who(e.a), ' came to take the place of ', old ? who(old[0]) : some(m[1]), '.'); }
     if (r.f) return;
     if (e.k === 'loot' && e.a && (m = /^frees ([^,]+)/.exec(w))) { arrive(); met.add(m[1]); return say(i, who(e.a), pick(i, ' cut ', ' freed '), some(m[1]), pick(i, ' loose.', '.')); }
     if (e.k === 'loot' && e.a && (m = /^takes the sack off (.+)'s head$/.exec(w))) { arrive(); return say(i, who(e.a), ' took a sack off somebody’s head, and under it was ', some(m[1]), '.'); }
@@ -170,6 +171,7 @@ export function diaryOf(rows, { known = () => true } = {}) {
       if (r.how !== 'end') day.tally.clues++; block({ t: 'clue', i: r.i, ...x }); continue;
     }
     if (r.k === 'event') line(r);
+    if (opened && r.who) for (const c of Object.keys(r.who)) if (!intro.has('c:' + c)) { arrive(); say(r.i, who('c:' + c), pick(r.i, ' joined us.', ' came with us from here on.')); }   // who is there all at once
   }
   if (here && !here.told) wait.push(here); flush();
   for (const d of out) if (d.t === 'day') {
