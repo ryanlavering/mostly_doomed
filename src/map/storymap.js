@@ -2,6 +2,8 @@
    {id, label, place, time?, rows, entries, folk: [{id, x, y, name, look, says}], things: [the same], beats: [{id, main?, when, do: [step]}]} */
 import { sampleExport } from './samples.js';
 import { PLACES, TIMES, tableOf } from './scenetables.js';
+import { KITS } from './tiles.js';
+import { FLOORS } from './floors.js';
 import { FEATS_MAX } from './features.js';
 import { WRITTEN } from '../table/writing.js';
 import { FEELS } from './cast.js';
@@ -21,10 +23,13 @@ function step(s, c) {   // c: {at(x, y), who: ids of people and things, choices,
   if (s.gift !== undefined) return { gift: need(str(s.gift, 60), `${c.beat}: a gift of nothing`) };
   if (s.come !== undefined) { const p = person(s.come, c, true); c.who.add(p.id); return { come: p }; }
   if (s.leave !== undefined) return { leave: need(c.who.has(s.leave) && s.leave, `${c.beat}: nobody is called ${str(s.leave, 20)}`) };
-  if (s.fight !== undefined) { const l = list(s.fight).slice(0, MOST.foes).map(f => ({ kind: need(isObj(f) && str(f.kind, 40), `${c.beat}: a fight with nobody`), name: str(f.name, 30) || str(f.kind, 40), ...spot(f) })); return { fight: need(l.length && l, `${c.beat}: a fight with nobody`) }; }
+  if (s.fight !== undefined) { const l = list(s.fight).slice(0, MOST.foes).map(f => ({ kind: need(isObj(f) && str(f.kind, 40), `${c.beat}: a fight with nobody`), name: str(f.name, 30) || str(f.kind, 40), ...spot(f), ...(f.heroes > 1 ? { heroes: Math.min(8, f.heroes | 0) } : {}), ...(f.level > 1 ? { level: Math.min(20, f.level | 0) } : {}) })); need(l.some(f => !f.heroes && !f.level), `${c.beat}: a fight that may have nobody in it`); return { fight: need(l.length && l, `${c.beat}: a fight with nobody`) }; }
+  if (s.mark !== undefined) return { mark: need(id(s.mark), `${c.beat}: a mark without an id`) };   // MD-278: remembered on the DM's device alone
+  if (s.pay !== undefined) return { pay: need(s.pay === 'all' ? 'all' : Number.isInteger(s.pay) && s.pay > 0 && s.pay <= 1e6 && s.pay, `${c.beat}: pays nothing`), ...(str(s.to, 40) ? { to: str(s.to, 40) } : {}) };   // in copper, from each
+  if (s.end !== undefined) return { end: need(id(s.end), `${c.beat}: an end without an id`), title: need(str(s.title, 60), `${c.beat}: an end without a title`), t: words(200) };
   if (s.feel !== undefined) return { feel: need(FEELS.includes(s.feel) && s.feel, `${c.beat}: a feeling nobody knows`), who: need(id(s.who), `${c.beat}: whose feeling?`) };   // MD-252: one of the cast will remember this
   if (s.choice !== undefined) {
-    const opts = list(s.opts).slice(0, MOST.opts).map(o => ({ id: need(isObj(o) && id(o.id), `${c.beat}: an answer without an id`), label: need(str(o.label, 30), `${c.beat}: an answer without words`), ...(LEANS.includes(o.for) ? { for: o.for } : {}) }));
+    const opts = list(s.opts).slice(0, MOST.opts).map(o => ({ id: need(isObj(o) && id(o.id), `${c.beat}: an answer without an id`), label: need(str(o.label, 30), `${c.beat}: an answer without words`), ...(LEANS.includes(o.for) ? { for: o.for } : {}), ...(list(o.knows).length ? { knows: list(o.knows).map(x => need(id(x), `${c.beat}: an answer waits for nothing`)) } : {}) })); need(opts.some(o => !o.knows), `${c.beat}: a choice nobody may be able to make`);
     need(opts.length > 1 && new Set(opts.map(o => o.id)).size === opts.length, `${c.beat}: a choice needs two answers`); const k = need(id(s.choice), `${c.beat}: a choice without an id`); need(!c.choices.has(k), `${c.beat}: ${k} is asked twice`); c.choices.set(k, new Set(opts.map(o => o.id))); return { choice: k, q: need(str(s.q, 140), `${c.beat}: a choice without a question`), opts };
   }
   throw new Bad(`${c.beat}: an unknown step (${Object.keys(s)[0] || 'empty'})`);
@@ -45,9 +50,10 @@ export function cleanStoryMap(j) {
       if (w.at !== undefined) when.at = { x: need(isObj(w.at) && at(w.at.x, w.at.y), `${c.beat}: waits at a wall`) && w.at.x, y: w.at.y, r: Math.max(1, Math.min(12, w.at.r | 0)) };
       if (w.after !== undefined) when.after = list(w.after).map(x => need(list(j.beats).some(y => isObj(y) && y.id === x) && x !== c.beat && x, `${c.beat}: comes after nothing`));
       if (w.chose !== undefined) when.chose = need(Array.isArray(w.chose) && (c.choices.get(w.chose[0]) || new Set()).has(w.chose[1]), `${c.beat}: waits for an answer nobody can give`) && [w.chose[0], w.chose[1]];
+      for (const k of ['knows', 'lacks']) if (w[k] !== undefined) when[k] = list(w[k]).map(x => need(id(x), `${c.beat}: ${k} nothing`));
       need(Object.keys(when).length, `${c.beat}: never comes`); beats.push({ id: c.beat, ...(b.main === true ? { main: true } : {}), when, do: list(b.do).slice(0, MOST.steps).map(s => step(s, c)) });
     }
-    return { map: { id: j.id, label: str(j.label, 40), place, time: TIMES.some(x => x.id === j.time) ? j.time : 'noon', rows, entries, folk, things, beats } };
+    return { map: { id: j.id, label: str(j.label, 40), place, time: TIMES.some(x => x.id === j.time) ? j.time : 'noon', ...(typeof j.kit === 'string' && Object.hasOwn(KITS, j.kit) ? { kit: j.kit } : {}), ...(typeof j.floor === 'string' && Object.hasOwn(FLOORS, j.floor) ? { floor: j.floor } : {}), rows, entries, folk, things, beats } };
   } catch (e) { if (e instanceof Bad) return { why: e.message }; throw e; }
 }
 /** Its map as the DM's device keeps one. */
@@ -58,12 +64,17 @@ export const featsOfMap = m => [...m.folk, ...m.things].map(featOf);
 /** The scene tables' numbers for it: its kind of place, its hour, clear weather, and nobody who wants a fight. */
 export const rollsFor = (m, rolls) => ({ ...rolls, place: tableOf('place').list.findIndex(p => p.id === m.place) + 1, trouble: tableOf('trouble').list.findIndex(x => x.id === 'welcome') + 1, time: Math.max(1, tableOf('time').list.findIndex(x => x.id === m.time) + 1), weather: 1 });
 
-/** Does this beat come now? `s` = {done: [ids], picks: {choice: answer}, told: Set, party: [{x, y}], calm}. */
+/** Does this beat come now? `s` = {done: [ids], picks: {choice: answer}, facts: Set of what the party knows, told: Set, party: [{x, y}], calm}. */
 export function holds(b, s) {
   const w = b.when; return (!w.told || w.told.every(x => s.told.has(x))) && (!w.at || s.party.some(p => Math.max(Math.abs(p.x - w.at.x), Math.abs(p.y - w.at.y)) <= w.at.r)) && canCome(b, s) && (!w.calm || s.calm);
 }
+const knows = (s, x) => !!s.facts && s.facts.has(x);
+/** The answers open to a party that knows `facts` (a Set). One that is not is never shown, nor sent (MD-278). */
+export const openTo = (opts, facts) => opts.filter(o => !o.knows || o.knows.every(x => facts.has(x)));
+/** Who stands in a fight, for so many heroes of that level. */
+export const foesFor = (l, heroes, level) => l.filter(f => heroes >= (f.heroes || 0) && level >= (f.level || 0));
 /** Everything it waits for that only the story itself can bring. */
-export const canCome = (b, s) => (!b.when.after || b.when.after.some(x => s.done.includes(x))) && (!b.when.chose || s.picks[b.when.chose[0]] === b.when.chose[1]);
+export const canCome = (b, s) => (!b.when.after || b.when.after.some(x => s.done.includes(x))) && (!b.when.chose || s.picks[b.when.chose[0]] === b.when.chose[1]) && (!b.when.knows || b.when.knows.every(x => knows(s, x))) && !(b.when.lacks || []).some(x => knows(s, x));
 /** The next beat, or null. `slow`: the party has found nothing new for a while: then the first of the main ones comes by itself, so that the story never waits for somebody who will not talk. */
 export function nextBeat(m, s, slow = false) { const left = m.beats.filter(b => !s.done.includes(b.id)); return left.find(b => holds(b, s)) || (slow && left.find(b => b.main && canCome(b, s) && (!b.when.calm || s.calm))) || null; }
 /** Is there a main beat that can still come? The party does not walk on before. One that hangs on another's answer counts once that has been given. */

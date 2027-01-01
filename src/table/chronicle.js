@@ -9,7 +9,7 @@
      frame  {why: 'came'|'saw' (a good deal more of the map)|'left'|'fight'|'round'|'over', map: text, kit?: what its cover looks like, pos: {key: [x, y, side]}, out?: [keys], who: {cid: [name, class, level]}}
    Between two frames of a place the walks and events say how everybody moved. */
 import { encode } from '../map/grid.js';
-import { factsOf } from './saga.js';
+import { factsOf, endOf } from './saga.js';
 import { kitOf } from '../map/tiles.js';
 import { floorOf } from '../map/floors.js';
 
@@ -64,6 +64,7 @@ export function news(was, g, known) {
     const tell = (how, id, row) => { if (known.story.has(`${how}:${id}`)) return; known.story.add(`${how}:${id}`); push({ k: 'story', how, id, ...row }); };
     for (const s of (g.story || {}).list || []) { s.notes.forEach((n, i) => tell('note', `${s.id}.${i}`, { t: n.text, from: n.from || '', at: n.at || '' })); if (s.end) tell('end', s.id, { t: s.end }); }
     for (const f of factsOf(g)) tell('fact', f.id, { t: f.t, from: f.from || '', at: f.at || '' });
+    const over = endOf(g); if (over) tell('end', 'campaign.' + over.id, { t: `${over.title}. ${over.t}` });
   }
   if (was && g.cards !== was.cards) for (const { card: c } of Object.values(g.cards || {})) { const old = c && Object.values(was.cards || {}).find(x => x.card && x.card.cid === c.cid); if (old && (c.level || 1) > (old.card.level || 1)) push({ k: 'story', how: 'level', id: `${c.cid}.${c.level}`, t: `${c.name} reaches level ${c.level}.` }); }
   if (!was || g.walks !== was.walks) for (const w of g.walks || []) if (w.n > known.walk) { known.walk = w.n; if (was) push({ k: 'walk', w }); }

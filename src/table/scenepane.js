@@ -9,7 +9,7 @@ import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { startSaga } from './saga.js';
 import { castLeft, castOnto } from './cast.js';   // MD-252
-import { storyAhead, startCampaign, campaignNow, playable } from './campaign.js';   // MD-244
+import { storyAhead, startCampaign, campaignNow, playable, firstMap } from './campaign.js';   // MD-244
 import { questTrouble } from './quests.js';
 import { campaigns } from '../map/campaigns.js';
 import { storyRecord, featsOfMap, rollsFor } from '../map/storymap.js';
@@ -62,7 +62,7 @@ const goFrom = (t, g) => { castLeft(t, g); leavePlace(t, g); };
 /** MD-251: the party goes to a story map (storymap.js), checked before. False when there is nobody to go. `via`: {from, dir} of the way that leads there (MD-244); `rest`: as in beginScene. */
 export function beginStoryMap(t, g, sm, via = null, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid); if (!party.length) return false;
-  const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene(moodOf(rolls)) }, n = heardOf(loadWorld(t)), by = n && n.story === sm.id ? { ...via, again: n.id } : null;
+  const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene({ ...moodOf(rolls), ...(sm.kit ? { kit: sm.kit } : {}), ...(sm.floor ? { floor: sm.floor } : {}) }) }, n = heardOf(loadWorld(t)), by = n && n.story === sm.id ? { ...via, again: n.id } : null;
   if (by && by.dir) { const m = decode(rec.enc), back = OPPOSITE[by.dir], ways = openWay(m, rec.entries, back); rec.entries = (ways && arriveBy(m, ways, back)) || rec.entries; }
   keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); goFrom(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }
@@ -99,7 +99,7 @@ function takeWay(t, dir) {
 function wayOn(t, g) { const r = load(t), by = r.way && g.map && waysFrom(t).some(w => w.dir === r.way) && nextBy(t, r.way); return by ? { dir: r.way, known: !!by.node } : null; }
 /** Begin, by the way picked if any. */
 function begin(t, g, rng, rest) {
-  const way = wayOn(t, g), had = load(t), tale = !g.map && had.camp && campaigns().find(c => c.id === had.camp); keep(t, { ...had, way: '', camp: '', ...(way ? {} : { arrive: null, via: null }) }); if (tale) startCampaign(t, g, tale);
+  const way = wayOn(t, g), had = load(t), tale = !g.map && had.camp && campaigns().find(c => c.id === had.camp); keep(t, { ...had, way: '', camp: '', ...(way ? {} : { arrive: null, via: null }) }); if (tale) { startCampaign(t, g, tale); const m = firstMap(tale); if (m) return beginStoryMap(t, g, m, null, rest); }
   if (!way) return beginScene(t, g, load(t), rng, rest);
   edgeWay(t, way.dir); { const by = nextBy(t, way.dir), s = by && by.again && storyAhead(t, by.again); if (s) return beginStoryMap(t, g, s.map, { from: by.from, dir: by.dir }, rest); }
   if (!way.known) return beginScene(t, g, load(t), rng, rest);
@@ -140,7 +140,7 @@ export const sceneDone = (t, g) => adventureOver(g, hiddenLeft(t), load(t).from 
 function campaignRow({ t, g, $, off }) {
   if (g.map || g.world || campaignNow(t, g)) return null; const l = campaigns(() => t.emit('state')).filter(playable), on = l.find(c => c.id === load(t).camp); if (!l.length) return null;
   return $('div', { 'data-campaign': '' }, $('label', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Story'), $('select', Object.assign({ 'aria-label': 'Story', 'data-keep': 'scene-camp', onchange: ev => { keep(t, { ...load(t), camp: ev.target.value }); t.emit('state'); } }, off),
-    $('option', { value: '' }, 'None: free play'), ...l.map(c => $('option', Object.assign({ value: c.id }, c === on ? { selected: '' } : {}), c.title)))), on && on.teaser ? $('p', { class: 'muted' }, on.teaser) : null);
+    $('option', { value: '' }, 'None: free play'), ...l.map(c => $('option', Object.assign({ value: c.id }, c === on ? { selected: '' } : {}), c.title)))), on && on.teaser ? $('p', { class: 'muted' }, on.teaser) : null, on && firstMap(on) ? $('p', { class: 'muted', 'data-firstmap': '' }, 'This story begins in a place of its own, not in the one rolled here.') : null);
 }
 export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null }) {
   const runs = g.clock ? timeNo(after(g.clock, next && state.rest ? 'long' : '')) : 0;   // the time of day runs on from the last scene, unless it is picked by hand

@@ -4,7 +4,7 @@
 import { host } from './host.js';
 import { featsOn, capFirst } from './feats.js';
 import { bodyRule } from './allow.js';
-import { factsOf, choiceOf } from './saga.js';
+import { factsOf, choiceOf, endOf } from './saga.js';
 import { waits } from './decide.js';
 import { readers } from './moments.js';
 import { undoPending } from './undo.js';
@@ -31,6 +31,8 @@ export function importCampaign(t, r) {
 const overIn = g => ((g.story || {}).list || []).filter(x => x.end && !x.drop).map(x => x.id);
 /** Begin it at this table; what the party knows already counts. */
 export const startCampaign = (t, g, c) => startCast(t, c.cast) || keep(t, { id: c.id, title: c.title, facts: c.facts, places: c.places, maps: c.maps, cast: c.cast || [], since: 0, n: factsOf(g).length, heard: [], won: overIn(g) });
+/** The story map this campaign begins on, or null (MD-278). */
+export const firstMap = c => { const p = c.places.find(x => x.first); return p ? c.maps.find(m => m.id === p.map) || null : null; };
 export const playable = c => c.facts.length > 0;
 const knownIn = g => new Set(factsOf(g).map(f => f.id));
 /** {id, title, known, of, due} for the DM's page, or null. */
@@ -43,7 +45,7 @@ export const SURE = 2, COMES = 4;   // new places without news: then the next fa
 const namer = (g, pd, rng) => () => pd && pd.newName ? pd.newName(rng, Object.values(g.cards || {}).map(c => c.card.name)).split(' ')[0] : 'A stranger';
 /** What the campaign puts into a new place: {feat: for the DM's record | null, carried: one of the enemies has it}. `full`: a story has something here already. */
 export function factScene(t, g, { map, taken = [], fight = true, full = false, pd = null, rng = Math.random }) {
-  const none = { feat: null, carried: false }, r = load(t); if (!r) return none; const { laid: _l, ...rest } = r, next = { ...rest, since: (r.since | 0) + 1 }, sure = (r.since | 0) >= SURE, fact = dueFact(r, knownIn(g));
+  const none = { feat: null, carried: false }, r = load(t); if (!r || endOf(g)) return none; const { laid: _l, ...rest } = r, next = { ...rest, since: (r.since | 0) + 1 }, sure = (r.since | 0) >= SURE, fact = dueFact(r, knownIn(g));
   keep(t, next); if (!fact || !featsOn(g) || !sure && (full || rng() < .5)) return none;
   const ways = fact.by.filter(c => c[0] === 'cast' ? castNow(t, c[1]) : c[0] !== 'chapter'), fit = ways.filter(c => fight ? c[0] !== 'cast' : c[0] !== 'note'), l = fit.length ? fit : ways, clue = clueOf(l[Math.floor(rng() * l.length)], namer(g, pd, rng), id => castNow(t, id)), laid = { fact: fact.id, name: clue.name, text: clue.text };
   if (fight && !full && !sure && clue.how === 'note' && bodyRule(g) !== 'off' && rng() < 1 / 3) { keep(t, { ...next, laid }); return { ...none, carried: true }; }
@@ -69,7 +71,7 @@ const levelOf = g => { const l = Object.values(g.cards || {}).filter(c => !c.awa
 let last = 0;
 /** Every tick on the DM's device. True when something was done. */
 export function tickCampaign(t, g, now = Date.now(), rng = Math.random) {
-  const r = load(t); if (!r || g.halt || undoPending()) return false; const known = knownIn(g);
+  const r = load(t); if (!r || endOf(g) || g.halt || undoPending()) return false; const known = knownIn(g);
   if (known.size !== r.n) { keep(t, { ...r, n: known.size, since: known.size > r.n ? 0 : r.since }); return true; }   // learned, here or on a story map; or taken back
   const due = dueFact(r, known), l = r.laid;
   if (l && due && due.id === l.fact) {
