@@ -44,6 +44,8 @@ export function peoplePart(j) {
   for (const [id, p] of Object.entries(src).slice(0, 20)) if (/^[\w-]{1,20}$/.test(id) && p && typeof p === 'object' && str(p.name, 36)) out[id] = {name: str(p.name, 36), wants: str(p.wants, 120), knows: KNOWS.includes(p.knows) ? p.knows : 'talk', talk: str(p.talk, 160), ...(p.told === true ? {told: true} : {})};
   return Object.keys(out).length ? {people: out} : {};
 }
+/** 'in the cave', 'on the coast', 'at the street market': a place by its name. */
+export const inThe = name => { const n = String(name || 'dark').toLowerCase().replace(/^the /, ''); return `${/coast|floor|road/.test(n) ? 'on' : /market/.test(n) ? 'at' : 'in'} the ${n}`; };
 /** Whereabouts on a map, in words. */
 export function whereabouts(m, x, y) {
   const third = (v, n) => Math.min(2, Math.floor(v * 3 / n)), ns = ['north', '', 'south'][third(y, m.h)], ew = ['west', '', 'east'][third(x, m.w)];

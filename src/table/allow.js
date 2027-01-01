@@ -56,6 +56,7 @@ export const HOUSE = {
   guests: {name: 'Guests have this long to act', opts: {mid: '45 s', short: '30 s', long: '2 min', none: 'no limit'}},   // MD-129
   nights: {name: 'A long rest between places', opts: {dusk: 'after 8 in the evening, or when half the party is down', spent: 'as soon as somebody is spent'}},   // MD-220
   quests: {name: 'People ask the party for things', opts: {on: 'yes: quests', off: 'no'}},   // MD-244
+  cast: {name: 'People the party has met come back', opts: {on: 'yes, and they remember', off: 'no'}},   // MD-252
   trips: {name: 'Back to a place more than three away', opts: {ten: 'quickly; each place passed: 1 chance in 10 to meet somebody', five: 'quickly; each place passed: 1 chance in 5', safe: 'quickly and safely', walk: 'on foot, place by place'}},   // MD-270
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };

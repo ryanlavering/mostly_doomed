@@ -6,6 +6,7 @@ import { featsOn, capFirst } from './feats.js';
 import { questsOf, openQuests, OPEN_MOST } from './questlist.js';
 import { loadWorld, hearOf, sayHeard } from './journey.js';
 import { factFrom } from './campaign.js';
+import { remember } from './cast.js';   // MD-252
 import { waits } from './decide.js';
 import { readers } from './moments.js';
 import { undoPending } from './undo.js';
@@ -14,6 +15,7 @@ import { hiddenLeft } from '../map/mappane.js';
 import { clueAt } from '../map/stories.js';
 import { prizeOf } from '../map/treasure.js';
 import { makeQuest, questOf, goesBack } from '../map/quests.js';
+import { inThe } from '../map/people.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const KEY = t => 'md.table.quests.' + ((t.meta && t.meta.roomId) || 'x'), isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), s = (v, n) => String(v || '').slice(0, n);
@@ -39,12 +41,13 @@ export function questScene(t, g, { map, taken = [], fight = true, levels = [1], 
   if (lay('f7', clue)) { r.laid = { ...q, text: clue.text, name: clue.name, pay: prizeOf('coins', { levels, coin: rulesetOfTable(g).reward.COIN, more: true }) }; r.n = 0; } keep(t, r); return out;
 }
 const upOnes = g => Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying || {})[k] && !isOut(g, k));
+const homeOf = (t, q) => ((loadWorld(t).nodes[q.home] || {}).name || '').split(',')[0].replace(/^the /i, '');
 export const LATE = 12;   // new places until nobody waits any more
 /** It is done: whoever pays says so, and may know something more (campaign.js). */
 function finish(t, g, q, T, name) {
   const f = (g.feats || []).find(x => x.name === name), by = capFirst(name.split(',')[0]);
   if (T.thanks) { const said = `${by}: “${T.thanks}”`; t.submit('g/elog', { text: said, ev: { k: 'talk', w: said, ...(f ? { say: { x: f.x, y: f.y, by, t: T.thanks } } : {}) } }); }
-  if (t.submit('g/quest', { id: q.id, st: 'done', key: upOnes(g)[0] || '' }) === false) return false; factFrom(t, t.view().game, name); return true;
+  if (t.submit('g/quest', { id: q.id, st: 'done', key: upOnes(g)[0] || '' }) === false) return false; remember(t, t.view().game, (r => (r.told[q.id] || {}).name || name)(load(t)), 'helped', { at: homeOf(t, q) }); factFrom(t, t.view().game, name); return true;
 }
 let last = 0;
 /** Every tick on the DM's device. True when something was done. */
@@ -53,7 +56,7 @@ export function tickQuests(t, g, now = Date.now()) {
   if (l && here && (g.feats || []).some(f => f.told === l.text && f.name === l.name)) {
     const T = questOf(l.tpl), id = 'q' + (w.n + 1); if (!T || openQuests(g).length >= OPEN_MOST) { const { laid: _l, ...rest } = r; keep(t, rest); return false; }
     const goal = hearOf(t, g, { quest: id, heard: T.heard, place: l.place }); if (!goal) return false; const { laid: _l, ...rest } = r, home = w.nodes[here].name.split(',')[0].toLowerCase(), giver = goesBack(T.kind) && l.text !== T.ask ? T.who.replace(/^an? /, 'the ') : l.name;
-    keep(t, { ...rest, had: [...r.had, T.id].slice(-20), told: { ...r.told, [id]: { tpl: T.id, name: giver } } }); return t.submit('g/quest', { add: { id, kind: T.kind, title: T.title, giver: `${giver} in the ${home}`.slice(0, 60), todo: T.todo, where: T.heard, goal, home: here, pay: l.pay } }) !== false;
+    keep(t, { ...rest, had: [...r.had, T.id].slice(-20), told: { ...r.told, [id]: { tpl: T.id, name: giver } } }); return t.submit('g/quest', { add: { id, kind: T.kind, title: T.title, giver: `${giver} ${inThe(home)}`.slice(0, 60), todo: T.todo, where: T.heard, goal, home: here, pay: l.pay } }) !== false;
   }
   if (!openQuests(g).length || g.enc.phase !== 'free' || waits(t) || readers(t).size || !upOnes(g).length) return false;
   if (sayHeard(t, g)) return true;
@@ -65,7 +68,7 @@ export function tickQuests(t, g, now = Date.now()) {
       const met = T.there && (g.feats || []).some(f => f.name === T.there[0] && f.told);
       if (q.kind === 'clear' ? calm : q.kind === 'fetch' && met) return t.submit('g/quest', { id: q.id, st: 'back' }) !== false;
       if (q.kind === 'escort' ? calm : q.kind !== 'fetch' && met) return finish(t, g, q, T, T.there ? T.there[0] : mine.name);
-    } else { const n = w.nodes[q.goal]; if (n && n.quest && w.n - (n.asof | 0) > LATE) { t.submit('g/quest', { id: q.id, st: 'late', w: T.late }); return true; } }
+    } else { const n = w.nodes[q.goal]; if (n && n.quest && w.n - (n.asof | 0) > LATE) { remember(t, g, mine.name, 'lied', { at: homeOf(t, q) }); t.submit('g/quest', { id: q.id, st: 'late', w: T.late }); return true; } }
   }
   return false;
 }

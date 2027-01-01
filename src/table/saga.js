@@ -16,6 +16,7 @@ import { chestSpot, standUp, hideInScene, tellFeats } from '../map/mappane.js';
 import { nextBeat, unfinished, featOf, cleanStoryMap } from '../map/storymap.js';
 import { WRITTEN } from './writing.js';
 import { capFirst } from './feats.js';
+import { feel } from './cast.js';   // MD-252
 
 export const FACTS_MAX = 40;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '', ID = /^[a-z0-9-]{1,16}$/;
@@ -106,6 +107,7 @@ function play(t, g, s, r) {
   if (s.fact) { t.submit('g/saga', { fact: { id: s.fact, t: s.t, from: s.from, at: g.map.label } }); return true; }   // known already: nothing to add
   if (s.gift) { const k = voices(g)[0]; if (k) t.submit('g/saga', { gift: s.gift, key: k }); return true; }
   if (s.come) { tellFeats(t, l => [...l.filter(f => f.id !== s.come.id), featOf(s.come)]); return true; }
+  if (s.feel) { feel(t, s.who, s.feel); return true; }
   if (s.leave) { tellFeats(t, l => l.filter(f => f.id !== s.leave)); t.submit('g/feats', { set: true, list: (g.feats || []).filter(f => f.id !== s.leave) }); return true; }
   if (s.fight) {
     const pd = host(), pool = (pd && pd.monsterPool && pd.monsterPool()) || [], I = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] });

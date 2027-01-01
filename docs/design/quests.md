@@ -32,7 +32,7 @@ A fact is `{id, says, carriers: […], needs: [fact ids]}`. `says` is one line f
 - A new place has the next fact one time in two when no story clue lies there; after 2 places without news always, and by the way in; after 4 a person comes up and says it. What one of the enemies carries is found on the body.
 - What the party has *heard of* is a place of g.world with `heard: true`, two to four steps away on the ground. The party makes for it after shop errands and before its pull to the surface: by the unknown way that ends nearest (`towards`, world.js). After 8 new places, or with no way left, the long road leads there.
 - The campaign is picked at the first place of a new game ("Story"); free play is the default.
-- Not yet: the cast, the end.
+- Not yet: the end.
 
 ## Story maps and keyframes
 A story map is a sample map (as in src/map/samples.js) with a name, a fixed cast and a list of **beats**:
@@ -84,6 +84,15 @@ A **cast member** is a person with a record that travels with the campaign: name
 - They remember three things at most: helped, harmed, lied to.
 - They can die. Each part in the plot has an heir ("her sister", "the new clerk"), except where the campaign says that this person is safe until a keyframe.
 - Small ones are made by the game: a captive who was freed may come back with a name we know (today's "thanks" is the start of it).
+
+**As built** (MD-252, src/map/cast.js, src/table/cast.js, src/table/folklist.js):
+- *The cast* is part of a campaign's data, checked like the rest: name, trade, look, lines (each may wait for facts, or for what the party did to them), and an heir unless the person is safe. They never go back to a line from a stage that is past.
+- *They turn up* in taverns and markets, three new places apart at least; now and then as the captive of a place; and they bring the next fact when the party has learned nothing for four places. A fact may also have a member of the cast as one of its carriers.
+- *Small ones*: whoever the party frees, leaves in chains, does a quest for or lets down. Thanks (with something small) twice at most, a grudge once.
+- *Story maps*: a person may be `cast: id`, and is then whoever has the part now. The step `{feel: 'helped' | 'harmed' | 'lied', who: id}` makes them remember a choice.
+- *Seen by all*: Story menu, People you know: name, look, last words, where. What they remember and what they are still to say stays on the DM's device.
+- House rule: People the party has met come back.
+- Not yet: meetings on the road, cast who ask for quests, prices by what somebody thinks of the party.
 
 ## Animals
 Three steps, each good by itself.

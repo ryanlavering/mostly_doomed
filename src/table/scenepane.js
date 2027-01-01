@@ -7,6 +7,7 @@ import { decode } from '../map/grid.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { startSaga } from './saga.js';
+import { castLeft, castOnto } from './cast.js';   // MD-252
 import { storyAhead, startCampaign, campaignNow, playable } from './campaign.js';   // MD-244
 import { questTrouble } from './quests.js';
 import { campaigns } from '../map/campaigns.js';
@@ -48,21 +49,23 @@ export { sceneMap };
 export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = null) {   // back: openPlace()'s answer, a place they have been to
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
-  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); awaitNewcomers(t, g); if (!back) leavePlace(t, g);
+  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); awaitNewcomers(t, g); if (!back) goFrom(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
   const plain = sceneMap(rolls, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
+/** MD-252: the place is kept as it is, and whoever was left in chains there remembers it. */
+const goFrom = (t, g) => { castLeft(t, g); leavePlace(t, g); };
 /** MD-251: the party goes to a story map (storymap.js), checked before. False when there is nobody to go. `via`: {from, dir} of the way that leads there (MD-244); `rest`: as in beginScene. */
 export function beginStoryMap(t, g, sm, via = null, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid); if (!party.length) return false;
   const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene(moodOf(rolls)) }, n = heardOf(loadWorld(t)), by = n && n.story === sm.id ? { ...via, again: n.id } : null;
   if (by && by.dir) { const m = decode(rec.enc), back = OPPOSITE[by.dir], ways = openWay(m, rec.entries, back); rec.entries = (ways && arriveBy(m, ways, back)) || rec.entries; }
-  keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); leavePlace(t, g);
+  keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); goFrom(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }
   t.submit('g/clock', { time: entryFor('time', rolls).id }); joinPlace(t, rec, sm.place, by);
-  if (!enterMap(t, t.view().game, rec, { ...rolls, laid: true }, party)) return false; hideInScene(t, { feats: featsOfMap(sm) }); startSaga(t, sm); return true;
+  if (!enterMap(t, t.view().game, rec, { ...rolls, laid: true }, party)) return false; { const now = castOnto(t, sm); hideInScene(t, { feats: featsOfMap(now) }); startSaga(t, now); } return true;
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};
@@ -98,7 +101,7 @@ function begin(t, g, rng, rest) {
   if (!way) return beginScene(t, g, load(t), rng, rest);
   edgeWay(t, way.dir); { const by = nextBy(t, way.dir), s = by && by.again && storyAhead(t, by.again); if (s) return beginStoryMap(t, g, s.map, { from: by.from, dir: by.dir }, rest); }
   if (!way.known) return beginScene(t, g, load(t), rng, rest);
-  const by = nextBy(t, way.dir); leavePlace(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
+  const by = nextBy(t, way.dir); goFrom(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
 }
 /** MD-32: is the next place a stop, where nobody wants a fight? `n` = scenes fought in since the last one: from the third one time in two, from the fifth always. */
 export { STOPS };
@@ -113,7 +116,7 @@ const longRoad = (t, w) => { const n = goalNow(t, w); return n && n.quest ? { pl
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true, far = null) {   // far: takeTrip()'s answer, a place further off than the next (MD-270); arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = far ? far.by : arrive && nextBy(t, OPPOSITE[arrive]) || longRoad(t, w); let rest = resting ? restFor(g, host()) : null, back = null;
   const ahead = by ? by.again && storyAhead(t, by.again) : storyAhead(t); if (ahead) { const ok = beginStoryMap(t, g, ahead.map, by && by.from ? { from: by.from, dir: by.dir } : null, rest || false); t.emit('state'); return ok; }   // MD-244: this way leads to the story map they have heard of, and so does the long road
-  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long', !!far && far.met); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+  if (by && by.node) { goFrom(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long', !!far && far.met); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
   const head = g.orders && g.orders.head; if (head && by && by.places) { const l = by.places.filter(p => isSurface(p) === (head === 'up')); if (l.length) by.places = l; }   // MD-138
   const due = by && by.again ? questTrouble(g, by.again) : '', n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = due ? due === 'welcome' : !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (due) near.length = 0; if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
   if (stop && !due && by && by.places) by.places = may;

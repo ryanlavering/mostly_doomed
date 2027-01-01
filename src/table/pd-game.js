@@ -8,6 +8,7 @@ import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
 import { reduceSaga } from './saga.js';   // MD-251
 import { reduceQuests } from './questlist.js';   // MD-244
+import { reduceFolk } from './folklist.js';   // MD-252
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -130,6 +131,7 @@ export const game = {
     const sy = reduceStory(g, op, {dm: g.dm || ctx.host}); if (sy !== undefined) return sy;   // MD-33
     const sg = reduceSaga(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (sg !== undefined) return sg;   // MD-251
     const qu = reduceQuests(g, op, {dm: g.dm || ctx.host}); if (qu !== undefined) return qu;   // MD-244
+    const fo = reduceFolk(g, op, {dm: g.dm || ctx.host}); if (fo !== undefined) return fo;   // MD-252
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e !== g && ['g/init', 'g/leave'].includes(op.k) ? dropDice(e) : e;
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28

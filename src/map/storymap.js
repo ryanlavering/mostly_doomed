@@ -4,6 +4,7 @@ import { sampleExport } from './samples.js';
 import { PLACES, TIMES, tableOf } from './scenetables.js';
 import { FEATS_MAX } from './features.js';
 import { WRITTEN } from '../table/writing.js';
+import { FEELS } from './cast.js';
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '', ID = /^[a-z0-9-]{1,16}$/, id = v => typeof v === 'string' && ID.test(v) ? v : '';
 const list = v => Array.isArray(v) ? v : v === undefined || v === null ? [] : [v];
@@ -21,13 +22,14 @@ function step(s, c) {   // c: {at(x, y), who: ids of people and things, choices,
   if (s.come !== undefined) { const p = person(s.come, c, true); c.who.add(p.id); return { come: p }; }
   if (s.leave !== undefined) return { leave: need(c.who.has(s.leave) && s.leave, `${c.beat}: nobody is called ${str(s.leave, 20)}`) };
   if (s.fight !== undefined) { const l = list(s.fight).slice(0, MOST.foes).map(f => ({ kind: need(isObj(f) && str(f.kind, 40), `${c.beat}: a fight with nobody`), name: str(f.name, 30) || str(f.kind, 40), ...spot(f) })); return { fight: need(l.length && l, `${c.beat}: a fight with nobody`) }; }
+  if (s.feel !== undefined) return { feel: need(FEELS.includes(s.feel) && s.feel, `${c.beat}: a feeling nobody knows`), who: need(id(s.who), `${c.beat}: whose feeling?`) };   // MD-252: one of the cast will remember this
   if (s.choice !== undefined) {
     const opts = list(s.opts).slice(0, MOST.opts).map(o => ({ id: need(isObj(o) && id(o.id), `${c.beat}: an answer without an id`), label: need(str(o.label, 30), `${c.beat}: an answer without words`), ...(LEANS.includes(o.for) ? { for: o.for } : {}) }));
     need(opts.length > 1 && new Set(opts.map(o => o.id)).size === opts.length, `${c.beat}: a choice needs two answers`); const k = need(id(s.choice), `${c.beat}: a choice without an id`); need(!c.choices.has(k), `${c.beat}: ${k} is asked twice`); c.choices.set(k, new Set(opts.map(o => o.id))); return { choice: k, q: need(str(s.q, 140), `${c.beat}: a choice without a question`), opts };
   }
   throw new Bad(`${c.beat}: an unknown step (${Object.keys(s)[0] || 'empty'})`);
 }
-function person(f, c, who) { need(isObj(f) && id(f.id) && str(f.name, 40), 'somebody or something without a name'); need(c.at(f.x, f.y), `${f.id} is off the map or in a wall`); return { id: f.id, x: f.x, y: f.y, name: str(f.name, 40), look: str(f.look, 140), says: str(f.says, 160), ...(who ? { who: true } : {}) }; }
+function person(f, c, who) { need(isObj(f) && id(f.id) && str(f.name, 40), 'somebody or something without a name'); need(c.at(f.x, f.y), `${f.id} is off the map or in a wall`); return { id: f.id, x: f.x, y: f.y, name: str(f.name, 40), look: str(f.look, 140), says: str(f.says, 160), ...(who ? { who: true, ...(id(f.cast) ? { cast: f.cast } : {}) } : {}) }; }
 /** {map} when it is sound, else {why}. */
 export function cleanStoryMap(j) {
   try {

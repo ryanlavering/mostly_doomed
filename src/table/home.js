@@ -39,6 +39,8 @@ import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
 import { manual, playsItself } from './decide.js';
 import { talesSheet } from './storypane.js';   // MD-33
 import { questSheet } from './quests.js';   // MD-244
+import { folkSheet } from './cast.js';   // MD-252
+import { folkOf } from './folklist.js';
 import { openQuests } from './questlist.js';
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 import { handEntry } from './hand.js';
@@ -57,7 +59,7 @@ const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is sh
 const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['tales', 'quests', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade']);
+const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -239,6 +241,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
   const story = () => [mi({ 'data-go': 'log' }, 'scroll', 'The story so far', () => pushSheet('log')),
     hasWorld(g) ? mi({ 'data-toworld': '' }, 'compass', 'World map', () => pushSheet('world')) : null,   // MD-30
     mi({ 'data-toquests': '' }, 'flag', `Quests${openQuests(g).length ? ` (${openQuests(g).length})` : ''}`, () => pushSheet('quests')),   // MD-244
+    folkOf(g).length ? mi({ 'data-tofolk': '' }, 'ally', `People you know (${folkOf(g).length})`, () => pushSheet('folk')) : null,   // MD-252
     isDM ? mi({ 'data-totales': '' }, 'journal', 'Stories to come', () => pushSheet('tales')) : null,
     isDM && g.enc ? mi({ 'data-tochain': '' }, 'list', 'What follows', () => pushSheet('chain')) : null].filter(Boolean);   // MD-35
   const help = () => [first && first.away ? mi({ 'data-toneeds': '' }, 'flag', 'What you need to start', () => { homeSheets(); bringBack(t); }) : null,   // MD-23: put away, and back
@@ -250,6 +253,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     world: worldSheet({ t, g, $, open: id === 'world' }),
     tales: id === 'tales' && isDM ? talesSheet({ t, g, $ }) : [],
     quests: id === 'quests' ? questSheet({ t, g, $, isDM }) : [],
+    folk: id === 'folk' ? folkSheet({ g, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],

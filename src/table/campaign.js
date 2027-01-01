@@ -16,6 +16,7 @@ import { spotsFor } from '../map/features.js';
 import { place as spotFor } from '../map/scene.js';
 import { cleanPlot, clueOf, dueFact, duePlace } from '../map/plot.js';
 import { cleanStoryMap } from '../map/storymap.js';
+import { startCast, castNow, messenger, castMet } from './cast.js';   // MD-252
 
 const KEY = t => 'md.table.campaign.' + ((t.meta && t.meta.roomId) || 'x'), isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), words = l => (Array.isArray(l) ? l : []).filter(x => typeof x === 'string').map(x => x.slice(0, 16)).slice(-40);
 const load = t => { try { const r = JSON.parse(localStorage.getItem(KEY(t))); return isObj(r) && Array.isArray(r.facts) && Array.isArray(r.maps) ? r : null; } catch { return null; } };
@@ -29,7 +30,7 @@ export function importCampaign(t, r) {
 }
 const overIn = g => ((g.story || {}).list || []).filter(x => x.end && !x.drop).map(x => x.id);
 /** Begin it at this table; what the party knows already counts. */
-export const startCampaign = (t, g, c) => keep(t, { id: c.id, title: c.title, facts: c.facts, places: c.places, maps: c.maps, since: 0, n: factsOf(g).length, heard: [], won: overIn(g) });
+export const startCampaign = (t, g, c) => startCast(t, c.cast) || keep(t, { id: c.id, title: c.title, facts: c.facts, places: c.places, maps: c.maps, cast: c.cast || [], since: 0, n: factsOf(g).length, heard: [], won: overIn(g) });
 export const playable = c => c.facts.length > 0;
 const knownIn = g => new Set(factsOf(g).map(f => f.id));
 /** {id, title, known, of, due} for the DM's page, or null. */
@@ -44,10 +45,10 @@ const namer = (g, pd, rng) => () => pd && pd.newName ? pd.newName(rng, Object.va
 export function factScene(t, g, { map, taken = [], fight = true, full = false, pd = null, rng = Math.random }) {
   const none = { feat: null, carried: false }, r = load(t); if (!r) return none; const { laid: _l, ...rest } = r, next = { ...rest, since: (r.since | 0) + 1 }, sure = (r.since | 0) >= SURE, fact = dueFact(r, knownIn(g));
   keep(t, next); if (!fact || !featsOn(g) || !sure && (full || rng() < .5)) return none;
-  const ways = fact.by.filter(c => c[0] !== 'chapter'), fit = fight ? ways : ways.filter(c => c[0] === 'who'), l = fit.length ? fit : ways, clue = clueOf(l[Math.floor(rng() * l.length)], namer(g, pd, rng)), laid = { fact: fact.id, name: clue.name, text: clue.text };
+  const ways = fact.by.filter(c => c[0] === 'cast' ? castNow(t, c[1]) : c[0] !== 'chapter'), fit = ways.filter(c => fight ? c[0] !== 'cast' : c[0] !== 'note'), l = fit.length ? fit : ways, clue = clueOf(l[Math.floor(rng() * l.length)], namer(g, pd, rng), id => castNow(t, id)), laid = { fact: fact.id, name: clue.name, text: clue.text };
   if (fight && !full && !sure && clue.how === 'note' && bodyRule(g) !== 'off' && rng() < 1 / 3) { keep(t, { ...next, laid }); return { ...none, carried: true }; }
   const feat = clueAt({ map, clue, rng, taken }); if (!feat) return none; if (sure && map.entries && map.entries[0]) { const e = map.entries[0], d = s => Math.max(Math.abs(s.x - e.x), Math.abs(s.y - e.y)), near = spotsFor(map).filter(s => d(s) >= 2 && !taken.some(u => u.x === s.x && u.y === s.y)).sort((a, b) => d(a) - d(b))[0]; if (near) Object.assign(feat, { x: near.x, y: near.y }); }
-  keep(t, { ...next, laid }); return { ...none, feat: { ...feat, id: 'f8' } };
+  keep(t, { ...next, laid }); return { ...none, feat: { ...feat, id: 'f8' }, ...(clue.cast ? { cast: clue.cast } : {}) };
 }
 export const factCarried = (t, key) => { const r = load(t); if (r && r.laid) keep(t, { ...r, laid: { ...r.laid, key } }); };
 const at = g => ((g.map || {}).label || '').split(',')[0].slice(0, 40);
@@ -59,10 +60,10 @@ export function factFrom(t, g, name, rng = Math.random) { const r = load(t), f =
 /** Somebody comes up to the party and says it. */
 function comes(t, g, r, f, rng) {
   const who = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying || {})[k] && !isOut(g, k)), p = who.length && g.pos[who[0]]; if (!p) return false;
-  const ways = f.by.filter(c => c[0] === 'who'), clue = ways.length ? clueOf(ways[Math.floor(rng() * ways.length)], namer(g, host(), rng)) : { ...clueOf(['who', 'a messenger', f.says], namer(g, host(), rng)) };
+  const m = messenger(t, g, rng), own = m && f.by.find(c => c[0] === 'cast' && c[1] === m.id), ways = f.by.filter(c => c[0] === 'who'), clue = m ? { how: 'who', cast: m.id, name: m.name, text: own ? own[2] : f.says } : ways.length ? clueOf(ways[Math.floor(rng() * ways.length)], namer(g, host(), rng)) : { ...clueOf(['who', 'a messenger', f.says], namer(g, host(), rng)) };
   const spot = spotFor(g.map, [{}], { x: p.x, y: p.y }, rng, { minFar: 1, maxFar: 6, taken: [...Object.values(g.pos), ...(g.feats || []), ...(g.loot || [])], near: p })[0], by = capFirst(clue.name.split(',')[0]);
   if (spot) tellFeats(t, l => [...l.filter(x => x.id !== 'f8'), { id: 'f8', x: spot.x, y: spot.y, who: true, name: clue.name, text: 'Has come a long way to find you.', dc: 5 }]);
-  const said = `${by}: “${clue.text}”`; t.submit('g/elog', { text: said, ev: { k: 'talk', w: said, ...(spot ? { say: { x: spot.x, y: spot.y, by, t: clue.text } } : {}) } }); return learn(t, g, f, clue.name);
+  const said = `${by}: “${clue.text}”`; t.submit('g/elog', { text: said, ev: { k: 'talk', w: said, ...(spot ? { say: { x: spot.x, y: spot.y, by, t: clue.text } } : {}) } }); if (clue.cast) castMet(t, t.view().game, clue.cast, clue.name, clue.text); return learn(t, g, f, clue.name);
 }
 const levelOf = g => { const l = Object.values(g.cards || {}).filter(c => !c.away && ((g.dying || {})['c:' + c.card.cid] || {}).st !== 'dead').map(c => Number(c.card.level) || 1); return l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : 0; };
 let last = 0;
