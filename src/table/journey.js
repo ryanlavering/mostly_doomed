@@ -4,7 +4,7 @@ import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { handOf, aimOf } from './questlist.js';
-import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, stepFrom, toUnknown, walked, waysOf, fitting, houseOf, houseWays } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -169,14 +169,19 @@ export function markEdge(t, spot, dir) {
   const e = { x: spot.x, y: spot.y, name: `${DIR_WORDS[dir][0].toUpperCase() + DIR_WORDS[dir].slice(1)} side`, ...(wayDir(l, spot) === dir ? {} : { dir }) }, entries = cleanEntries([...(l.entries || []), e]);
   setEntries(t, entries); w.nodes[n.id] = { ...n, ways: waysOf(l, entries) }; w.here = n.id; keep(t, w);
 }
+/** Where a new place will lie. */
+function spotFor(w, place, via) { const from = via && w.nodes[via.from], at = from && stepFrom(from.at, via.dir); return via && via.again && w.nodes[via.again] ? w.nodes[via.again].at : at && !nodeAt(w, at) ? at : farSpot(w, place); }
+/** MD-273: how big its map may be, for sceneMap(); {} when nothing stands over or under it. */
+export function fitFor(t, place, via) { const w = loadWorld(t); return fitting(w, spotFor(w, place, via), via && w.nodes[via.from]); }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
   const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
-  const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
-  if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
+  const back = via ? OPPOSITE[via.dir] : null, spot = spotFor(bare, place, via), house = houseOf(bare, spot, place, from), end = !house && z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && back !== end) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
+  rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); const own = house ? { house } : {};   // MD-273, MD-274: nothing leads out over the street; a tower climbs, a palace spreads
+  if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name, ...own } } }; }
   else {
     const at = from && stepFrom(from.at, via.dir), joined = at && !nodeAt(bare, at);
-    [w, id] = addPlace(bare, { place, at: joined ? at : farSpot(bare, place), land: landFor(place, joined ? from : null), name: rec.name, ways: waysOf(m, rec.entries) }); w.nodes[id] = { ...w.nodes[id], w: m.w, h: m.h };
+    [w, id] = addPlace(bare, { place, at: joined ? at : farSpot(bare, place), land: landFor(place, joined ? from : null), name: rec.name, ways: waysOf(m, rec.entries) }); w.nodes[id] = { ...w.nodes[id], w: m.w, h: m.h, ...own };
     if (!joined) { keep(t, { ...w, here: id, recs }); return id; }
   }
   keep(t, { ...(from ? walked(w, via.from, via.dir, id) : { ...w, here: id }), recs }); return id;

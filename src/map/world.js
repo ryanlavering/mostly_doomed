@@ -45,10 +45,53 @@ export const landFor = (place, from) => place === 'street-market' || LANDS.inclu
 export const emptyWorld = () => ({ v: 1, n: 0, here: null, nodes: {} });
 export const nodeAt = (w, at) => { for (const id in w.nodes) { const a = w.nodes[id].at; if (a[0] === at[0] && a[1] === at[1] && a[2] === at[2]) return w.nodes[id]; } return null; };
 export const stepFrom = (at, dir) => at.map((v, i) => v + STEP[dir][i]);
+/* MD-273 (owner, 2027-01-01): "In towers and any upstairs place: unless there's a reason for the gap (sky bridge etc) there must be a logical room below down to ground level. Rooms upstairs shouldn't be significantly larger than their downstairs."
+   So what stands upstairs, or can be walked to up there, decides what may come under it, and a way up there that would end over a street is no way. A keep on a hill has the hill below it. */
+const HOUSE = ['tavern', 'warehouse', 'upper-floor', 'ruined-keep'], HILL = ['cave', 'mine'], SIDES = ['n', 's', 'e', 'w'];
+const inColumn = (w, at) => Object.values(w.nodes).filter(n => n.at[0] === at[0] && n.at[1] === at[1]);
+/** Can something stand at `at` (floor 1 or higher) with what is under it now? `place`: what it would be. */
+export const holdsUp = (w, at, place = 'upper-floor') => inColumn(w, at).every(n => n.at[2] < 0 || n.at[2] >= at[2] || HOUSE.includes(n.place) || HILL.includes(n.place) && (place === 'ruined-keep' || at[2] > 1));   // on a hill, with a keep between: needed()
+/** What has to be at the free spot `at` so that the floors above it stand on something; null when anything may. First the lowest place over it, else a place upstairs next door with a way that leads over it. */
+const needer = (w, at) => {
+  const z = at[2]; if (z < 0) return null; const over = inColumn(w, at).filter(n => n.at[2] > z).sort((a, b) => a.at[2] - b.at[2])[0];
+  const by = over || Object.values(w.nodes).find(n => n.at[2] > 0 && n.at[2] >= z && SIDES.some(d => n.ways.some(e => e.dir === d) && ((a => a[0] === at[0] && a[1] === at[1])(stepFrom(n.at, d))))); return by && by.at[2] > 0 ? by : null;
+};
+export function needed(w, at) {
+  const z = at[2], by = needer(w, at); if (!by) return null;
+  if (by.place === 'ruined-keep' || z > 0 && inColumn(w, at).some(n => n.at[2] >= 0 && n.at[2] < z && HILL.includes(n.place))) return z > 0 ? ['ruined-keep'] : ['ruined-keep', ...HILL]; return z > 0 ? ['upper-floor', 'ruined-keep'] : by.land === 'town' ? BUILDING : ['ruined-keep'];
+}
+/** The sides of a place at `at` that would lead out over a street or a wood. */
+export const overNothing = (w, at, place) => at[2] < 1 ? [] : SIDES.filter(d => { const to = stepFrom(at, d); return !nodeAt(w, to) && !holdsUp(w, to, place); });
+/* MD-274 (owner, 2027-01-01): "Buildings should be either towers (stack with few horizontal connectors) or palaces (lots of connectors)". A node has `house: {id, as}`, the same for all of one building, on the DM's device only. */
+export const TOWER_TOP = 4, HALLS = 5, BRIDGE = 1 / 6, CLIMB = .8;
+/** The building a new place belongs to: that of the floors over or under it, or of the palace next door; else a new one. null for what is no building. */
+export function houseOf(w, at, place, from = null, rng = Math.random) {
+  if (!HOUSE.includes(place) || at[2] < 0) return null; const by = needer(w, at), next = from && from.at[2] === at[2] && at[2] > 0 ? from : null;
+  const has = inColumn(w, at).find(n => n.house) || [next, by].find(n => n && n.house && n.house.as === 'palace'); return has ? has.house : { id: 'h' + (w.n + 1), as: next && next.house || rng() < .5 ? 'tower' : 'palace' };
+}
+/** The ways of a map (`m`, `entries`) as its building has them: a tower climbs, and has a bridge to the next one now and then; a palace has doors on every side, up to HALLS rooms on a floor. `back`: the side they come from, which stays. */
+export function houseWays(w, m, entries, { at, place, house, back = null, top = 2 }, rng = Math.random) {
+  let list = cleanEntries(entries); const z = at[2], dirOf = e => wayDir(m, e), air = overNothing(w, at, place), there = d => d === back || !!nodeAt(w, stepFrom(at, d)); list = list.filter(e => dirOf(e) === back || !air.includes(dirOf(e))); if (!house) return list;
+  const tower = house.as === 'tower', add = d => { const l = list.some(e => dirOf(e) === d) ? null : openWay(m, list, d); if (l && l.length > list.length && dirOf(l.at(-1)) === d) list = l; }, fresh = e => SIDES.includes(dirOf(e)) && !there(dirOf(e));
+  if (z > 0) {
+    const halls = Object.values(w.nodes).filter(n => n.at[2] === z && n.house && n.house.id === house.id), known = new Set([at.join(), ...halls.flatMap(n => [n.at, ...n.ways.filter(e => SIDES.includes(e.dir)).map(e => stepFrom(n.at, e.dir))]).map(a => a.join())]);   // also the rooms nobody has been in yet
+    if (tower) { const one = rng() < BRIDGE && list.find(fresh); list = list.filter(e => e === one || !fresh(e)); }
+    else {
+      const at2 = d => stepFrom(at, d).join(), sides = () => new Set(list.map(dirOf).filter(x => SIDES.includes(x))); list = list.filter(e => !fresh(e) || known.has(at2(dirOf(e))) || known.size < HALLS && !!known.add(at2(dirOf(e))));
+      for (const d of SIDES) if (!air.includes(d) && (known.has(at2(d)) ? halls.some(n => n.at.join() === at2(d)) : sides().size < 3 && known.size < HALLS)) { add(d); known.add(at2(d)); }
+    }
+  }
+  const high = tower ? TOWER_TOP : top; if (z >= high) list = list.filter(e => dirOf(e) !== 'up' || back === 'up'); else if ((tower || z === 0) && rng() < CLIMB) add('up'); return list;
+}
+/** How big a place at `at` may be, by the floors above and below it: {most: [w, h]} of the nearest one below (else of `from`, the place upstairs next door), {least: [w, h]} of the largest one above. */
+export function fitting(w, at, from = null) {
+  if (at[2] < 0) return {}; const l = inColumn(w, at).filter(n => n.at[2] >= 0 && HOUSE.includes(n.place) && n.w > 0 && n.h > 0), below = l.filter(n => n.at[2] < at[2]).sort((a, b) => b.at[2] - a.at[2])[0] || (at[2] > 0 && from && from.at[2] > 0 && from.w > 0 ? from : null), above = l.filter(n => n.at[2] > at[2]).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  return { ...(below && at[2] > 0 ? { most: [below.w, below.h] } : {}), ...(above ? { least: [above.w, above.h] } : {}) };
+}
 /** What lies past the way `dir` of place `id`: {at, node} when it is there already, else {at, places} to choose from. */
 export function past(w, id, dir) {
   const from = w.nodes[id], at = stepFrom(from.at, dir), node = nodeAt(w, at);
-  return node ? { at, node } : { at, node: null, places: beyond(from, dir, at[2]) };
+  if (node) return { at, node }; const places = beyond(from, dir, at[2]), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, want[0] === 'ruined-keep' || want[0] === 'upper-floor' ? 1 : 2) };
 }
 /** A new place in the world: `ways` as the map's own record has them, each with the side it leads to. Returns [world, id]. */
 export function addPlace(w, { place, at, land, name = '', ways = [] }) {
@@ -83,7 +126,7 @@ export function nearestPlace(w, id, is) {
 
 /** MD-244: a free spot two to four steps from `at` on the floor z, for a place they have only heard of; null when everything around is taken. */
 export function spotNear(w, at, z, rng = Math.random) {
-  const l = []; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const d = Math.abs(dx) + Math.abs(dy), p = [at[0] + dx, at[1] + dy, z]; if (d >= 2 && d <= 4 && !nodeAt(w, p)) l.push(p); } return l.length ? l[Math.floor(rng() * l.length)] : null;
+  const l = []; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const d = Math.abs(dx) + Math.abs(dy), p = [at[0] + dx, at[1] + dy, z]; if (d >= 2 && d <= 4 && !nodeAt(w, p) && !needed(w, p)) l.push(p); } return l.length ? l[Math.floor(rng() * l.length)] : null;
 }
 /** MD-244: towards a place no way they have walked leads to: by the way nobody has taken that ends nearest to it, counting the steps to get there. The sides to go, in order; null when no way is left. */
 export function towards(w, id, target, known = n => n.ways) {

@@ -69,3 +69,13 @@ Owner, 2026-12-31: "If the party chooses to go to a spot on the map that is more
 - More than three places away, over ways they have walked: **Travel here** on the world map, or **Walk, place by place**. Bots do the same when they turn back a long way by themselves (to a shop, or to the nearest way nobody has taken).
 - Each place between is passed in turn, with the same chance to meet somebody (1 in 10; house rule `trips`). Then they stand in that place, in an ambush. Enemies still standing in a place stop the trip there for sure. What they were told still holds: after the fight they go on.
 - Pure part: `trip`, `tripRisk` in src/map/world.js; the walk out, the curtain and the arrival are those of any other way (onward.js, `beginNext(…, far)`).
+
+## Upstairs (MD-273, MD-274)
+Owner, 2027-01-01: "In towers and any upstairs place: unless there's a reason for the gap (sky bridge etc) there must be a logical room below down to ground level. Rooms upstairs shouldn't be significantly larger than their downstairs." And: "Buildings should be either towers (stack with few horizontal connectors) or palaces (lots of connectors)".
+
+- `needed(w, at)`: a free spot under a floor somebody has seen, or under one a way up there leads to, can only become a house (in town), a keep (elsewhere) or the hill a keep stands on. `past()` offers nothing else, and no story map or quest is put there.
+- `overNothing()`: a side upstairs with a street or a wood below it has no way out.
+- `fitting()`: the map upstairs fits on the one below it, and the other way round when the upper one was seen first.
+- `houseOf()`, `houseWays()`: each building is a tower (to floor 4, one floor in six with a bridge) or a palace (two floors up, three doors or more on a floor, at most five rooms there), the same on every floor. Only the DM's device knows.
+- On the world map a floor nobody has seen yet, under one they have, is a dashed shape.
+- Maps of games already under way are not changed; the rule holds for every new place in them.

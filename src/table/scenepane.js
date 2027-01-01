@@ -1,7 +1,7 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
 import { isSurface, openWay } from '../map/world.js';
-import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf, goalNow } from './journey.js';
+import { leavePlace, joinPlace, fitFor, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf, goalNow } from './journey.js';
 import { OPPOSITE, DIR_WORDS, arriveBy } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { host } from './host.js';
@@ -53,7 +53,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
-  const plain = sceneMap(rolls, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
+  const plain = sceneMap({ ...rolls, fit: fitFor(t, entryFor('place', rolls).id, rolls.via || null) }, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
 /** MD-252: the place is kept as it is, and whoever was left in chains there remembers it. */
 const goFrom = (t, g) => { castLeft(t, g); leavePlace(t, g); };
