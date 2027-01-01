@@ -17,7 +17,7 @@ Owner, 2026-12-24: "I'd like MD-5 and a world map viewer with it." The rule abov
 | The world: nodes, ways, each place as it was left | `md.table.world.<room>` on the device that runs the table; goes along in a DM handover | that device |
 | The world map: shape as seen, ways whose square was seen | `g.world = {here, places: {id: publicPlace}}`, op `g/world`, one place at a time, on leaving and on arriving | everybody |
 
-`publicPlace()` is made from the **published** map, never from the DM's record. A way nobody has seen is not in it, one on a secret square neither, and what the DM calls a way is told only once it has been taken. The last 60 places keep their picture, the last 200 stay on the map. A new game starts an empty one; going back in time leaves it. No way leads above floor 2 or below floor -4.
+`publicPlace()` is made from the **published** map, never from the DM's record. A way nobody has seen is not in it, one on a secret square neither, and what the DM calls a way is told only once it has been taken. The last 60 places keep their picture and name; the older ones stay as what they were, where, and their ways (MD-280). A new game starts an empty one; going back in time leaves it. No way leads above floor 2 or below floor -4.
 
 ## A place as it was left
 
@@ -53,6 +53,17 @@ Owner, 2026-12-27: "I notice my parties ending up in endless mines. I want more 
 ## The world map
 
 Opens from a button on the map and from the menu, for everybody. Floors as tabs (Ground, Above, Below) only when there is more than one. Each place is a small picture of its map as far as seen, with its name; a line for each way taken; a stub with "?" for one seen and not taken; the party's place is marked. Drag and pinch; a tap on a place shows it large. "Here" brings the party's place back into view. 44 px targets, 320 px wide without a sideways scroll.
+
+### After hundreds of places (MD-280)
+
+Owner, 2027-01-01: "The world map should have everything in its history, but it's fine to draw generic blank tiles with no label for old generic rooms. (Significant story rooms always get "full" render.)"
+
+- `g.world` forgets nothing (up to 2000 places). An old place is `lean()`: about 100 characters. What a game had lost already comes back from the DM's own record, 40 places to an op (`old`), only those the party has walked through, without names.
+- A place of the story (a note was found there, or it is the start or goal of a quest) is drawn in full for ever: its picture and name come from the device's own chronicle, so nothing more is sent.
+- Each level has a colour and lies straight under the one above. One is clear; the next one up is an outline that takes no taps, the next one down is dim, the rest are fainter or gone. Its button, a place picked there, or scrolling well away from the clear level changes it. Only classes change; nothing is drawn anew.
+- A tile and its picture are kept from drawing to drawing. A change of the party's own map paints one tile.
+- Wide screens: the map takes the main view and the column tells of the picked place, else of the one the party is in. Phones: the map fills the sheet and the place comes up under it.
+- No `:has()` on `#tabledrawer`: it made the browser work out every style in the panel again at each change.
 
 ## Stages
 

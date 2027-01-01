@@ -12,7 +12,7 @@ Owner, later the same day, on where it lives: the map button on the main screen 
 | --- | --- | --- |
 | Running log | always on the main screen | the newest lines, at the depth Turns |
 | Timeline | the book, beside the compass | the whole account, with depths and filters |
-| World map | the compass | the world from above with the party's path; a switch shows the flat map instead, until the sheet is closed |
+| World map | the compass | the world from above with the party's path, one level clear at a time (MD-280, world.md); a switch shows the flat map instead, until the sheet is closed |
 
 No view keeps a list of its own: all three read the record. The record in memory comes first and storage second, so the log works where nothing can be stored. A device that joins or reloads fills it from `g.events` before the first draw. A line that waits for its blow on the board, or is struck out by Undo, does so in the view, by the row's id.
 

@@ -216,7 +216,7 @@ export function publicPlace(node, map) {
 const DIRS = Object.keys(STEP), int = v => Number.isInteger(v) && Math.abs(v) < 1000;
 /** A public place as it comes in an op, checked; null when it is not one. */
 export function cleanPlace(p) {
-  if (!p || typeof p !== 'object' || !/^p\d{1,4}$/.test(p.id) || !Array.isArray(p.at) || p.at.length !== 3 || !p.at.every(int) || typeof p.enc !== 'string' || p.enc.length > 8000 || !(p.enc === '' || p.heard !== true && decode(p.enc))) return null;   // heard: nobody has been there yet (MD-244); no picture: one left long ago (MD-280)
+  if (!p || typeof p !== 'object' || !/^p\d{1,4}$/.test(p.id) || !Array.isArray(p.at) || p.at.length !== 3 || !p.at.every(int) || typeof p.enc !== 'string' || p.enc.length > 8000 || !(p.enc === '' ? p.heard === true || !p.name : p.heard !== true && decode(p.enc))) return null;   // heard: nobody has been there yet (MD-244); no picture and no name: one left long ago (MD-280)
   const ways = (Array.isArray(p.ways) ? p.ways : []).filter(e => e && DIRS.includes(e.dir) && int(e.x) && int(e.y)).slice(0, 8).map(e => ({ x: e.x, y: e.y, dir: e.dir, name: String(e.name || '').slice(0, 30), ...(e.taken === true ? { taken: true } : {}) }));
   return { id: p.id, place: String(p.place || '').slice(0, 20), name: String(p.name || '').slice(0, 40), at: [...p.at], enc: p.enc, ways: p.heard === true ? [] : ways, ...(p.heard === true ? { heard: true } : {}) };
 }

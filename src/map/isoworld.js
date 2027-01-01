@@ -5,8 +5,8 @@ import { OPPOSITE } from './entries.js';
 export const TILE = 80, STEP = 112, A = .62, B = .36, THICK = 9, LIFT = 130;   // a flat tile and the way to the next; what one unit east or south is on the slant; LIFT: from one floor to the next
 export const HALF_W = TILE * A, HALF_H = TILE * B, ROOM = 34;   // half a slab; ROOM = for its name
 /** MD-280 (owner, 2027-01-01): a colour for each level, also lighter the higher it is, so that they can be told apart without the hue. */
-const LEVELS = { 2: '#efe3ff', 1: '#a6cbff', 0: '#74c279', '-1': '#d08a55', '-2': '#bb5b74', '-3': '#8a5cb8', '-4': '#5565b5' };
-export const levelColor = z => LEVELS[Math.max(-4, Math.min(2, z))];
+const LEVELS = { 4: '#ffffff', 3: '#ffd9ec', 2: '#d9c8ff', 1: '#9cc6ff', 0: '#74c279', '-1': '#d08a55', '-2': '#bb5b74', '-3': '#8a5cb8', '-4': '#5565b5' };
+export const levelColor = z => LEVELS[Math.max(-4, Math.min(4, z))];
 /** Columns and rows without a place are left out but for a small gap. */
 function squeeze(values) { const at = new Map(); let p = 0, last = null; for (const v of [...new Set(values)].sort((a, b) => a - b)) { if (last !== null) p += v - last > 1 ? 1.4 : 1; at.set(v, p); last = v; } return at; }
 /** {W, H, spots: [{p, x, y (the middle of the slab)}], ghosts: the same for a floor nobody has seen under one they have, down: z -> how far that floor is moved down, lines: [[from, to, 'way'|'stairs']], stubs: [{x, y, dx, dy, dir, z}], floors: [{z, x, y}]}; spots are in the order to draw them: what lies behind or below first. */

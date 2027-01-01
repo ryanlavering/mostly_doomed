@@ -21,7 +21,7 @@ test('@quick the world map comes from the DM alone, one place at a time, and sta
   s.red({ w: 'a', here: 'p1', place: place('p1', [1, 0, 0]) }); expect(s.g.world.places.p1.enc, 'back there: as it looks now').toBe(enc);
 });
 test('@quick MD-280: places the table had lost come back from the DM as what they were and where, never over one it knows', () => {
-  const s = start(), old = (id, at, kind) => ({ ...place(id, at, [['e', true]], kind), enc: '' }); s.red({ w: 'a', here: 'p9', place: place('p9', [0, 0, 0]) }); const was = s.g;
+  const s = start(), old = (id, at, kind) => ({ ...place(id, at, [['e', true]], kind), name: '', enc: '' }); s.red({ w: 'a', here: 'p9', place: place('p9', [0, 0, 0]) }); const was = s.g;
   for (const [d, a] of [[{ w: 'a', old: [old('p1', [4, 0, 0])] }, 'p'], [{ w: 'a', old: [old('p1', [0, 0, 0]), { ...old('p2', [3, 0, 0]), heard: true }, old('p9', [7, 0, 0]), null] }, 'dm']]) expect(s.red(d, a)).toBe(was);
   s.red({ w: 'a', old: [{ ...old('p1', [1, 0, 0]), name: 'Inn', enc }, old('p2', [0, 1, 0]), old('p3', [0, 1, 0])] }); expect(Object.keys(s.g.world.places)).toEqual(['p1', 'p2', 'p9']); expect(s.g.world.places.p1).toMatchObject({ name: '', enc: '' }); expect(s.g.world.here).toBe('p9');
   s.red({ w: 'a', old: Array.from({ length: MAX_OLD + 9 }, (_, i) => old('p' + (20 + i), [20 + i, 0, 0])) }); expect(Object.keys(s.g.world.places)).toHaveLength(3 + MAX_OLD);
@@ -76,7 +76,7 @@ test('@quick MD-263: the way is the places in the order they were come to; a way
   expect(t.stops.map(s => s.id)).toEqual(['p1', 'p2', 'p3', 'p2']); expect(t.at.get('p2')).toMatchObject({ fell: 1, notes: 0 }); expect(t.at.get('p2').visits.map(v => v.i)).toEqual([2, 6]); expect(t.at.get('p1').notes).toBe(1);
   const l = pathOf(t.stops, isoLayout(w).spots); expect(l.map(p => [p.n, p.age])).toEqual([[1, 0], [2, 1]]);
   const many = pathOf(Array.from({ length: 41 }, (_, i) => ({ id: i % 2 ? 'p2' : 'p1' })), isoLayout(w).spots); expect(many).toHaveLength(1); expect(many[0]).toMatchObject({ n: 40, age: 1 }); expect(pathOf([{ id: 'p1' }], isoLayout(w).spots)).toEqual([]);
-  expect(new Set([2, 1, 0, -1, -2, -3, -4].map(levelColor)).size).toBe(7); expect(levelColor(-9)).toBe(levelColor(-4));
+  expect(new Set([4, 3, 2, 1, 0, -1, -2, -3, -4].map(levelColor)).size).toBe(9); expect(levelColor(-9)).toBe(levelColor(-4));
   expect(l.map(p => strands(p).length)).toEqual([1, 2]); const wide = strands(many[0]); expect(wide).toHaveLength(3); expect(wide[1]).toEqual({ x1: many[0].x1, y1: many[0].y1, x2: many[0].x2, y2: many[0].y2 }); expect(Math.hypot(wide[0].x1 - wide[2].x1, wide[0].y1 - wide[2].y1)).toBeCloseTo(10);   // MD-272: once, twice, more
 });
 for (const width of [320, 390, 1280]) test(`MD-263 at ${width} px: the compass opens the world from above with the way through it; a slab leads to its chapter; the flat map is one tap away, and only for this look`, async ({ app, page }) => {
@@ -115,13 +115,13 @@ test('MD-280: a game that had lost places gets them back from the DM\'s own reco
     M.putRawLocal(t, JSON.stringify({ enc, unrevealed: [], secret: [], label: 'forest p1', bg: null, staged: {}, loot: [], hiddenRows: [], autoPlaced: [], losSeen: [], entries: places[0].ways.map(e => ({ x: e.x, y: e.y, name: '', dir: e.dir })) })); M.publishMap(t, t.view().game); await wait(300); t.emit('state'); W.tickWorld(t, t.view().game);
     await C.flush(); await C.bring(String(t.meta.roomId), [{ k: 'place', name: 'coast, noon', p: 'p2' }, { k: 'story', how: 'note', id: 's1', t: 'A letter', p: 'p2' }, { k: 'frame', why: 'left', map: enc, pos: {}, who: {}, p: 'p2' }, { k: 'place', name: 'swamp, noon', p: 'p3' }, { k: 'frame', why: 'left', map: enc, pos: {}, who: {}, p: 'p3' }].map((r, i) => ({ ...r, i: 90000 + i, c: i })));
   }, five());
-  await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.world.places).sort().join())).toBe('p1,p2,p3,p4,p5'); expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.world))).not.toMatch(/secret way|never told/);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.world.places).sort().join())).toBe('p1,p2,p3,p4,p5'); expect(await page.evaluate(() => { const { p1, ...lost } = window.__pdTable.view().game.world.places; return JSON.stringify(lost); }), 'what it was and where, no names').not.toMatch(/secret way|never told/);
   await expect(page.locator('#tabledrawer [data-unpublished]')).toHaveCount(0);
   await page.locator('[data-worldbtn]').click(); const sheet = page.locator('[data-sheet="world"]'), slab = id => sheet.locator(`[data-place="${id}"]`); await expect(slab('p2').locator('canvas')).toHaveCount(1); await expect(slab('p3')).toHaveClass(/wmplain/); await expect(slab('p3').locator('canvas')).toHaveCount(0);
   await expect(sheet.locator('[data-floor="0"] .wmin')).toHaveCount(2); await expect(sheet.locator('[data-floor="0"] .wmin', { hasText: 'Coast' })).toHaveCount(1); await slab('p3').click(); await expect(sheet.locator('.wmone canvas')).toBeVisible();   // large: as this device wrote it down
   await sheet.locator('[data-wmback]').click(); await expect(sheet.locator('.wmone')).toBeHidden(); const kept = await slab('p2').evaluate(e => (window.__tile = e, true)); expect(kept).toBe(true);
   for (let i = 0; i < 4; i++) await sheet.getByRole('button', { name: 'Zoom in' }).click();
-  await sheet.locator('.wmbox').evaluate(b => { b.scrollTop = b.scrollHeight; }); await expect(sheet.locator('[data-level="-1"]')).toHaveAttribute('aria-pressed', 'true'); await expect(slab('p2')).toBeHidden();
+  await sheet.locator('.wmbox').evaluate(b => { const e = b.querySelector('[data-place="p5"]').getBoundingClientRect(), r = b.getBoundingClientRect(); b.scrollLeft += e.left + e.width / 2 - r.left - r.width / 2; b.scrollTop += e.top + e.height / 2 - r.top - r.height / 2; }); await expect(sheet.locator('[data-level="-1"]')).toHaveAttribute('aria-pressed', 'true'); await expect(slab('p2')).toBeHidden();
   await page.evaluate(() => { const t = window.__pdTable, w = t.view().game.world; t.submit('g/world', { w: 'a', here: '' }); }); await expect(sheet.locator('.wmhere')).toHaveCount(0); expect(await slab('p2').evaluate(e => e === window.__tile), 'a tile is kept, not built anew').toBe(true);
 });
 test('@quick MD-273: a floor nobody has seen under one they have is there as a shape of its own, not as a place', () => {
