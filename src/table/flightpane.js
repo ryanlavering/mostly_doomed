@@ -6,6 +6,7 @@ import { decides, playsItself } from './decide.js';
 import { dmCall } from './allow.js';
 import { undoPending } from './undo.js';
 import { host } from './host.js';
+import { questNerve } from './questlist.js';   // MD-244
 import { loadLocal } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
 import { goThrough } from './onward.js';
@@ -32,7 +33,7 @@ export function tickFlight(t, g, me, isDM, now = Date.now(), rng = Math.random) 
   const id = `${sort(f)}${f.n}:${f.downs}:${g.restored ? g.restored.at : ''}`; if (mem.id !== id) mem = { id, at: now };
   if (now - mem.at < THINK_MS * waitK(g)) return;
   const asked = mineToAsk(t, g, me, isDM), k = voters(g).find(x => { const e = entry(g, x); return !f.votes[x] && e[1].bot && !asked.includes(x) && (isMine(g, me, e[1]) || (e[1].seat && isDM)); }); if (!k) return;
-  const pd = host(), hp = entry(g, k)[1].card.hp, c = castVote(g, k, pd && pd.nerve ? pd.nerve(k.slice(2)) : 0, hp && hp.max ? Math.max(0, hp.cur) / hp.max : 1, rng);
+  const pd = host(), hp = entry(g, k)[1].card.hp, c = castVote(g, k, (pd && pd.nerve ? pd.nerve(k.slice(2)) : 0) + questNerve(g), hp && hp.max ? Math.max(0, hp.cur) / hp.max : 1, rng);
   mem.at = now - THINK_MS * waitK(g) * .5; t.submit('g/flightvote', { v: c.v, keys: [k], why: c.why });
 }
 export function renderFlight({ t, g, me, isDM, $ }) {

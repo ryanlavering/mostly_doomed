@@ -21,6 +21,7 @@ import { STORY_CSS } from './storypane.js';
 import { tickStory, exportStory, importStory } from './story.js';   // MD-33
 import { tickSaga, exportSaga, importSaga } from './saga.js';   // MD-251
 import { tickCampaign, exportCampaign, importCampaign } from './campaign.js';   // MD-244
+import { tickQuests, exportQuests, importQuests, QUEST_CSS } from './quests.js';
 import { renderChoice } from './sagapane.js';
 import { tickOnward, leaving, moveOn } from './onward.js';
 import { tickNewcomers, tickPoints } from './deus.js';
@@ -294,7 +295,7 @@ function renderGame({ table: t, view, $ }) {
     if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card', 'data-qk': 'held', 'data-nonstop': '', 'data-after': '' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(uidOf(...held))} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-qk': 'offer', 'data-nonstop': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
-    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} const home = comeHome(t); if (!home || home.moved) { applyInit(o.init); importLocal(t, o.map); } if (!home) { importWorld(t, o.world); importStory(t, o.story); importSaga(t, o.saga); importCampaign(t, o.campaign); } takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} const home = comeHome(t); if (!home || home.moved) { applyInit(o.init); importLocal(t, o.map); } if (!home) { importWorld(t, o.world); importStory(t, o.story); importSaga(t, o.saga); importCampaign(t, o.campaign); importQuests(t, o.quests); } takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', 'data-qk': 'restored:' + g.restored.at, 'data-nonstop': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
@@ -309,7 +310,7 @@ function renderGame({ table: t, view, $ }) {
     if (others.length) {   // the drawer is rebuilt on every op, so the chosen person is kept in inbox.handTo (a redraw between choosing and tapping used to blank the select and the tap did nothing)
       const sel = $('select', { 'aria-label': 'Hand over DM role', onchange: () => { inbox.handTo = sel.value; inbox.handNote = ''; } }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', Object.assign({ value: m.uid }, m.uid === inbox.handTo ? { selected: '' } : {}), m.name)));
       const send = to => { if (!to) { inbox.handNote = 'Choose who gets the DM role first.'; t.emit('state'); return; }
-        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), world: exportWorld(t), story: exportStory(t), saga: exportSaga(t), campaign: exportCampaign(t), sheets: packSheets(t, t.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
+        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), world: exportWorld(t), story: exportStory(t), saga: exportSaga(t), campaign: exportCampaign(t), quests: exportQuests(t), sheets: packSheets(t, t.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
         if (ok) { inbox.pendingTo = to; inbox.handNote = ''; } else inbox.handNote = `${nameOf(to)} is not reachable right now, so nothing was sent. Try again in a moment.`;
         t.emit('state'); };
       B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => send(sel.value || inbox.handTo) }, 'Hand over')),
@@ -357,7 +358,7 @@ function renderGame({ table: t, view, $ }) {
 }
 
 function wireWhispers(table) {
-  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), saga: exportSaga(tb), campaign: exportCampaign(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
+  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), saga: exportSaga(tb), campaign: exportCampaign(tb), quests: exportQuests(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
   table.on('state', () => chronicle(table));
   table.on('refused', ({ k, late }) => { const v = table.view(), g = v.game; if (late) stripNote(table, 'Some of what you did while away came too late, and was left out.'); else if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
   table.on('whisper', (from, d) => {
@@ -490,6 +491,7 @@ function tick() {
   if (dm === me) tickStory(table, table.view().game);   // MD-33
   if (dm === me && !arriving() && tickSaga(table, table.view().game)) table.emit('state');   // MD-251
   if (dm === me && !arriving() && tickCampaign(table, table.view().game)) table.emit('state');   // MD-244
+  if (dm === me && !arriving() && tickQuests(table, table.view().game)) table.emit('state');
   if (dm === me && speakUp(table)) for (const p of untold(table, table.view().game)) if (tellUntold(table, p)) table.emit('state');   // MD-25: a freed captive tells what they know
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && !arriving() && !waits(table)) tickLamps(table, table.view().game);   // MD-102: the bots make light before they look around
@@ -558,7 +560,7 @@ function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.que
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + POP_CSS + MOMENTS_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS + CONN_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + QUEST_CSS + POP_CSS + MOMENTS_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS + CONN_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';

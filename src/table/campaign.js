@@ -54,6 +54,8 @@ const at = g => ((g.map || {}).label || '').split(',')[0].slice(0, 40);
 const learn = (t, g, f, from) => t.submit('g/saga', { fact: { id: f.id, t: f.says, from, at: at(g) } }) !== false;
 /** The DM tells the next one without anybody finding it. */
 export function tellFact(t, g) { const r = load(t), f = r && dueFact(r, knownIn(g)); return !!f && learn(t, g, f, ''); }
+/** Somebody is grateful: now and then they know the next thing, unless there was news a moment ago. */
+export function factFrom(t, g, name, rng = Math.random) { const r = load(t), f = r && (r.since | 0) >= 1 && rng() < .5 && dueFact(r, knownIn(g)); return !!f && learn(t, g, f, name); }
 /** Somebody comes up to the party and says it. */
 function comes(t, g, r, f, rng) {
   const who = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying || {})[k] && !isOut(g, k)), p = who.length && g.pos[who[0]]; if (!p) return false;

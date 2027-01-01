@@ -11,6 +11,7 @@ import { clearWorld } from '../table/journey.js';
 import { clearStory } from '../table/story.js';
 import { clearSaga } from '../table/saga.js';
 import { clearCampaign } from '../table/campaign.js';
+import { clearQuests } from '../table/quests.js';
 
 /** The rule sets a game can be made with. The debug toy system is not one of them, nor one still being written. */
 export const ruleSets = () => Object.keys(SHEETS).filter(k => k !== 'toy' && !SHEETS[k].draft);
@@ -84,10 +85,11 @@ export function resetTable(t) {
   let ok = true; const g = t.view().game;
   if (g.halt) t.submit('g/pause', { on: false });
   if (g.enc || g.map) ok = t.submit('g/leave', {}) !== false;
-  if (ok) { clearLocal(t); clearScene(t); clearWorld(t); clearStory(t); clearSaga(t); clearCampaign(t); }   // this device's copy of the map would otherwise be sent to the table again
+  if (ok) { clearLocal(t); clearScene(t); clearWorld(t); clearStory(t); clearSaga(t); clearCampaign(t); clearQuests(t); }   // this device's copy of the map would otherwise be sent to the table again
   if (ok && (t.view().game.world || t.view().game.keys)) t.submit('g/world', { clear: true });
   if (ok && t.view().game.story) t.submit('g/story', { clear: true });
   if (ok && t.view().game.saga) t.submit('g/saga', { clear: true });
+  if (ok && t.view().game.quests) t.submit('g/quest', { clear: true });
   if (t.view().game.rest) t.submit('g/rest', { stop: true });
   for (const { uid, c } of partyOf(t.view().game)) if (c.seat) {
     if (t.submit('g/unseat', { id: uid }) === false) { ok = false; continue; }

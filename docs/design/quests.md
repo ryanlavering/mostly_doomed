@@ -32,7 +32,7 @@ A fact is `{id, says, carriers: […], needs: [fact ids]}`. `says` is one line f
 - A new place has the next fact one time in two when no story clue lies there; after 2 places without news always, and by the way in; after 4 a person comes up and says it. What one of the enemies carries is found on the body.
 - What the party has *heard of* is a place of g.world with `heard: true`, two to four steps away on the ground. The party makes for it after shop errands and before its pull to the surface: by the unknown way that ends nearest (`towards`, world.js). After 8 new places, or with no way left, the long road leads there.
 - The campaign is picked at the first place of a new game ("Story"); free play is the default.
-- Not yet: quests, the cast, the end.
+- Not yet: the cast, the end.
 
 ## Story maps and keyframes
 A story map is a sample map (as in src/map/samples.js) with a name, a fixed cast and a list of **beats**:
@@ -59,6 +59,14 @@ A small fixed list, on purpose. Speech bubbles, plaques, books, votes with a cou
 - **Pays:** coin, gear, a favour (a bed, a price, a guide), an animal, or a **thing with a history**, which carries a fact.
 - **Ends** well, badly, or by lapsing. A lapse has a consequence, never a silent delete: the giver is gone, or cross.
 - **Limits:** 3 open at most, 1 in hand. The party sees goal, giver, pay and "about three places east". What it leads to stays on the DM's device.
+
+### As built (src/map/quests.js the texts, src/table/questlist.js what everybody knows, src/table/quests.js the DM's side)
+- Twelve quests in the five kinds. People at stops ask; some leave a note where there are enemies. Who is asked has taken it (three open at most); the DM can drop one. House rule `quests`.
+- The goal is a new place of the world, heard of, two to four steps away. Fetch and clear are paid where they were asked for, the others at the goal. Too late after 12 new places.
+- In hand: the one somebody picked ("Do this first"), else one that only has to be told at home, else the nearest. The party makes for it after orders, shop errands and a story map, before its pull to the surface. Not back to a goal it ran from until it has slept.
+- Votes to stand or flee: two points of nerve more where the goal is, one less elsewhere.
+- Somebody who pays may know the next fact of the campaign.
+- Left: pay in favours, gear and animals; captives who ask; what a good or a greedy party likes better; a word of the goal's danger.
 
 A quest made for the plot and one rolled from a table look the same to the players. That is how the plot hides.
 

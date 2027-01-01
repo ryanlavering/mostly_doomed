@@ -3,7 +3,8 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { handOf, aimOf } from './questlist.js';
+import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -33,7 +34,7 @@ export function importWorld(t, w) {
   if (!isObj(w) || w.v !== 1 || !/^\w{1,20}$/.test(w.key) || !isObj(w.nodes) || !Number.isInteger(w.n)) return; const nodes = {}, spots = new Set();
   for (const [id, n] of Object.entries(w.nodes)) {
     if (!/^p\d{1,4}$/.test(id) || +id.slice(1) > w.n || !isObj(n) || !PLACES.some(p => p.id === n.place) || !LANDS.includes(n.land) || !Array.isArray(n.at) || n.at.length !== 3 || !n.at.every(Number.isInteger) || spots.has(n.at.join())) continue; spots.add(n.at.join());
-    nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0, ...(typeof n.story === 'string' && /^[a-z0-9-]{1,16}$/.test(n.story) ? { story: n.story } : {}) };
+    nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0, ...(typeof n.story === 'string' && /^[a-z0-9-]{1,16}$/.test(n.story) ? { story: n.story } : {}), ...(typeof n.quest === 'string' && /^\w{1,12}$/.test(n.quest) ? { quest: n.quest } : {}), ...(Number.isInteger(n.asof) ? { asof: n.asof } : {}) };
   }
   const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, ...(r.ran === true ? { ran: true, ...(Number.isInteger(r.saw) ? { saw: r.saw } : {}) } : {}), left: Number(r.left) || 0, longs: r.longs | 0 };
   keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0, below: Math.max(0, w.below | 0) });
@@ -77,33 +78,39 @@ export function errand(t, w = loadWorld(t), local = loadLocal(t)) {
 export function shopTrip(t, id) { const w = loadWorld(t); if (!w.key) return; w.trips = { ...w.trips, [id]: ((w.trips || {})[id] || 0) + 1 }; keep(t, w); }
 /** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. After five encounters below ground, mostly what leads up (MD-136). null: this map is not one of the world's; []: everything has been walked. */
 export const wantedSides = (t, shop = null, rng = Math.random) => { const r = wantedTrip(t, shop, rng); return r && r.sides; };
-/** The same as {sides, hops: the ways they have walked before that it takes, when it is a longer trip (MD-270)}. */
+/** The same as {sides, hops: the ways they have walked before that it takes, when it is a longer trip (MD-270), name?: what they make for}. */
 export function wantedTrip(t, shop = null, rng = Math.random) {   // shop: errand()'s answer (MD-108)
-  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null; const by = (sides, hops = []) => ({ sides, hops });
+  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null; const by = (sides, hops = [], name = '') => ({ sides, hops, name });
   if (shop) return by([shop.path[0]], shop.path);
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir)), head = headOf(t.view().game);   // MD-138: an order for where to go comes before the party's own wish for daylight
+  const goal = !head && goalNow(t, w); if (goal) {   // MD-244: a story map they have heard of, else the quest in hand, before their own wish for daylight
+    const near = nearestPlace(w, n.id, x => x === goal.id); if (near && near.path.length) return by([near.path[0]], near.path, goal.name);
+    if (!near && (goal.story || goal.quest)) { const path = w.n - (goal.asof | 0) <= TALE_FAR && towards(w, n.id, goal.id, known); return path ? by([path[0]], path.slice(0, -1), goal.name) : by([], [], goal.name); }   // no way there, or too long on the way: the long road, which ends there (beginNext)
+  }
   const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return by(rise);
-  const tale = !head && heardOf(w); if (tale) { const path = (w.tale | 0) < TALE_FAR && towards(w, n.id, tale.id, known); return path ? by([path[0]], path.slice(0, -1)) : by([]); }   // MD-244: no way there, or too long on the way: the long road, which ends there (beginNext)
   const path = toUnknown(w, n.id, known); if (!path) return by([]);
   return path.length ? by([path[0]], path) : by(known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node));
 }
 const headOf = g => (g && g.orders && g.orders.head) || '';
 /** MD-269: the way from here to a place of the world, over ways the party has walked: {path: [dir], hops: those of them they have walked}, empty when they are there; null when there is none, or this map is not one of the world's. */
 export function wayTo(t, id) {
-  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l), r = n && nearestPlace(w, n.id, x => x === id); if (r || !n || !(w.nodes[id] || {}).story) return r && { ...r, hops: r.path };
+  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l), r = n && nearestPlace(w, n.id, x => x === id); if (r || !n || !isHeard(w.nodes[id])) return r && { ...r, hops: r.path };
   const path = towards(w, n.id, id, x => knownWays(x, unseenOf(w, x.id, l, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir))); return path && { id, path, hops: path.slice(0, -1) };   // MD-244: only heard of: that way, as far as they can tell
 }
-/* MD-244: a story map the party has heard of is a place of the world with `story` = the map's id until they come there. */
+/* MD-244: a story map the party has heard of is a place of the world with `story` = the map's id until they come there; where a quest leads has `quest` = its id. */
 const TALE_FAR = 8;   // places on the way there before the road simply leads to it
 export const heardOf = w => Object.values(w.nodes).find(n => n.story) || null;
 const heardPlace = n => ({ id: n.id, place: n.place, name: n.name, at: n.at, enc: '', ways: [], heard: true });
 /** The table has lost sight of it (a step back in time): said again. True when it was. */
-export function sayHeard(t, g) { const w = loadWorld(t), n = heardOf(w); return !!n && !!g.world && g.world.w === w.key && !g.world.places[n.id] && t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(n) }) !== false; }
-/** Put it on the map, two to four places from here. False when that cannot be done now. */
-export function hearOf(t, g, { map, heard, place }, rng = Math.random) {
-  const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !w.key || !g.world || g.world.w !== w.key) return false; const at = spotNear(w, n.at, 0, rng); if (!at) return false;
-  const { recs, ...bare } = w, [next, id] = addPlace(bare, { place, at, land: landFor(place, n), name: heard }); next.nodes[id].story = map;
-  if (t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(next.nodes[id]) }) === false) return false; keep(t, { ...next, recs, tale: 0 }); return true;
+export function sayHeard(t, g) { const w = loadWorld(t), q = ((g.quests || {}).list || []).filter(x => x.st === 'open').map(x => x.id), n = Object.values(w.nodes).find(x => (x.story || q.includes(x.quest)) && !((g.world || {}).places || {})[x.id]); return !!n && !!g.world && g.world.w === w.key && t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(n) }) !== false; }
+const isHeard = n => !!n && !!(n.story || n.quest);
+/** Where the party wants to go by itself: a story map it has heard of, else where the quest in hand takes it, unless it ran from there and has not slept since. null without either. */
+export function goalNow(t, w = loadWorld(t)) { const tale = heardOf(w); if (tale) return tale; const q = handOf(t.view().game), n = q && w.nodes[aimOf(q)], r = n && w.recs[n.id]; return n && !(r && r.ran && (r.longs | 0) >= (w.longs | 0)) ? n : null; }
+/** Put it on the map, two to four places from here: where a story map is, or where a quest leads. Its place in the world, or '' when that cannot be done now. */
+export function hearOf(t, g, { map = '', quest = '', heard, place }, rng = Math.random) {
+  const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !w.key || !g.world || g.world.w !== w.key) return ''; const at = spotNear(w, n.at, map ? 0 : floorOf(place), rng); if (!at) return '';
+  const { recs, ...bare } = w, [next, id] = addPlace(bare, { place, at, land: landFor(place, n), name: heard }); Object.assign(next.nodes[id], { asof: next.n }, map ? { story: map } : { quest });
+  if (t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(next.nodes[id]) }) === false) return ''; keep(t, { ...next, recs }); return id;
 }
 /** MD-138: how deep the party is: {top: on the surface, end: nothing is deeper}, or null on a map that is not one of the world's. */
 export function depthNow(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && { top: isSurface(n.place), end: n.at[2] <= BOTTOM }; }
@@ -164,9 +171,9 @@ export function markEdge(t, spot, dir) {
 }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; w.tale = (w.tale | 0) + 1; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
   const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
-  if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
+  if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
   else {
     const at = from && stepFrom(from.at, via.dir), joined = at && !nodeAt(bare, at);
     [w, id] = addPlace(bare, { place, at: joined ? at : farSpot(bare, place), land: landFor(place, joined ? from : null), name: rec.name, ways: waysOf(m, rec.entries) }); w.nodes[id] = { ...w.nodes[id], w: m.w, h: m.h };

@@ -34,6 +34,7 @@ import { tickHardy } from './hardy.js';
 import { tickGut } from './gutrun.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
 import { factScene, factCarried } from './campaign.js';   // MD-244
+import { questScene } from './quests.js';
 import { featuresFor, FEATS_MAX } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { boxed, bearable, MIMIC } from '../map/chests.js';
@@ -134,7 +135,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
     const clue = storyScene(t, g, { map: real || map, place, taken: [...Object.values(g.pos), ...folk], fight: false, pd }).feat; if (clue) folk.push(clue);
     const old = thanksAt(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], levels: lv }); if (old) folk.push(old);
     const fact = factScene(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], fight: false, full: !!clue, pd }).feat; if (fact) folk.push(fact);
-    const v = secretRoom(t, g, folk, { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, rng, [clue, old, fact]);
+    const asks = questScene(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], fight: false, levels: lv, rng }); folk.push(...asks);
+    const v = secretRoom(t, g, folk, { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, rng, [clue, old, fact, ...asks]);
     hideInScene(t, { feats: v.feats, ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.${v.note}`;
   }
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
@@ -170,10 +172,10 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   if (tale.carried && hidden.length) clueCarried(t, strongest()); if (fact.carried && hidden.length) factCarried(t, strongest());
   const put = f => { if (!f || loot.some(l => l.x === f.x && l.y === f.y)) return; const at = feats.findIndex(x => x.x === f.x && x.y === f.y); if (at >= 0) feats.splice(at, 1); feats.push(f); };
-  put(tale.feat); put(fact.feat);
+  const asks = scene && !moved ? questScene(t, g, { map: real || map, taken: [...used, ...loot, tale.feat, fact.feat].filter(Boolean), levels: lv, rng }) : []; [tale.feat, fact.feat, ...asks].forEach(put);
   if (scene && entryFor('place', scene).id === 'tavern') feats.unshift(...innFor({ map: real || map, taken: [...used, ...loot, ...feats], near: start, ...folkBy(g, pd, lv, rng) }));   // MD-227: beds upstairs, whatever goes on in the taproom
   const turned = scene ? locksAndKey(g, real || map, start, [...used, ...loot, ...feats, ...(cap ? [cap] : [])], lv, rng) : null; if (turned && turned.key) loot.push(turned.key);
-  const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat, fact.feat]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
+  const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat, fact.feat, ...asks]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
   hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: v.feats, people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
 }
@@ -181,7 +183,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
 /** MD-242: a tavern full of people who would be monsters anywhere else: they sit there until somebody provokes them (brawl.js). No prize lies about: what they own is theirs. */
 function settleIn(t, g, pd, { map, scene, laid, lv, start, taken, tale, fact, rng }) {
   const by = folkBy(g, pd, lv, rng), folk = patronsFor({ picks: laid.picks, spots: laid.spots, rng, newName: by.newName }), used = [...taken, ...folk], inn = innFor({ map, taken: used, near: start, ...by });
-  recent.push(...new Set(laid.picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6)); const told = [tale.feat, fact.feat].filter(Boolean); used.push(...told);
+  recent.push(...new Set(laid.picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6)); const told = [tale.feat, fact.feat].filter(Boolean); told.push(...questScene(t, g, { map, taken: [...used, ...inn, ...told], fight: false, levels: lv, rng })); used.push(...told);
   const rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, feats = featuresFor({ map, place: 'tavern', ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: [...used, ...inn], ...rich });
   const v = secretRoom(t, g, [...inn, ...folk, ...told, ...feats].slice(0, FEATS_MAX), rich, rng, [...told, ...folk]);
   hardLaid(t, g, false); sneakLaid(t, g, false); hideInScene(t, { feats: v.feats, ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody here starts a fight unless provoked. About: ${folk.map(f => f.name).join('; ')}.${v.note}`;
