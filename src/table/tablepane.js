@@ -604,6 +604,8 @@ export function toggleTable(force) {
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', key: 'md.game_table/v1', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()), makeRoom });
     foldModals(drawer);   // PD-467
+    /* MD-280: a class and not #tabledrawer:has([data-home]): with that, every change in the panel made the browser work out the style of everything in it again (about 40 ms with a large world map open) */
+    const homed = () => { for (const [cls, sel] of [['homed', '[data-home]'], ['mapedit', '[data-editmap]']]) drawer.classList.toggle(cls, !!drawer.querySelector(sel)); }; new MutationObserver(homed).observe(drawer, { childList: true, subtree: true }); homed();
     /* MD-22: the library's Join window says what others can see too, however it was opened (the button, or an invite link) */
     new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) { const h = n.classList && n.classList.contains('modal-back') && n.querySelector('.modal > h2'); if (h && h.textContent === 'Join table') h.after(connNote()); } }).observe(document.body, { childList: true });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox

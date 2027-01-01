@@ -70,6 +70,6 @@ export function layersOff({ $, redo }) {
 /** The board through the players' eyes. `render` is renderMap itself: the drawing is the players' own; taps still do what the DM may do. */
 export function renderPlayerView({ table: t, view: tv, $, onChange, render, local, sight }) {
   const g = tv.game, who = eyesOf(t, g), uid = (seats(g).find(([, c]) => c.card.cid === who) || [''])[0], mp = render({ table: t, view: tv, $, isDM: false, onChange, preview: { eyes: uid } });
-  if (mp.parts && !mp.parts.off && unpublished(local, g.map, sight)) mp.parts.off = $('div', { class: 'row', 'data-unpublished': '' }, 'The players do not have your last changes yet.');
+  if (mp.parts && !mp.parts.off && !isSolo(t, tv) && unpublished(local, g.map, sight)) mp.parts.off = $('div', { class: 'row', 'data-unpublished': '' }, 'The players do not have your last changes yet.');
   return mp;
 }

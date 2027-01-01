@@ -12,7 +12,7 @@ import { isAlly } from './npc.js';
 import { keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { decode } from '../map/grid.js';
-import { isoLayout, trailOf, pathOf, strands, HALF_W, HALF_H, THICK, TILE, A, B } from '../map/isoworld.js';
+import { isoLayout, levelColor, trailOf, pathOf, strands, HALF_W, HALF_H, THICK, TILE, A, B } from '../map/isoworld.js';
 
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 const GOLD = '#ffd166';
@@ -56,19 +56,21 @@ export function momentPane($, on) {
   }
   /** The places the party had been to by then, and the way between them. */
   function drawWorld(x, W, H, world) {
-    const trail = trailOf(s.rows.filter(r => r.i <= s.i), world), been = new Set(trail.stops.map(p => p.id)), l = isoLayout(world), spots = l.spots.filter(p => been.has(p.p.id)); box.dataset.been = trail.stops.map(p => p.id).join(' ');
+    const trail = trailOf(s.rows.filter(r => r.i <= s.i), world), been = new Set(trail.stops.map(p => p.id)), l = s.iso && s.iso.world === world ? s.iso.l : (s.iso = { world, l: isoLayout(world) }).l, spots = l.spots.filter(p => been.has(p.p.id)); box.dataset.been = trail.stops.map(p => p.id).join(' ');
     if (!spots.length) { say.textContent = 'Not on the map of the world.'; cv.setAttribute('aria-label', say.textContent); return; }
     const x0 = Math.min(...spots.map(p => p.x)) - HALF_W - 8, x1 = Math.max(...spots.map(p => p.x)) + HALF_W + 8, y0 = Math.min(...spots.map(p => p.y)) - HALF_H - 8, y1 = Math.max(...spots.map(p => p.y)) + HALF_H + THICK + 8, here = spots.find(p => p.p.id === trail.stops.at(-1).id);
     const k = Math.max(.62, Math.min(2, W / (x1 - x0), H / (y1 - y0))), put = (a, b, room, want) => (b - a) * k <= room ? (room - (b - a) * k) / 2 - a * k : -Math.max(a * k, Math.min(b * k - room, want * k - room / 2)), ox = put(x0, x1, W, here.x), oy = put(y0, y1, H, here.y);
     const path = pathOf(trail.stops, l.spots), line = p => { x.globalAlpha = .35 + .55 * p.age ** 2; x.strokeStyle = '#ffb52e'; x.lineWidth = 2.5; x.lineCap = 'round'; x.beginPath(); for (const q of strands(p)) { x.moveTo(q.x1, q.y1); x.lineTo(q.x2, q.y2); } x.stroke(); x.globalAlpha = 1; };
     x.save(); x.translate(ox, oy); x.scale(k, k); for (const p of path) line(p);   // MD-271: all behind the slabs
+    const level = here.p.at[2], top = p => { x.beginPath(); x.moveTo(p.x - HALF_W, p.y); for (const [a, b] of [[0, -HALF_H], [HALF_W, 0], [0, HALF_H]]) x.lineTo(p.x + a, p.y + b); x.closePath(); };   // MD-280: the level they are on is clear, those above it are outlines
     for (const p of spots) {
+      if (p.p.at[2] > level) { x.globalAlpha = .35; x.strokeStyle = levelColor(p.p.at[2]); x.lineWidth = 1.5; top(p); x.stroke(); x.globalAlpha = 1; continue; } x.globalAlpha = p.p.at[2] < level ? .4 : 1;
       x.fillStyle = '#2b3140'; x.beginPath(); x.moveTo(p.x - HALF_W, p.y); for (const [a, b] of [[0, -HALF_H], [HALF_W, 0], [HALF_W, THICK], [0, HALF_H + THICK], [-HALF_W, THICK]]) x.lineTo(p.x + a, p.y + b); x.fill();
       x.save(); x.transform(A, B, -A, B, p.x, p.y); x.fillStyle = '#14161c'; x.fillRect(-TILE / 2, -TILE / 2, TILE, TILE); const m = p.p.enc ? decode(p.p.enc) : null;
       if (m) { const n = Math.max(m.w, m.h), c = (TILE - 6) / n, a = -m.w * c / 2, b = -m.h * c / 2; m.cells.forEach((q, i) => { if (q === 'u') return; x.fillStyle = q === 's' ? '#6b7490' : q === 'o' ? '#3f4758' : COLORS[q] || '#222'; x.fillRect(a + i % m.w * c, b + Math.floor(i / m.w) * c, c + .3, c + .3); }); }
-      x.strokeStyle = p === here ? GOLD : '#6b7490'; x.lineWidth = 2; x.strokeRect(-TILE / 2, -TILE / 2, TILE, TILE); x.restore(); s.hits.push({ row: trail.at.get(p.p.id).visits.at(-1).i, x: p.x * k + ox, y: p.y * k + oy, r: HALF_H * k });
+      x.strokeStyle = p === here ? GOLD : levelColor(p.p.at[2]); x.lineWidth = 2; x.strokeRect(-TILE / 2, -TILE / 2, TILE, TILE); x.restore(); s.hits.push({ row: trail.at.get(p.p.id).visits.at(-1).i, x: p.x * k + ox, y: p.y * k + oy, r: HALF_H * k });
     }
-    x.fillStyle = GOLD; x.strokeStyle = '#0b0c0f'; x.lineWidth = 2.5; x.beginPath(); x.arc(here.x, here.y, 7, 0, 7); x.fill(); x.stroke(); x.restore();
+    x.globalAlpha = 1; x.fillStyle = GOLD; x.strokeStyle = '#0b0c0f'; x.lineWidth = 2.5; x.beginPath(); x.arc(here.x, here.y, 7, 0, 7); x.fill(); x.stroke(); x.restore();
     say.textContent = `${been.size} ${been.size === 1 ? 'place' : 'places'} so far`; cv.setAttribute('aria-label', `The world as far as the party had been: ${say.textContent}`);
   }
   const run = () => { if (!s.go) return; const over = performance.now() - s.go.from >= s.go.ms; if (over) s.go = null; draw(); if (!over) requestAnimationFrame(run); };

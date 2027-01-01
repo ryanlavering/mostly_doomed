@@ -154,7 +154,7 @@ body.tablepage #playroll button{flex:none;margin:0 0 0 auto;min-height:44px;min-
 body.tablepage #undotoast{z-index:75}   /* an Undo from the character screens must be above them */
 @media (max-width:840px){body.tablepage:has(#charpanel[hidden]) #undotoast{display:none}}   /* over the map on a phone it would sit on the board (run 7 friction 021); it is there again with the character */
 /* before a game is on screen (join, lobby): one column, not the whole width of a desktop */
-body.tablepage #tabledrawer.page:not(:has([data-home]))>:not(.startscreen){width:100%;max-width:520px;box-sizing:border-box;margin-inline:auto!important}
+body.tablepage #tabledrawer.page:not(.homed)>:not(.startscreen){width:100%;max-width:520px;box-sizing:border-box;margin-inline:auto!important}
 body.tablepage .hbrand{display:none}
 
 /* desktop: the map on the left as large as fits; turn, actions, party and log down the right */
@@ -162,7 +162,7 @@ body.tablepage #tabledrawer .tdgrip{display:none}
 @media (min-width:900px){
   /* MD-216 (owner, 2026-12-30): the side's left edge drags (widthGrip in tablepane.js); never narrower than a small phone, and the map keeps 420 px */
   body.tablepage #tabledrawer{--sw:clamp(320px,var(--side,380px),calc(100vw - 420px))}
-  body.tablepage #tabledrawer.page:not(.atstart):has([data-home]):not(:has([data-editmap])) .tdgrip{display:block;right:calc(var(--sw) - 5px);z-index:60}
+  body.tablepage #tabledrawer.page:not(.atstart).homed:not(.mapedit) .tdgrip{display:block;right:calc(var(--sw) - 5px);z-index:60}
   body.tablepage #tabledrawer .tdgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 24px);width:4px;height:48px;border-radius:2px;background:var(--dim);opacity:.7}
   body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) var(--sw);grid-template-rows:auto clamp(220px,36dvh,320px) auto minmax(0,1fr) auto}
   body.tablepage #tabledrawer .home:has(.hglance){grid-template-rows:auto clamp(240px,57dvh,500px) auto minmax(0,1fr) auto}   /* MD-255: the card of a tapped hero; one height for all of them, so that the tiles stay put from one to the next */

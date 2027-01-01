@@ -252,7 +252,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     score: id === 'score' ? scoreSheet({ t, g, $, solo: isDM && isSolo(t, view) }) : [],
-    world: worldSheet({ t, g, $, open: id === 'world' }),
+    world: worldSheet({ t, g, $, open: id === 'world', wide: roomy() }),
     tales: id === 'tales' && isDM ? talesSheet({ t, g, $ }) : [],
     quests: id === 'quests' ? questSheet({ t, g, $, isDM }) : [],
     folk: id === 'folk' ? folkSheet({ g, $ }) : [],
@@ -278,7 +278,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     put(s, nodes); s.hidden = key !== id;
   }
   const down = sheetFolded(), form = !cur && awayForm();   // PD-467; never over the foot of an open sheet
-  ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('down', down);
+  ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('world', id === 'world'); ui.box.classList.toggle('down', down);
   ui.bar.hidden = !(down || form); ui.bar.onclick = down ? () => openSheet(cur.id, cur.arg) : form ? form.go : null; if (form) ui.bar.label(form.title);
   if (!cur) { if (ctx) ctx.head = null; ui.last = ''; ui.spots.clear(); return; }
   const title = id === 'why' ? `Tell ${cur.arg.name} why?` : id === 'foe' ? cur.arg.slice(2) : id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : id === 'maptools' && !isDM ? 'Map' : TITLE[id];
@@ -299,9 +299,9 @@ export function dropHome() { row.sel = ''; homeSheets(); }
 export const HOME_CSS = WORLD_CSS + SAVE_CSS + STORYLINE_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + BUG_CSS + `
 #tabledrawer .hdoor{display:none}#tabledrawer [data-mapview]{margin-bottom:8px}#tabledrawer .hsheet [data-mapview] button.small{min-height:44px;font-size:15px}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
-#tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
-#tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
-#tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
+#tabledrawer.homed{padding:0;overflow:clip;display:flex;flex-direction:column}
+#tabledrawer.homed>.tdhead,#tabledrawer.homed>.lanbox,#tabledrawer.homed>.startmenu{display:none}
+#tabledrawer.homed>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
 #tabledrawer .home{position:relative;height:100%;display:flex;flex-direction:column;overflow:clip;container-type:inline-size;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
 #tabledrawer .home button{box-sizing:border-box;margin:0;min-width:40px;min-height:40px}#tabledrawer .home .palette button{min-width:44px;min-height:44px}#tabledrawer .home .prow button{min-height:44px}#tabledrawer .home [hidden]{display:none!important}
 #tabledrawer .htop{flex:none;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 4px;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);z-index:3}

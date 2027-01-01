@@ -95,6 +95,7 @@ const DB = 'mostlydoomed.chronicle', ROWS = 'rows';
 const open = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ROWS); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function run(mode, fn) { const db = await open(); try { return await new Promise((res, rej) => { const tx = db.transaction(ROWS, mode), q = fn(tx.objectStore(ROWS)); tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('not written')); }); } finally { db.close(); } }
 const all = room => IDBKeyRange.bound([room, 0], [room, Infinity]);
+const from = (room, i) => IDBKeyRange.bound([room, i], [room, Infinity]);
 export const readAll = room => run('readonly', s => s.getAll(all(room)));
 export const forget = room => run('readwrite', s => s.delete(all(room))).catch(() => {});
 
@@ -125,6 +126,8 @@ export function note(t) {
 }
 /** The whole record of the game on the table, oldest first, and whether it outlasts this page. */
 export async function account() { await flush(); if (!now.stored) return { rows: now.rows, stored: false }; try { return { rows: await readAll(now.room), stored: true }; } catch { return { rows: now.rows, stored: false }; } }
+/** MD-280: the rows from number `i` on: what came after an earlier reading. */
+export async function accountFrom(i) { await flush(); if (!now.stored) return now.rows.filter(r => r.i >= i); try { return await run('readonly', s => s.getAll(from(now.room, i))); } catch { return now.rows.filter(r => r.i >= i); } }
 /** The newest lines of the log, oldest first: what the running log on the main screen shows. The table's own few until the record is read. */
 export function lately(t, most = 60) { note(t); const g = t.view().game; if (!now.ready || now.was !== g) return g.events || []; return now.rows.filter(r => r.k === 'event').slice(-most).map(r => r.e); }
 /** The number of the newest row. */
