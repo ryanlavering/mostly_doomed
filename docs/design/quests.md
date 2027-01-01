@@ -124,6 +124,14 @@ Three steps, each good by itself.
 
 Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
 
+## Traps
+**As built** (MD-238, src/map/traps.js what they are, src/table/traps.js what the DM's device does; house rule `traps`: on, off):
+- One place in four that is dark, old or wild has one, on the way from where the party comes in to one of the ways out. Not at stops, in hard or sneak rooms, or with a boss.
+- It is in the DM's record alone (`traps`), with the monsters that will come, chosen when the place is laid out so that the party can bear them: fewer where there are monsters already.
+- Noticed by passive Perception within 10 ft (5 less for who sees nothing in the dark), at the last step before it, by a friend within 20 ft who calls out, or by searching. Then it is a feature of the place and harms nobody.
+- Walked into, by any square of a walk: a bell rings, and up to three monsters come into view some way off. The fight begins as always.
+- Still to come: pits (MD-239) and the one that takes a prisoner (MD-240), on the same record.
+
 ## Where campaigns live
 Owner, 2026-12-31: "keep these in a side repo that can be optionally subtree'd (or partially subtreed, to grab just one campaign or story at a time) into the main MD."
 
@@ -143,7 +151,7 @@ We write the end and the story maps on paper first, then build only what they ne
 4. **Quests:** the five kinds, the list, what bots make of them.
 5. **The cast.**
 6. **Animals,** steps 1 to 3; earlier if the plot leans on them.
-7. **Traps** (MD-238 to 240). The one that takes a hero prisoner doubles as a quest: get them back.
+7. **Traps** (MD-238 to 240; the first kind is built, see below). The one that takes a hero prisoner doubles as a quest: get them back.
 8. The other story maps, then long unattended games: does a party of bots reach the end, how long does it take, does it ever get stuck?
 
 Done when: ten unattended games in a row reach an end, good or bad, without a stall; and the owner, watching one, can say what happened and why.

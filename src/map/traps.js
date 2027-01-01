@@ -1,0 +1,30 @@
+/* MD-238 (owner, 2026-12-31: "Traps: Sprung monsters, pits"): traps, and who walks into them. Pure (no DOM): the caller gives the dice.
+   Where they are stands only in the DM device's record of the map: `traps` [{id, x, y, kind, dc, foes, seen?}]. dc = what it takes to notice it; foes = the monsters that hear it; seen = whoever found it by searching.
+   A trap somebody has noticed harms nobody any more: everybody steps around it. Found or sprung, it is a feature of the place like any other (features.js). */
+import { findPath } from './path.js';
+import { kindAt } from './grid.js';
+
+/** What rings. name, looks: what anybody sees once it is known; done: the same after it went off. */
+export const TRAPS = {
+  wire: { name: 'a trip wire', looks: 'Ankle high, and very patient. A bell hangs at the other end.', done: 'It hangs loose. The bell is still swinging.' },
+  plate: { name: 'a loose flagstone', looks: 'It sits a finger higher than its neighbours. Something under it wants to click.', done: 'It clicked. Somewhere a bell has stopped ringing.' },
+  string: { name: 'a string of bells', looks: 'Somebody has hung it where nobody would look, and everybody would walk.', done: 'They are on the floor now, and every one of them has been heard.' },
+};
+export const HOMES = ['warehouse', 'sewer', 'crypt', 'cave', 'mine', 'ruined-keep', 'cellar', 'upper-floor', 'forest'], ODDS = 1 / 4, NEAR = 2, WARNS = 4, BLIND = 5;
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+/** That part of a stored or handed-over record, checked; nothing when there is none. */
+export function trapPart(j) {
+  const l = (j && Array.isArray(j.traps) ? j.traps : []).slice(0, 6).filter(q => q && typeof q.id === 'string' && /^[\w-]{1,20}$/.test(q.id) && int(q.x, 0, 999) && int(q.y, 0, 999) && Object.hasOwn(TRAPS, q.kind) && int(q.dc, 1, 40));
+  return l.length ? { traps: l.map(q => ({ id: q.id, x: q.x, y: q.y, kind: q.kind, dc: q.dc, foes: (Array.isArray(q.foes) ? q.foes : []).filter(n => typeof n === 'string').slice(0, 6).map(n => n.slice(0, 60)), ...(typeof q.seen === 'string' ? { seen: q.seen.slice(0, 40) } : {}) })) } : {};
+}
+/** A trap on the way from `start` to one of the ways out, where the party is likely to walk: [trap], or [] when there is none this time. `taken`: squares with something on them. */
+export function trapsFor({ map: m, place, start, taken = [], foes = [], rng = Math.random }) {
+  if (!HOMES.includes(place) || !foes.length || rng() >= ODDS) return []; const outs = (m.entries || []).filter(e => apart(e, start) >= 8); if (!outs.length) return [];
+  const to = outs[Math.floor(rng() * outs.length)], p = findPath(m, { x: start.x, y: start.y, sz: 1 }, { x: to.x, y: to.y }); if (!p || !p.path) return [];
+  const can = p.path.filter(c => apart(c, start) >= 5 && apart(c, to) >= 2 && kindAt(m, c.x, c.y) === 'o' && !taken.some(o => apart(o, c) < 1)); if (!can.length) return [];
+  const c = can[Math.floor(rng() * can.length)], kinds = Object.keys(TRAPS).filter(k => place !== 'forest' || k !== 'plate'); return [{ id: 'trap1', x: c.x, y: c.y, kind: kinds[Math.floor(rng() * kinds.length)], dc: 10 + Math.floor(rng() * 6), foes }];
+}
+/** The first trap on a walk ([x, y] squares, the start first, where nobody steps on anything). */
+export const stepsOn = (traps, path) => { for (const [x, y] of path.slice(1)) { const q = traps.find(o => o.x === x && o.y === y); if (q) return q; } return null; };
+/** What it becomes once it is known: a feature with nothing left to find. */
+export const asFeat = (q, sprung) => ({ id: q.id, x: q.x, y: q.y, name: TRAPS[q.kind].name, text: TRAPS[q.kind].looks, told: sprung ? TRAPS[q.kind].done : 'Now that you know of it, you step around it.' });

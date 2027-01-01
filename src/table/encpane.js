@@ -42,6 +42,8 @@ import { castScene, castCaptive, castHere } from './cast.js';   // MD-252
 import { featuresFor, FEATS_MAX } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { boxed, bearable, MIMIC } from '../map/chests.js';
+import { trapsFor } from '../map/traps.js';
+import { trapsOn } from './traps.js';
 import { speakUp } from './decide.js';
 import { prizeOf, anyPrize, vaultPrizes, KINDS } from '../map/treasure.js';
 import { vaultOf, hinted } from '../map/vault.js';
@@ -185,7 +187,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const turned = scene ? locksAndKey(g, real || map, start, [...used, ...loot, ...feats, ...(cap ? [cap] : [])], lv, rng) : null; if (turned && turned.key) loot.push(turned.key);
   const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat, fact.feat, ...asks]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
   const bears = (names, m = rolled.find(x => names.includes(x.name))) => m && bearable(T, m, crNum(m.cr), lv) ? m.name : '', herd = scene && !hard && !sneak && !boss.length && !tale.villain ? herdHere(g, { map: real || map, place: entryFor('place', scene).id, taken: [...used, ...hidden, ...loot, ...v.feats, ...v.loot, ...(cap ? [cap] : [])], near: start, rng, kindFor: bears, n: v.feats.length }) : [];   // MD-253
-  hideInScene(t, { monsters: hidden, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: [...v.feats, ...herd], people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  const wires = scene && trapsOn(g) && !hard && !sneak && !boss.length && !tale.villain ? trapsFor({ map: real ? { ...real, entries: real.entries || [] } : map, place: entryFor('place', scene).id, start, taken: [...used, ...hidden, ...loot, ...v.feats, ...v.loot], foes: pickMonsters(near(top).filter(landBound), lv, rng, { T, share: tough * (picks.length ? .4 : .8), maxCount: 3, mini: 0, hp }).map(m => m.name), rng }) : [];   // MD-238
+  hideInScene(t, { monsters: hidden, traps: wires, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: [...v.feats, ...herd], people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
 }
 

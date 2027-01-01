@@ -34,6 +34,7 @@ import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceChests } from './chests.js';
+import { reduceTraps } from './traps.js';
 import { reduceBrawl } from './brawl.js';
 import { reduceHerd } from './herd.js';
 import { reducePets, cleanPets } from './pets.js';
@@ -147,6 +148,7 @@ export const game = {
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
     if (bd !== undefined) return bd;
+    const trp = reduceTraps(g, op, {dm: g.dm || ctx.host}); if (trp !== undefined) return trp;   // MD-238
     const ch = reduceChests(g, op, ctx, {dm: g.dm || ctx.host});   // MD-175
     if (ch !== undefined) return ch;
     const br = reduceBrawl(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (br !== undefined) return br;   // MD-242

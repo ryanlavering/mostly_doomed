@@ -79,6 +79,7 @@ import { BEASTS, beastWarns } from './beasts.js';
 import { petOf, petWatches, spiritOf } from '../table/pets.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
+import { trapPart, NEAR as TRAP_NEAR } from './traps.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
 import { hunches, answered } from '../table/secrets.js';
 import { keyFor, keyName as ringName } from '../table/keys.js';
@@ -159,13 +160,13 @@ export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(
 export function clearLocal(t) { setEdit(t, null); try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** The private initiative of hidden monsters, for one fight: {n: the fight, rolls: {key: {total, acted: the last round it acted in}}} (PD-348.23). */
 const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, m), ...peoplePart(j), ...chestPart(j), ...draftPart(j) }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...featPart(m), ...peoplePart(m), ...chestPart(m), ...draftPart(m) })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, m), ...peoplePart(j), ...chestPart(j), ...trapPart(j), ...draftPart(j) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...featPart(m), ...peoplePart(m), ...chestPart(m), ...trapPart(m), ...draftPart(m) })); } catch {} }
 const HAND_RULES = ['md.table.los', 'md.table.automon', 'md.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens and rewards, picture hash) and how the table is run, for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? { ...j, rules: Object.fromEntries(HAND_RULES.map(k => [k, localStorage.getItem(k)])) } : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
-export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, decode(j.enc)), ...peoplePart(j), ...chestPart(j) }));
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, decode(j.enc)), ...peoplePart(j), ...chestPart(j), ...trapPart(j) }));
   if (j.rules && typeof j.rules === 'object') for (const k of HAND_RULES) if (k in j.rules) { if (['0', '1'].includes(j.rules[k])) localStorage.setItem(k, j.rules[k]); else localStorage.removeItem(k); } } catch {} st.local = null; st.localSig = ''; st.losSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
@@ -194,7 +195,7 @@ export function resolveDoors(t, g, rng = Math.random) {
     else {   // search: one roll for every secret within 10 ft
       const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return [tok, ...hunches(m).filter(h => Math.max(Math.abs(tok.x - h.x), Math.abs(tok.y - h.y)) <= 1)].some(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= 2); });   // MD-236: or 10 ft of the spot a hint speaks of, for one who searches there
       const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = (petWatches(g, r.key) ? Math.max(d20(), d20()) : d20()) + (Number.isFinite(pp) ? pp - 10 : 0) + (r.die || 0);   // a Perception check with the character's own bonus
-      if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); m.feats = m.feats && answered(m.feats, tok); found = true; n++; msg = `${who} finds a hidden door.`; } else msg = `${who} searches and finds nothing.`;   // the same words whether or not there was one to find: a number here gave it away (run 8)
+      if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); m.feats = m.feats && answered(m.feats, tok); found = true; n++; msg = `${who} finds a hidden door.`; } else { const q = (m.traps || []).find(o => total >= o.dc && Math.max(Math.abs(tok.x - o.x), Math.abs(tok.y - o.y)) <= TRAP_NEAR); if (q) { q.seen = r.key; n++; msg = `${who} finds a trap.`; } else msg = `${who} searches and finds nothing.`; }   // the same words whether or not there was one to find: a number here gave it away (run 8)
     }
     t.submit('g/dres', { id: r.id, msg, ...(found ? { found } : {}) });
   }
@@ -294,11 +295,11 @@ export function autoReveal(t, g) {
   saveLocal(t, m); st.localSig = ''; return before - m.unrevealed.length;
 }
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
-export function hideInScene(t, { monsters = [], loot = [], feats = null, people = null, chests = null, locks = null }) {   // locks: {'x,y': DC} of doors that have none of their own (MD-237)
+export function hideInScene(t, { monsters = [], loot = [], feats = null, people = null, chests = null, locks = null, traps = null }) {   // locks: {'x,y': DC} of doors that have none of their own (MD-237)
     // feats: what stands about, in place of what did; people: what the captives keep to themselves (MD-25)
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true, ...(q.post ? { post: true } : {}) };   /* post: it guards something (MD-89); auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
-  if (feats) m.feats = feats; if (people) m.people = people; if (chests) m.chests = { ...(m.chests || {}), ...chests }; if (locks) m.lockDcs = { ...locks, ...(m.lockDcs || {}) }; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
+  if (feats) m.feats = feats; if (people) m.people = people; if (traps) m.traps = traps; if (chests) m.chests = { ...(m.chests || {}), ...chests }; if (locks) m.lockDcs = { ...locks, ...(m.lockDcs || {}) }; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
 /** MD-251: the people and things in the DM's record of the map, changed by `fn`; whoever is new shows when the party sees the spot. */
 export function tellFeats(t, fn) { if (!st.local) st.local = loadLocal(t); if (!st.local) return; st.local.feats = fn(st.local.feats || []); saveLocal(t, st.local); }
@@ -313,6 +314,9 @@ const AUTO_LOOT = { includes: id => ['reward', 'reward2', 'captive'].includes(id
 /** What the chest `id` holds; without an id all of them. */
 export function chestOf(t, id) { if (!st.local) st.local = loadLocal(t); const c = (st.local || {}).chests || {}; return id === undefined ? c : Object.hasOwn(c, id) ? c[id] : null; }
 export function chestKeep(t, id, part) { const c = chestOf(t, id); if (!c) return; st.local.chests = { ...st.local.chests, [id]: { ...c, ...part } }; saveLocal(t, st.local); }
+/** MD-238: the traps nobody knows of yet, and one that is known now (table/traps.js). */
+export function trapsOf(t) { if (!st.local) st.local = loadLocal(t); return (st.local || {}).traps || []; }
+export function trapGone(t, id) { if (!trapsOf(t).length) return; st.local.traps = st.local.traps.filter(q => q.id !== id); saveLocal(t, st.local); }
 /** Where something that was the chest `l` stands: there, or beside whoever stands on it; null when there is no room. */
 export function chestSpot(t, g, l) { if (!st.local) st.local = loadLocal(t); return st.local && g.map ? revealSpot(g, st.local, '', { x: l.x, y: l.y, sz: 1 }) : null; }
 /** A monster this device just made comes onto the board; it goes with the scene like those Populate laid out. */
@@ -326,7 +330,7 @@ export function unpopulate(t, g) {
   const gone = [...hidden, ...(m.autoPlaced || [])].map(k => k.slice(2));
   m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k, p]) => !(k[0] === 'm' && p.auto)));
   m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r)); m.autoPlaced = [];
-  m.loot = (m.loot || []).filter(l => !AUTO_LOOT.includes(l.id)); delete m.people; delete m.chests; saveLocal(t, m); return [...new Set(gone)];
+  m.loot = (m.loot || []).filter(l => !AUTO_LOOT.includes(l.id)); delete m.people; delete m.chests; delete m.traps; saveLocal(t, m); return [...new Set(gone)];
 }
 /** How many monsters this device still hides on the map. */
 export function hiddenLeft(t) { if (!st.local) st.local = loadLocal(t); return Object.keys((st.local || {}).staged || {}).filter(k => k[0] === 'm').length; }
@@ -788,7 +792,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? mo.withStrays(openFeats(g)) : []) { x.globalAlpha = inView('', f) ? 1 : .3; if (!drawGuest(x, f, C, again)) drawFeat(x, f, C); } x.globalAlpha = 1; const rings = isDM && !E && L.hidden && featsOn(g) ? hunches(g) : []; for (const h of rings) drawHunch(x, h, C); cv.dataset.rings = rings.length;   // MD-262 (owner, 2026-12-31): for the DM's eyes only; the party has the words of the hint
-    for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
+    for (const f of L.hidden && !E ? [...unseenFeats, ...(isDM && m.traps) || []] : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { if (l.chest) { x.globalAlpha = inView('', l) ? 1 : .3; drawChest(x, l.x, l.y, C); x.globalAlpha = 1; continue; } const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; const em = l.kind === 'npc' ? picFor('n:', plainName(l.label), '', '', again) : ''; if (em) { x.fillStyle = '#9ad1ff'; x.beginPath(); x.arc(cx, cy, C * .46, 0, 7); x.fill(); x.stroke(); drawPic(x, em, cx, cy, C * .94); } else x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, W, H); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
