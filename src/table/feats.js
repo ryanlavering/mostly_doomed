@@ -8,6 +8,7 @@ import { atBody } from './bodies.js';
 import { writtenOn } from './writing.js';
 import { plainFeat, FEATS_MAX } from '../map/features.js';
 import { BEASTS, theBeast, inWords } from '../map/beasts.js';
+import { follows } from './pets.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const featsOn = g => houseRule(g, 'feats') === 'on';
@@ -42,11 +43,12 @@ function plaque(f, key, text, loot) {
 }
 
 /** MD-242: what a guest who may turn nasty says to it: `sour` = not won over, so nothing is told; `ids` with `wary`: how the whole crew takes it. */
-function answered(g, f, d) {
+function answered(g, f, d, id) {
   const { ask, ...rest } = f, t = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', sour = d.sour === true, ids = Array.isArray(d.ids) ? d.ids : [];
   const mood = x => { if (!x.kind || typeof d.wary !== 'boolean' || !ids.includes(x.id)) return x; const { wary: _w, ...o } = x; return d.wary ? { ...o, wary: true } : o; };
   const o = { ...g, feats: g.feats.map(x => mood(x === f ? { ...rest, ...(t && !sour ? { told: t } : {}) } : x)) };
-  if (f.beast) return tell(o, null, { k: 'check', a: ask.key, n: Math.max(0, ask.total), say: { x: f.x, y: f.y, by: capFirst(theBeast(f)), t: BEASTS[f.beast].call, soft: true }, w: t && !sour ? `wins over ${theBeast(f)}. ${t}` : `tries to win over ${theBeast(f)}. ${t || 'It is not interested.'}` });
+  const along = f.beast && t && !sour ? follows(o, f, ask.key, id) : null;   // MD-253: it goes with them from here
+  if (f.beast) return tell(along || o, null, { k: 'check', a: ask.key, n: Math.max(0, ask.total), say: { x: f.x, y: f.y, by: capFirst(theBeast(f)), t: BEASTS[f.beast].call, soft: true }, w: t && !sour ? `wins over ${theBeast(f)}. ${t}${along ? ' Then it comes along.' : ''}` : `tries to win over ${theBeast(f)}. ${t || 'It is not interested.'}` });
   return tell(o, null, { k: 'check', a: ask.key, n: Math.max(0, ask.total), ...(t ? { say: { x: f.x, y: f.y, by: f.name.split(/,| the /)[0], t } } : {}), w: `talks to ${f.name}: ${t ? `“${t}”` : 'nothing worth hearing'}` });
 }
 
@@ -68,7 +70,7 @@ export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
         feats: had.map(x => x === f ? { ...f, by: { ...(f.by || {}), [key]: d.total }, ask: { id: a + ':' + op.s, key, total: d.total, ...(f.kind && /^([lnc][ge]|[lc]n|n)$/.test(d.al) ? { al: d.al } : {}) } } : x) };
     }
     case 'g/feattold': {   // {id, req, text?, loot?, hunch?}: the DM's device says what it showed, and about where to search (MD-236); no text = nothing more to see
-      const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g; if (f.kind || f.beast) return answered(g, f, d);
+      const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g; if (f.kind || f.beast) return answered(g, f, d, `${a}:${op.s}`);
       const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key, hunch = (p => p && p.hunch ? { hunch: p.hunch } : {})(plainFeat({ ...rest, hunch: d.hunch }, g.map));
       const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text, ...(f.trade ? { off: 10 } : {}), ...hunch } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
       return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), ...(f.who ? { say: { x: f.x, y: f.y, by: f.name.split(',')[0], t: text.replace(/^“([^“”]*)”$/, '$1') } } : plaque(f, key, text, loot)), w: f.who ? `talks to ${f.name}: ${text ? `“${text}”` : 'nothing worth hearing'}${loot ? ` ${f.name} hands over ${loot}.` : ''}` : `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });

@@ -75,6 +75,7 @@ import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { talkTo, leanOf, coldWords, insultWords } from './patrons.js';
 import { BEASTS, beastWarns } from './beasts.js';
+import { petOf, petWatches } from '../table/pets.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
@@ -97,6 +98,11 @@ function drawGuest(x, f, C, again) {
   const kind = f.beast ? BEASTS[f.beast].pic || f.beast : f.kind; if (!kind) return false; const em = picFor('m:' + kind, kind, '', '', again), at = f.beast ? mo.look('b:' + f.id, f) : f, cx = at.x * C + C / 2, cy = (at.y - (at.lift || 0)) * C + C / 2;
   x.save(); x.beginPath(); x.arc(cx, cy, C / 2 - 3, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke();
   if (em) drawPic(x, em, cx, cy, C); else { x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.beast ? kind[0].toUpperCase() : f.name[0], cx, cy); } x.restore(); return true;
+}
+/** MD-253: the animal that came along, small, at the foot of its hero's token (the corner that is free: badge, letters and bar have the others). False when it is not there. */
+function drawPet(x, g, key, cx, cy, r, again) {
+  const p = key[0] === 'c' && r >= 18 && petOf(g, key); if (!p || p.away) return false; const kind = BEASTS[p.beast].pic || p.beast, em = picFor('m:' + kind, kind, '', '', again), R = Math.max(8, r * .24), px = cx + r * .34, py = cy + r * .22;
+  x.save(); x.beginPath(); x.arc(px, py, R, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#e8e2d0'; x.stroke(); if (em) drawPic(x, em, px, py, R * 2); else { x.fillStyle = '#fff'; x.font = `700 ${R}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(kind[0].toUpperCase(), px, py); } x.restore(); return true;
 }
 /** MD-236: about here somebody said to search: a dashed ring over the squares around it. */
 function drawHunch(x, h, C) { const cx = h.x * C + C / 2, cy = h.y * C + C / 2, r = C * 1.7; x.save(); x.setLineDash([C * .35, C * .25]); for (const [w, c] of [[C * .16, 'rgba(0,0,0,.55)'], [C * .08, '#c9a0ff']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); } x.restore(); }
@@ -185,7 +191,7 @@ export function resolveDoors(t, g, rng = Math.random) {
       t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}${die ? `, inspiration +${die}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
     else {   // search: one roll for every secret within 10 ft
       const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return [tok, ...hunches(m).filter(h => Math.max(Math.abs(tok.x - h.x), Math.abs(tok.y - h.y)) <= 1)].some(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= 2); });   // MD-236: or 10 ft of the spot a hint speaks of, for one who searches there
-      const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = d20() + (Number.isFinite(pp) ? pp - 10 : 0) + (r.die || 0);   // a Perception check with the character's own bonus
+      const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = (petWatches(g, r.key) ? Math.max(d20(), d20()) : d20()) + (Number.isFinite(pp) ? pp - 10 : 0) + (r.die || 0);   // a Perception check with the character's own bonus
       if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); m.feats = m.feats && answered(m.feats, tok); found = true; n++; msg = `${who} finds a hidden door.`; } else msg = `${who} searches and finds nothing.`;   // the same words whether or not there was one to find: a number here gave it away (run 8)
     }
     t.submit('g/dres', { id: r.id, msg, ...(found ? { found } : {}) });
@@ -220,7 +226,7 @@ export function settleFeats(t, g) {
   followWares(t, g); const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
   for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
-    const guest = (m.feats || []).find(x => x.id === f.id && (x.foe || x.beast)); if (guest) { if (t.submit('g/feattold', { id: f.id, req: f.ask.id, ...guestSays(m, guest, f.ask) })) { done.add(tag); m.feats = m.feats.map(x => x.id === f.id ? { ...x, by: f.by } : x); } continue; }
+    const guest = (m.feats || []).find(x => x.id === f.id && (x.foe || x.beast)); if (guest) { if (t.submit('g/feattold', { id: f.id, req: f.ask.id, ...guestSays(m, guest, f.ask) })) { done.add(tag); const here = (t.view().game.feats || []).some(x => x.id === f.id); m.feats = m.feats.filter(x => here || x.id !== f.id).map(x => x.id === f.id ? { ...x, by: f.by } : x); } continue; }   // MD-253: an animal may have gone with them
     const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []), hunch = r.clue && aboutThere(m, r.clue); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(hunch ? { hunch } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
     done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}), ...(hunch ? { hunch } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
   saveLocal(t, m); if (door) { st.localSig = ''; st.losSig = ''; } return door;
@@ -788,7 +794,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     /* MD-104: cover stands in front of whoever is in it (of a big one, before its feet); what tells about the token comes on top of both */
     const look = tokenLook(), faces = partyPics(Object.values(g.cards).map(c => c.card), look), face = key => picFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name, again);   // MD-109, MD-142
     cv.dataset.faces = look; const greys = [];
-    const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
+    const pets = [], over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
     for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), band = bandOf(at.x, at.y, p.sz); for (const [i, j] of band.at) { const k = shownAt(i, j), c = i + ',' + j; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, {pic: [liftCover(cv, k, i, j, C, kit, cv.width / W, shownAt), i * C, j * C, C, C], bands: []}); fronts.get(c).bands.push(band); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
@@ -805,10 +811,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       const hc = L.bars && HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, badge ? roundBadge(ar[i].from) : ar[i].from, badge ? roundBadge(ar[i].to) : ar[i].to); x.stroke(); }); x.lineWidth = 1; }
       if (em) { x.save(); x.translate(cx, cy); x.rotate(at.lean || 0); drawPic(x, em, 0, 0, r, grey); x.restore(); }   // owner, 2026-12-26: in front of the ring
-      over.push(() => { if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); if (em) drawTag(x, key[0] !== 'c' ? numberOf(keyName(g, key)) : r < 28 ? '' : lettersFor(keyName(g, key), tk && tk.initial), cx, cy, r, pic && key[0] === 'c'); });   // MD-59
+      over.push(() => { if (!up && !gut && drawPet(x, g, key, cx, cy, r, again)) pets.push(key); if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); if (em) drawTag(x, key[0] !== 'c' ? numberOf(keyName(g, key)) : r < 28 ? '' : lettersFor(keyName(g, key), tk && tk.initial), cx, cy, r, pic && key[0] === 'c'); });   // MD-59
       const hb = L.bars && mo.barOf(key, tokenBar(g, key, host(), eyes, isDM)); if (hb) { over.push(() => drawBar(x, hb, cx - r / 2, cy - r / 2, r)); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
-    x.globalAlpha = 1; x.imageSmoothingEnabled = false; for (const f of fronts.values()) { const q = cv.width / W, dot = n => Math.round(n * C * q) / q; x.save(); x.beginPath(); for (const b of f.bands) x.rect(dot(b.x), dot(b.y), dot(b.x + b.w) - dot(b.x), dot(b.y + b.h) - dot(b.y)); x.clip(); x.drawImage(...f.pic); x.restore(); } x.imageSmoothingEnabled = true; for (const f of over) f();
+    x.globalAlpha = 1; x.imageSmoothingEnabled = false; for (const f of fronts.values()) { const q = cv.width / W, dot = n => Math.round(n * C * q) / q; x.save(); x.beginPath(); for (const b of f.bands) x.rect(dot(b.x), dot(b.y), dot(b.x + b.w) - dot(b.x), dot(b.y + b.h) - dot(b.y)); x.clip(); x.drawImage(...f.pic); x.restore(); } x.imageSmoothingEnabled = true; for (const f of over) f(); cv.dataset.pets = pets.join(' ');
     if (L.sight && !E && !isDM) { const late = news.see({ board: st.roomKey + scrollKeyOf(m) + one, known: knownOf(m), gone, walking: here !== view.game && Object.entries(here.pos).some(([k, p]) => k[0] === 'c' && p.fx !== undefined) }); veil = new Set([...(veil || []), ...late]); if (late.size) cv.dataset.veil = late.size; else delete cv.dataset.veil; }
     if (veil) for (const c of veil) { const [i, j] = c.split(',').map(Number); for (const c1 of ['#000', ...tintsOf(m)]) { x.fillStyle = c1; x.fillRect(i * C, j * C, C, C); if (c1 === '#000' && L.grid) { x.lineWidth = 1; x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); } } }   // MD-105: nothing shows there before the light does; it looks like any square nobody has seen
     { const air = mo.inTheAir(); for (const s of air) drawShot(x, s, s.u, C); if (air.length) cv.dataset.air = air.map(s => `${s.look} ${s.u.toFixed(2)}`).join('; '); else delete cv.dataset.air; }   // MD-198

@@ -113,7 +113,7 @@ export function aimOf(g, key) {
 }
 /** MD-255 (owner, 2026-12-31): a tapped member beside the map, where there is room for it: the card at a glance. null for an ally without a sheet. */
 export function glanceCard({ t, g, me, isDM, key }) {
-  const m = members(g).find(x => x.key === key); return m && m.c ? sheetCard(t, g, m, { me, isDM, conds: condsOf(g, m).filter(x => !/^concentrating/i.test(x)), glance: [['Now', aimOf(g, key)]] }) : null;
+  const m = members(g).find(x => x.key === key); return m && m.c ? sheetCard(t, g, m, { me, isDM, conds: condsOf(g, m).filter(x => !/^concentrating/i.test(x)), glance: [['Now', aimOf(g, key)], ...(petWords(g, key) ? [['Animal', petWords(g, key)]] : [])] }) : null;
 }
 export const DSAVE_CSS = `
 #tabledrawer .dsaves{display:flex;align-items:center;gap:2px;height:9px}#tabledrawer .dsaves i{flex:none;width:8px;height:8px;box-sizing:border-box;border:1px solid #9aa3ad;border-radius:50%}#tabledrawer .dsaves .gap{width:3px;border:0}

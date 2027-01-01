@@ -1,7 +1,7 @@
 /* MD-253: laying the animals of a place out, and where one goes that somebody came too near to. Who they are: beasts.js. Pure (no DOM). */
 import { spotsFor } from './features.js';
 import { findPath, stands } from './path.js';
-import { BEASTS, HOMES, ODDS } from './beasts.js';
+import { BEASTS, HOMES, KEEP, ODDS } from './beasts.js';
 
 const pick = (rng, l) => l[Math.floor(rng() * l.length)], apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** The animals of a place, as features for the DM's record: one sort, each with a square of its own, together, away from the way in.
@@ -11,7 +11,7 @@ export function herdFor({ map: m, place, rng = Math.random, taken = [], near = n
   const can = homes.filter(id => BEASTS[id].way !== 'warn' || !stop && kindFor(BEASTS[id].kinds)); if (!can.length) return [];
   const beast = pick(rng, can), B = BEASTS[beast], kind = B.kinds ? kindFor(B.kinds) : '', from = near || m.entries[0], spots = spotsFor(m).filter(s => apart(s, from) >= 4 && taken.every(u => apart(u, s) >= 2)); if (!spots.length) return [];
   const first = pick(rng, spots), n = Math.min(room, B.n[0] + Math.floor(rng() * (B.n[1] - B.n[0] + 1))), at = [first, ...spots.filter(s => s !== first && apart(s, first) <= 3).sort((a, b) => apart(a, first) - apart(b, first) || a.y - b.y || a.x - b.x)].slice(0, n), start = Math.floor(rng() * B.looks.length);
-  return at.map((s, i) => ({ id: 'b' + (i + 1), x: s.x, y: s.y, who: true, beast, ...(kind ? { kind } : {}), name: B.name, text: B.looks[(start + i) % B.looks.length], dc: B.dc, hides: { text: B.won }, ...(kind ? { foe: { crew: 30, temper: 2 } } : {}) }));
+  return at.map((s, i) => ({ id: 'b' + (i + 1), x: s.x, y: s.y, who: true, beast, ...(kind ? { kind } : {}), name: B.name, text: B.looks[(start + i) % B.looks.length], dc: B.dc, ...(stop && KEEP[beast].cp ? { cp: KEEP[beast].cp } : {}), hides: { text: B.won }, ...(kind ? { foe: { crew: 30, temper: 2 } } : {}) }));
 }
 
 /** Where an animal goes that somebody came too near to: {x, y, path} within `most` squares of walking, as far from everybody as it can get; null when it is cornered. Only over what `m` shows: the public map, so that it gives nothing away.

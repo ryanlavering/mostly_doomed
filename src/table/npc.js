@@ -4,6 +4,7 @@
    Awake: rolls initiative and fights or runs, by what it is; the DM can change that. Unconscious (enc.down): has no turn, can be carried at half speed, wakes when healed.
    enc.join = [{key, total}]: joined with a higher roll than the creature now acting, so they act from the next round on (the order is never shifted under a running turn). */
 import { lieProne } from './stance.js';
+import { petCarries } from './pets.js';
 import { tell } from './events.js';
 import { sealed } from '../map/path.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -64,7 +65,7 @@ const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => 
 /** How many somebody carries: rescued captives and the party's own wounded (g.carry, flight.js). At most one for each hand. */
 export const loadOf = (g, key) => Object.values(g.npcs || {}).filter(n => n.by === key).length + Object.values(g.carry || {}).filter(by => by === key).length;
 /** What a step costs somebody who carries one or two: twice, three times. */
-export const dragOf = (g, key) => 1 + Math.min(2, loadOf(g, key));
+export const dragOf = (g, key) => 1 + Math.max(0, Math.min(2, loadOf(g, key)) - (petCarries(g, key) ? 1 : 0));   // MD-253: a mule takes one of them
 /** The nearest free square around `c` (its own with `own`, when that is free). */
 export function besideSpot(g, c, free, own = false) {
   if (own && free(g, c.x, c.y)) return {x: c.x, y: c.y};

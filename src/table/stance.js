@@ -14,6 +14,7 @@ import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { boonWords, glowOn, lift, sleepersBy, turnBoons, boonsDue, boonLaid, BOONS } from './boons.js';
 import { houseRule } from './allow.js';
+import { petHelps, petName, petSpent } from './pets.js';
 import { darkEdges } from './lamps.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
@@ -117,11 +118,12 @@ export function edges(g, key, target, why = '') {
   const adv = [], dis = why ? [why] : [], me = stanceOf(g, key), it = stanceOf(g, target), hidden = me.hide !== undefined;
   const by = Object.keys((g.enc && g.enc.stance) || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(g, k).help === target);
   if (by) adv.push(`${nameOf(g, by)} helps`);
+  const near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target], distOf(g)) <= 5 : null, pet = petHelps(g, key, target, near); if (pet) adv.push(`${petName(pet)} helps`);   // MD-253
   if (hidden) adv.push('unseen');
   if (me.given) adv.push('the DM grants it');
   if (it.reckless) adv.push(`${nameOf(g, target)} fights recklessly`);   // MD-189
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
-  const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target], distOf(g)) <= 5 : null;
+  const C = rulesetOfTable(g).conditions;
   if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
   if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   const glow = glowOn(g, target); if (glow) adv.push(`${nameOf(g, target)} is outlined by ${glow}`);   // MD-206: and being invisible is no help
@@ -217,7 +219,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     case 'g/struck': {
       if (!may || typeof d.target !== 'string') return g;
       const o0 = cur.hide !== undefined || cur.mocked || cur.given ? put(g, key, without(without(without(cur, 'hide'), 'mocked'), 'given')) : g, lit = stanceOf(o0, d.target), o = lit.lit ? put(o0, d.target, without(lit, 'lit')) : o0, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
-      return by ? put(o, by, without(stanceOf(o, by), 'help')) : o;
+      const pet = !by && petHelps(o, key, d.target, !o.pos[d.target] || beside(o, key).includes(d.target));   // MD-253: and so it does an animal's, once a fight
+      return by ? put(o, by, without(stanceOf(o, by), 'help')) : pet ? petSpent(o, pet) : o;
     }
     case 'g/rider': {   // what the spell that just hit leaves on its target
       const k = riderOf(d.spell), on = d.target; if (!may || !k || typeof on !== 'string' || !g.pos[on] || on === key || out(g, on) || h.active(g) !== key || !(e.acts[key] || {}).action) return g;

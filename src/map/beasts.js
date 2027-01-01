@@ -23,6 +23,11 @@ export const BEASTS = {
   bear: { name: 'a black bear', many: 'black bears', way: 'warn', n: [1, 1], dc: 14, call: 'Grrrmf.', kinds: ['Black Bear', 'Grizzly Bear'], looks: ['It is scratching its back on something, and it is a good back.', 'There is honey on its nose, and a bee that has given up.'], warns: ['It gets up on its hind legs, and goes on getting up.', 'It clacks its teeth and blows.'], won: 'It sniffs at an open hand, sighs, and sits down.' },
   badger: { name: 'a badger', many: 'badgers', way: 'warn', n: [1, 1], dc: 13, call: 'Hsss!', kinds: ['Giant Badger'], looks: ['It is the size of a dog and has the temper of two.', 'It is digging, and throws the earth at whoever asks.'], warns: ['All its hair stands up. It was wide before.', 'It shows a great many teeth for its size.'], won: 'It lets go of its temper, and digs on.' },
 };
+/** Step 2: what each is good for once it belongs to somebody (table/pets.js), and what it costs in copper where farm animals are sold; without a price it is a wild one, except a cat, which nobody owns. */
+export const KEEP = {
+  hen: { use: 'watch', cp: 2 }, goat: { use: 'help', cp: 100 }, sheep: { use: 'watch', cp: 200 }, mule: { use: 'carry', cp: 800 }, cat: { use: 'watch' }, dog: { use: 'help', cp: 2500 }, camel: { use: 'carry', cp: 5000 }, rats: { use: 'watch' }, deer: { use: 'watch' },
+  owl: { use: 'watch' }, raven: { use: 'watch' }, gull: { use: 'watch' }, frog: { use: 'watch' }, crab: { use: 'help' }, lizard: { use: 'watch' }, boar: { use: 'help' }, bear: { use: 'help' }, badger: { use: 'help' },
+};
 /** Who lives where. The cellars and sewers have rats enough on the monster side; these are the peaceful ones. */
 export const HOMES = {
   'warehouse': ['cat', 'rats'], 'tavern': ['cat', 'dog'], 'street-market': ['hen', 'hen', 'goat', 'mule', 'dog', 'cat', 'sheep'], 'sewer': ['rats', 'frog'], 'crypt': ['raven', 'cat'], 'cave': ['bear', 'lizard'], 'mine': ['mule', 'rats'],
@@ -34,8 +39,8 @@ export const ODDS = { stop: .8, out: .5, in: .3 };
 export const NEAR = { scatter: 1, run: 3, warn: 2, stay: 0 }, FAR = { scatter: 3, run: 7 };
 
 export const isBeast = f => !!f && typeof f.beast === 'string' && Object.hasOwn(BEASTS, f.beast);
-/** The public part of a feature that is an animal, checked. `ran`: it has run once already, the next time it is gone. */
-export const beastPart = f => isBeast(f) && f.who === true ? { beast: f.beast, ...(f.ran === true ? { ran: true } : {}) } : {};
+/** The public part of a feature that is an animal, checked. `ran`: it has run once already, the next time it is gone; `cp`: it is for sale. */
+export const beastPart = f => isBeast(f) && f.who === true ? { beast: f.beast, ...(f.ran === true ? { ran: true } : {}), ...(Number.isInteger(f.cp) && f.cp > 0 && f.cp <= 100000 ? { cp: f.cp } : {}) } : {};
 /** "a hen" -> "the hen". */
 export const theBeast = f => f.name.replace(/^an? /, 'the ');
 const pick = (rng, l) => l[Math.floor(rng() * l.length)];

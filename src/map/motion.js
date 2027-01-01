@@ -54,8 +54,8 @@ export const lingers = s => [...reg.leavers.values()].some(l => l.p.x === s.x &&
 
 /* MD-253: an animal that got out of somebody's way hops there; one that is gone is seen leaving. Worked out here from where it was and where it is, for the eye only: nobody waits for it. */
 function noteHerd(g, now) {
-  const place = (g.map || {}).label || '', is = new Map((g.feats || []).filter(f => f.beast).map(f => [f.id, f])), was = reg.herd; reg.herd = { place, is }; if (!was || was.place !== place || motionMode() !== 'full') { if (was && was.place !== place) reg.strays.clear(); return; }
-  for (const [id, f] of was.is) { const o = is.get(id), key = 'b:' + id; if (o && o.x === f.x && o.y === f.y) continue;
+  const place = (g.map || {}).label || '', is = new Map((g.feats || []).filter(f => f.beast).map(f => [f.id, f])), was = reg.herd, along = new Set((g.pets || []).map(p => p.from)); reg.herd = { place, is }; if (!was || was.place !== place || motionMode() !== 'full') { if (was && was.place !== place) reg.strays.clear(); return; }
+  for (const [id, f] of was.is) { const o = is.get(id), key = 'b:' + id; if (o ? o.x === f.x && o.y === f.y : along.has(`${place}|${id}`)) continue;   // it went with somebody: it is at their feet
     const p = o && findPath(g.map, { x: f.x, y: f.y, sz: 1 }, { x: o.x, y: o.y }), path = o ? p && p.path.length < 16 && [[f.x, f.y], ...p.path.map(c => [c.x, c.y])] : g.enc && walkOff(g.map, f); if (!path || path.length < 2) continue;
     const ms = walkMs(path, { spd: 60, k: paceK(g) }); held.begin(paceK(g)); reg.walks.set(key, [{ path, start: now, ms, dash: false }]); if (!o) reg.strays.set(key, { ...f, x: path.at(-1)[0], y: path.at(-1)[1] }); }
 }

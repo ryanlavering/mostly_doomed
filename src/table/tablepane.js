@@ -37,6 +37,7 @@ import { tickBodies } from './bodies.js';
 import { tickChests } from './chests.js';
 import { tickPatrons } from './brawl.js';
 import { tickHerd } from './herd.js';
+import { tickPets } from './petrun.js';
 import { tickWorld } from './worldpane.js';
 import { noteRest, exportWorld, importWorld } from './journey.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
@@ -491,6 +492,7 @@ function tick() {
   if (dm === me && !g.halt && !arriving() && tickHerd(table, table.view().game)) table.emit('state');   // MD-253
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && settleFeats(table, table.view().game)) table.emit('state');   // MD-24: what a look over something showed
+  if (tickPets(table, table.view().game)) table.emit('state');   // MD-253
   if (dm === me) tickStory(table, table.view().game);   // MD-33
   if (dm === me && !arriving() && tickSaga(table, table.view().game)) table.emit('state');   // MD-251
   if (dm === me && !arriving() && tickCampaign(table, table.view().game)) table.emit('state');   // MD-244
