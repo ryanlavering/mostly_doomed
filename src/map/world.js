@@ -54,7 +54,7 @@ export const holdsUp = (w, at, place = 'upper-floor') => inColumn(w, at).every(n
 /** What has to be at the free spot `at` so that the floors above it stand on something; null when anything may. First the lowest place over it, else a place upstairs next door with a way that leads over it. */
 const needer = (w, at) => {
   const z = at[2]; if (z < 0) return null; const over = inColumn(w, at).filter(n => n.at[2] > z).sort((a, b) => a.at[2] - b.at[2])[0];
-  const by = over || Object.values(w.nodes).find(n => n.at[2] > 0 && n.at[2] >= z && SIDES.some(d => n.ways.some(e => e.dir === d) && ((a => a[0] === at[0] && a[1] === at[1])(stepFrom(n.at, d))))); return by && by.at[2] > 0 ? by : null;
+  const by = over || Object.values(w.nodes).find(n => n.at[2] > 0 && n.at[2] >= z && SIDES.some(d => (n.ways || []).some(e => e.dir === d) && ((a => a[0] === at[0] && a[1] === at[1])(stepFrom(n.at, d))))); return by && by.at[2] > 0 ? by : null;
 };
 export function needed(w, at) {
   const z = at[2], by = needer(w, at); if (!by) return null;
@@ -76,7 +76,7 @@ export function houseWays(w, m, entries, { at, place, house, back = null, top = 
   if (!house) return list;
   const tower = house.as === 'tower', add = d => { const l = list.some(e => dirOf(e) === d) ? null : openWay(m, list, d); if (l && l.length > list.length && dirOf(l.at(-1)) === d) list = l; }, fresh = e => !e.win && SIDES.includes(dirOf(e)) && !there(dirOf(e));
   if (z > 0) {
-    const halls = Object.values(w.nodes).filter(n => n.at[2] === z && n.house && n.house.id === house.id), known = new Set([at.join(), ...halls.flatMap(n => [n.at, ...n.ways.filter(e => SIDES.includes(e.dir)).map(e => stepFrom(n.at, e.dir))]).map(a => a.join())]);   // also the rooms nobody has been in yet
+    const halls = Object.values(w.nodes).filter(n => n.at[2] === z && n.house && n.house.id === house.id), known = new Set([at.join(), ...halls.flatMap(n => [n.at, ...(n.ways || []).filter(e => SIDES.includes(e.dir)).map(e => stepFrom(n.at, e.dir))]).map(a => a.join())]);   // also the rooms nobody has been in yet
     if (tower) { const one = rng() < BRIDGE && list.find(fresh); list = list.filter(e => e === one || !fresh(e)); }
     else {
       const at2 = d => stepFrom(at, d).join(), sides = () => new Set(list.map(dirOf).filter(x => SIDES.includes(x))); list = list.filter(e => !fresh(e) || known.has(at2(dirOf(e))) || known.size < HALLS && !!known.add(at2(dirOf(e))));
@@ -92,7 +92,7 @@ export function fitting(w, at, from = null) {
 }
 /** What lies past the way `dir` of place `id`: {at, node} when it is there already, else {at, places} to choose from. */
 export function past(w, id, dir) {
-  const from = w.nodes[id], side = stepFrom(from.at, dir), win = from.ways.some(e => e.win && e.dir === dir), at = win ? [side[0], side[1], 0] : side, node = nodeAt(w, at);
+  const from = w.nodes[id], side = stepFrom(from.at, dir), win = (from.ways || []).some(e => e.win && e.dir === dir), at = win ? [side[0], side[1], 0] : side, node = nodeAt(w, at);
   if (node) return { at, node }; const places = beyond(from, dir, at[2]), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, want[0] === 'ruined-keep' || want[0] === 'upper-floor' ? 1 : 2) };
 }
 /** A new place in the world: `ways` as the map's own record has them, each with the side it leads to. Returns [world, id]. */
@@ -106,7 +106,7 @@ export function farSpot(w, place) {
 }
 /** The party has gone from `a` by `dir` to `b`: both sides remember it. */
 export function walked(w, a, dir, b) {
-  if (w.nodes[a].ways.some(e => e.win && e.dir === dir)) return { ...w, here: b };   // MD-275: nobody climbs back in
+  if ((w.nodes[a].ways || []).some(e => e.win && e.dir === dir)) return { ...w, here: b };   // MD-275: nobody climbs back in
   const mark = (n, d) => n.taken.includes(d) ? n : { ...n, taken: [...n.taken, d] };
   return { ...w, here: b, nodes: { ...w.nodes, [a]: mark(w.nodes[a], dir), [b]: mark(w.nodes[b], OPPOSITE[dir]) } };
 }
