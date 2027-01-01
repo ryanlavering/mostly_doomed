@@ -84,3 +84,23 @@ for (const width of [390, 320]) test(`MD-263 at ${width} px: the book beside the
   await page.locator('#tabledrawer .hsheet .sx').click(); await page.screenshot({ path: `test-results/shots/story-home-${width}.png` }); await page.locator('#tabledrawer [data-log] .ev', { hasText: 'ninth pie' }).click(); await expect(sheet.locator('.slstory.on')).toContainText('ninth pie');
   await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('#tabledrawer [data-log] .ev[data-kind="hit"]').first().click(); await expect(sheet.locator('.tlone.on')).toBeInViewport();
 });
+for (const width of [390, 320]) test(`MD-284 at ${width} px: the story opens at its beginning; the bookmark follows the reading, not a jump, and stays once it is put somewhere`, async ({ app, page }) => {
+  test.setTimeout(45000); page.setDefaultTimeout(8000);
+  await page.setViewportSize({ width, height: 760 }); await app.open({ query: 'tablenet=loopback&seed=5' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1); await createMap(page);
+  await page.evaluate(async () => { const t = window.__pdTable, C = await import('/src/table/chronicle.js'); t.submit('g/pause', { on: true }); await C.flush(); const rows = [{ i: 5000, c: 0, p: 'p1', k: 'place', name: 'The first inn' }]; for (let i = 1; i < 320; i++) rows.push({ i: 5000 + i, c: i, p: 'p1', k: 'story', how: 'fact', t: `Fact ${i} of them.` }); await C.bring(String(t.meta.roomId), rows); });
+  const sheet = page.locator('[data-sheet="log"]'), body = page.locator('#tabledrawer .sbody'), ribbon = sheet.locator('.slmark'), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('md.table.bookmark.' + window.__pdTable.meta.roomId))), fact = n => sheet.locator('.slstory', { hasText: `Fact ${n} of` });
+  const open = async () => { await page.locator('[data-bookbtn]').click(); await expect(sheet.locator('.slstory').first()).toBeAttached(); }, close = () => page.locator('#tabledrawer .hsheet .sx').click(), settle = () => page.waitForTimeout(1000), down = async y => { await body.evaluate((b, y) => { b.scrollTop += y; }, y); await settle(); };
+  await open(); await expect(sheet.locator('.slplace').first()).toBeInViewport(); expect(await body.evaluate(b => b.scrollTop)).toBe(0);
+  await down(1500); const a = await saved(); expect(a.set).toBe(false); expect(a.i).toBeGreaterThan(5005); await expect(ribbon).toHaveCount(1); await expect(ribbon).toBeInViewport();
+  await down(-900); expect((await saved()).i).toBe(a.i);   // the furthest, not the last
+  // after a reload it opens there
+  await close(); await page.reload(); await page.waitForFunction(() => window.__ready === true && window.__pdTable.view().ready); await open(); await expect(ribbon).toBeInViewport(); await expect(ribbon).toHaveAttribute('data-i', String(a.i)); await settle(); expect((await saved()).i).toBe(a.i);
+  // the newest line and back: a jump is not reading
+  await sheet.locator('.tlmore').click(); await expect(fact(319)).toBeInViewport(); await settle(); await down(-60); expect((await saved()).i).toBe(a.i);
+  const flag = sheet.locator('[data-bookmark]'); await flag.click(); await expect(sheet.locator('.slmarks')).toContainText('follows your reading'); await page.screenshot({ path: `test-results/shots/story-bookmark-${width}.png` });
+  expect(await body.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); expect(await sheet.locator('.slbar button:visible, .slbar select').evaluateAll(l => l.filter(n => n.getBoundingClientRect().height < 44 || n.getBoundingClientRect().width < 44).length)).toBe(0);
+  await sheet.locator('[data-gomark]').click(); await expect(ribbon).toBeInViewport(); await down(600); const b = await saved(); expect(b.i).toBeGreaterThan(a.i);   // and reading goes on from there
+  // put by hand, it stays
+  const line = sheet.locator(`.slstory[data-i="${b.i - 2}"]`); await line.click(); await flag.click(); await sheet.locator('[data-putmark]').click(); await expect(line).toHaveClass(/slmark/); expect(await saved()).toEqual({ i: b.i - 2, set: true }); await page.screenshot({ path: `test-results/shots/story-ribbon-${width}.png` });
+  await down(900); expect(await saved()).toEqual({ i: b.i - 2, set: true }); await flag.click(); await sheet.locator('[data-freemark]').click(); await settle(); await down(60); const c = await saved(); expect(c.set).toBe(false); expect(c.i).toBeGreaterThan(b.i);
+});

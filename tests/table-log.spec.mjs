@@ -172,11 +172,11 @@ test('the open log stands still while the fight goes on, counts what is new, and
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await randomIntoParty(page);
   const say = (from, n) => page.evaluate(([from, n]) => { for (let i = from; i < from + n; i++) { const w = `line ${i} ${'and a long story about it '.repeat(8)}the end of ${i}`; window.__pdTable.submit('g/elog', { text: w, ev: { k: 'talk', w } }); } }, [from, n]);
   await say(100, 40); const strip = page.locator('#tabledrawer [data-log] .ev'); await expect(strip.first()).toContainText('line 139'); await strip.first().click();
-  const full = page.locator('#tabledrawer .tlfull'), more = page.locator('#tabledrawer .tlmore'), line = full.locator('.tlone', { hasText: 'line 125 ' }); await expect(full).toContainText('the end of 139'); await expect(more).toBeHidden();
+  const full = page.locator('#tabledrawer .tlfull'), more = page.locator('#tabledrawer .tlmore'), line = full.locator('.tlone', { hasText: 'line 125 ' }); await expect(full).toContainText('the end of 139'); await expect(more).toHaveText('Latest ↓');
   expect(await line.locator('.tx').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); await line.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
   const y = async () => Math.round((await line.boundingBox()).y), was = await y(); await say(200, 45); await page.waitForTimeout(500);
   expect(await y()).toBe(was); await expect(more).toHaveText('New ↓'); await page.screenshot({ path: 'test-results/shots/log-still-390x700.png' });
-  await more.click(); await expect(full.locator('.tlone').last()).toContainText('line 244'); await expect(more).toBeHidden(); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
+  await more.click(); await expect(full.locator('.tlone').last()).toContainText('line 244'); await expect(more).toHaveText('Latest ↓'); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
   expect(await page.evaluate(() => { const b = document.querySelector('#tabledrawer .sbody'); return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });
 test('@quick a long name does not cut off what was rolled (playtest: "Unarmed strike damage (1d4 Martial Arts")', () => {

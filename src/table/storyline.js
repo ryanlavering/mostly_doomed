@@ -11,6 +11,10 @@ import { nextStep, stepMs, indexOf } from './moment.js';
 import { toStory, fromStory, BIGGEST } from './storyfile.js';
 
 const KEY = 'md.table.depth', MAP = 'md.table.storymap', PAGE = 200;
+/* MD-284: the bookmark of this device in a game: {i: the row, set: placed by hand}. Until it is placed by hand it follows the reading. */
+const DWELL_MS = 700, markKey = room => `md.table.bookmark.${room}`;
+const bookmark = room => { try { const m = JSON.parse(localStorage.getItem(markKey(room))); return m && Number.isInteger(m.i) ? { i: m.i, set: m.set === true } : null; } catch { return null; } };
+const RIBBON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-5-6 5z"/></svg>';
 const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return i < 0 ? 2 : i + 1; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let at = { node: null };
@@ -21,9 +25,9 @@ export function storySheet(t, $, id) {
 }
 function make(t, $, id, room) {
   const me = { id, room, rows: [], stored: true, top: -1, depth: depthNow(), want: '', from: 0, to: 0, open: new Set() };
-  const list = $('div', { class: 'tlfull' }), out = $('p', { class: 'muted slout', hidden: '' }), more = $('button', { type: 'button', class: 'tlmore', hidden: '', onclick: () => load(true) });
+  const list = $('div', { class: 'tlfull' }), out = $('p', { class: 'muted slout', hidden: '' }), more = $('button', { type: 'button', class: 'tlmore', title: 'To the newest line', onclick: () => load(true) });
   const depths = $('div', { class: 'sldepth', role: 'group', 'aria-label': 'How much is told' }, ...DEPTHS.map(([d, label], i) => $('button', { type: 'button', 'data-depth': d, onclick: () => { try { localStorage.setItem(KEY, d); } catch {} me.depth = i + 1; keep(draw); } }, label)));
-  const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); whole(); } });
+  const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); stay(); } });
   const body = () => me.node.closest('.sbody');
   /* Step 4: the map shows the line at the reading mark. The mark goes down the page with the scrolling, so the first line and the last are both reached; a tapped line holds it until the next scroll. */
   const pane = momentPane($, { token: k => { if (k === me.want || !k && me.want[1] !== ':') return; if (k && ![...want.options].some(o => o.value === k)) want.append($('option', { value: k }, keyName(t.view().game, k))); me.want = want.value = k; if (k && me.depth < 3) me.depth = 3; me.near = pane.i; draw(); me.near = undefined; goTo(pane.i); }, place: i => { me.near = i; draw(); me.near = undefined; goTo(i, 'start'); }, world: () => stop() });
@@ -58,8 +62,8 @@ function make(t, $, id, room) {
   }
   /* Only the page of the account moves: scrollIntoView would push the whole screen as well. */
   const bring = (n, block) => { const b = body(), y0 = pane0(), y1 = b.getBoundingClientRect().bottom, r = n.getBoundingClientRect(); b.scrollTop += r.top - (block === 'start' ? y0 + 6 : Math.max(y0 + 6, (y0 + y1 - r.height) / 2)); };
-  const goTo = (i, block = 'center') => { const n = lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]; if (!n) return; stop(); me.hold = undefined; bring(n, block); bring(n, block); me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); };
-  let due = 0; const later = () => { const b = body(); if (b && me.still !== undefined && Math.abs(b.scrollTop - me.still) > 4) { stop(); me.pick = me.still = me.hold = undefined; } if (!due) due = requestAnimationFrame(() => { due = 0; look(); }); };
+  const goTo = (i, block = 'center') => { me.reading = false; const n = lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]; if (!n) return; stop(); me.hold = undefined; bring(n, block); bring(n, block); me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); };
+  let due = 0, dwell = 0; const later = () => { clearTimeout(dwell); dwell = setTimeout(read, DWELL_MS); const b = body(); if (b && me.still !== undefined && Math.abs(b.scrollTop - me.still) > 4) { stop(); me.pick = me.still = me.hold = undefined; } if (!due) due = requestAnimationFrame(() => { due = 0; look(); }); };
   list.addEventListener('click', ev => { const n = ev.target.closest('[data-i]'); if (!n || ev.target.closest('button')) return; stop(); me.hold = undefined; me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); });
   /* The row at the top of the page is still there after a change, or the nearest one before it. */
   const keep = fn => {
@@ -67,7 +71,25 @@ function make(t, $, id, room) {
     if (i >= 0) me.near = i; fn(); me.near = undefined; if (i < 0) return;
     const now = [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent && Number(n.dataset.i) <= i).at(-1); if (now) b.scrollTop += now.getBoundingClientRect().top - dy;
   };
-  const whole = () => { me.to = 0; draw(); const b = body(); if (b) b.scrollTop = b.scrollHeight; };
+  /* Another filter: the same time in the story, as near as there is a line. */
+  const stay = () => { const n = middle(), i = n ? Number(n.dataset.i) : undefined; stop(); me.reading = false; me.pick = me.hold = undefined; me.near = i; if (i === undefined) { me.from = 0; me.to = PAGE; } draw(); me.near = undefined; const to = i !== undefined && (lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]); if (to) { bring(to, 'center'); bring(to, 'center'); } };
+  /* MD-284: the bookmark. What counts as read is the line in the middle of the page, or the last one at the very end, once the page has stood still for a moment, and only for who reads on from the bookmark (or from the start): a jump to somewhere else leaves it where it is. */
+  const middle = () => { const b = body(), all = b ? lines() : []; if (!all.length) return null; if (b.scrollTop >= b.scrollHeight - b.clientHeight - 1 && me.to >= me.count1) return all.at(-1); const y = (pane0() + b.getBoundingClientRect().bottom) / 2; return all.filter(n => n.getBoundingClientRect().top <= y).at(-1) || all[0]; };
+  const putMark = m => { try { if (m) localStorage.setItem(markKey(room), JSON.stringify(m)); else localStorage.removeItem(markKey(room)); } catch {} ribbon(); };
+  function ribbon() { const m = me.src ? null : bookmark(room), n = m && [...list.children].filter(x => x.dataset.i !== undefined && Number(x.dataset.i) <= m.i).at(-1), on = n && (m.i <= me.last || me.to >= me.count1) ? n : null; if (me.flag !== on) { if (me.flag) me.flag.classList.remove('slmark'); if (on) on.classList.add('slmark'); me.flag = on; } }
+  function read() {
+    const b = body(); if (me.src || me.want || at !== me || !b || !list.offsetParent) return; const all = lines(); if (!all.length) return; const m = bookmark(room), y0 = pane0(), top = all.find(n => n.getBoundingClientRect().bottom > y0) || all[0];
+    if (!me.reading) me.reading = m ? Number(top.dataset.i) <= m.i : !me.from && top === all[0]; if (!me.reading || m && m.set) return; const i = Number(middle().dataset.i); if (!m || i > m.i) putMark({ i, set: false });
+  }
+  const marks = $('div', { class: 'slmarks', hidden: '', role: 'group', 'aria-label': 'Bookmark' });
+  const markBtn = $('button', { type: 'button', class: 'slflag', 'data-bookmark': '', 'aria-label': 'Bookmark', title: 'Bookmark', 'aria-expanded': 'false', onclick: () => markMenu(marks.hidden) }); markBtn.innerHTML = RIBBON;
+  function markMenu(on) {
+    marks.hidden = !on; markBtn.setAttribute('aria-expanded', String(on)); if (!on) return; const m = bookmark(room), b = (attr, text, run) => $('button', { type: 'button', [attr]: '', onclick: () => { markMenu(false); run(); } }, text);
+    const chosen = me.pick !== undefined ? lines().find(n => Number(n.dataset.i) === me.pick) : null, spot = chosen || (mapped() && me.here && me.here.isConnected ? me.here : middle());
+    marks.replaceChildren($('p', { class: 'muted' }, !m ? 'The bookmark follows your reading.' : m.set ? 'The bookmark stays where you put it.' : 'The bookmark follows your reading. Put it somewhere yourself and it stays there.'), ...[m ? b('data-gomark', 'Go to it', toMark) : null,
+      spot ? b('data-putmark', chosen ? 'Put it at the chosen line' : 'Put it here', () => putMark({ i: Number(spot.dataset.i), set: true })) : null, m && m.set ? b('data-freemark', 'Follow my reading', () => { putMark({ i: m.i, set: false }); later(); }) : null].filter(Boolean));
+  }
+  function toMark() { const m = bookmark(room); if (!m) return; stop(); me.want = want.value = ''; me.near = m.i; draw(); me.near = undefined; goTo(m.i); me.pick = me.hold = undefined; me.reading = true; }
   const titled = (r, g) => { const s = r.how === 'end' && !me.src && ((g.story || {}).list || []).find(x => x.id === r.id && x.end && !x.drop); return s ? $('b', {}, `${titleOf(s)}. `) : null; };   // a story has its title once it is over
   function rowEl(r, g, notes) {
     if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, titled(r, g), r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
@@ -98,34 +120,36 @@ function make(t, $, id, room) {
     list.replaceChildren(...[me.from ? page(`Earlier (${me.from})`, 'data-earlier', () => { me.from = Math.max(0, me.from - PAGE); }) : null, ...items.slice(me.from, me.to).flatMap((x, i) => itemEl(x, items[me.from + i - 1], g, notes)), me.to < items.length ? page(`Later (${items.length - me.to})`, 'data-later', () => { me.to = Math.min(items.length, me.to + PAGE); }) : null].filter(Boolean));
     if (!items.length) list.append($('p', { class: 'muted' }, me.want ? 'Nothing of that kind so far.' : 'Nothing has happened yet.'));
     const open = !me.src && me.to === items.length && ['', 'story'].includes(me.want) && openLine(g); if (open) list.append($('p', { class: 'muted', 'data-storyopenline': '' }, open));
-    out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`; later();
+    out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`; me.flag = null; ribbon(); later();
   }
   async function load(end) {
     stop(); const r = me.src || await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
     const names = new Map(); for (const x of r.rows) if (x.who) for (const [cid, [n]] of Object.entries(x.who)) names.set('c:' + cid, n); nameKeys(names);
     want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
     lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
-    if (end) me.to = 0; draw(); me.near = undefined; me.count();
+    const m = me.src || id || end ? null : bookmark(room); me.reading = !here && !end; if (m) me.near = m.i; else if (end) me.to = 0; else if (!here) { me.from = 0; me.to = PAGE; } draw(); me.near = undefined; me.count();
     showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = me.hold = undefined; if (here) { me.pick = here.i; }
     const on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) for (let k = 0; k < 2; k++) bring(on, on.matches('.slplace') ? 'start' : 'center');   // twice: the bar sticks only once it is scrolled
-     else if (b) b.scrollTop = b.scrollHeight; if (here) me.still = b.scrollTop; look();
+     else if (b && end) b.scrollTop = b.scrollHeight; else if (b && m) { const n = lines().filter(x => Number(x.dataset.i) <= m.i).at(-1); if (n) for (let k = 0; k < 2; k++) bring(n, 'center'); } else if (b) b.scrollTop = 0; if (here) me.still = b.scrollTop; look();
   }
   const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
   /* A story as a file: this one out, another one in. What is read from a file is only shown, never put with this game's own. */
   const told = $('p', { class: 'muted', role: 'status', hidden: '' }), tell = x => { told.textContent = x; told.hidden = !x; }, pick = $('input', { type: 'file', accept: '.json,application/json', hidden: '', 'aria-label': 'A story file', onchange: async () => { const f = pick.files[0]; pick.value = ''; if (!f) return; const r = f.size > BIGGEST ? { error: 'That file is too big for a story.' } : fromStory(await f.text()); if (r.error) return tell(r.error); show({ rows: r.rows, stored: true, g: { cards: {}, world: r.world }, at: r.at }); } });
-  const show = src => { tell(''); me.src = src; me.want = ''; me.near = me.hold = me.pick = undefined; me.open.clear(); reading.hidden = !src; outBtn.hidden = !!src; load(true); };
+  const show = src => { tell(''); me.src = src; me.want = ''; me.near = me.hold = me.pick = undefined; me.open.clear(); reading.hidden = !src; outBtn.hidden = !!src; markMenu(false); markBtn.hidden = !!src; load(false); };
   const outBtn = $('button', { type: 'button', 'data-storysave': '', onclick: async () => { const { rows } = await account(), w = t.view().game.world, a = document.createElement('a'), url = URL.createObjectURL(new Blob([toStory({ rows, world: w })], { type: 'application/json' })); a.href = url; a.download = `mostly-doomed-story-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); tell('Saved. The names of the characters are in it; nothing the players did not see is.'); } }, 'Save as a file');
   const reading = $('div', { class: 'slread', hidden: '', 'data-storyread': '' }, $('span', {}, 'You are reading a story from a file.'), $('button', { type: 'button', onclick: () => show(null) }, 'Back to this game'));
   const files = $('div', {}, $('div', { class: 'slfile' }, outBtn, $('button', { type: 'button', 'data-storyopen': '', onclick: () => pick.click() }, 'Read one from a file'), pick), told);
-  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn), reading);
+  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn, markBtn), marks, reading);
   me.node = $('div', { class: 'slbox' }, pane.box, bar, lossy, out, list, files);
-  me.count = () => { const n = me.src || me.top < 0 ? 0 : newestRow() - me.top; more.hidden = !(n > 0); const say = 'New ↓'; if (more.textContent !== say) more.textContent = say; };
+  me.count = () => { const n = me.src || me.top < 0 ? 0 : newestRow() - me.top; const say = n > 0 ? 'New ↓' : 'Latest ↓'; more.classList.toggle('fresh', n > 0); if (more.textContent !== say) more.textContent = say; };
   at = me; load(false); return me;
 }
 export const STORYLINE_CSS = MOMENT_CSS + `
 #tabledrawer .slbar{position:sticky;top:-2px;z-index:2;background:var(--gt-card);padding:4px 0 6px;border-bottom:1px solid var(--gt-line)}#tabledrawer .sldepth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #tabledrawer .home .sldepth button{min-height:44px;padding:0 2px;font-size:15px;border-radius:10px}#tabledrawer .home .sldepth [aria-pressed=true]{border-color:#ffd166;color:#ffd166}
-#tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore[hidden]{display:none}
+#tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore{padding:0 8px;min-width:78px;font-size:15px}#tabledrawer .home .slrow .tlmore:not(.fresh){background:none;color:inherit}
+#tabledrawer .home .slrow .slflag{flex:none;width:44px;min-height:44px;padding:0;color:#ff7a66}#tabledrawer .home .slrow .slflag[hidden]{display:none}#tabledrawer .home .slrow .slflag svg{display:block;margin:auto}#tabledrawer .slmarks:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}#tabledrawer .slmarks p{flex:1 0 100%;margin:0}#tabledrawer .home .slmarks button{min-height:44px;font-size:15px}
+#tabledrawer .slbox .tlfull>.slmark{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 24'%3E%3Cpath d='M0 0h12v24l-6-6-6 6z' fill='%23ff5a45'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px top;background-size:12px 24px;padding-right:20px}
 #tabledrawer .slplace{margin:20px 0 6px;font-size:18px;line-height:1.25;color:#ffd166}#tabledrawer .slplace small{display:block;font-size:14px;font-weight:400;color:var(--gt-mut)}
 #tabledrawer .slfight{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 0;color:#ff9f8f}#tabledrawer .slfight>span{min-width:0}#tabledrawer .slfight b{color:var(--gt-fg)}#tabledrawer .slfight small{display:block;font-size:14px;color:var(--gt-mut)}
 #tabledrawer summary.slfight{cursor:pointer;list-style:none}#tabledrawer summary.slfight::-webkit-details-marker{display:none}#tabledrawer summary.slfight::after{content:'▸';margin-left:auto;padding:0 8px;color:var(--gt-mut)}#tabledrawer details[open]>summary.slfight::after{content:'▾'}#tabledrawer .slfold>div{border-left:2px solid #4a5262;margin-left:9px;padding-left:4px}

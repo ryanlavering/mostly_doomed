@@ -64,6 +64,15 @@ A single row can be opened further on the spot, without changing the depth of th
 
 **Filters** go across the depths: story, fights, one character, loot, people, places. A filter dims nothing: it leaves out the rest, and says how many rows it leaves out.
 
+## Where it opens: the bookmark (MD-284)
+
+Owner, 2027-01-01: start at the beginning and scroll down; the furthest line read is the bookmark for next time; it can be placed by hand, and then it does not move.
+
+- Kept on the device for each game (`md.table.bookmark.<room>`: the row, and whether it was placed by hand); a saved game carries it.
+- Read = the line in the middle of the page (the last one at the very end), once the page has stood still for 0.7 s. Opening there gives the same view again.
+- Only reading on counts. After a jump (a line of the log, Latest, a place on the map, a filter) nothing moves it until the page is back at the bookmark. A filtered story does not move it either.
+- Another filter stays at the same time in the story. A story from a file starts at its beginning and has no bookmark.
+
 ## The map beside it
 
 Phone: the account below, a map above it that folds away. Desktop: side by side. The two are linked:
