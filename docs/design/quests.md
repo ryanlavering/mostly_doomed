@@ -106,6 +106,15 @@ Three steps, each good by itself.
 - Winning one over is Animal Handling, one try for each hero. It stays then, and is at ease. Step 2 builds on that.
 - They move by `g/herd` from the DM's device, only over ground the party has seen; nobody waits for it. House rule `beasts`.
 
+**Step 2, the plan** (not built). Three successes on different days in one place would hardly ever happen: the party moves on. So the animal moves with it:
+- Won over once (step 1), an animal may follow its hero: `g.pets = [{id, beast, of, trust: 1, name?, away?}]`, public, one for each hero, by an op `g/pet` from the DM's device. It leaves the features of the place.
+- After each long rest its hero tries again with Animal Handling against its DC; rations help. A success is one more trust, a failure nothing, five or more below and it goes its own way. At 3 it belongs to the hero, gets a name, and begins to be of use. Wild ones are harder by 2.
+- At a stop a farm animal can be bought (a goat 1 gp, a mule 8 gp, a dog 25 gp): trust 3 at once. Or given, as thanks or for a quest.
+- Of use, one thing each: it watches (its hero is better at Perception), it carries, or it helps (once a fight, its hero's first attack on a foe beside them has advantage).
+- Drawn small at the foot of its hero's token: no square of its own, no turn, no path to find.
+- Its hero goes down: it is hurt and runs off, and is back after a long rest. House rule for the hard way. Its hero dies: it goes with somebody who has none.
+- Step 3 is the same with `spirit: true`: called by who knows Find Familiar, helps every round, does not attack, and is gone when it is hit until it is called again.
+
 Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
 
 ## Where campaigns live
