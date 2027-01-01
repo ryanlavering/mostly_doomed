@@ -48,7 +48,8 @@ export const HOUSE = {
   vault: {name: 'Secret rooms', opts: {on: 'some maps have one, with a hint to it and a rich prize', off: 'no'}},   // MD-236
   keys: {name: 'Keys to locked doors', opts: {on: 'turn up, and open doors some places away too', off: 'no'}},   // MD-237
   patrons: {name: 'Rough company in taverns', opts: {calm: 'keeps to itself until somebody provokes it, most of the time', foes: 'attacks on sight, like anywhere'}},   // MD-242
-  traps: {name: 'Traps', opts: {on: 'in some places: one that rings, and monsters come, or a pit some floors deep', bells: 'only those that ring', off: 'none'}},   // MD-238
+  traps: {name: 'Traps', opts: {on: 'in some places: one that rings, and monsters come, or a pit some floors deep', bells: 'only those that ring', off: 'none'}},
+  snare: {name: 'Snares that carry a hero off', opts: {on: 'now and then, when somebody is alone: the next new place has them', off: 'never'}},   // MD-238
   mimic: {name: 'Mimics: a chest that bites', opts: {on: 'about one chest in ten, when the party can bear it', off: 'no'}},   // MD-175
   stops: {name: 'Taverns and markets, where nobody wants a fight', opts: {on: 'to begin with, and now and then between fights', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33

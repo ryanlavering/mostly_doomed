@@ -92,6 +92,7 @@ export function resetTable(t) {
   if (ok && t.view().game.saga) t.submit('g/saga', { clear: true });
   if (ok && t.view().game.quests) t.submit('g/quest', { clear: true });
   if (ok && t.view().game.folk) t.submit('g/folk', { clear: true });
+  if (ok && t.view().game.taken) t.submit('g/trap', { act: 'clear' });
   if (ok && t.view().game.pets) t.submit('g/pet', { clear: true });
   if (t.view().game.rest) t.submit('g/rest', { stop: true });
   for (const { uid, c } of partyOf(t.view().game)) if (c.seat) {

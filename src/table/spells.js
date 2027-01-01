@@ -75,7 +75,7 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
     case 'g/tplhit': {   // PD-465: one creature has had its share of an area that resolves itself; marked before it is applied, so it lands once. The last one takes the template away
       const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.auto || op.a !== h.dm || !x.hits.includes(key) || (x.done || []).includes(key) || (x.save && x.saves[key] === undefined) || (x.dmg && x.n === undefined && !(x.save && !x.half && x.saves[key] === true))) return g;   // MD-88: saved against a spell without half damage: nothing, whatever is rolled
       const done = [...(x.done || []), key];
-      if (x.pit && x.saves[key] === false && g.enc) g = tell({...g, enc: {...g.enc, fell: {k: key, n: x.pit}}}, null, {k: 'talk', a: key, w: `falls ${x.pit > 1 ? ['', '', 'two', 'three'][x.pit] + ' floors' : 'a floor'} down`});   // MD-239: onward.js takes the party after them
+      g = befell(g, x, key);
       return {...g, tpl: x.hits.every(k => done.includes(k)) ? g.tpl.filter(t => t !== x) : g.tpl.map(t => t === x ? {...t, done} : t)};
     }
     case 'g/tpldmg': {   // the damage of a spell on the table, rolled once by its caster or the DM
@@ -85,11 +85,17 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
     default: return undefined;
   }
 }
+/** MD-239, MD-240: who fails the save of a trap falls, or is snared: what comes of it is for onward.js and traps.js. */
+export function befell(g, x, key = x.on) {
+  if (!(x.pit || x.snare) || !g.enc || x.saves[key] !== false || (x.done || []).includes(key)) return g; if (x.snare) return {...g, enc: {...g.enc, snared: key}};
+  return tell({...g, enc: {...g.enc, fell: {k: key, n: x.pit}}}, null, {k: 'talk', a: key, w: `falls ${x.pit > 1 ? ['', '', 'two', 'three'][x.pit] + ' floors' : 'a floor'} down`});
+}
 /** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
 export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
   if (d.on === undefined && ['entangle', 'faerie-fire', 'web'].includes(d.boon) && !o.dmg) o.boon = d.boon; if (d.on === undefined && d.boon === 'sleep' && o.dmg) Object.assign(o, {boon: 'sleep', half: false});   // MD-206
   if (o.dmg && Number.isInteger(d.push) && d.push >= 5 && d.push <= 30 && typeof d.by === 'string') o.push = d.push;   // MD-207: Thunderwave
+  if (a === 'dm' && d.snare === true && typeof d.on === 'string' && !o.dmg) o.snare = true;   // MD-240
   if (a === 'dm' && o.dmg && [1, 2, 3].includes(d.pit)) o.pit = d.pit;   // MD-239: who fails falls so many floors
   if (d.mend === true && o.dmg) o.mend = true;   // MD-140: a living foe inside a Heal for everybody
   if (typeof d.burst === 'string' && a === 'dm' && rulesetOfTable(g).conditions.LIST.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails

@@ -129,7 +129,7 @@ function sync(t, g) {
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
 export function waits(t) {
   if (talking()) return true;   // MD-210: somebody is speaking
-  if ((t.view().game.enc || {}).fell) return true;   // MD-239: one of them lies some floors down: the others go after them (onward.js)
+  if ((t.view().game.enc || {}).fell || (t.view().game.enc || {}).snared) return true;   // MD-239: one of them lies some floors down: the others go after them (onward.js)
   if ((t.view().game.saga || {}).choice) return true;   // MD-251: the party has something to decide
   if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done

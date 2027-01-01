@@ -166,7 +166,7 @@ export function leavePlace(t, g) {
   let r; try { r = JSON.parse(rawLocal(t)); } catch { return; } const down = (g.enc && g.enc.down) || {}, pd = host();
   const staged = Object.fromEntries(Object.entries(r.staged || {}).filter(([k]) => k[0] !== 'm' || !down[k]).map(([k, p]) => { const { veiled: _v, ...q } = p; return [k, q]; }));
   for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true };
-  const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))], names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
+  const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))].filter(l => !l.hero), names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
   const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
   w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, ...((g.flight || {}).st === 'gone' && !g.flight.quiet && Object.keys(g.pos).some(k => k[0] === 'm' && !down[k]) ? { ran: true, saw: Object.keys(g.pos).filter(k => k[0] === 'm' && !down[k]).length + Object.entries(r.staged || {}).filter(([k, p]) => k[0] === 'm' && p.veiled && !down[k] && !g.pos[k]).length } : {}), left: Date.now(), longs: w.longs | 0 }));
   w.here = n.id; w.nodes[n.id] = { ...n, ways: waysOf(loadLocal(t), r.entries) }; keep(t, w);

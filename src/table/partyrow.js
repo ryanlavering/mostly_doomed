@@ -19,6 +19,7 @@ import { uidOf, isMine } from './owners.js';
 import { handEntry, putAway } from './hand.js';
 import { heeds, orderWords } from './orders.js';
 import { lookWords } from './feats.js';
+import { takenOf } from './taken.js';
 import { petWords, spiritWords } from './pets.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -66,6 +67,7 @@ export function partyRow({ g, me, $, names, onTap, add = false, addLabel = '' })
   const n = all.length + (add ? 1 : 0), room = add ? 7 : 8, shown = n > 8 ? all.slice(0, room - 1) : all.slice(0, room), rest = all.length - shown.length;
   const crew = all.every(m => !m.c || (m.c.bot && m.c !== handEntry(g, me)));   // all bots: the robot on every tile says nothing, and the level needs the room (MD-99)
   const cells = shown.map(m => cell({ g, me, $, m, crew, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
+  for (const { c } of takenOf(g)) cells.push($('div', { class: 'mem down taken', 'data-taken': c.card.cid, title: `${c.card.name} is held captive in a place still to come` }, $('span', { class: 'mnm' }, $('i', { 'aria-hidden': 'true' }, gi('restrained')), c.card.name.split(' ')[0]), $('span', { class: 'mst' }, $('span', {}, 'Taken'))));   // MD-240
   if (rest > 0) cells.push($('button', { type: 'button', class: 'mem more', 'data-mem': 'rest', 'aria-label': `${rest} more: the turn order`, onclick: () => openSheet('turns') }, `+${rest}`));
   if (add) cells.push($('button', { type: 'button', class: 'mem add', 'data-mem': 'add', 'aria-label': addLabel && all.length ? 'Edit the party' : all.length ? 'Change who is going' : 'Add characters', onclick: () => openSheet('party') }, all.length ? addLabel || '＋ Change' : '＋ Add characters'));
   return $('div', { class: `hparty${crew ? ' crew' : ''} n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);

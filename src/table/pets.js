@@ -40,7 +40,7 @@ export function petWords(g, key) {
 /** What it takes to win it over again the next night. A matter for the DM's device and the reducer, never for the log. */
 export const petDc = p => BEASTS[p.beast].dc + (KEEP[p.beast].cp ? 0 : WILDER);
 
-const dead = (g, key) => ((g.dying || {})[key] || {}).st === 'dead', cardOf = (g, key) => Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === key);
+const dead = (g, key) => ((g.dying || {})[key] || {}).st === 'dead', cardOf = (g, key) => [...Object.values(g.cards || {}), ...(g.taken || []).map(x => x.c)].find(c => c.card && 'c:' + c.card.cid === key);
 export const mayHave = (g, key) => petsOn(g) && keyOk(key) && !petOf(g, key) && petsOf(g).filter(p => !p.spirit).length < PETS_MAX && !!cardOf(g, key) && !dead(g, key);
 export const fromOf = (g, f) => `${(g.map || {}).label || ''}|${f.id}`;
 /** The animal `f` of a place, won over by `key`, goes with them; null when it stays: it belongs to somebody here, or they have one already. */

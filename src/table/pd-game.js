@@ -35,6 +35,7 @@ import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceChests } from './chests.js';
 import { reduceTraps } from './traps.js';
+import { release, backAgain, rewound } from './taken.js';
 import { reduceBrawl } from './brawl.js';
 import { reduceHerd } from './herd.js';
 import { reducePets, cleanPets } from './pets.js';
@@ -47,7 +48,7 @@ import { reduceBoons, failedBoon, boonLaid, spellsOn } from './boons.js';
 import { layMire, metMire, haltAt, mirePart, spared, groundFor, followMire } from './mire.js';   // MD-209
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, auraMet, spotted, walkPays, keepWounds } from './stance.js';
 import { runOf } from './conds.js';
-import { reduceSpells, cleanSpell, harmWord } from './spells.js';
+import { reduceSpells, cleanSpell, harmWord, befell } from './spells.js';
 import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { cleanShot } from '../map/shots.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
@@ -250,7 +251,7 @@ export const game = {
         if (a !== dm || !g.map || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) return g;
         const id = String(d.id || a + ':' + op.s).slice(0, 30);
         if (g.loot.some(l => l.id === id)) return g;
-        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'loot' && d.chest === true ? {chest: true} : {}), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' && typeof d.about === 'string' && d.about.trim() ? {about: d.about.trim().slice(0, 160)} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
+        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'loot' && d.chest === true ? {chest: true} : {}), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' && typeof d.about === 'string' && d.about.trim() ? {about: d.about.trim().slice(0, 160)} : {}), ...(kind === 'npc' && typeof d.hero === 'string' ? {hero: d.hero.slice(0, 40)} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
       }
       case 'g/exam': {   // PD-348 F11: a character within reach of a captive or reward looks it over; the DM decides what check, if any, that takes
         const l = g.loot.find(q => q.id === d.id), key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
@@ -309,7 +310,8 @@ export const game = {
         if (a !== dm && !(tok && owns(g, a, key) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1))) return g;
         if (l.chest) return l.opening ? g : {...g, loot: g.loot.map(q => q === l ? {...l, opening: key[0] === 'c' && tok ? key : 'dm'} : q)};   // MD-175: the DM's device answers with g/chest
         if (l.kind === 'npc' && isDead(l)) return g;   // nobody left to free
-        if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
+        if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? l.hero ? release(g, l, key, true) : freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
+        if (l.hero) return release(g, l, key, !!tok);   // MD-240
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
         const what = l.kind === 'npc' ? `frees ${String(l.label || 'a captive').replace(/\s*\(.*\)$/, '')}` : `takes ${l.label || 'the reward'}`;
         return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' ? {x: l.x, y: l.y} : {}), ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(l.kind === 'npc' && vitals(l).hp.cur > 0 ? {say: {x: l.x, y: l.y, by: plainName(l.label), t: 'Thank you!'}} : {}), ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
@@ -330,7 +332,7 @@ export const game = {
         if (a !== dm || !isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;
         const id = 'bot:' + String(d.card.cid).slice(0, 30);
         if (Object.values(g.cards).some(c => !c.away && c.card.cid === d.card.cid) && !g.cards[id]) return g;
-        return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, seat: true, ...(d.bot === false ? {} : {bot: true}), token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
+        g = backAgain(g, d.card.cid); return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, seat: true, ...(d.bot === false ? {} : {bot: true}), token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
       }
       case 'g/autoplay': {   // a character is played by a bot (or not): its player (AFK) or the DM
         const cid = String(d.cid || ''), e = Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === cid);
@@ -400,7 +402,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, ...bigOf(q, q.sz || 1), reach: q.reach || 5, ...sightOf(q), ...gutOf(q)}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
+        g = rewound(g, p.taken); const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
           const {step: _s, ...rest} = g;
           return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...seenWays(m, p.map.ways), ...mirePart(p.map.mire, m)} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), conc: cleanConc(p.conc), boons: cleanBoons(p.boons), flight: cleanFlight(p.flight), carry: cleanCarry(p.carry), clock: cleanClock(p.clock) || g.clock || null, lamps: p.lamps === undefined ? g.lamps || {} : cleanLamps(p.lamps), ...(p.keys || g.keys ? {keys: cleanKeys(p.keys)} : {}), ...(p.pets || g.pets ? {pets: cleanPets(p.pets)} : {}), tally: p.tally === undefined ? g.tally || null : cleanTally(p.tally), award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
@@ -492,7 +494,7 @@ export const game = {
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);
-        return e && (a === dm || a === e.a) ? {...g, tpl: g.tpl.filter(x => x !== e)} : g;
+        return e && (a === dm || a === e.a) ? {...(a === dm ? befell(g, e) : g), tpl: g.tpl.filter(x => x !== e)} : g;   // befell: a trap's result applied by hand
       }
       case 'g/reqdone':
         return a === dm ? {...g, reqs: g.reqs.filter(r => r.id !== d.id)} : g;

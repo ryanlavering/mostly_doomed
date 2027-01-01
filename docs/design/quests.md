@@ -134,8 +134,11 @@ Whatever they do must stay quick to watch: an animal acts with its hero, without
   - The place they come out in lies so many floors below on the world map (`under` in src/map/world.js). The first place they know under there stops the fall, and so does the ground for who falls upstairs. They never fall into a place they have only heard of.
   - The others climb down after: curtain, no rest, and they stand in the middle of that place, not at a way in. The hole is no way back up, so they have to find another. In Full auto the party then makes for the surface, unless it has orders.
   - It holds while they fight: nobody is to fight on two floors at once.
-- House rule `traps`: on, bells (no pits), off.
-- Still to come: the one that takes a prisoner (MD-240), on the same record.
+- **Snares** (MD-240, src/table/taken.js): one in three of the rest. A snare waits until somebody steps on it with no friend within 25 ft. Who fails the Dexterity save has a sack over the head and is gone: `g.taken` keeps their place in the party, their card and their token, and a tile under the map says "Taken".
+  - The next new place with monsters to hold them has them as its captive, close to the monsters, the nearest of which stand guard. A stop or a place they know does not count. Left there unfound, they are in the next one.
+  - Freed like any captive, they are back in the party on the spot, and join the fight if there is one. They earn nothing while they are away.
+  - Never the last one standing, never two at once, never a hero another person plays: they would have nothing left to do.
+- House rules: `traps`: on, bells (neither pits nor snares), off; `snare`: on, off.
 
 ## Where campaigns live
 Owner, 2026-12-31: "keep these in a side repo that can be optionally subtree'd (or partially subtreed, to grab just one campaign or story at a time) into the main MD."
