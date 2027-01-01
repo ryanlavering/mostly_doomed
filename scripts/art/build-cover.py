@@ -26,7 +26,7 @@ for name, (n, rows) in PICS.items():
             if c != '.' and c not in pal: pal.append(c)
     out.append(f"  {name}: '" + '/'.join(''.join('.' if c == '.' else chr(97 + pal.index(c)) for c in r) for r in g) + "',")
 N = CRAWL + '/releases/Nov-2015/'
-LARGE = {'fountain': 'dngn/blue_fountain', 'fountain2': 'dngn/blue_fountain2', 'dry': 'dngn/dry_fountain', 'angel': 'dngn/statues/statue_angel', 'spiral': 'dngn/statues/statue_ancient_hero', 'coffin': 'UNUSED/features/sarcophagus_open', 'tree': 'dngn/trees/mangrove1', 'tree2': 'dngn/trees/mangrove3'}
+LARGE = {'fountain': 'dngn/blue_fountain', 'fountain2': 'dngn/blue_fountain2', 'dry': 'dngn/dry_fountain', 'angel': 'dngn/statues/statue_angel', 'coffin': 'UNUSED/features/sarcophagus_open', 'princess': 'dngn/statues/statue_princess', 'cat': 'dngn/statues/statue_cat', 'mermaid': 'dngn/statues/statue_mermaid', 'dragon': 'dngn/statues/statue_dragon', 'sword': 'dngn/statues/statue_sword', 'archer': 'dngn/statues/statue_archer', 'column': 'dngn/statues/crumbled_column_3', 'stump': 'dngn/statues/crumbled_column_6', 'wraith': 'dngn/statues/statue_wraith', 'twins': 'dngn/statues/statue_twins', 'elephant': 'dngn/statues/statue_elephant', 'centaur': 'dngn/statues/statue_centaur', 'orb': 'dngn/statues/statue_orb', 'pillar': 'dngn/statues/crumbled_column_1', 'tree': 'dngn/trees/mangrove1', 'tree2': 'dngn/trees/mangrove3'}
 UNKNOWN = set(re.findall(r'^- (\S+\.png)', open(CRAWL + '/TILES_UNDER_UNKNOWN_LICENSE.md').read(), re.M)); big = []
 for name, f in LARGE.items():
     assert os.path.basename(f) + '.png' not in UNKNOWN, f + ': licence not known'

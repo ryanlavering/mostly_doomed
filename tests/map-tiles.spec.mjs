@@ -6,6 +6,7 @@ import { findPath, fits } from '../src/map/path.js';
 import { visibleCells } from '../src/map/los.js';
 import { coverOf } from '../src/table/range.js';
 import { artOf, coverArt, joinOf, largeOf, solidify, bandOf, largeArt, lookOf, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { LARGE } from '../src/map/art/cover.js';
 import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -52,10 +53,10 @@ test('@quick MD-173: in a street the green stands by the walls, joined to a hedg
 });
 test('@quick MD-174: a block of two by two with nothing beside it is one large thing, once all of it is seen', () => {
   const rows = ['oooooooo', 'otoooooo', 'oottoooo', 'oooooooo', 'ohhooott', 'ohhoohtt'], grid = l => (x, y) => (l[y] || '')[x], free = grid(['oooo', 'otto', 'otto', 'oooo']), solid = grid(['oooo', 'oTTo', 'oTTo', 'oooo']), q = (at, k, kit, x, y) => largeOf(k, x, y, at, kit);
-  expect([[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => q(solid, 'T', 'ruin', x, y))).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([qx, qy]) => ({ pic: 'angel', qx, qy })));
+  expect([[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => q(solid, 'T', 'ruin', x, y))).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([qx, qy]) => ({ pic: q(solid, 'T', 'ruin', 1, 1).pic, qx, qy })));
   expect(q((x, y) => x === 2 && y === 2 ? 'u' : solid(x, y), 'T', 'ruin', 1, 1), 'one square not seen').toBe(null); expect(q(grid(rows), 't', 'ruin', 6, 4), 'cover beside it').toBe(null); expect(q(grid(rows), 't', 'ruin', 2, 2)).toBe(null); expect(q(grid(rows), 'h', 'ruin', 1, 4).pic).toBe('dry');
   expect(q(free, 't', 'ruin', 1, 1), 'what looks like a statue blocks').toBe(null); expect(q(free, 't', 'room', 1, 1)).toBe(null); expect(q(free, 't', 'wild', 1, 1)).toBe(null); expect(q(free, 't', 'wood', 1, 1).pic).toMatch(/^tree/);
-  for (const pic of ['fountain', 'fountain2', 'dry', 'angel', 'spiral', 'coffin', 'tree', 'tree2']) for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const l = largeArt({ pic, qx, qy }); expect(l.length, pic).toBeGreaterThan(5); for (const [x, y, w, h, c] of l) { expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true); expect(c).toMatch(/^#[0-9a-f]{6}$/); } }
+  for (const pic of Object.keys(LARGE)) for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const l = largeArt({ pic, qx, qy }); expect(l.length, pic).toBeGreaterThan(5); for (const [x, y, w, h, c] of l) { expect(x >= 0 && y >= 0 && x + w <= 8 && y + h <= 8).toBe(true); expect(c).toMatch(/^#[0-9a-f]{6}$/); } }
 });
 test('@quick MD-183: a statue painted by hand blocks, what is left of one does not; never beside a wall, in other places or under somebody', () => {
   const map = l => ({ w: l[0].length, h: l.length, cells: [...l.join('')] }), rows = m => Array.from({ length: m.h }, (_, y) => m.cells.slice(y * m.w, (y + 1) * m.w).join('')), ring = k => ['oooo', `o${k}${k}o`, `o${k}${k}o`, 'oooo'];

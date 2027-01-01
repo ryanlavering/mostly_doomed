@@ -1,6 +1,7 @@
 /* MD-103: what a square of the map looks like: chunky pixel art on an 8 by 8 grid, lit from the top left. The flat tile comes first and the depth is only hinted at (owner, 2026-12-25): water is dark with a faint ripple and one thin line at its far edge, cover and walls stand on the floor, so each kind has its own shape and not only its own colour.
    A tile is drawn once for each size and stamped from then on. It looks at its neighbours for the edges only; next to a square nobody has seen it draws no edge, which would tell what is there. */
 import { PAL, PICS, LARGE } from './art/cover.js';
+import { floorArt } from './floors.js';
 import { blocks, coverKind, kindAt as kindOn } from './grid.js';
 /** The one colour of each kind, for a map too small for pictures (the world map). Kinds: grid.js. */
 export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#4f586b', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#6f6a5e', t: '#8d8778', H: '#6f6a5e', T: '#8d8778', w: '#1b3f5e', u: '#000' };
@@ -59,9 +60,9 @@ export const lookOf = (k, i, j, kindAt, kit) => { const v = variantOf(i, j); ret
 export const joinOf = (k, i, j, kindAt, kit) => joins(k, kit) && (kit === 'room' || byWall(i, j, kindAt)) ? SIDES.reduce((n, [a, b], s) => kindAt(i + a, j + b) === k && (kit === 'room' || byWall(i + a, j + b, kindAt)) ? n | 1 << s : n, 0) : 0;
 const planks = (base, light, dark) => [[0, 0, 8, 8, '#15171d'], [1, 0, 6, 8, base], [1, 0, 6, 1, light], [3, 1, 1, 7, dark], [5, 1, 1, 7, dark]];
 /** `same(dx, dy)`: is the square there of this kind too, or not seen? `v` = which of the four variants. `bare`: a picture lies under it, so no floor is painted. */
-export function artOf(k, same, v = 0, bare = false, kit = 'wild', join = 0) {
-  const floor = bare ? [] : [[0, 0, 8, 8, FLOOR]];
-  if (k === 'o') return [...floor, ...(bare ? [] : SPECKS[v])];
+export function artOf(k, same, v = 0, bare = false, kit = 'wild', join = 0, fl = '', odd = 0) {
+  const laid = floorArt(fl, v, odd), floor = bare ? [] : laid || [[0, 0, 8, 8, FLOOR]];
+  if (k === 'o') return [...floor, ...(bare || laid ? [] : SPECKS[v])];
   if (k === 'd') return bare ? [] : [[0, 0, 8, 8, '#4a3e27'], ...STONES[v]];
   if (k === 'w') return [[0, 0, 8, 8, COLORS.w], ...WAVES[v], ...(same(0, -1) ? [] : [[0, 0, 8, 1, '#173651']])];
   if (k === 's') return [[0, 0, 8, 8, COLORS.s], ...(same(0, 1) ? [] : [[0, 6, 8, 2, '#3a4150']]), ...(same(0, -1) ? [] : [[0, 0, 8, 1, '#657088']])];   // slate: apart from the floor and from the black nobody has seen, in every light (owner, 2026-12-26)
@@ -72,17 +73,19 @@ export function artOf(k, same, v = 0, bare = false, kit = 'wild', join = 0) {
   return [[0, 0, 8, 8, COLORS[k] || '#222']];
 }
 /** Always the same variant for the same square. */
-export const variantOf = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 5 & 3;
+const mixed = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 5;
+export const variantOf = (i, j) => mixed(i, j) & 3;
 const EDGED = { w: [[0, -1]], s: [[0, 1], [0, -1]] };
 
 /* MD-174 (owner, 2026-12-29): a block of two by two squares of cover with nothing else beside it is one large thing. Told by the squares that are shown alone: the map says nothing more, and before all four are seen it is ordinary cover. */
-const LARGE_OF = { street: { h: ['fountain', 'fountain2'] }, ruin: { h: ['dry'], T: ['angel'] }, tomb: { H: ['coffin'], T: ['spiral'] }, wood: { t: ['tree', 'tree2'] } };
+const LARGE_OF = { street: { h: ['fountain', 'fountain2'], T: ['princess', 'cat', 'mermaid'] }, ruin: { h: ['dry'], T: ['dragon', 'sword', 'archer', 'column', 'stump'] }, tomb: { H: ['coffin'], T: ['wraith', 'angel', 'twins'] }, wood: { t: ['tree', 'tree2'] } };
+const HALL = ['elephant', 'centaur', 'orb', 'pillar'];   // MD-276: what stands on marble
 /** {pic, qx, qy}: the large thing on this square and which quarter of it, or null. */
-export function largeOf(k, i, j, kindAt, kit) {
-  const l = LARGE_OF[kit] && LARGE_OF[kit][k]; if (!l) return null;
+export function largeOf(k, i, j, kindAt, kit, fl = '') {
+  const l = LARGE_OF[kit] && (k === 'T' && (fl === 'marble' || fl === 'cream') ? HALL : LARGE_OF[kit][k]); if (!l) return null;
   for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i - qx, y = j - qy; let ok = true;
     for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 2; a++) { const o = kindAt(x + a, y + b), on = a >= 0 && a < 2 && b >= 0 && b < 2; if (on ? o !== k : coverKind(o)) { ok = false; break; } }
-    if (ok) return { pic: l[variantOf(x, y) % l.length], qx, qy }; }
+    if (ok) return { pic: l[mixed(x, y) % l.length], qx, qy }; }
   return null;
 }
 /** MD-183 (owner, 2026-12-29: statues and sarcophagi block): after a stroke of the brush, a block of two by two that this place shows as a statue or a sarcophagus cannot be walked through, and what is left of one can. Only with a clear square all round, so that it shuts nobody in, and not where somebody stands (`held(x, y)`). */
@@ -101,23 +104,23 @@ export const largeArt = ({ pic, qx, qy }) => { const [pal, text] = LARGE[pic], r
   for (let y = 0; y < 16; y++) for (let x = 0, row = rows[qy * 16 + y]; x < 16;) { const c = row[qx * 16 + x]; let e = x + 1; while (e < 16 && row[qx * 16 + e] === c) e++; if (c !== '.') out.push([x / 2, y / 2, (e - x) / 2, .5, pal[c.charCodeAt(0) - 97]]); x = e; }
   return out; };
 let stamps = new Map();
-function stamp(k, C, edges, v, bare, kit = 'wild', join = 0, large = null) {   // edges -1: only the cover, without the ground
-  const id = k + C + '|' + edges + '|' + v + bare + (coverKind(k) ? kit + join : '') + (large ? large.pic + large.qx + large.qy : ''); let c = stamps.get(id); if (c) return c;
+function stamp(k, C, edges, v, bare, kit = 'wild', join = 0, large = null, fl = '', odd = 0) {   // edges -1: only the cover, without the ground
+  const id = k + C + '|' + edges + '|' + v + bare + (coverKind(k) ? kit + join : '') + (large ? large.pic + large.qx + large.qy : '') + (edges < 0 || bare ? '' : fl + odd); let c = stamps.get(id); if (c) return c;
   if (stamps.size > 600) stamps = new Map();   // zooming goes through many sizes
   c = document.createElement('canvas'); c.width = c.height = C; const x = c.getContext('2d'), at = n => Math.round(n * C / 8), sides = EDGED[k] || [];
-  const art = large ? [...(edges < 0 || bare ? [] : [[0, 0, 8, 8, FLOOR]]), ...largeArt(large)] : edges < 0 ? coverArt(k, v, kit, join) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare, kit, join);
+  const art = large ? [...(edges < 0 || bare ? [] : floorArt(fl, v, odd) || [[0, 0, 8, 8, FLOOR]]), ...largeArt(large)] : edges < 0 ? coverArt(k, v, kit, join) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare, kit, join, fl, odd);
   for (const [a, b, w, h, col] of art) { if (C < SMALL && w * h < 3 && h > .5) continue; x.fillStyle = col; x.fillRect(at(a), at(b), Math.max(1, at(a + w) - at(a)), Math.max(1, at(b + h) - at(b))); }
   stamps.set(id, c); return c;
 }
 /** Draw square (i, j) of kind `k`; `kindAt(i, j)` = the kind shown there, undefined off the map. */
-export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
+export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild', fl = '') {   // fl: what one walks on (floors.js)
   let edges = 0; (EDGED[k] || []).forEach(([dx, dy], n) => { const o = kindAt(i + dx, j + dy); if (o !== undefined && o !== 'u' && o !== k) edges |= 1 << n; });
-  x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), i * C, j * C);
+  x.drawImage(stamp(k, C, edges, lookOf(k, i, j, kindAt, kit), bare, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit, fl), fl, i + j & 1), i * C, j * C);
 }
 /** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over the lower part of them after (`bandOf`). */
-export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => undefined) {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
+export function liftCover(cv, k, i, j, C, kit = 'wild', q = 1, kindAt = () => undefined, fl = '') {   // q: dots of the board for one of the page (MD-142); the piece keeps them all
   const c = document.createElement('canvas'), n = c.width = c.height = Math.round(C * q), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit)), 0, 0, n, n);
+  x.drawImage(cv, Math.round(i * C * q), Math.round(j * C * q), n, n, 0, 0, n, n); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, lookOf(k, i, j, kindAt, kit), true, kit, joinOf(k, i, j, kindAt, kit), largeOf(k, i, j, kindAt, kit, fl)), 0, 0, n, n);
   return c;
 }
 /** A treasure chest on square (i, j) (MD-175). */

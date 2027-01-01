@@ -4,6 +4,7 @@ export const FAR = 12;
 
 /** `out` = open to the sky, so time and weather count. `like` = the creature types (or names) that belong here; the rest come only when too few fit. */
 import { KITS } from './tiles.js';
+import { FLOORS } from './floors.js';
 export const PLACES = [
   {id: 'warehouse', kit: 'store', name: 'Warehouse', the: 'A warehouse', like: ['bandit', 'thug', 'spy', 'guard', 'wererat', 'rat', 'kobold', 'mimic', 'cultist']},
   {id: 'tavern', kit: 'room', name: 'Tavern', the: 'A tavern', like: ['bandit', 'thug', 'spy', 'berserker', 'scout', 'noble', 'cultist', 'mastiff']},
@@ -13,9 +14,9 @@ export const PLACES = [
   {id: 'cave', kit: 'cave', name: 'Cave', the: 'A cave', dark: true, like: ['bat', 'bear', 'spider', 'goblin', 'grimlock', 'orc', 'darkmantle', 'stirge', 'grick', 'fungus', 'ogre', 'troll']},
   {id: 'mine', kit: 'cave', name: 'Mine', the: 'An old mine', dark: true, like: ['kobold', 'duergar', 'goblin', 'hobgoblin', 'rust monster', 'ooze', 'mephit', 'centipede', 'spider', 'svirfneblin', 'bat']},
   {id: 'forest', kit: 'wood', name: 'Forest', the: 'A forest', out: true, like: ['wolf', 'bear', 'boar', 'spider', 'goblin', 'worg', 'ettercap', 'owl', 'dryad', 'sprite', 'satyr', 'awakened', 'bandit', 'scout', 'druid', 'panther', 'stirge']},
-  {id: 'desert', name: 'Desert', the: 'A desert', out: true, like: ['hyena', 'gnoll', 'vulture', 'snake', 'dust mephit', 'scorpion', 'lion', 'jackal', 'tribal', 'lizard', 'death dog', 'lamia']},
-  {id: 'swamp', name: 'Swamp', the: 'A swamp', out: true, like: ['lizardfolk', 'crocodile', 'frog', 'toad', 'snake', 'zombie', 'stirge', 'insects', 'ooze', 'will', 'hag', 'mephit']},
-  {id: 'coast', name: 'Coast', the: 'A rocky coast', out: true, like: ['crab', 'sahuagin', 'harpy', 'lizardfolk', 'bandit', 'sea hag', 'eagle', 'steam mephit', 'hawk']},
+  {id: 'desert', floor: 'earth', name: 'Desert', the: 'A desert', out: true, like: ['hyena', 'gnoll', 'vulture', 'snake', 'dust mephit', 'scorpion', 'lion', 'jackal', 'tribal', 'lizard', 'death dog', 'lamia']},
+  {id: 'swamp', floor: 'grass', name: 'Swamp', the: 'A swamp', out: true, like: ['lizardfolk', 'crocodile', 'frog', 'toad', 'snake', 'zombie', 'stirge', 'insects', 'ooze', 'will', 'hag', 'mephit']},
+  {id: 'coast', floor: 'earth', name: 'Coast', the: 'A rocky coast', out: true, like: ['crab', 'sahuagin', 'harpy', 'lizardfolk', 'bandit', 'sea hag', 'eagle', 'steam mephit', 'hawk']},
   {id: 'ruined-keep', kit: 'ruin', name: 'Ruined keep', the: 'A ruined keep', out: true, like: ['orc', 'goblin', 'hobgoblin', 'bugbear', 'undead', 'bandit', 'gargoyle', 'animated armor', 'flying sword', 'ogre', 'raven', 'harpy']},
   {id: 'cellar', kit: 'store', name: 'Cellar', the: 'A cellar', dark: true, like: ['rat', 'wererat', 'ooze', 'spider', 'centipede', 'kobold', 'cultist', 'mimic', 'insects', 'bandit']},   // these two are not on the die: a building leads there (world.js), or a pick by hand
   {id: 'upper-floor', kit: 'room', name: 'Upper floor', the: 'An upper floor', like: ['bandit', 'thug', 'spy', 'cultist', 'noble', 'bat', 'rat', 'mimic', 'animated armor', 'flying sword']},
@@ -96,12 +97,12 @@ export function fromFaces(faces) {
 /** How far one sees: the worse of time and weather, outdoors; indoors neither counts. */
 export function farOf(rolls) { const p = entryFor('place', rolls); return p && p.out ? Math.min(FAR, entryFor('time', rolls).far, entryFor('weather', rolls).far) : FAR; }
 /** What everybody may know of the scene: goes with the published map. {far, time, sky, out} */
-export const moodOf = rolls => ({far: farOf(rolls), time: entryFor('time', rolls).id, sky: entryFor('weather', rolls).id, ...(entryFor('place', rolls).out ? {out: true} : {}), ...(entryFor('place', rolls).dark ? {dark: true} : {}), ...(entryFor('place', rolls).kit ? {kit: entryFor('place', rolls).kit} : {})});   // dark: MD-102; kit: what gives cover there (tiles.js)
+export const moodOf = rolls => ({far: farOf(rolls), time: entryFor('time', rolls).id, sky: entryFor('weather', rolls).id, ...(entryFor('place', rolls).out ? {out: true} : {}), ...(entryFor('place', rolls).dark ? {dark: true} : {}), ...(entryFor('place', rolls).kit ? {kit: entryFor('place', rolls).kit} : {}), ...(entryFor('place', rolls).floor ? {floor: entryFor('place', rolls).floor} : {})});   // dark: MD-102; kit: what gives cover there (tiles.js)
 const TIME_IDS = TIMES.map(t => t.id), SKY_IDS = [...new Set(WEATHERS.map(w => w.id)), 'heat'];
 /** A mood as it comes in an op or a stored record, checked; null when there is none. */
 export function cleanMood(m) {
   if (!m || typeof m !== 'object' || !TIME_IDS.includes(m.time) || !SKY_IDS.includes(m.sky)) return null;
-  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {})};
+  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {}), ...(typeof m.floor === 'string' && Object.hasOwn(FLOORS, m.floor) ? {floor: m.floor} : {})};
 }
 /** The part of a stored or published map that says so; nothing when there is no mood. */
 export const moodPart = j => { const m = cleanMood(j && j.mood); return m ? {mood: m} : {}; };

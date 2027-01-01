@@ -1,7 +1,7 @@
 ---
 id: MD-276
 title: 'Room art by kind of place'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -20,5 +20,5 @@ Owner, 2027-01-01: I'd like some additional room tile art/variation that varies 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Preview sent 2027-01-01 (now, A quiet, B clear; statues from the Crawl tiles, CC0). Waiting for the owner's pick. Marble must not tell players that a building is a palace before they could know.
+Strengths picked by the owner from a picture; one green for day and night. 14 statues and columns more. docs/design/map-art.md. Tests: tests/floors.spec.mjs.
 <!-- SECTION:NOTES:END -->

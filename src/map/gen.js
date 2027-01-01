@@ -282,7 +282,7 @@ function hedges(m, R, n, keep) {
 const OUTDOOR = {
   'street-market': (m, R, n, keep) => {
     for (let i = 0; i < n * 3; i++) { const w = R.int(3, 5), h = R.int(2, 4), x = R.int(4, m.w - w - 1), y = R.chance(0.5) ? 0 : m.h - h; for (let j = y; j < y + h; j++) for (let k = x; k < x + w; k++) if (!keep(k, j) && kindAt(m, k, j) === 'o') setKind(m, k, j, 's'); }   // house fronts
-    keep = large(m, R, ['h'], n, keep); hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
+    keep = large(m, R, ['h', 'T'], n, keep); hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
     lay(m, R, [block(3, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h')], n * 13, off); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 7, off); patches(m, R, 'd', n, 1, keep);
   },
   'forest': (m, R, n, keep) => { keep = large(m, R, ['t'], n + 1, keep); patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 's'), block(2, 2, 's'), [[0, 0, 's'], [1, 1, 's']]], n * 22, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 11, keep); lay(m, R, [block(3, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },
