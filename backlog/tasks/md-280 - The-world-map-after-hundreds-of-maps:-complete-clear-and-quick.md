@@ -1,7 +1,7 @@
 ---
 id: MD-280
 title: 'The world map after hundreds of maps: complete, clear and quick'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -33,4 +33,6 @@ Plan:
 
 <!-- SECTION:NOTES:BEGIN -->
 Seen in the code, not measured yet: the score counts every place left, also the same one again; g.world keeps 200 places at most, the newest 60 with a picture (worldstate.js); the slanted map draws every slab and picture anew whenever the map of the place changes (drawIso in worldpane.js); floors are pushed down below each other, so a wide world gets very tall (isoLayout). The owner was asked for the saved game. The banner about unsent changes showed in Just me on the same picture: look at it too.
+
+Done 2027-01-01 (D451, docs/design/world.md "After hundreds of places"). Measured with a made-up world of 300 places, before (200 kept) and after (300): opening 147 to about 120 ms of script on a phone-sized page, a change of the table with the map open about 50 to 23 ms. Most of that was `#tabledrawer:has([data-home])`, which made every change in the panel restyle all of it; now a class. Tests: tests/table-worldmap.spec.mjs. Not checked yet with the owner's own game of 300 maps, nor on a real phone.
 <!-- SECTION:NOTES:END -->
