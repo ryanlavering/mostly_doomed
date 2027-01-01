@@ -19,6 +19,7 @@ import { uidOf, isMine } from './owners.js';
 import { handEntry, putAway } from './hand.js';
 import { heeds, orderWords } from './orders.js';
 import { lookWords } from './feats.js';
+import { petWords } from './pets.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /** Everyone of the party, then its allies: [{key, uid, c (a card entry) | npc, name}]. */
