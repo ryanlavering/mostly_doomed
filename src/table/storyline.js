@@ -1,9 +1,12 @@
 /* MD-263: the story so far: the whole account of the game, oldest first (docs/design/chronicle.md). How much is told is the depth's; what is told, the filter's. It stands still while it is read: what happens meanwhile is counted, and a tap brings it. */
 import { account, newestRow } from './chronicle.js';
-import { DEPTHS, FILTERS, tellAll, depthFor, rowFor, fightWords, fateOf, fateWords } from './account.js';
+import { DEPTHS, FILTERS, tellAll, depthFor, rowFor, fightWords } from './account.js';
 import { lineEl, nameKeys, keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { dmNotes } from './events.js';
+import { diaryOf } from './diary.js';
+import { blockEl, letters, SCROLL_CSS } from './scroll.js';
+import { host } from './host.js';
 import { gi } from '../art/icons.js';
 import { openLine, titleOf } from './story.js';
 import { momentPane, MOMENT_CSS } from './momentpane.js';
@@ -15,7 +18,7 @@ const KEY = 'md.table.depth', MAP = 'md.table.storymap', PAGE = 200;
 const DWELL_MS = 700, markKey = room => `md.table.bookmark.${room}`;
 const bookmark = room => { try { const m = JSON.parse(localStorage.getItem(markKey(room))); return m && Number.isInteger(m.i) ? { i: m.i, set: m.set === true } : null; } catch { return null; } };
 const RIBBON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-5-6 5z"/></svg>';
-const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return i < 0 ? 2 : i + 1; };
+const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return Math.max(2, i + 1); };   // how much the log tells; the story itself is the scroll (MD-279), and always what is opened first
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let at = { node: null };
 export function storySheet(t, $, id) {
@@ -24,9 +27,11 @@ export function storySheet(t, $, id) {
   at.count(); return at.node;
 }
 function make(t, $, id, room) {
-  const me = { id, room, rows: [], stored: true, top: -1, depth: depthNow(), want: '', from: 0, to: 0, open: new Set() };
+  const me = { id, room, rows: [], stored: true, top: -1, depth: 1, want: '', from: 0, to: 0, open: new Set() };
   const list = $('div', { class: 'tlfull' }), out = $('p', { class: 'muted slout', hidden: '' }), more = $('button', { type: 'button', class: 'tlmore', title: 'To the newest line', onclick: () => load(true) });
-  const depths = $('div', { class: 'sldepth', role: 'group', 'aria-label': 'How much is told' }, ...DEPTHS.map(([d, label], i) => $('button', { type: 'button', 'data-depth': d, onclick: () => { try { localStorage.setItem(KEY, d); } catch {} me.depth = i + 1; keep(draw); } }, label)));
+  const depths = $('div', { class: 'sldepth', role: 'group', 'aria-label': 'How much is told' }, ...DEPTHS.map(([d, label], i) => $('button', { type: 'button', 'data-depth': d, onclick: () => turn(i + 1) }, label)));
+  const turn = d => { stop(); try { if (d > 1) localStorage.setItem(KEY, DEPTHS[d - 1][0]); } catch {} me.depth = d; if (d === 1) me.want = want.value = ''; keep(draw); };
+  const logBtn = $('button', { type: 'button', 'data-storylog': '', title: 'The log behind the story, line by line', onclick: () => turn(depthNow()) }, 'Log');
   const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); stay(); } });
   const body = () => me.node.closest('.sbody');
   /* Step 4: the map shows the line at the reading mark. The mark goes down the page with the scrolling, so the first line and the last are both reached; a tapped line holds it until the next scroll. */
@@ -56,7 +61,7 @@ function make(t, $, id, room) {
   const lines = () => [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent), pane0 = () => bar.getBoundingClientRect().bottom;
   function look() {
     const b = body(); if (!b || me.play || !mapped() || !me.rows.length) return; const all = lines(); if (!all.length) return; const y0 = pane0(), y1 = b.getBoundingClientRect().bottom, room = b.scrollHeight - b.clientHeight, y = y0 + 6 + (y1 - y0 - 12) * (room > 1 ? Math.min(1, b.scrollTop / room) : 1);
-    let n = me.pick !== undefined ? all.find(x => Number(x.dataset.i) === me.pick) : null; if (!n) { let lo = 0, hi = all.length - 1; n = all[0]; while (lo <= hi) { const m = (lo + hi) >> 1; if (all[m].getBoundingClientRect().top <= y) { n = all[m]; lo = m + 1; } else hi = m - 1; } }
+    let n = me.pick !== undefined ? all.find(x => Number(x.dataset.i) === me.pick) || (me.hold !== undefined ? all.filter(x => Number(x.dataset.i) <= me.pick).at(-1) : null) : null; if (!n) { let lo = 0, hi = all.length - 1; n = all[0]; while (lo <= hi) { const m = (lo + hi) >> 1; if (all[m].getBoundingClientRect().top <= y) { n = all[m]; lo = m + 1; } else hi = m - 1; } }
     if (me.here !== n) mark(n);
     const last = room > 1 && b.scrollTop >= room - 1 || room <= 1, i = me.pick === undefined && last && n === all.at(-1) && me.to >= me.count1 && !me.want ? me.top : me.pick !== undefined && me.hold !== undefined ? me.hold : Number(n.dataset.i); pane.show(me.rows, i, game());   // at the very end: the latest there is
   }
@@ -94,13 +99,17 @@ function make(t, $, id, room) {
   function rowEl(r, g, notes) {
     if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, titled(r, g), r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
     if (r.k === 'walk') return $('div', { class: 'slwalk', 'data-i': r.i }, `${keyName(g, r.w.key)} ${r.w.dash ? 'dashes' : 'walks'} ${(r.w.path.length - 1) * 5} ft`);
-    const fate = me.depth === 1 && fateOf(r.e);
-    if (fate) return $('div', { class: `jnote slstory${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': fate }, $('p', {}, gi(fate === 'life' ? 'heart' : 'skull', 18), fateWords(fate, keyName(g, r.e.t || r.e.a))));
     const e = r.e, on = r.i === me.on, note = notes[e.id], line = lineEl($, g, e, { cls: e.gone ? 'gone' : '', tag: 'div' }), base = { class: 'tlone' + (on ? ' on' : ''), 'data-full': e.id, 'data-i': r.i };
     if (!e.x && !note) return $('div', base, line);
     return $('details', { ...base, ...(on || me.depth > 3 ? { open: '' } : {}) }, $('summary', {}, line), e.x ? $('div', { class: 'tldice' }, e.x) : null, note ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), note) : null);
   }
+  /* MD-279: the shortest account is the party's diary. It is made once for the rows that were read. */
+  function diary() {
+    if (me.told && me.told.of === me.rows) return me.told.blocks; let kinds = new Set(); try { kinds = new Set(host().monsterPool().map(m => m.name)); } catch {}
+    me.told = { of: me.rows, blocks: diaryOf(me.rows, { known: n => !kinds.size || kinds.has(n) }) }; return me.told.blocks;
+  }
   function itemEl(x, prev, g, notes) {
+    if (me.depth === 1) return [blockEl($, x, { open: me.open, titled: c => c.end ? titled({ how: 'end', id: c.id }, g) : null })];
     if (x.t === 'place') return [$('h3', { class: 'slplace', 'data-i': x.row.i }, x.row.name || 'Somewhere', x.row.c === undefined && !x.again ? null : $('small', {}, [x.again ? 'again' : '', x.row.c === undefined ? '' : momentOf(x.row.c)].filter(Boolean).join(', ')))];
     if (x.t === 'fight') {
       const w = fightWords(x.fight, k => keyName(g, k)), head = [gi('sword', 18), $('span', {}, $('b', {}, w.head), $('small', {}, w.tail))]; if (!x.closed) return [$('div', { class: 'slfight', 'data-i': x.fight.i, 'data-fight': x.fight.f }, ...head)];
@@ -111,7 +120,8 @@ function make(t, $, id, room) {
     return [r.r && me.depth > 2 && !(p && p.f === r.f && p.r === r.r) ? $('div', { class: 'rd' }, `Round ${r.r}`) : null, rowEl(r, g, notes)];
   }
   function draw() {
-    const v = t.view(), g = game(), notes = !me.src && v.me === (g.dm || v.host) ? dmNotes(t) : {}, { items, out: n } = tellAll(me.rows, me.depth, me.want), first = x => (x.row || x.fight).i;
+    const v = t.view(), g = game(), notes = !me.src && v.me === (g.dm || v.host) ? dmNotes(t) : {}, { items, out: n } = me.depth === 1 ? { items: diary(), out: 0 } : tellAll(me.rows, me.depth, me.want), first = x => x.i ?? (x.row || x.fight).i;
+    me.node.classList.toggle('scroll', me.depth === 1); if (me.depth === 1) letters();
     for (const b of depths.children) b.setAttribute('aria-pressed', String(b.dataset.depth === DEPTHS[me.depth - 1][0]));
     // a long game is drawn a page at a time, around the row that was asked for, else at its end
     const mark = me.near !== undefined ? items.findLastIndex(x => first(x) <= me.near) : -1; if (mark >= 0) { me.from = Math.max(0, mark - PAGE / 2); me.to = Math.min(items.length, mark + PAGE); } else if (!me.to) { me.to = items.length; me.from = Math.max(0, me.to - PAGE); }
@@ -126,10 +136,10 @@ function make(t, $, id, room) {
     stop(); const r = me.src || await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
     const names = new Map(); for (const x of r.rows) if (x.who) for (const [cid, [n]] of Object.entries(x.who)) names.set('c:' + cid, n); nameKeys(names);
     want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
-    lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
+    lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; const d = depthFor(r.rows, id); if (d > 1 || me.depth > 1) me.depth = Math.max(me.depth, depthNow(), d); me.near = here.i; }
     const m = me.src || id || end ? null : bookmark(room); me.reading = !here && !end; if (m) me.near = m.i; else if (end) me.to = 0; else if (!here) { me.from = 0; me.to = PAGE; } draw(); me.near = undefined; me.count();
-    showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = me.hold = undefined; if (here) { me.pick = here.i; }
-    const on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) for (let k = 0; k < 2; k++) bring(on, on.matches('.slplace') ? 'start' : 'center');   // twice: the bar sticks only once it is scrolled
+    showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = me.hold = undefined; if (here) { me.pick = here.i; if (me.depth === 1) me.hold = here.i; }
+    const on = list.querySelector('.tlone.on, .slstory.on') || (here && (me.depth === 1 || id[0] === '#') ? lines().filter(x => Number(x.dataset.i) <= me.on).at(-1) : null); if (on && !end) for (let k = 0; k < 2; k++) bring(on, on.matches('.slplace, .dyday, .dyp') ? 'start' : 'center');   // twice: the bar sticks only once it is scrolled
      else if (b && end) b.scrollTop = b.scrollHeight; else if (b && m) { const n = lines().filter(x => Number(x.dataset.i) <= m.i).at(-1); if (n) for (let k = 0; k < 2; k++) bring(n, 'center'); } else if (b) b.scrollTop = 0; if (here) me.still = b.scrollTop; look();
   }
   const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
@@ -139,12 +149,12 @@ function make(t, $, id, room) {
   const outBtn = $('button', { type: 'button', 'data-storysave': '', onclick: async () => { const { rows } = await account(), w = t.view().game.world, a = document.createElement('a'), url = URL.createObjectURL(new Blob([toStory({ rows, world: w })], { type: 'application/json' })); a.href = url; a.download = `mostly-doomed-story-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); tell('Saved. The names of the characters are in it; nothing the players did not see is.'); } }, 'Save as a file');
   const reading = $('div', { class: 'slread', hidden: '', 'data-storyread': '' }, $('span', {}, 'You are reading a story from a file.'), $('button', { type: 'button', onclick: () => show(null) }, 'Back to this game'));
   const files = $('div', {}, $('div', { class: 'slfile' }, outBtn, $('button', { type: 'button', 'data-storyopen': '', onclick: () => pick.click() }, 'Read one from a file'), pick), told);
-  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn, markBtn), marks, reading);
+  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, logBtn, want, more, mapBtn, markBtn), marks, reading);
   me.node = $('div', { class: 'slbox' }, pane.box, bar, lossy, out, list, files);
   me.count = () => { const n = me.src || me.top < 0 ? 0 : newestRow() - me.top; const say = n > 0 ? 'New ↓' : 'Latest ↓'; more.classList.toggle('fresh', n > 0); if (more.textContent !== say) more.textContent = say; };
   at = me; load(false); return me;
 }
-export const STORYLINE_CSS = MOMENT_CSS + `
+export const STORYLINE_CSS = MOMENT_CSS + SCROLL_CSS + `
 #tabledrawer .slbar{position:sticky;top:-2px;z-index:2;background:var(--gt-card);padding:4px 0 6px;border-bottom:1px solid var(--gt-line)}#tabledrawer .sldepth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #tabledrawer .home .sldepth button{min-height:44px;padding:0 2px;font-size:15px;border-radius:10px}#tabledrawer .home .sldepth [aria-pressed=true]{border-color:#ffd166;color:#ffd166}
 #tabledrawer .slrow{display:flex;gap:6px;margin-top:6px}#tabledrawer .slrow select{flex:1;min-width:0;min-height:44px;font-size:16px}#tabledrawer .home .slrow .tlmore{min-height:44px}#tabledrawer .home .slrow .tlmore{padding:0 8px;min-width:78px;font-size:15px}#tabledrawer .home .slrow .tlmore:not(.fresh){background:none;color:inherit}

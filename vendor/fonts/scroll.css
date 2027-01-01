@@ -1,0 +1,4 @@
+/* MD-279: the letters of the story's scroll, latin subsets, loaded only when it is opened (src/table/scroll.js). SIL Open Font License 1.1: OFL-Alegreya.txt, OFL-UncialAntiqua.txt. */
+@font-face { font-family: 'Alegreya'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(Alegreya-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Alegreya'; font-style: italic; font-weight: 400; font-display: swap; src: url(Alegreya-Italic-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Uncial Antiqua'; font-style: normal; font-weight: 400; font-display: swap; src: url(UncialAntiqua-latin.woff2) format('woff2'); }

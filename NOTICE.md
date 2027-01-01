@@ -9,6 +9,8 @@ The data is in `packs/srd-5.1.pack.json`, the module built from it, `src/pack-sr
 ## Lettering
 
 - Grenze Gotisch, SIL Open Font License 1.1 (`vendor/fonts/OFL-GrenzeGotisch.txt`).
+- Alegreya, SIL Open Font License 1.1 (`vendor/fonts/OFL-Alegreya.txt`).
+- Uncial Antiqua, SIL Open Font License 1.1 (`vendor/fonts/OFL-UncialAntiqua.txt`).
 
 ## Pictures on the tokens
 

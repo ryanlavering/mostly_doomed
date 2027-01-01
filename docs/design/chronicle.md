@@ -55,12 +55,22 @@ The depth is a slider with four stops. Each stop adds rows between the ones alre
 
 | Depth | Shows |
 | --- | --- |
-| 1 Story | milestones only: chapters, story rows, real deaths and returns to life, levels, new heroes, choices of the campaign (MD-268: not who is down, dying or awake again) |
+| 1 Story | the diary on its scroll (below). Counted in lines of the log: milestones only: chapters, story rows, real deaths and returns to life, levels, new heroes, choices of the campaign (MD-268: not who is down, dying or awake again) |
 | 2 Scenes | + one line per fight ("Beat 4 goblins in 5 rounds; Thorn went down"), rests, finds, people met, votes |
 | 3 Turns | + every event of the log |
 | 4 Detail | + rolls and each step |
 
 A single row can be opened further on the spot, without changing the depth of the rest.
+
+### The scroll (MD-279)
+
+The owner chose look A2: a parchment in the dark frame, names in an ink wash, a line of places, fights and finds under each day, clues under a seal, the outcome of a fight before its details, and "we" as the voice.
+
+- `src/table/diary.js` is pure: rows in, blocks out (day, paragraph, clue, fight, death, what was known before). Every sentence carries the number of its row, so the map beside it, the bookmark and playing work as on the log. The wording varies by the row's number, never by chance: a page drawn again reads the same.
+- Told: places (those where nothing happened in one sentence together), who was met, who felled the most, how the fight ended, clues, ends, deaths, levels, people freed or joined, quests, chests, trade, traps, long rests. Left to the log: spells, doors, searches of bodies, walks.
+- A day runs from 5 in the morning, its night from 6 in the evening.
+- `src/table/scroll.js` draws a block. Its two typefaces are fetched only when the scroll is opened.
+- The scroll is always what opens first. **Log** leads to the depths 2 to 4 with their filters, and remembers the last one.
 
 **Filters** go across the depths: story, fights, one character, loot, people, places. A filter dims nothing: it leaves out the rest, and says how many rows it leaves out.
 
