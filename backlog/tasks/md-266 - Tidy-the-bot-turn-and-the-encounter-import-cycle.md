@@ -1,7 +1,7 @@
 ---
 id: MD-266
 title: 'Tidy the bot turn and the encounter import cycle'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-31T00:00:00Z'
 labels:
