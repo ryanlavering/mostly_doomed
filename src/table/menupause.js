@@ -4,7 +4,7 @@ import { sheetId, sheetFolded } from './sheets.js';
 import { isEditing } from '../map/editmode.js';
 
 const KEY = 'md.table.menupause', MARK = 'md.table.menupaused';
-const MENUS = new Set(['menu', 'story', 'help', 'party', 'log', 'maptools', 'shown', 'snaps', 'ask', 'people', 'settings', 'dice', 'world', 'tales', 'quests', 'folk', 'score']);
+const MENUS = new Set(['menu', 'story', 'help', 'party', 'log', 'maptools', 'shown', 'snaps', 'ask', 'people', 'settings', 'dice', 'world', 'tales', 'quests', 'folk', 'score', 'save']);
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch {} };
 export const menuPause = () => read(KEY) === '1';
 export const setMenuPause = on => write(KEY, on ? '1' : '');

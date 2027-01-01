@@ -14,6 +14,8 @@ import { host } from '../table/host.js';
 import { viewByMode } from '../map/layers.js';
 import { bringHabits } from '../table/habits.js';
 import { setDecide } from '../table/decide.js';
+import { saveCopy, copyText } from './saves.js';
+import { download } from './savedlist.js';
 
 const NEW = 'md.play.newgame';
 const get = () => { try { return sessionStorage.getItem(NEW) === '1'; } catch { return false; } };
@@ -161,5 +163,5 @@ export function makeFlow({ packRef }) {
     if (maps.length && !g.map) { const d = el('details', 'smaps'); d.open = mapsOpen; d.addEventListener('toggle', () => { mapsOpen = d.open; }); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
     return card;
   }
-  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, doom, mine, resume, newScene, editParty, toParty, watch, head, party, scene };
+  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, doom, mine, resume, newScene, editParty, save: () => saveCopy(c.table()), saveFile: async () => { const { text, rec } = await copyText(c.table()); download(text, rec); }, toParty, watch, head, party, scene };
 }

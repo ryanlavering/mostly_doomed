@@ -1,6 +1,6 @@
 /* MD-100: saved games. One game is on this device's table at a time (localStorage); the others are records in IndexedDB, which has room for many.
    A record is everything the running game keeps: the table's own save, every key that ends in the game's room, a few keys of the game on the table, the DM's tracker and the characters who are in it.
-   {id, at, name, place, party: [names], maps, fights, level, room, table: text, keys: {key: text}, init, chars: [sheet]}
+   {id, at, name, place, party: [names], maps, fights, level, copy?: saved while the game went on (MD-281), room, table: text, keys: {key: text}, init, chars: [sheet]}
    Putting aside or loading ends in a reload: the page then starts from storage as it always does, and no timer of the old game can write into the new one. */
 import { normalizeCharacter } from '../characters.js';
 import { host } from '../table/host.js';
@@ -32,7 +32,7 @@ export function cleanRecord(o) {
   if (!isObj(o) || !ROOM.test(o.room) || typeof o.table !== 'string') return { error: 'There is no saved game in that file.' };
   let t = null; try { t = JSON.parse(o.table); } catch {} if (!isObj(t) || !isObj(t.meta) || t.meta.roomId !== o.room) return { error: 'That saved game is damaged.' };
   const chars = []; for (const raw of (Array.isArray(o.chars) ? o.chars : []).slice(0, 60)) { const r = normalizeCharacter(raw); if (r && typeof raw.id === 'string' && /^[\w-]{1,80}$/.test(raw.id)) chars.push({ ...r.character, id: raw.id, ...(isObj(raw.temporary) ? { temporary: { room: o.room, at: Date.now(), since: num(raw.temporary.since) } } : {}) }); }
-  return { rec: { id: str(o.id, 40), at: Number.isFinite(o.at) ? o.at : Date.now(), name: str(o.name, 60), place: str(o.place, 40), party: (Array.isArray(o.party) ? o.party : []).slice(0, 12).map(x => str(x, 40)), maps: num(o.maps), fights: num(o.fights), level: num(o.level) || 1, room: o.room, table: o.table,
+  return { rec: { id: str(o.id, 40), at: Number.isFinite(o.at) ? o.at : Date.now(), name: str(o.name, 60), place: str(o.place, 40), party: (Array.isArray(o.party) ? o.party : []).slice(0, 12).map(x => str(x, 40)), maps: num(o.maps), fights: num(o.fights), level: num(o.level) || 1, ...(o.copy === true ? { copy: true } : {}), room: o.room, table: o.table,
     keys: Object.fromEntries(Object.entries(isObj(o.keys) ? o.keys : {}).filter(([k, x]) => keyOfRoom(k, o.room) && typeof x === 'string').slice(0, 80)), init: isObj(o.init) && Array.isArray(o.init.rows) ? o.init : null, chars } };
 }
 /** `rows`: what was written down of that game (MD-263); older versions leave it lying. */
@@ -72,6 +72,15 @@ async function aside(t) {
   if (!rec) throw new Error('nothing to save');
   await store(rec); await flush(); const bag = bagOf(); bag.characters = without(bag.characters || [], room); bag.init = { rows: [], turn: 0, round: 1 }; host().save(); clear(localStorage, room); localStorage.removeItem(HERE); return rec;
 }
+/** MD-281: the game on the table as a record, and the game goes on. */
+async function copyOf(t) {
+  t.persistNow(); const room = t.meta.roomId, at = named(), rec = gather({ storage: localStorage, room, v: t.view(), bag: bagOf(), name: at.room === room ? at.name : '', id: newId() });
+  if (!rec) throw new Error('nothing to save'); await flush(); return { ...rec, copy: true };
+}
+/** Into Saved games, in place of the copy saved before; one that was given a name of its own stays. Returns {at, was: when the one it replaces was saved, or 0}. */
+export async function saveCopy(t) { const rec = await copyOf(t), old = (await all()).filter(r => r.copy && r.room === rec.room && r.name === rec.name); await store(rec); for (const r of old) await drop(r.id); return { at: rec.at, was: old.length ? old[0].at : 0 }; }
+/** As the text of a file: {text, rec}. */
+export async function copyText(t) { const rec = await copyOf(t); return { rec, text: toFile(rec, await readAll(rec.room).catch(() => [])) }; }
 const again = go => { try { sessionStorage.removeItem('md.play.newgame'); sessionStorage.removeItem('md.play.in'); if (go) sessionStorage.setItem('md.save.then', go); } catch {} location.reload(); return new Promise(() => {}); };
 /** Put the running game aside. `then` 'new': the next page goes on to New game; 'doom': to the game that was offered (MD-128). */
 export async function putAside(t, then = '') { try { await aside(t); } catch (e) { console.warn('save game', e); return again('failed'); } return again(then); }
@@ -80,7 +89,7 @@ export async function load(t, id) {
   const c = cleanRecord(await get(id)); if (c.error) return c; const ran = t.active; if (ran) try { await aside(t); } catch (e) { console.warn('save game', e); return again('failed'); }
   const bag = bagOf(), was = bag.characters; bag.characters = together(bag.characters || [], c.rec); bag.init = c.rec.init || { rows: [], turn: 0, round: 1 };
   if (!put(localStorage, c.rec)) { bag.characters = was; bag.init = { rows: [], turn: 0, round: 1 }; return again('full'); }
-  host().save(); try { localStorage.setItem(HERE, JSON.stringify({ room: c.rec.room, name: c.rec.name })); } catch {} await drop(id); return again('play');
+  host().save(); try { localStorage.setItem(HERE, JSON.stringify({ room: c.rec.room, name: c.rec.name })); } catch {} if (!c.rec.copy) await drop(id); return again('play');
 }
 /** What the page before a reload asked for: 'new', 'join', 'play'; 'failed' or 'full' when it did not work; or ''. Once. */
 export function asked() { try { const v = sessionStorage.getItem('md.save.then') || ''; sessionStorage.removeItem('md.save.then'); return v; } catch { return ''; } }

@@ -26,6 +26,7 @@ import { tickSound } from './sound.js';
 import { deviceBox, DEVICE_CSS } from './devicebox.js';   // MD-157
 import { cheer, CHEER_CSS } from './cheer.js';
 import { bugSheet, BUG_CSS } from './bugreport.js';   // MD-200
+import { saveSheet, SAVE_CSS } from './savepane.js';   // MD-281
 import { fillParty, PARTY_SIZE, joinedSheet, anyJoined } from './party.js';
 import { activeKey, isLost } from './encounter.js';
 import { plays } from './now.js';
@@ -57,7 +58,7 @@ export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
 const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'map'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help'], ['bug', 'Report a bug', 'bug']];
 const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
-const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade', familiar: 'Call a familiar' };
+const TITLE = { bug: 'Report a bug', save: 'Save game', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade', familiar: 'Call a familiar' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
 const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade', 'familiar']);
@@ -234,7 +235,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), key === 'maptools' && !isDM ? 'Map' : label);   // MD-215: a player's has the zoom and no clock
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(allowed).slice(0, MAX_MENU).map(entry)),
-    $('div', { class: 'mfoot' }, ...(canFill() ? [$('button', { type: 'button', class: 'mout', 'data-full': '', 'aria-pressed': String(filled()), onclick: () => toggleFull().then(ok => { if (ok) homeSheets(); }) }, filled() ? 'Leave full screen' : 'Full screen')] : []), ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
+    $('div', { class: 'mfoot' }, ...(isDM && nowOpts.flow && Object.keys(g.cards || {}).length ? [$('button', { type: 'button', class: 'mout', 'data-go': 'save', onclick: () => pushSheet('save') }, ...giLabel('journal', 'Save game'))] : []), ...(canFill() ? [$('button', { type: 'button', class: 'mout', 'data-full': '', 'aria-pressed': String(filled()), onclick: () => toggleFull().then(ok => { if (ok) homeSheets(); }) }, filled() ? 'Leave full screen' : 'Full screen')] : []), ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
       ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...giLabel('dice', 'Back to the dice'))] : []),
       ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
       ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : []))];   // PD-476, play.html
@@ -264,6 +265,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     menu: menu(), joined: id === 'joined' ? joinedSheet({ t, g, $ }) : [],
     party: [...B.party, isDM && anyJoined(t, g) ? $('button', { type: 'button', class: 'mi', 'data-tojoined': '', onclick: () => pushSheet('joined') }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi('person', 20)), 'Who joined for this game') : null, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [storySheet(t, $, cur.arg), ...B.rolls] : B.rolls,
     bug: bugSheet({ t, isDM, $, open: id === 'bug' }),
+    save: saveSheet({ $, flow: isDM && nowOpts.flow, open: id === 'save' }),
     dice: id === 'dice' ? [diceBox({ t, $ })] : [],
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [deviceBox({ t, $, isDM }), ...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
@@ -294,7 +296,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + STORYLINE_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + BUG_CSS + `
+export const HOME_CSS = WORLD_CSS + SAVE_CSS + STORYLINE_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + DEVICE_CSS + TIE_CSS + BUG_CSS + `
 #tabledrawer .hdoor{display:none}#tabledrawer [data-mapview]{margin-bottom:8px}#tabledrawer .hsheet [data-mapview] button.small{min-height:44px;font-size:15px}
 @container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
