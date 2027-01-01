@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until, createMap } from './helpers/table.mjs';
 import { makeMap } from '../src/map/grid.js';
-import { tellAll, fightWords, depthFor } from '../src/table/account.js';
+import { tellAll, fightWords, depthFor, depthOf, fateOf } from '../src/table/account.js';
 import { news, knownFrom, spare, EVERY } from '../src/table/chronicle.js';
 
 const base = () => ({ map: { ...makeMap(6, 4), label: 'The mill' }, pos: { 'c:a': { x: 1, y: 1, sz: 1 } }, cards: { u: { card: { cid: 'a', name: 'Ash', cls: 'bard', level: 2 } } }, events: [], walks: [], world: { w: 'w', here: 'n1', places: {} }, clock: { t: 3600 }, combats: 0, enc: { phase: 'free' } });
@@ -54,12 +54,21 @@ const TALE = [row(0, 'place', { name: 'The mill', p: 'a' }), row(1, 'story', { h
   line(8, { k: 'loot', a: 'c:b', w: 'finds 3 gp' }), row(9, 'walk', { w: { key: 'c:a', path: [[1, 1], [2, 1]] } }), row(10, 'place', { name: 'The weir', p: 'b' }), row(11, 'place', { name: 'The mill', p: 'a' })];
 const told = (depth, want) => tellAll(TALE, depth, want).items.map(x => x.t === 'fight' ? 'fight' : (x.t === 'place' ? 'at ' : '') + x.row.i).join(' ');
 test('@quick MD-263: each depth adds rows between the ones that were there and takes none away; a fight is one line first', () => {
-  expect(told(1)).toBe('at 0 1 6 at 10 at 11'); expect(told(2)).toBe('at 0 1 fight 6 8 at 10 at 11'); expect(told(3)).toBe('at 0 1 2 fight 4 5 6 7 8 at 10 at 11'); expect(told(4)).toBe('at 0 1 2 fight 4 5 6 7 8 9 at 10 at 11');
+  expect(told(1)).toBe('at 0 1 at 10 at 11'); expect(told(2)).toBe('at 0 1 fight 8 at 10 at 11'); expect(told(3)).toBe('at 0 1 2 fight 4 5 6 7 8 at 10 at 11'); expect(told(4)).toBe('at 0 1 2 fight 4 5 6 7 8 9 at 10 at 11');
   const { items } = tellAll(TALE, 2), x = items.find(i => i.t === 'fight'); expect(fightWords(x.fight, () => 'Bo')).toEqual({ head: 'Fight against 2 × Rat', tail: '3 rounds, all of them fell, Bo went down' }); expect(x.rows.map(r => r.i)).toEqual([4, 5, 6, 7]); expect(items.at(-1).again).toBe(true);
   expect([depthFor(TALE, 'e4'), depthFor(TALE, 'e2'), depthFor(TALE, 'e8')]).toEqual([3, 3, 2]);
 });
+test('@quick MD-268: the shortest account tells milestones only: deaths, returns to life, new heroes and choices, not who is down or awake again', () => {
+  const at = e => depthOf(line(1, e)), c = 'c:a';
+  for (const w of ['is down and dying', 'is down, dying 2', 'is hurt while down: 1 of 3 failed', undefined]) expect(at({ k: 'down', t: c, w }), String(w)).toBe(3);
+  for (const w of ['is awake again', 'is back on their feet', 'is stabilised', 'is awake again, lying on the ground']) expect(at({ k: 'up', t: c, w }), w).toBe(3);
+  expect(at({ k: 'up', a: c, t: 'c:b' })).toBe(3); expect(at({ k: 'dsave', a: c, n: 4, w: '1 of 3 failed' })).toBe(3); expect(at({ k: 'vote', w: 'Half the party is down: stand or flee?' })).toBe(2);
+  for (const e of [{ k: 'down', t: c, w: 'is killed outright' }, { k: 'down', t: c, w: 'is hurt while down: dead' }, { k: 'down', t: c, w: 'is down, and it is one time too many: dead' }, { k: 'dsave', a: c, n: 2, w: 'dead' }]) { expect(fateOf(e)).toBe('dead'); expect(at(e)).toBe(1); expect(at({ ...e, gone: 1 })).toBe(3); }
+  expect(fateOf({ k: 'down', t: c, w: 'was left behind' })).toBe('left'); expect(at({ k: 'up', t: c, w: 'is brought back to life' })).toBe(1); expect(at({ k: 'down', t: 'm:Rat 1', w: 'is hurt while down: dead' })).toBe(3);
+  expect(at({ k: 'join', a: c })).toBe(1); expect(at({ k: 'join', a: 'n:Ida' })).toBe(3); expect(at({ k: 'vote', w: 'The party decides: go in' })).toBe(1);
+});
 test('@quick MD-263: a filter leaves out the rest, says how much, and keeps the places something happened in', () => {
-  expect(told(2, 'finds')).toBe('at 0 8'); expect(tellAll(TALE, 2, 'finds').out).toBe(2); expect(told(2, 'fights')).toBe('at 0 fight 6'); expect(told(3, 'c:a')).toBe('at 0 2 fight 4'); expect(told(1, 'story')).toBe('at 0 1');
+  expect(told(2, 'finds')).toBe('at 0 8'); expect(tellAll(TALE, 2, 'finds').out).toBe(1); expect(told(2, 'fights')).toBe('at 0 fight'); expect(told(3, 'c:a')).toBe('at 0 2 fight 4'); expect(told(1, 'story')).toBe('at 0 1');
 });
 for (const width of [390, 320]) test(`MD-263 at ${width} px: the book beside the compass opens the account; the depth keeps the place; a filter; a line of the log leads to itself`, async ({ app, page }) => {
   await page.setViewportSize({ width, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=5' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1); await createMap(page);

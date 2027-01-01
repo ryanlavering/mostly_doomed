@@ -1,6 +1,6 @@
 /* MD-263: the story so far: the whole account of the game, oldest first (docs/design/chronicle.md). How much is told is the depth's; what is told, the filter's. It stands still while it is read: what happens meanwhile is counted, and a tap brings it. */
 import { account, newestRow } from './chronicle.js';
-import { DEPTHS, FILTERS, tellAll, depthFor, rowFor, fightWords } from './account.js';
+import { DEPTHS, FILTERS, tellAll, depthFor, rowFor, fightWords, fateOf, fateWords } from './account.js';
 import { lineEl, nameKeys, keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { dmNotes } from './events.js';
@@ -70,6 +70,8 @@ function make(t, $, id, room) {
   function rowEl(r, g, notes) {
     if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
     if (r.k === 'walk') return $('div', { class: 'slwalk', 'data-i': r.i }, `${keyName(g, r.w.key)} ${r.w.dash ? 'dashes' : 'walks'} ${(r.w.path.length - 1) * 5} ft`);
+    const fate = me.depth === 1 && fateOf(r.e);
+    if (fate) return $('div', { class: `jnote slstory${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': fate }, $('p', {}, gi(fate === 'life' ? 'heart' : 'skull', 18), fateWords(fate, keyName(g, r.e.t || r.e.a))));
     const e = r.e, on = r.i === me.on, note = notes[e.id], line = lineEl($, g, e, { cls: e.gone ? 'gone' : '', tag: 'div' }), base = { class: 'tlone' + (on ? ' on' : ''), 'data-full': e.id, 'data-i': r.i };
     if (!e.x && !note) return $('div', base, line);
     return $('details', { ...base, ...(on || me.depth > 3 ? { open: '' } : {}) }, $('summary', {}, line), e.x ? $('div', { class: 'tldice' }, e.x) : null, note ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), note) : null);

@@ -55,8 +55,8 @@ The depth is a slider with four stops. Each stop adds rows between the ones alre
 
 | Depth | Shows |
 | --- | --- |
-| 1 Story | chapters, story rows, deaths and returns, levels, choices |
-| 2 Scenes | + one line per fight ("Beat 4 goblins in 5 rounds; Thorn went down"), rests, finds, people met |
+| 1 Story | milestones only: chapters, story rows, real deaths and returns to life, levels, new heroes, choices of the campaign (MD-268: not who is down, dying or awake again) |
+| 2 Scenes | + one line per fight ("Beat 4 goblins in 5 rounds; Thorn went down"), rests, finds, people met, votes |
 | 3 Turns | + every event of the log |
 | 4 Detail | + rolls and each step |
 

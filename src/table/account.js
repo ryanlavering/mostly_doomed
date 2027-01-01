@@ -2,12 +2,23 @@
 export const DEPTHS = [['story', 'Story'], ['scenes', 'Scenes'], ['turns', 'Turns'], ['detail', 'Detail']];
 export const FILTERS = [['', 'Everything'], ['story', 'The story'], ['fights', 'Fights'], ['finds', 'Finds and rewards'], ['people', 'People met']];
 const hero = k => !!k && k[0] === 'c';
+/** MD-268: what happened to a hero for good: 'dead', 'left' (behind, and so dead), 'life' (brought back), or ''. Down, dying, stable and awake again are not. */
+export function fateOf(e) {
+  if (e.k === 'down' && hero(e.t)) return /\bleft behind$/.test(e.w || '') ? 'left' : /\b(dead|killed outright)$/.test(e.w || '') ? 'dead' : '';
+  if (e.k === 'dsave' && hero(e.a)) return e.w === 'dead' ? 'dead' : '';
+  return e.k === 'up' && hero(e.t) && /\bback to life$/.test(e.w || '') ? 'life' : '';
+}
+/** The same in words for the shortest account. */
+export const fateWords = (fate, name) => `${name} ${{ dead: 'is dead', left: 'was left behind for dead', life: 'is brought back to life' }[fate]}.`;
+/** Of the log, only this is told in the shortest account: a hero's death or return, somebody new, a choice of the campaign. (A new level has a row of its own.) */
+const milestone = e => !!fateOf(e) || e.k === 'join' && hero(e.a) || e.k === 'vote' && !e.a && /^The party decides\b/.test(e.w || '');
 /** From which depth on (1 to 4) a row is told. */
 export function depthOf(r) {
   if (r.k === 'place' || r.k === 'story') return 1; if (r.k !== 'event') return r.k === 'walk' ? 4 : 9;
   const { e } = r;
-  if (e.k === 'down' && hero(e.t) || e.k === 'up' && (hero(e.t) || hero(e.a)) || e.k === 'join' && !(e.a || '').startsWith('m') || e.k === 'vote' && !e.a || /\breach(es)? level \d/.test(e.w || '')) return e.gone ? 3 : 1;
-  if (['move', 'turn', 'story'].includes(e.k)) return 4;   // a line about the story: its own row says it if (e.gone) return 3;
+  if (e.gone) return 3;
+  if (milestone(e)) return 1;
+  if (['move', 'turn', 'story'].includes(e.k)) return 4;   // a line about the story: its own row says it
   return ['rest', 'xp', 'loot', 'vote'].includes(e.k) || (e.k === 'talk' || e.k === 'check') && e.say && e.say.t ? 2 : 3;
 }
 /** Does a row belong to what is asked for? `want`: '' all, one of FILTERS, or the key of a hero. */
