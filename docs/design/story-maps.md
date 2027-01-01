@@ -37,4 +37,4 @@ Only what has happened: `g/saga` (a fact, a gift, a question, what was decided) 
 ## Packs
 `<id>.mdpack`: a mark, a header anybody can read (id, title, teaser, by, version), and the rest scrambled (`src/map/campaignpack.js`). It keeps people from reading the plot by accident; it is no lock. `node scripts/packs/campaign-pack.mjs <campaign folder>` checks a campaign and writes its pack and the list into `src/campaigns/`. No pack there, and the game is the same without.
 
-To try one: menu, Story, Journal, "Story maps (a first try)".
+To try one: menu, Story, Stories to come, "Story maps (a first try)".

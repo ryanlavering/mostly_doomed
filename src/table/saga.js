@@ -35,7 +35,7 @@ export function reduceSaga(g, op, ctx, h) {   // h: {dm, owns}
   switch (op.k) {
     case 'g/saga': {
       if (op.a !== h.dm) return g; if (d.clear === true) { const { saga: _s, ...rest } = g; return g.saga ? rest : g; }
-      if (isObj(d.fact)) { const f = { id: str(d.fact.id, 16), t: str(d.fact.t, 160), from: str(d.fact.from, 40), at: str(d.fact.at, 40) }; if (!ID.test(f.id) || !f.t || s.facts.some(x => x.id === f.id)) return g; return tell(put({ facts: [...s.facts, f].slice(-FACTS_MAX) }), null, { k: 'story', w: `In the journal: ${f.t}` }); }
+      if (isObj(d.fact)) { const f = { id: str(d.fact.id, 16), t: str(d.fact.t, 160), from: str(d.fact.from, 40), at: str(d.fact.at, 40) }; if (!ID.test(f.id) || !f.t || s.facts.some(x => x.id === f.id)) return g; return tell(put({ facts: [...s.facts, f].slice(-FACTS_MAX) }), null, { k: 'story', w: `The party learns: ${f.t}` }); }
       if (isObj(d.ask)) {
         const opts = (Array.isArray(d.ask.opts) ? d.ask.opts : []).slice(0, 4).map(o => ({ id: str(o && o.id, 16), label: str(o && o.label, 30) })), q = str(d.ask.q, 140); if (s.choice || !q || !ID.test(d.ask.id) || opts.length < 2 || opts.some(o => !ID.test(o.id) || !o.label)) return g;
         return tell(put({ choice: { id: d.ask.id, q, opts, votes: {} } }), null, { k: 'talk', w: q });
