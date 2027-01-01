@@ -15,5 +15,7 @@ box=document.createElement('div');box.setAttribute('role','status');box.dataset.
 [['New build: reload',function(){location.reload()}],['\\u2715',function(){no=t;box.remove();box=null},'Not now']].forEach(function(b){var e=document.createElement('button');e.type='button';e.textContent=b[0];if(b[2])e.setAttribute('aria-label',b[2]);e.style.cssText='background:none;border:0;color:#14161a;font:600 15px system-ui;min-height:44px;min-width:44px;padding:0 12px';e.onclick=b[1];box.append(e)});document.body.append(box)}).catch(function(){})}
 setInterval(look,30000);document.addEventListener('visibilitychange',look)})();</script>""" % build
 page = page.replace('<head>', '<head><base href="b/%s/">' % build + shim + (fresh if name == 'main' else ''), 1)
+if 'rel="icon"' not in page:   # a release from before the icon (MD-283): the site's own, from b/<build>/
+    page = page.replace('<title>', '<link rel="icon" href="../../../icon/icon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="../../../icon/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../../icon/touch-180.png"><title>', 1)
 assert '<base ' in page
 sys.stdout.write(page)

@@ -55,6 +55,14 @@ test('@quick MD-124: the guide has an address of its own that outlives a build, 
   expect(await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; await i.decode().catch(() => 0); } await document.fonts.ready; return [[...document.images].filter(i => !i.naturalWidth).map(i => i.src), document.fonts.check("40px 'Grenze Gotisch'")]; })).toEqual([[], true]); expect(bad).toEqual([]);
 });
 
+test('@quick MD-283: every page of the site has its icon, for a tab and for a home screen', async ({ page }) => {
+  for (const at of ['', 'main/', 'guide/']) {
+    await page.goto(base + at);
+    const got = await page.evaluate(async () => Promise.all([...document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]')].map(async l => { const r = await fetch(l.href), i = new Image(); i.src = l.type === 'image/svg+xml' ? 'data:image/svg+xml,' + encodeURIComponent(await r.text()) : URL.createObjectURL(await r.blob()); await i.decode(); return [l.rel, r.status, i.naturalWidth > 0]; })));
+    expect(got, at).toEqual([['icon', 200, true], ['icon', 200, true], ['apple-touch-icon', 200, true]]);
+  }
+});
+
 const bag = (...names) => JSON.stringify({ format: 'pretty-dice-bag', version: 1, sets: [], designs: [], log: [], characters: names.map((name, i) => ({ id: 'id-' + name, name, species: 'Human', class: 'Fighter', level: i + 1, stats: {}, hp: { max: 10, cur: 10 }, items: [] })), packs: [] });
 const seed = (page, data) => page.addInitScript(data => { if (sessionStorage.getItem('seeded')) return; for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); }, data);
 const mine = page => page.evaluate(() => window.__pd.charOps.list().map(c => c.name));

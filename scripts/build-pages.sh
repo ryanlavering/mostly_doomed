@@ -23,8 +23,8 @@ copy() {   # <commit> <name> <build>
 }
 copy "$MAIN" main "main-$(git rev-parse --short "$MAIN")"
 for c in $(git rev-list --first-parent --skip=1 --max-count=$KEEP "$MAIN"); do id="main-$(git rev-parse --short "$c")"; files "$c" "$SITE/main/b/$id" "$id"; done
-# the guide at an address that stays (MD-124): a link inside the game points at one build
-git archive "$MAIN" -- src/guide vendor/fonts | tar -x -C "$SITE" && mkdir -p "$SITE/guide" && cp -R "$SITE"/src/guide/. "$SITE/guide/" && mkdir -p "$SITE/guide/vendor" && cp -R "$SITE/vendor/fonts" "$SITE/guide/vendor/" && rm -rf "$SITE/src" "$SITE/vendor"
+# the guide and the icon (MD-283) at addresses that stay (MD-124): a link inside the game points at one build
+git archive "$MAIN" -- src/guide src/icon vendor/fonts | tar -x -C "$SITE" && mkdir -p "$SITE/guide" && cp -R "$SITE"/src/guide/. "$SITE/guide/" && mkdir -p "$SITE/guide/vendor" && cp -R "$SITE/vendor/fonts" "$SITE/guide/vendor/" && cp -R "$SITE/src/icon" "$SITE/icon" && rm -rf "$SITE/src" "$SITE/vendor"
 sed -i "s#../../vendor/#vendor/#" "$SITE/guide/guide.css"
 ROWS=""
 for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
@@ -36,7 +36,7 @@ done
 LIST="<p>None yet.</p>"; [ -z "$ROWS" ] || LIST="<ul>$ROWS</ul>"
 say=$(git log -1 --format=%s "$MAIN" | sed 's/&/\&amp;/g; s/</\&lt;/g')
 cat > "$SITE/index.html" <<HTML
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mostly Doomed</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mostly Doomed</title><link rel="icon" href="icon/icon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="icon/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon/touch-180.png">
 <style>body{font:17px/1.55 system-ui,sans-serif;background:#14161a;color:#e8e6e1;max-width:620px;margin:0 auto;padding:32px 18px}a{color:#ffd166}.go{display:block;background:#ffd166;color:#14161a;font-weight:700;text-align:center;text-decoration:none;border-radius:10px;padding:14px}small{color:#a3a9b5}h2{font-size:18px;margin-top:32px}</style></head>
 <body><h1>Mostly Doomed</h1><p>A table game for phones: a party, a map, and what lives there.</p>
 <p><a class="go" href="main/">Play the newest build</a></p><p><a href="guide/">How to play</a></p><p><small>Main, $(git rev-parse --short "$MAIN"), $(git log -1 --format=%cd --date=format:'%Y-%m-%d %H:%M %z' "$MAIN"). ${say}.<br>It is ahead of full testing and may break. Characters and tables made there stay on your device.</small></p>
