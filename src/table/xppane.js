@@ -58,7 +58,7 @@ export function tickFx(t, g, me, isDM, pd) {
 /** PD-452: at a Just me table where bots play everyone, the XP of a fight is given by itself after a moment, so that watching goes on; the card can still be used first. A foe with no known XP waits for the person. */
 let offer = { id: '', at: 0 };
 export function tickAward(t, g, solo, wait = 5000) {
-  const w = g.award, out = !!((g.orders || {}).go || {}).dir; if (!w || !solo || (!out && Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c)))) return;   // MD-156: told to leave, they take it with them
+  const w = g.award, out = !!(((g.orders || {}).go || {}).dir || (g.orders || {}).place); if (!w || !solo || (!out && Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c)))) return;   // MD-156: told to leave, they take it with them
   if (offer.id !== w.id) { offer = { id: w.id, at: Date.now() }; return; } if (Date.now() - offer.at < (out ? Math.min(wait, 600) : wait)) return;
   const el = typeof document !== 'undefined' && document.activeElement; if (el && el.closest && el.closest('[data-key="xp"]')) return;
   let pool = []; try { pool = host().monsterPool(); } catch {} const { total, unknown } = foeXp(w.foes, pool, g); if (!unknown.length) t.submit('g/award', { id: w.id, total });

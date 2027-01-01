@@ -13,7 +13,7 @@ import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
 import { sagaHolds } from './saga.js';   // MD-251
-import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain } from './journey.js';
+import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -106,7 +106,7 @@ function walk(t, g, now, rngFor, to = '') {
     let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     const shop = goal && goal.path[0] === dir ? goal : null; if (shop && shop.path.length === 1) shopTrip(t, shop.id);   // MD-108
-    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}${far ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
+    t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${to && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {
@@ -131,12 +131,18 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   tickVeil(g, left, rested, waitK(g));
   if (gotAway(g)) return fled(t, g, now, rngFor, solo);
   through = false; restHere(t, g); if (!solo) return;
-  const go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
+  let go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
+  const aim = !go && g.orders && g.orders.place;   // MD-269: to a place on the world map: a step at a time, each by the next way there
+  if (aim && g.map && g.enc && g.enc.phase === 'free' && !g.enc.defeat) {
+    const r = wayTo(t, aim.id), dir = r && r.path[0]; if (r && !dir) { t.submit('g/order', { k: 'came' }); return; }
+    if (dir && (going(t).startsWith(`to:${dir}|`) || openWays(t, g).some(w => w.dir === dir))) go = { k: 'way', dir }; else if (!dir || done(t, g, now)) { t.submit('g/order', { k: 'came', lost: true }); return; }   // shut in: they look about first
+  }
   if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
-  if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
+  if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (askDeus(t, g)) return; mem = fresh(room); mem.ordered = true; setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
   const head = g.orders && g.orders.head; if (head) { const at = depthNow(t); if (at && (head === 'up' ? at.top : at.end)) { t.submit('g/order', { k: 'there' }); return; } }   // MD-138
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
+    if (mem.ordered && !go) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // MD-269: the order was taken back on the way out: the party stays
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays
     if (g.halt || waits(t) || readers(t).size || undoPending()) return;   // MD-224: nobody is left behind reading
     const to = (on.match(TO) || [])[1] || ''; if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on.replace(TO, '')) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); return; }   // something new on the way out: that comes first

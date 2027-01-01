@@ -55,6 +55,15 @@ test('@quick MD-138: to the surface, or deep: it holds through fights and from p
   let f = red(up, 'g/place', { key: 'm:Orc 1', x: 12, y: 4 }); f = red(f, 'g/init', { rolls: [...[...'abcd'].map((c, i) => ({ key: 'c:' + c, total: 30 - i })), { key: 'm:Orc 1', total: 5 }] }); expect(f.enc.phase).toBe('combat'); expect(f.orders.head).toBe('up'); f = order(f, { k: 'foe', key: 'm:Orc 1' }); expect(orderWords(f)).toBe('Target Orc 1'); expect(orderWords(order(f, { k: 'off', what: 'foe' }))).toBe('To the surface');
 });
 
+test('@quick MD-269: an order for a place on the world map holds through fights and from place to place, until there, lost or taken back', () => {
+  const at = (id, n, kind) => ({ id, place: kind, name: kind, at: [n, 0, 0], enc: '', ways: [] }), g = { ...table(), world: { w: 'a', here: 'p1', places: { p1: at('p1', 0, 'cave'), p2: at('p2', 1, 'street-market') } } }, to = order(g, { k: 'place', id: 'p2' });
+  expect(orderWords(to)).toBe('Go to the street market'); expect(log(to)).toContain('Order: go to the street market.'); for (const id of ['p1', 'p9', 'constructor', 7]) expect(order(g, { k: 'place', id })).toBe(g); expect(order(to, { k: 'place', id: 'p2' })).toBe(to); expect(order(g, { k: 'place', id: 'p2' }, 'ann')).toBe(g);
+  expect(order(to, { k: 'head', to: 'up' }).orders.place).toBe(undefined); expect(order(order(g, { k: 'head', to: 'up' }), { k: 'place', id: 'p2' }).orders.head).toBe(undefined); expect(order(to, { k: 'off', what: 'place' }).orders).toBe(null); expect(orderWords(order(order(to, { k: 'pin', x: 9, y: 4 }), { k: 'off', what: 'go' }))).toBe('Go to the street market');
+  const next = red(red(to, 'g/leave', {}), 'g/map', { enc: encode(makeMap(20, 9)), label: 'U' }); expect(next.orders).toMatchObject({ place: { id: 'p2' }, at: 'U' }); const in2 = red(next, 'g/enc', {});
+  const there = order(in2, { k: 'came' }); expect(there.orders).toBe(null); expect(log(there)).toContain('The party has come to the street market.'); expect(log(order(in2, { k: 'came', lost: true }))).toContain('The party knows no way to the street market from here.'); expect(order(g, { k: 'came' })).toBe(g);
+  let f = red(to, 'g/place', { key: 'm:Orc 1', x: 12, y: 4 }); f = red(f, 'g/init', { rolls: [...[...'abcd'].map((c, i) => ({ key: 'c:' + c, total: 30 - i })), { key: 'm:Orc 1', total: 5 }] }); expect(f.enc.phase).toBe('combat'); expect(orderWords(f)).toBe('Go to the street market');
+});
+
 async function hall(app, page, w = 390, mode = 'auto') {
   await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }

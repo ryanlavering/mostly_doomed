@@ -106,7 +106,7 @@ function sheetCard(t, g, m, { me, isDM, conds, glance = null }) {
 }
 /** What somebody is about, in a few words: from what everybody at the table can see. */
 export function aimOf(g, key) {
-  const e = g.enc, dy = (g.dying || {})[key]; if (dy || !e || e.defeat || isGone(g, key)) return ''; const heard = ['go', 'foe', 'will'].some(k => heeds(g, key, k)) || (g.orders || {}).head ? orderWords(g) : '', load = (g.carry || {})[key];
+  const e = g.enc, dy = (g.dying || {})[key]; if (dy || !e || e.defeat || isGone(g, key)) return ''; const heard = ['go', 'foe', 'will'].some(k => heeds(g, key, k)) || (g.orders || {}).head || (g.orders || {}).place ? orderWords(g) : '', load = (g.carry || {})[key];
   if (load) return `Carries ${load.slice(2)}`.replace(load.slice(2), (Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === load) || { card: { name: 'somebody' } }).card.name);
   if (e.phase === 'combat') { const i = (e.order || []).indexOf(key), n = i < 0 ? -1 : (i - e.turn + e.order.length) % e.order.length; return [n === 0 ? 'Takes a turn' : n === 1 ? 'Is up next' : 'Fights', heard && `order: ${heard}`].filter(Boolean).join(', '); }
   const f = (g.feats || []).find(x => x.ask && x.ask.key === key); if (f) return lookWords(f); if (heard) return `Order: ${heard}`; return (e.queue || []).some(q => q.key === key) ? 'On the way somewhere' : e.phase === 'free' ? 'Looks around' : '';

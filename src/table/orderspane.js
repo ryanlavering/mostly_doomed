@@ -20,7 +20,7 @@ const heeding = (g, pd) => whoIsDeaf(g, k => pd && pd.heed ? pd.heed(k.slice(2))
 export function order(t, g, d) {
   const pd = host(), v = t.view();
   if (visitor(t, g)) return t.submit('g/order', { ...d, who: (v.members.find(x => x.me) || {}).name });
-  return t.submit('g/order', { ...d, ...(['off', 'way', 'head'].includes(d.k) ? {} : { deaf: heeding(g, pd) }) });
+  return t.submit('g/order', { ...d, ...(['off', 'way', 'head', 'place'].includes(d.k) ? {} : { deaf: heeding(g, pd) }) });
 }
 /** Every tick on the table's device: a guest's call is weighed here. */
 export function tickCalls(t, g) {
@@ -59,6 +59,8 @@ export function orderChip($) {
   };
   return el;
 }
+/** MD-269: may the party be sent to a place on the world map from this device? Only where the table runs itself: elsewhere a person moves them. */
+export const maySend = (t, g) => { const v = t.view(); return v.me === (g.dm || v.host) && mayOrder(g, true) && isSolo(t, v); };
 /** The buttons for a tapped square between fights: [{label, d}]: explore there, and leave when a way out is beside it. */
 export function spotOrders(t, g, c) {
   const l = [{ label: 'Explore here', d: { k: 'pin', x: c.x, y: c.y } }]; if (!isSolo(t, t.view())) return l;

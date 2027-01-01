@@ -85,6 +85,8 @@ export function wantedSides(t, shop = null, rng = Math.random) {   // shop: erra
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
 }
 const headOf = g => (g && g.orders && g.orders.head) || '';
+/** MD-269: the way from here to a place of the world, over ways the party has walked: {path: [dir]}, empty when they are there; null when there is none, or this map is not one of the world's. */
+export function wayTo(t, id) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && nearestPlace(w, n.id, x => x === id); }
 /** MD-138: how deep the party is: {top: on the surface, end: nothing is deeper}, or null on a map that is not one of the world's. */
 export function depthNow(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && { top: isSurface(n.place), end: n.at[2] <= BOTTOM }; }
 /** Floors below or above the ground, 0 on a map from elsewhere (MD-139). */

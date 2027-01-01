@@ -1,5 +1,5 @@
 /* MD-59 (owner, 2026-12-24): a word to the party while the bots play it: target this foe, stand, flee, explore over here, leave this way. An order changes what the bots want, not what they may do; whoever is dying still comes first.
-   g.orders = null | {foe?: key, will?: 'stand' | 'flee', go?: {k: 'pin' | 'way', x, y, dir?}, head?: 'up' | 'down' (MD-138: to the surface, or deep; it alone holds from place to place, through fights), rd, at: the map's name, deaf: {foe, will, go: [keys who go their own way this time]}}. Pure (no DOM, no dice: the device that gives the order rolls who listens). */
+   g.orders = null | {foe?: key, will?: 'stand' | 'flee', go?: {k: 'pin' | 'way', x, y, dir?}, head?: 'up' | 'down' (MD-138: to the surface, or deep), place?: {id, name} (MD-269: to a place on the world map; these two hold from place to place, through fights), rd, at: the map's name, deaf: {foe, will, go: [keys who go their own way this time]}}. Pure (no DOM, no dice: the device that gives the order rolls who listens). */
 import { isMonsterKey, isOut, captives } from './encounter.js';
 import { distOf } from './range.js';
 import { startFlight, holdFast, nameOf, wayWords, names } from './flight.js';
@@ -9,6 +9,7 @@ import { entriesOf, guestly } from './owners.js';
 import { seen, kindAt } from '../map/grid.js';
 import { findPath, overlaps } from '../map/path.js';
 import { DIR_WORDS } from '../map/entries.js';
+import { PLACES } from '../map/scenetables.js';
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), fightOn = g => !!(g.enc && g.enc.phase === 'combat');
 const label = g => (g.map && g.map.label) || '';
@@ -34,7 +35,7 @@ const HEAD = { up: 'To the surface', down: 'Go deep' };
 /** The order as a few words, for the chip and the log. */
 export function orderWords(g) {
   const o = g.orders; if (!o) return ''; if (o.go) return o.go.k === 'pin' ? 'Explore there' : o.go.dir.length > 1 ? `Go ${DIR_WORDS[o.go.dir]}` : `Leave ${DIR_WORDS[o.go.dir]}`;
-  return o.will === 'flee' ? 'Flee' : [o.foe && `Target ${o.foe.slice(2)}`, o.will === 'stand' && 'Stand'].filter(Boolean).join(', ') || HEAD[o.head] || '';
+  return o.will === 'flee' ? 'Flee' : [o.foe && `Target ${o.foe.slice(2)}`, o.will === 'stand' && 'Stand'].filter(Boolean).join(', ') || (o.place ? `Go to ${o.place.name}` : HEAD[o.head] || '');
 }
 
 /** MD-129: a guest at a table that runs itself, holding a hero (or their own character): they may call an order as well. */
@@ -48,7 +49,10 @@ const put = (g, kind, val, deaf, words, by = null) => {
   const line = by ? `${by.who} calls: ${words}` : `Order: ${words}`;
   return ideas(tell(n, line + '.', { k: 'vote', w: line }), no);
 };
-const less = (g, kind) => { if (!g.orders || !g.orders[kind]) return g; const { [kind]: _, ...o } = g.orders; return { ...g, orders: o.foe || o.will || o.go || o.head ? o : null }; };
+const less = (g, kind) => { if (!g.orders || !g.orders[kind]) return g; const { [kind]: _, ...o } = g.orders; return { ...g, orders: o.foe || o.will || o.go || o.head || o.place ? o : null }; };
+/** A place on the world map as an order says it: "the street market", or its own name. */
+export const placeWords = p => { const k = PLACES.find(x => x.id === p.place); return k ? `the ${k.name.toLowerCase()}` : p.name || 'that place'; };
+const sights = (g, id) => g.world && typeof id === 'string' && Object.hasOwn(g.world.places, id) && id !== g.world.here ? g.world.places[id] : null;
 /** What a guest may call; never the way out of the scene. */
 const CALLS = { foe: 'foe', stand: 'will', flee: 'will', pin: 'go' };
 /** MD-129: one order for each guest in a round, the last one counts: what they called before, this round, goes. */
@@ -84,9 +88,11 @@ export function reduceOrders(g, op, h) {   // h: {dm}
   if (op.a !== h.dm) return call(g, d, op.a, on);
   switch (d.k) {
     case 'heard': return heard(g, d, on);
-    case 'head': return e.phase === 'free' && Object.hasOwn(HEAD, d.to) && !(g.orders && g.orders.head === d.to) ? put(less(g, 'go'), 'head', d.to, [], d.to === 'up' ? 'go to the surface' : 'go deep') : g;
+    case 'head': return e.phase === 'free' && Object.hasOwn(HEAD, d.to) && !(g.orders && g.orders.head === d.to) ? put(less(less(g, 'go'), 'place'), 'head', d.to, [], d.to === 'up' ? 'go to the surface' : 'go deep') : g;
     case 'there': return g.orders && g.orders.head ? tell(less(g, 'head'), g.orders.head === 'up' ? 'The party is on the surface.' : 'There is nothing deeper than this.', { k: 'vote', w: g.orders.head === 'up' ? 'The party is on the surface' : 'There is nothing deeper than this' }) : g;
-    case 'off': return ['foe', 'will', 'go', 'head'].includes(d.what) ? less(g, d.what) : g.orders ? { ...g, orders: null } : g;
+    case 'place': { const p = sights(g, d.id); if (!p || (g.orders && g.orders.place && g.orders.place.id === d.id)) return g; const name = placeWords(p); return put(less(less(g, 'go'), 'head'), 'place', { id: d.id, name }, [], `go to ${name}`); }   // MD-269: in a fight too; they set out when it is over
+    case 'came': { const p = g.orders && g.orders.place; if (!p) return g; const w = d.lost === true ? `The party knows no way to ${p.name} from here` : `The party has come to ${p.name}`; return tell(less(g, 'place'), `${w}.`, { k: 'vote', w }); }
+    case 'off': return ['foe', 'will', 'go', 'head', 'place'].includes(d.what) ? less(g, d.what) : g.orders ? { ...g, orders: null } : g;
     case 'foe': return typeof d.key === 'string' && mayTarget(g, d.key) && !(g.orders && g.orders.foe === d.key) ? put(g, 'foe', d.key, d.deaf, `all on ${d.key.slice(2)}`) : g;
     case 'stand': return fightOn(g) && !(g.orders && g.orders.will === 'stand') ? put(holdFast(g), 'will', 'stand', d.deaf, 'stand and fight') : g;
     case 'flee': { const at = on && seen(m, { x: d.x, y: d.y, sz: 1 }) && { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, n = fightOn(g) && at ? startFlight(g, at) : g; return n === g ? g : put(less(n, 'foe'), 'will', 'flee', d.deaf, `flee${at.dir ? `, ${wayWords(at).replace('the way ', '').replace('the ', 'to the ')}` : ''}`); }
@@ -99,8 +105,8 @@ export function reduceOrders(g, op, h) {   // h: {dm}
 export function runOrders(was, g) {
   if (g === was || !g.orders) return g; const o = g.orders;
   if (!g.map || !g.enc || g.enc.defeat || o.at !== label(g)) {
-    if (!o.head || (g.enc && g.enc.defeat)) return { ...g, orders: null };
-    return o.foe || o.will || o.go || o.at !== label(g) ? { ...g, orders: { head: o.head, at: label(g), rd: 0, deaf: {} } } : g;   // MD-138: on to the next place with it
+    if (!(o.head || o.place) || (g.enc && g.enc.defeat)) return { ...g, orders: null };
+    return o.foe || o.will || o.go || o.at !== label(g) ? { ...g, orders: { ...(o.place ? { place: o.place } : { head: o.head }), at: label(g), rd: 0, deaf: {} } } : g;   // MD-138: on to the next place with it
   }
   const fight = fightOn(g); let n = g; if (o.foe && !mayTarget(g, o.foe)) n = less(n, 'foe'); if (o.will && !fight) n = less(n, 'will'); if (o.go && g.enc.phase !== 'free') n = less(n, 'go'); return n;
 }
