@@ -107,10 +107,10 @@ export const notThrice = (places, kinds) => { const o = kinds.length > 1 && kind
 /** MD-227: the rooms over a tavern are private: three times in four there is nobody up there to fight. */
 export const quietUp = (from, dir, place, rng = Math.random) => from === 'tavern' && dir === 'up' && place === 'upper-floor' && rng() < .75;
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
-export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
-  const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
+export function beginNext(t, g, rngFor = null, arrive = null, resting = true, far = null) {   // far: takeTrip()'s answer, a place further off than the next (MD-270); arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
+  const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = far ? far.by : arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
   const ahead = by ? by.again && storyAhead(t, by.again) : storyAhead(t); if (ahead) { const ok = beginStoryMap(t, g, ahead.map, by ? { from: by.from, dir: by.dir } : null, rest || false); t.emit('state'); return ok; }   // MD-244: this way leads to the story map they have heard of, and so does the long road
-  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long'); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long', !!far && far.met); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
   const head = g.orders && g.orders.head; if (head && by && by.places) { const l = by.places.filter(p => isSurface(p) === (head === 'up')); if (l.length) by.places = l; }   // MD-138
   const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
   if (stop && by && by.places) by.places = may;

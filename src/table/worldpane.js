@@ -1,14 +1,14 @@
 /* MD-30: the world map. Everybody can open it (a button on the map, the menu); it draws g.world and nothing else, with the place the party is in as the map on the table shows it now.
    One root element for as long as the page lives: a redraw of the table never moves it under a finger. */
 import { fuelCounts } from './lamps.js';
-import { loadWorld, hereIn, nameKnown, shopFor, wayTo } from './journey.js';
+import { loadWorld, hereIn, nameKnown, shopFor, wayTo, isTrip, tripOdds } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { COLORS } from '../map/tiles.js';
-import { publicPlace, stepFrom } from '../map/world.js';
+import { publicPlace, stepFrom, tripRisk } from '../map/world.js';
 import { DIR_WORDS, OPPOSITE } from '../map/entries.js';
 import { decode, kindAt } from '../map/grid.js';
 import { PLACES } from '../map/scenetables.js';
-import { isoLayout, trailOf, pathOf, HALF_W, HALF_H, THICK, A, B } from '../map/isoworld.js';   // MD-263
+import { isoLayout, trailOf, pathOf, between, HALF_W, HALF_H, THICK, A, B } from '../map/isoworld.js';   // MD-263
 import { account, newestRow } from './chronicle.js';
 import { momentOf } from './clock.js';
 import { openSheet, homeSheets } from './sheets.js';
@@ -102,7 +102,7 @@ function drawIso(g, $) {
   for (const [a, b, kind] of l.lines) lines.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: kind }));
   for (const s of l.stubs) lines.append(svg('line', { x1: s.x, y1: s.y, x2: s.x + s.dx * 56, y2: s.y + s.dy * 56, class: 'stub' }));
   const slabs = l.spots.map(s => svg('path', { d: `M${s.x - HALF_W} ${s.y}l${HALF_W} ${HALF_H}l${HALF_W} ${-HALF_H}v${THICK}l${-HALF_W} ${HALF_H}l${-HALF_W} ${-HALF_H}z`, class: 'slab' }));
-  for (const p of pathOf(trail.stops, l.spots)) (p.stairs ? lines : over).append(svg('line', { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, class: 'trail', 'stroke-opacity': (.45 + .55 * p.age).toFixed(2) }));
+  for (const p of pathOf(between(trail.stops, w), l.spots)) (p.stairs ? lines : over).append(svg('line', { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, class: 'trail', 'stroke-opacity': (.45 + .55 * p.age).toFixed(2) }));
   lines.append(...slabs);
   const last = l.spots.find(s => s.p.id === w.here), first = trail.stops[0] && l.spots.find(s => s.p.id === trail.stops[0].id); if (first && first !== last) over.append(svg('circle', { cx: first.x, cy: first.y, r: 5, class: 'start' })); if (last) over.append(svg('circle', { cx: last.x, cy: last.y, r: 7, class: 'party' }));
   const tiles = l.spots.map(({ p, x, y }) => {
@@ -130,10 +130,12 @@ function drawAll(g, $) {
   });
   ui.inner.style.setProperty('--s', ui.s); ui.inner.style.width = at(W); ui.inner.style.height = at(H); ui.inner.replaceChildren(lines, ...marks, ...tiles);
 }
+/** MD-270: what a quick trip is, in a line: "It skips the 4 places between. About 1 chance in 3 to run into somebody on the way." */
+export function tripWords(n, each) { const r = tripRisk(n, each); return `It skips the ${n} places between.${!r ? '' : r > .55 ? ` They will probably run into somebody on the way.` : ` About 1 chance in ${Math.round(1 / r)} to run into somebody on the way.`}`; }
 /** MD-269: "Go here" for a place the party can walk back to; what they are told already can be taken back. */
 function sendRow(g, $, p) {
-  const t = ui.t; if (!t || p.id === g.world.here || !maySend(t, g)) return null; const on = goalOf(g) === p.id; if (!on && !wayTo(t, p.id)) return $('p', { class: 'muted', 'data-nosend': '' }, 'The party knows no way there from here.');
-  return $('div', { class: 'wmsend' }, on ? $('p', {}, 'The party is on its way here.') : null, on ? $('button', { type: 'button', 'data-sendoff': '', onclick: () => order(t, t.view().game, { k: 'off', what: 'place' }) }, 'Take the order back') : $('button', { type: 'button', class: 'primary', 'data-send': '', onclick: () => { if (order(t, t.view().game, { k: 'place', id: p.id })) homeSheets(); } }, gi('flag', 18), ' Go here'));
+  const t = ui.t; if (!t || p.id === g.world.here || !maySend(t, g)) return null; const on = goalOf(g) === p.id, way = on ? null : wayTo(t, p.id), far = way && isTrip(g, way.hops), send = (more, cls, mark, text) => $('button', { type: 'button', class: cls, [mark]: '', onclick: () => { if (order(t, t.view().game, { k: 'place', id: p.id, ...more })) homeSheets(); } }, gi('flag', 18), text); if (!on && !way) return $('p', { class: 'muted', 'data-nosend': '' }, 'The party knows no way there from here.');
+  return $('div', { class: 'wmsend' }, on ? $('p', {}, 'The party is on its way here.') : null, on ? $('button', { type: 'button', 'data-sendoff': '', onclick: () => order(t, t.view().game, { k: 'off', what: 'place' }) }, 'Take the order back') : send({}, 'primary', 'data-send', far ? ' Travel here' : ' Go here'), far ? $('p', { class: 'muted', 'data-trip': '' }, tripWords(way.hops.length - 1, tripOdds(g))) : null, far ? send({ walk: true }, '', 'data-sendwalk', ' Walk, place by place') : null);
 }
 const goalOf = g => ((g.orders || {}).place || {}).id || '';
 function drawOne(g, $) {
@@ -164,7 +166,7 @@ export const WORLD_CSS = `
 #tabledrawer .home .wm .wmbox .wmp.wmiso{transform:matrix(${A},${B},-${A},${B},0,0);border-radius:4px;border-color:#6b7490}#tabledrawer .home .wm .wmbox .wmp.wmhere.wmiso{border-color:#ffd166}
 #tabledrawer .wmiso canvas{filter:brightness(1.5)}#tabledrawer .wminner .wmover{pointer-events:none}#tabledrawer .wminner line.way,#tabledrawer .wminner line.stairs{stroke:#59617a;stroke-width:4}#tabledrawer .wminner line.stairs{stroke-dasharray:3 7}#tabledrawer .wminner line.trail{stroke:#ffb52e;stroke-width:3.5}#tabledrawer .wminner .slab{fill:#2b3140;stroke:#3a4256}#tabledrawer .wminner .start{fill:#0b0c0f;stroke:#ffb52e;stroke-width:3}#tabledrawer .wminner .party{fill:#ffd166;stroke:#0b0c0f;stroke-width:2.5}
 #tabledrawer .wmin{position:absolute;transform:translate(-50%,-4px);max-width:calc(var(--s)*100px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:18px;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}#tabledrawer .wmin.wmsaid{white-space:normal;width:max-content;max-width:calc(var(--s)*150px)}#tabledrawer .wmmk{margin-left:4px;color:#ffd166}#tabledrawer .wmin .gi{position:static;width:14px;height:14px;vertical-align:-2px;margin-right:2px}#tabledrawer .wmfl{position:absolute;transform:translateY(-100%);font-size:14px;color:var(--gt-mut);pointer-events:none}
-#tabledrawer .home .wm .wmbox .wmp.wmgoal{border-color:#7ee0a1;border-style:dashed}#tabledrawer .home .wm .wmbox .wmp.wmheard{border-style:dashed;background:#1b1e27}#tabledrawer .home .wmsend{margin:8px 0}#tabledrawer .home .wmsend button{width:100%}#tabledrawer .wmsend p{margin:0 0 6px}
+#tabledrawer .home .wm .wmbox .wmp.wmgoal{border-color:#7ee0a1;border-style:dashed}#tabledrawer .home .wm .wmbox .wmp.wmheard{border-style:dashed;background:#1b1e27}#tabledrawer .home .wmsend{margin:8px 0}#tabledrawer .home .wmsend button{width:100%}#tabledrawer .wmsend button+p{margin:6px 0}#tabledrawer .wmsend p{margin:0 0 6px}
 #tabledrawer .wmst{position:absolute;right:0;top:0;font-size:14px;line-height:18px;background:#0b0c0fcc;border-radius:4px;padding:0 3px}#tabledrawer .wmq{position:absolute;transform:translate(-50%,-50%);font-size:16px;font-weight:700;color:#e8eaf0;background:#0b0c0f;border-radius:50%;width:20px;line-height:20px;text-align:center;pointer-events:none}
 #tabledrawer .home .wm button{min-height:44px;min-width:44px}#tabledrawer .home .wm .wmbox .wmp{min-height:0;min-width:0}#tabledrawer .wmtabs{flex-wrap:wrap;margin-bottom:6px}#tabledrawer .wmtabs [aria-pressed=true]{border-color:#ffd166}#tabledrawer .wmtools{margin-top:6px}
 #tabledrawer .wmone canvas{display:block;width:min(100%,46vh);margin:8px auto;background:#0b0c0f;border-radius:8px}#tabledrawer .home .wmways button{display:block;width:100%;text-align:left;margin-top:6px}#tabledrawer .wmways p{margin:6px 0 0;padding:10px}

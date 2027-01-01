@@ -13,7 +13,7 @@ import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
 import { sagaHolds } from './saga.js';   // MD-251
-import { wantedSides, heardOf, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
+import { wantedTrip, takeTrip, isTrip, heardOf, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -102,10 +102,11 @@ export function pickSide(want, open, rng = Math.random) { const l = (want || [])
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
     const head = !to && g.orders && g.orders.head, open = openWays(t, g).map(w => w.dir); noteShut(t, open);
-    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, want = to ? [to] : wantedSides(t, goal), side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), side) : null;
+    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, wish = to ? null : wantedTrip(t, goal), want = to ? [to] : wish && wish.sides, side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), side) : null;
     let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
-    mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
-    const shop = goal && goal.path[0] === dir ? goal : null; if (shop && shop.path.length === 1) shopTrip(t, shop.id);   // MD-108
+    mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null, hops: null }; mem.at = now; mem.tries = {};
+    { const o = to && g.orders && g.orders.place, hops = o ? !o.walk && (wayTo(t, o.id) || {}).hops : !to && wish && wish.hops; if (dir && isTrip(g, hops) && hops[0] === dir) mem.plan.hops = hops; }   // MD-270
+    const shop = goal && goal.path[0] === dir ? goal : null; if (shop && (shop.path.length === 1 || mem.plan.hops)) shopTrip(t, shop.id);   // MD-108
     t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far && !heardOf(loadWorld(t)) ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${to && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${!to && !head && !shop && heardOf(loadWorld(t)) ? `, making for ${heardOf(loadWorld(t)).name}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
@@ -116,11 +117,12 @@ function walk(t, g, now, rngFor, to = '') {
   }
   if (motionMode() !== 'off') {   // what is drawn catches up first: everybody walks out, then the curtain, then the next place (it used to cut in while they were still on their way)
     if (busyMs(t) > 0) return;
-    if (!mem.veil) { mem.veil = now; closeVeil('The party moves on'); return; }
+    if (!mem.veil) { mem.veil = now; closeVeil(mem.plan.hops ? 'The party takes the way it knows' : 'The party moves on'); return; }
     if (veiled() && now - mem.veil < FADE_MS) return;
   }
-  const { arrive, exit, dir } = mem.plan; if (exit && dir) markEdge(t, exit, dir); left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
-  if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After ${rulesetOfTable(t.view().game).rest.WORDS[r.kind][1]}` : '';
+  const { arrive, exit, dir, hops } = mem.plan; if (exit && dir) markEdge(t, exit, dir); left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
+  const far = hops && takeTrip(t, hops); if (far) { const now = loadWorld(t).nodes[far.end], name = now.name.split(',')[0].toLowerCase(), text = far.met || far.held ? `They are held up on the way, here: ${name}.` : `They pass ${far.past} places they know.`; t.submit('g/elog', { text }); }
+  if (beginNext(t, t.view().game, rngFor, far ? OPPOSITE[far.dir] : arrive, true, far) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After ${rulesetOfTable(t.view().game).rest.WORDS[r.kind][1]}` : '';
 }
 /** The XP of the last fight is given first (tickAward does it once they are told to leave); where it cannot be worked out, the party does not wait for it for long. */
 let xp = { id: '', at: 0 };

@@ -1,6 +1,6 @@
 # Version 2.0: campaigns and quests (MD-244)
 
-A design note, 2026-12-31. Built so far: story maps with beats and a choice, and packs (story-maps.md). The plots are spoilers and live in a private repository of their own (see "Where campaigns live"); what the owner has to decide is at the end.
+A design note, 2026-12-31. Built so far: story maps with beats and a choice, and packs (story-maps.md); facts, carriers and story maps in the world (below, "As built"). The plots are spoilers and live in a private repository of their own (see "Where campaigns live"); what the owner has to decide is at the end.
 
 Owner, 2026-12-31:
 - "2 is when we start making our own stories within those rules."
@@ -25,6 +25,14 @@ A fact is `{id, says, carriers: […], needs: [fact ids]}`. `says` is one line f
 - **Nudges.** If nothing was learned for some time: after 2 places, the next carrier is laid where it cannot be missed. After 4, a person from the cast comes to the party and says it. This is the rule of today's stories (docs/design/stories.md), one size larger.
 - **Too fast.** At most one new fact in a place. A story map does not open until the party's level is near what it was made for.
 - The six stories of today stay. A campaign may use them as chapters: finishing one gives a fact.
+
+### As built (src/map/plot.js, src/table/campaign.js)
+- In a campaign's file: `facts: [{id, says, needs, by: [carriers]}]`; a carrier is `['note', name, look, text]`, `['who', trade, text]` or `['chapter']` (one of the six stories ended well). A fact may only need facts before it. The pack script wants three carriers for each.
+- `places: [{map, heard, knows: [facts], level}]`: when a story map opens, and what people call it until the party has been there.
+- A new place has the next fact one time in two when no story clue lies there; after 2 places without news always, and by the way in; after 4 a person comes up and says it. What one of the enemies carries is found on the body.
+- What the party has *heard of* is a place of g.world with `heard: true`, two to four steps away on the ground. The party makes for it after shop errands and before its pull to the surface: by the unknown way that ends nearest (`towards`, world.js). After 8 new places, or with no way left, the long road leads there.
+- The campaign is picked at the first place of a new game ("Story"); free play is the default.
+- Not yet: quests, the cast, the end.
 
 ## Story maps and keyframes
 A story map is a sample map (as in src/map/samples.js) with a name, a fixed cast and a list of **beats**:

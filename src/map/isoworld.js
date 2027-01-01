@@ -34,6 +34,15 @@ export function trailOf(rows, world) {
   }
   return { stops, at };
 }
+/** MD-270: the stops with the places a quick trip went past put back in, so that the line follows the ways and does not cut across. */
+export function between(stops, world) {
+  const byAt = new Map(Object.values(world.places).map(p => [p.at.join(), p])), next = p => p.ways.filter(e => e.taken).map(e => byAt.get(stepFrom(p.at, e.dir).join())).filter(Boolean), out = stops.slice(0, 1);
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1].id, b = stops[i].id, seen = new Map([[a, null]]), todo = [a]; while (todo.length && !seen.has(b)) { const x = todo.shift(); for (const n of next(world.places[x])) if (!seen.has(n.id)) { seen.set(n.id, x); todo.push(n.id); } }
+    const way = []; for (let x = seen.get(b); x && x !== a; x = seen.get(x)) way.unshift({ id: x }); out.push(...way, stops[i]);
+  }
+  return out;
+}
 /** The line of the way through the layout: [{x1, y1, x2, y2, age 0 (oldest) to 1, stairs?: from one floor to another, to be drawn behind the slabs}]. Who goes back and forth draws beside the older line, not over it. */
 export function pathOf(stops, spots) {
   const pos = new Map(spots.map(s => [s.p.id, s])), n = stops.length - 1, seen = new Map();

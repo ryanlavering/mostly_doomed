@@ -3,7 +3,7 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -76,20 +76,22 @@ export function errand(t, w = loadWorld(t), local = loadLocal(t)) {
 /** They set out for the shop next door: one of the trips to it. */
 export function shopTrip(t, id) { const w = loadWorld(t); if (!w.key) return; w.trips = { ...w.trips, [id]: ((w.trips || {})[id] || 0) + 1 }; keep(t, w); }
 /** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. After five encounters below ground, mostly what leads up (MD-136). null: this map is not one of the world's; []: everything has been walked. */
-export function wantedSides(t, shop = null, rng = Math.random) {   // shop: errand()'s answer (MD-108)
-  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null;
-  if (shop) return [shop.path[0]];
+export const wantedSides = (t, shop = null, rng = Math.random) => { const r = wantedTrip(t, shop, rng); return r && r.sides; };
+/** The same as {sides, hops: the ways they have walked before that it takes, when it is a longer trip (MD-270)}. */
+export function wantedTrip(t, shop = null, rng = Math.random) {   // shop: errand()'s answer (MD-108)
+  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null; const by = (sides, hops = []) => ({ sides, hops });
+  if (shop) return by([shop.path[0]], shop.path);
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir)), head = headOf(t.view().game);   // MD-138: an order for where to go comes before the party's own wish for daylight
-  const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return rise;
-  const tale = !head && heardOf(w); if (tale) { const path = (w.tale | 0) < TALE_FAR && towards(w, n.id, tale.id, known); return path ? [path[0]] : []; }   // MD-244: no way there, or too long on the way: the long road, which ends there (beginNext)
-  const path = toUnknown(w, n.id, known); if (!path) return [];
-  return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
+  const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return by(rise);
+  const tale = !head && heardOf(w); if (tale) { const path = (w.tale | 0) < TALE_FAR && towards(w, n.id, tale.id, known); return path ? by([path[0]], path.slice(0, -1)) : by([]); }   // MD-244: no way there, or too long on the way: the long road, which ends there (beginNext)
+  const path = toUnknown(w, n.id, known); if (!path) return by([]);
+  return path.length ? by([path[0]], path) : by(known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node));
 }
 const headOf = g => (g && g.orders && g.orders.head) || '';
-/** MD-269: the way from here to a place of the world, over ways the party has walked: {path: [dir]}, empty when they are there; null when there is none, or this map is not one of the world's. */
+/** MD-269: the way from here to a place of the world, over ways the party has walked: {path: [dir], hops: those of them they have walked}, empty when they are there; null when there is none, or this map is not one of the world's. */
 export function wayTo(t, id) {
-  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l), r = n && nearestPlace(w, n.id, x => x === id); if (r || !n || !(w.nodes[id] || {}).story) return r;
-  const path = towards(w, n.id, id, x => knownWays(x, unseenOf(w, x.id, l, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir))); return path && { id, path };   // MD-244: only heard of: that way, as far as they can tell
+  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l), r = n && nearestPlace(w, n.id, x => x === id); if (r || !n || !(w.nodes[id] || {}).story) return r && { ...r, hops: r.path };
+  const path = towards(w, n.id, id, x => knownWays(x, unseenOf(w, x.id, l, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir))); return path && { id, path, hops: path.slice(0, -1) };   // MD-244: only heard of: that way, as far as they can tell
 }
 /* MD-244: a story map the party has heard of is a place of the world with `story` = the map's id until they come there. */
 const TALE_FAR = 8;   // places on the way there before the road simply leads to it
@@ -122,6 +124,14 @@ export function waysFrom(t) {
 export function nextBy(t, dir) {
   const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
   const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id, ...(p.node.story ? { story: p.node.story } : {}) } : { from: n.id, dir, places: p.places };
+}
+/** MD-270: each place between, on a quick trip: the chance that somebody is met there; null when long ways are walked place by place. */
+export const tripOdds = g => ({ ten: .1, five: .2, safe: 0, walk: null })[houseRule(g, 'trips')];
+export const isTrip = (g, hops) => tripOdds(g) !== null && !!hops && hops.length > TRIP_OVER;
+/** The trip over `hops`, as far as it gets: trip()'s answer (world.js) with `by` for the way in, like nextBy(). Enemies still standing in a place hold the party up there for sure. */
+export function takeTrip(t, hops, rng = Math.random) {
+  const w = loadWorld(t), n = hereIn(w, loadLocal(t)), r = n && trip(w, n.id, hops, { each: tripOdds(t.view().game) || 0, rng, busy: id => Object.keys(((w.recs[id] || {}).local || {}).staged || {}).some(k => k[0] === 'm') }); if (!r) return null;
+  const node = w.nodes[r.end]; return { ...r, by: w.recs[node.id] ? { from: r.from, dir: r.dir, node } : { from: r.from, dir: r.dir, places: [node.place], again: node.id } };
 }
 /** MD-156: would this side lead to a place they have come back to twice already since the last new place or fight? */
 export function roundAgain(t, dir) { const w = loadWorld(t), by = nextBy(t, dir), n = t.view().game.combats | 0; return !!(by && by.node) && (w.back || []).filter(([id, at]) => id === by.node.id && at === n).length >= 2; }
@@ -176,8 +186,8 @@ export function stepBack(m, staged, door, rng = Math.random) {
   const at = place(m, near.map(([, p]) => ({ sz: p.sz || 1 })), { x: door.x, y: door.y }, rng, { minFar: DOOR, together: true, taken: Object.values(staged).filter(far) }); return { ...staged, ...Object.fromEntries(near.flatMap(([k, p], i) => at[i] ? [[k, { ...p, x: at[i].x, y: at[i].y }]] : [])) };
 }
 /** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
-export function openPlace(t, via, resting = false) {
+export function openPlace(t, via, resting = false, met = false) {   // met: somebody is there now, whatever the chance was (MD-270)
   const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
-  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; if (r.ran) r.local.staged = stepBack(m, r.local.staged || {}, list[0]); const next = { ...w, back: refill ? [] : [...(w.back || []), [id, t.view().game.combats | 0]].slice(-30), below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
-  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, place: via.node.place };
+  const refill = met || movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; if (r.ran) r.local.staged = stepBack(m, r.local.staged || {}, list[0]); const next = { ...w, back: refill ? [] : [...(w.back || []), [id, t.view().game.combats | 0]].slice(-30), below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
+  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, met, place: via.node.place };
 }

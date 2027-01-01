@@ -97,6 +97,18 @@ export function towards(w, id, target, known = n => n.ways) {
   return best && best.path;
 }
 
+/* MD-270 (owner, 2026-12-31): "if the party chooses to go to a spot on the map that is more than 3 rooms away they may choose to warp there. The chance of a wayward encounter along the way scales regularly with the number of intervening rooms, and the party might be pulled into a transit room if they find monsters." */
+export const TRIP_OVER = 3;
+/** How likely something happens on a trip past `n` places, each with the chance `each`. */
+export const tripRisk = (n, each) => 1 - (1 - each) ** Math.max(0, n);
+/** A trip over `hops` (the sides to go, all walked before): {end: the last place reached, from, dir: the way into it, met: true when they were held up there, past: places passed}. `busy(id)`: enemies still stand there, so nobody gets by. null when the way is broken. */
+export function trip(w, id, hops, { each = .1, busy = () => false, rng = Math.random } = {}) {
+  let at = id; for (const [i, dir] of hops.entries()) {
+    const n = w.nodes[at] && w.nodes[at].taken.includes(dir) && past(w, at, dir).node; if (!n) return null; const last = i === hops.length - 1, held = !last && busy(n.id), met = !last && !held && rng() < each;
+    if (last || held || met) return { end: n.id, from: at, dir, met, held, past: i }; at = n.id;
+  } return null;
+}
+
 /* MD-136 (owner, 2026-12-27): "bias toward going up if they haven't been to the surface in 5 or more encounters (retracing cleared rooms that do not have new monsters does not count)". */
 const UNDER = ['cave', 'mine', 'crypt', 'sewer', 'cellar'], BACK = 12;
 export const LONG_BELOW = 5;

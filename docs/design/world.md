@@ -62,3 +62,10 @@ Opens from a button on the map and from the menu, for everybody. Floors as tabs 
 4. The world map: `g.world` (`src/table/worldstate.js`), the viewer (`src/table/worldpane.js`), `tests/table-worldmap.spec.mjs` (done 2026-12-24).
 5. The scene card's "Way on" row; the world goes to the next DM with the map (whispered: every place, the last 20 as they were left) (done 2026-12-24). Still to see on a real phone.
 6. Old places fill up again (MD-31, done 2026-12-24). Owner: "Yes, quiet until a long rest, then half the time". A place where some of the old monsters are left gets no new ones. New monsters and treasure are one danger level lower (owner, 2026-12-24; below Easy: half of Easy; each prize has a lesser one, and bodies pay by the monster), without a captive. Both are hidden until somebody sees them; nothing tells the players that they are there. House rule: half the time, always, never.
+
+## Quick trips (MD-270)
+Owner, 2026-12-31: "If the party chooses to go to a spot on the map that is more than 3 rooms away they may choose to warp there. The chance of a wayward encounter along the way scales regularly with the number of intervening rooms, and the party might be pulled into a transit room if they find monsters."
+
+- More than three places away, over ways they have walked: **Travel here** on the world map, or **Walk, place by place**. Bots do the same when they turn back a long way by themselves (to a shop, or to the nearest way nobody has taken).
+- Each place between is passed in turn, with the same chance to meet somebody (1 in 10; house rule `trips`). Then they stand in that place, in an ambush. Enemies still standing in a place stop the trip there for sure. What they were told still holds: after the fight they go on.
+- Pure part: `trip`, `tripRisk` in src/map/world.js; the walk out, the curtain and the arrival are those of any other way (onward.js, `beginNext(…, far)`).
