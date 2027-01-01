@@ -81,7 +81,7 @@ Zooming out past the edge of a place shows the world in an isometric view: each 
 
 This is what the compass opens. Everything the flat map can do (floors, names of ways, going back to a place) has to work here too before it becomes the first choice; the flat map stays one tap away.
 
-Drawn from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`): each slab is a button laid on the slant, the lines are SVG. No 3D library. A way between floors runs behind the slabs. The path that grows with the account is drawn beside the timeline (momentpane.js), not here.
+Drawn from `g.world.places`, whose spots are already 3D (`at: [x, y, z]`): each slab is a button laid on the slant, the lines are SVG. No 3D library. The party's way is one thin line between two places, however often they went there, brightest where they went last, and it runs behind the slabs (MD-271: a line for each trip, drawn over them, hid the map). The path that grows with the account is drawn beside the timeline (momentpane.js), not here.
 
 ## Playtests
 

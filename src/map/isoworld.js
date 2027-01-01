@@ -43,12 +43,12 @@ export function between(stops, world) {
   }
   return out;
 }
-/** The line of the way through the layout: [{x1, y1, x2, y2, age 0 (oldest) to 1, stairs?: from one floor to another, to be drawn behind the slabs}]. Who goes back and forth draws beside the older line, not over it. */
+/** The way through the layout: one line for each two places, however often they went between them (MD-271: a line for each trip hid the map): [{x1, y1, x2, y2, n: how often, age: of the last time, 0 (oldest) to 1}], oldest first. Drawn behind the slabs. */
 export function pathOf(stops, spots) {
-  const pos = new Map(spots.map(s => [s.p.id, s])), n = stops.length - 1, seen = new Map();
-  return stops.slice(1).map((b, i) => {
-    const p = pos.get(stops[i].id), q = pos.get(b.id); if (!p || !q) return null; const key = [p.p.id, q.p.id].sort().join(), k = seen.get(key) || 0; seen.set(key, k + 1);
-    const flip = p.p.id < q.p.id ? 1 : -1, dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, off = Math.min(12, 5 * Math.ceil(k / 2)) * (k % 2 ? 1 : -1) * flip, ox = -dy / d * off, oy = dx / d * off;
-    return { x1: p.x + ox, y1: p.y + oy, x2: q.x + ox, y2: q.y + oy, age: n > 1 ? i / (n - 1) : 1, ...(p.p.at[2] === q.p.at[2] ? {} : { stairs: true }) };
-  }).filter(Boolean);
+  const pos = new Map(spots.map(s => [s.p.id, s])), most = stops.length - 2, legs = new Map();
+  stops.slice(1).forEach((b, i) => {
+    const p = pos.get(stops[i].id), q = pos.get(b.id); if (!p || !q) return; const key = [p.p.id, q.p.id].sort().join(), n = ((legs.get(key) || {}).n || 0) + 1;
+    legs.delete(key); legs.set(key, { x1: p.x, y1: p.y, x2: q.x, y2: q.y, n, age: most > 0 ? i / most : 1 });
+  });
+  return [...legs.values()];
 }
