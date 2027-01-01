@@ -47,6 +47,7 @@ export function reduceSaga(g, op, ctx, h) {   // h: {dm, owns}
         return tell(put({ choice: { id: d.ask.id, q, opts, votes: {} } }), null, { k: 'talk', w: q });
       }
       if (typeof d.pick === 'string') { const o = s.choice && s.choice.id === d.id && s.choice.opts.find(x => x.id === d.pick); if (!o) return g; const { choice: _c, ...rest } = s; return tell({ ...g, saga: rest }, null, { k: 'vote', w: `The party decides${d.coin === true ? ', by a coin' : ''}: ${o.label.charAt(0).toLowerCase() + o.label.slice(1)}` }); }
+      if (isObj(d.as)) { const l = Object.entries(d.as).map(([n, k]) => [str(n, 40), str(k, 40)]).filter(([n, k]) => n && k && n !== k && !/^__/.test(n)); if (!l.length) return g; const had = Object.entries(s.as || {}).filter(([n]) => !l.some(([x]) => x === n)); return put({ as: Object.fromEntries([...had, ...l].slice(-FACTS_MAX)) }); }   // MD-285: {name: kind} of those who go by another name
       if (typeof d.gift === 'string') { const label = str(d.gift, 60), key = typeof d.key === 'string' ? d.key : ''; if (!label || !g.pos[key] || key[0] !== 'c') return g; return tell({ ...g, fx: [...g.fx, { id: `${op.a}:${op.s}`, key, kind: 'item', n: 1, label }].slice(-30) }, null, { k: 'loot', a: key, w: `is given ${label}` }); }
       return g;
     }
@@ -125,7 +126,8 @@ function play(t, g, s, r) {
   if (s.leave) { tellFeats(t, l => l.filter(f => f.id !== s.leave)); t.submit('g/feats', { set: true, list: (g.feats || []).filter(f => f.id !== s.leave) }); return true; }
   if (s.fight) {
     const pd = host(), pool = (pd && pd.monsterPool && pd.monsterPool()) || [], I = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] });
-    for (const f of foesFor(s.fight, voices(g).length, levelHere(g))) { const mon = pool.find(m => m.name.toLowerCase() === f.kind.toLowerCase()); if (!mon) continue; const now = t.view().game, name = nextName(f.name, namesInUse(now, I.rows)), at = chestSpot(t, now, f); I.rows = [...(I.rows || []), rowOf(mon, name, houseRule(g, 'mhp') === 'roll')];
+    const foes = foesFor(s.fight, voices(g).length, levelHere(g)), as = Object.fromEntries(foes.filter(f => f.name.toLowerCase() !== f.kind.toLowerCase()).map(f => [f.name, f.kind])); if (Object.keys(as).length) t.submit('g/saga', { as });
+    for (const f of foes) { const mon = pool.find(m => m.name.toLowerCase() === f.kind.toLowerCase()); if (!mon) continue; const now = t.view().game, name = nextName(f.name, namesInUse(now, I.rows)), at = chestSpot(t, now, f); I.rows = [...(I.rows || []), rowOf(mon, name, houseRule(g, 'mhp') === 'roll')];
       if (at) standUp(t, now, 'm:' + name, at); else hideInScene(t, { monsters: [{ key: 'm:' + name, x: f.x, y: f.y, sz: 1 }] }); }
     try { pd.save(); } catch {} return true;
   }

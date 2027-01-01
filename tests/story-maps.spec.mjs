@@ -1,5 +1,6 @@
 // MD-251, MD-254: a story map: beats, a choice, a fight that a choice brings; and campaigns as packs (docs/design/story-maps.md). The campaign here is made up for the tests.
 import { test, expect } from './helpers/app.mjs';
+import { kindName, kindOfName } from '../src/table/kinds.js';
 import { justMe, randomIntoParty } from './helpers/table.mjs';
 import { cleanStoryMap, nextBeat, unfinished, storyRecord, featsOfMap, openTo, foesFor } from '../src/map/storymap.js';
 import { packCampaign, unpackCampaign } from '../src/map/campaignpack.js';
@@ -73,6 +74,13 @@ test('@quick MD-278: the end of a campaign and what they paid come from the DM a
   expect(red({ end })).toBe(true); expect(endOf(g)).toEqual(end); expect(red({ end: { ...end, id: 'rich' } })).toBe(false); expect(endOf(g).id).toBe('poor');
 });
 
+test('@quick MD-285: a foe with a name of its own has the stat block of its kind, by the rules\' tables too; a name stands for one kind on a map', () => {
+  let g = { events: [], fx: [], map: { label: 'x' }, cards: {}, pos: { 'm:Head porter 1': { x: 1, y: 1 } } }; const red = (d, a = 'dm') => { const was = g; g = reduceSaga(g, { k: 'g/saga', d, a, s: 1 }, {}, { dm: 'dm', owns: () => false }); return g !== was; };
+  expect(red({ as: { 'Head porter': 'Bandit Captain' } }, 'a')).toBe(false); for (const as of [{}, { Rat: 'Rat' }, { '': 'Rat' }, { Rat: 5 }]) expect(red({ as }), JSON.stringify(as)).toBe(false);
+  expect(red({ as: { 'Head porter': 'Bandit Captain' } })).toBe(true); expect(kindName(g, 'm:Head porter 1')).toBe('Bandit Captain'); expect(kindOfName(g, 'Goblin 3')).toBe('Goblin'); expect(kindName({}, 'm:constructor 1')).toBe('constructor'); expect(kindName(g, 'm:constructor 1')).toBe('constructor');
+  const two = cleanStoryMap({ ...MAP, beats: [{ id: 'x', when: { enter: true }, do: [{ fight: [{ kind: 'Goblin', name: 'Thief', x: 9, y: 4 }, { kind: 'Orc', name: 'Thief', x: 8, y: 4 }] }] }] }); expect(two.why).toContain('two kinds');
+});
+
 const go = async (app, page, { mode = 'auto', w = 390, map = MAP, coins = 0 } = {}) => {
   await page.setViewportSize({ width: w, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   for (let i = 0; i < 2; i++) { await randomIntoParty(page); await page.waitForFunction(k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
@@ -105,4 +113,12 @@ test('MD-278: they pay all they have and the story ends; the answer they could n
   const r = await game(page, async () => { const t = window.__pdTable, { host } = await import('/src/table/host.js'), S = await import('/src/table/saga.js'), g = t.view().game; return { ops: JSON.stringify([...t.ops.values()].map(o => o.d)), purses: S.voices(g).map(k => host().purseOf(k.slice(2)).cp), paid: g.events.filter(e => /pays the pie bank/.test(e.w || '')).length, room: t.meta.roomId, mood: g.map.mood }; });
   expect(r.ops).not.toMatch(/With a pie|paid-once|has-pie|Nobody reads/); expect(r.purses).toEqual([0, 0]); expect(r.paid).toBe(2); expect(r.mood.floor).toBe('marble'); expect(r.ops, 'one answer: no question').not.toContain('How will you pay');
   expect(await game(page, () => localStorage.getItem('md.table.saga.' + window.__pdTable.meta.roomId))).toContain('paid-once');
+});
+test('MD-285: named foes of a story map strike, resist, hold loot and bring XP like their kind, and Full auto does not wait over XP nobody knows', async ({ app, page }) => {
+  test.setTimeout(60000); await go(app, page, { mode: 'manual' });
+  const r = await page.evaluate(async () => { const t = window.__pdTable, pd = window.__pd, X = await import('/src/table/xppane.js'), pool = pd.monsterPool(), before = [pd.monsterInfo('Pie thief'), X.foeXp(['Pie thief 1'], pool, t.view().game).unknown.length]; t.submit('g/saga', { as: { 'Pie thief': 'Goblin' } }); const g = t.view().game, i = pd.monsterInfo('Pie thief'), gob = pd.monsterInfo('Goblin');
+    return { before, same: JSON.stringify(i) === JSON.stringify(gob), atk: i.attacks.length, save: pd.rollSave('Pie thief', 'dex').ok, xp: X.foeXp(['Pie thief 1', 'Goblin 2'], pool, g), none: pool.some(m => m.name === 'Pie thief') }; });
+  expect(r.before).toEqual([null, 1]); expect(r).toMatchObject({ same: true, save: true, xp: { total: 100, unknown: [] }, none: false }); expect(r.atk).toBeGreaterThan(0);
+  const given = await page.evaluate(async () => { const X = await import('/src/table/xppane.js'), out = [], t = { submit: (k, d) => out.push(d) }, tick = (foes, id, alone) => { const g = { ...window.__pdTable.view().game, award: { id, foes, cids: [], rounds: 1 }, cards: {} }; X.tickAward(t, g, true, 0, alone); X.tickAward(t, g, true, 0, alone); }; tick(['Nobody 1', 'Goblin 1'], 'a', false); tick(['Nobody 1', 'Goblin 1'], 'b', true); tick(['Nobody 1'], 'c', true); return out; });
+  expect(given).toEqual([{ id: 'b', total: 50 }, { id: 'c', dismiss: true }]);
 });

@@ -1,10 +1,11 @@
 /* MD-162: what helps a monster with its saves, by its rules (threat.wards): Magic Resistance, being Brave and the like (advantage), and Legendary Resistance (a failed save is a passed one, a few times a day).
    Only the DM's device asks: it rolls the monsters' saves. On the tracker row, `sure`: how many it has used; that is never shared, players read only that it shrugged one off. */
+import { kindName } from './kinds.js';   // MD-285
 import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isOut } from './encounter.js';
 import { gap, distOf } from './range.js';
 
-const wards = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.wards(k.slice(2).replace(/\s+\d+$/, ''))) || null;
+const wards = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.wards(kindName(g, k))) || null;
 /** MD-192: what a friend close by helps it against: a ghast its ghouls. */
 const lent = (g, k) => !isMonsterKey(k) || !(g.pos || {})[k] ? [] : Object.keys(g.pos).filter(o => o !== k && isMonsterKey(o) && !isOut(g, o)).flatMap(o => { const W = wards(g, o), L = W && W.lends; return L && L.to.includes(k.slice(2).replace(/\s+\d+$/, '')) && gap(g.pos[o], g.pos[k], distOf(g)) <= L.r ? W.against : []; });
 /** Is the area `x` (g.tpl) a spell or the like? What a hero, an ally or the DM's own hand lays is; a monster's breath, hit or death burst is not. */

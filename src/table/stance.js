@@ -7,6 +7,7 @@
    Given (PD-417: the DM allows something and grants advantage): on its next attack, until the end of its next turn.
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
+import { kindName } from './kinds.js';   // MD-285
 import { gap, clear, distOf, coverOf } from './range.js';
 import { marksOn, namesOn, holds, gripOf, swallowsOf } from './conds.js';
 import { deadTag } from './dead.js';
@@ -29,7 +30,7 @@ export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, 
 const put = (g, k, v) => ({...g, enc: {...g.enc, stance: v && Object.keys(v).length ? {...g.enc.stance, [k]: v} : without(g.enc.stance, k)}});
 const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) && !out(g, o));
 /** Does this creature know how to fight recklessly: a monster by its traits, a hero by class and level (MD-190)? */
-const daring = (g, k) => monster(k) ? !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).reckless : k[0] === 'c' && !((g.boons || {})[k] || {}).form && rulesetOfTable(g).turn.reckless(cardOf(g, k).cls, cardOf(g, k).level);
+const daring = (g, k) => monster(k) ? !!(rulesetOfTable(g).threat.knacks(kindName(g, k)) || {}).reckless : k[0] === 'c' && !((g.boons || {})[k] || {}).form && rulesetOfTable(g).turn.reckless(cardOf(g, k).cls, cardOf(g, k).level);
 /** MD-189: can it still choose to this turn (before it has struck)? */
 export const mayReckless = (g, k) => !!g.enc && g.enc.phase === 'combat' && !out(g, k) && daring(g, k) && !stanceOf(g, k).reckless && !((g.enc.acts || {})[k] || {}).action;
 /** The foes with a clear line to this creature: nobody hides from them. */

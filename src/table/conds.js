@@ -1,6 +1,7 @@
 /* PD-421, PD-420: conditions the table itself puts on a creature for the length of a fight: the DM's pick in the fight list, a grapple that comes with a hit, a failed save. Pure (no DOM, no dice).
    They live in g.enc.stance[key].conds = {poisoned: {by, src, save, dc, again}, grappled: {by, dc, ft, also: ['restrained']}, ...}; a sheet or a tracker row keeps its own (stance.js condsIn reads all three).
    A grapple holds as long as the one that holds is up, able to act and within `ft`. `again`: the save is repeated at the end of each of its turns (`on`: that turn has begun, `due`: the card is still to be laid). */
+import { kindName } from './kinds.js';   // MD-285
 import { gap, distOf } from './range.js';
 import { houseRule } from './allow.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -17,7 +18,7 @@ export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).fi
 /** Their names, with what comes along (grappled and restrained). */
 export const namesOn = (g, k) => [...new Set([...((g.pos[k] || {}).in ? (swallowsOf(g, g.pos[k].in) || {}).conds || rulesetOfTable(g).conditions.INSIDE : []), ...Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])]), ...spellConds(g, k)])];   // MD-186: and what comes of being swallowed
 /** MD-186: what the monster swallows or engulfs and how (threat.swallows), or null. */
-export const swallowsOf = (g, by) => (String(by)[0] === 'm' && rulesetOfTable(g).threat.swallows(by.slice(2).replace(/\s+\d+$/, ''))) || null;
+export const swallowsOf = (g, by) => (String(by)[0] === 'm' && rulesetOfTable(g).threat.swallows(kindName(g, by))) || null;
 /** What somebody can break out of with an action: {by, dc}, `gut` when it is a monster's body (MD-187), `str` when only Strength counts. Null for none. */
 export function gripOf(g, k) { const c = marksOn(g, k).grappled; if (c && c.dc) return c; const V = tearable(g, k); if (V) return { dc: V.dc, str: true, spell: V.name }; const by = (g.pos[k] || {}).in, S = by && swallowsOf(g, by); return S && S.esc ? { by, dc: S.esc, gut: true, str: !!S.str, dire: !S.open } : null; }
 /** Whoever `by` holds in a grapple. */

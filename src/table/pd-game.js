@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { kindName } from './kinds.js';   // MD-285
 import { reduceDm, noteMoved } from './standin.js';
 import { runTrail, reduceDeus } from './trail.js';
 import { runTally, cleanTally } from './tally.js';
@@ -73,7 +74,7 @@ const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); re
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
-const flitsBy = (g, k) => isMonsterKey(k) && !!(rulesetOfTable(g).threat.knacks(k.slice(2).replace(/\s+\d+$/, '')) || {}).flyby;   // MD-163: nobody strikes at an owl that flies off
+const flitsBy = (g, k) => isMonsterKey(k) && !!(rulesetOfTable(g).threat.knacks(kindName(g, k)) || {}).flyby;   // MD-163: nobody strikes at an owl that flies off
 export const reactorsFor = (g, key) => flitsBy(g, key) ? [] : Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, ...(rulesetOfTable(g).turn.reactsWithin ? {any: true} : {}), hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || unaware(g, k) || !rulesetOfTable(g).turn.reacts({foe: isMonsterKey(k), name: k.slice(2), cls: (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card) || {}).cls}) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
 /** The same, for a warning before the walk: where only some can strike back, that a foe is one of them is not told beforehand. */
 export const warnedOf = (g, key) => { const l = reactorsFor(g, key); return rulesetOfTable(g).turn.reactsSecret ? l.filter(r => !isMonsterKey(r.key)) : l; };

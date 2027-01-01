@@ -1,5 +1,6 @@
 /* PD-371: monsters that do something when they die. Pure (no DOM). The pack carries no trait text, so the effects are listed here, from the SRD 5.1 stat blocks.
    {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond, mark} instead of damage: the words, and the condition the table keeps. */
+import { kindName } from './kinds.js';   // MD-285
 import { rulesetOfTable } from '../rulesets/table.js';
 import { BOONS } from './boonlist.js';
 export const DEATHS = {
@@ -34,7 +35,7 @@ export function newDeaths(rows, seen) {
   return out;
 }
 /** MD-191: does this creature slip out of the way of such things (Evasion)? */
-export const evasive = (g, k) => { if (!g || !k || (k[0] !== 'm' && k[0] !== 'c')) return false; const c = k[0] === 'c' && (Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)) || {}).card; return !!rulesetOfTable(g).check.evades(k[0] === 'm' ? { name: baseName(k.slice(2)) } : { cls: (c || {}).cls, level: (c || {}).level }); };
+export const evasive = (g, k) => { if (!g || !k || (k[0] !== 'm' && k[0] !== 'c')) return false; const c = k[0] === 'c' && (Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)) || {}).card; return !!rulesetOfTable(g).check.evades(k[0] === 'm' ? { name: kindName(g, k) } : { cls: (c || {}).cls, level: (c || {}).level }); };
 /** What one target (`key`) takes from the rolled damage. */
 export const takes = (e, n, saved, g = null, deg = undefined, key = '') => rulesetOfTable(g).check.takes(e, n, saved, deg, evasive(g, key));
 /** A rolled save (pd.rollSave's answer) as g/tplsave wants it: {ok, n, deg}; `deg` only where the rules know more than passed and failed. */

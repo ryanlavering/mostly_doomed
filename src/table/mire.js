@@ -1,6 +1,7 @@
 /* MD-209: the ground some spells leave behind for as long as their caster concentrates (Web, Entangle): every foot in it costs two, and webs catch whoever walks into them or begins a turn in them.
    g.map.mire = [{id, by, boon, shape, x, y, dir, size, dc?, until, met: {key: turn}}]: public, part of the map, so whoever prices a step (src/map/path.js) knows of it. `met`: who has had the save this turn, or needs none.
    Laid with the spell (g/tpl), ended by g/boon {name, area, end}: with the concentration, the fight or its minute. Rules only, no DOM. */
+import { kindName } from './kinds.js';   // MD-285
 import { inside, clean } from '../map/template.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { areaFor } from './burst.js';
@@ -17,7 +18,7 @@ const turnNo = g => g.enc.round * 100 + g.enc.turn, stuck = (g, k, a) => !!(((g.
 /** Does somebody at `p` ({x, y, sz}) stand in it? */
 export const inMire = (a, p) => { const n = p.sz || 1; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (inside(a, p.x + i + .5, p.y + j + .5)) return true; return false; };
 /** Spiders and their kind walk webs freely, by the rules in play. */
-export const websFree = (g, k) => k[0] === 'm' && rulesetOfTable(g).threat.webs(k.slice(2).replace(/\s+\d+$/, ''));
+export const websFree = (g, k) => k[0] === 'm' && rulesetOfTable(g).threat.webs(kindName(g, k));
 /** Does this one area leave `k` alone? */
 const exempt = (g, k, a) => GROUND[a.boon].r ? (k[0] === 'm') === (a.by[0] === 'm') : !!GROUND[a.boon].catches && websFree(g, k);
 /** The map as `k` walks it: without the areas that do not slow them (MD-234). */

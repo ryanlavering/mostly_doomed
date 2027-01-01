@@ -2,6 +2,7 @@
    The DM's device does it, since monsters' hit points are the DM's. What it needs of a blow comes with the blow: `bane` = this one gets past the trait (fire on a troll, a critical hit on a zombie), `sear` = struck from close by with a melee attack.
    On the tracker row, `grit`: {spent: Relentless is used up, quelled: no healing at the next turn, at: the turn it last healed (or burned those near it)};
    for a hydra (MD-192) {heads: left, lost: since its last turn, cut: {at, n}: the damage of this turn, burnt: no regrowth, mine: its turn is on}. */
+import { kindName } from './kinds.js';   // MD-285
 import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isLost, isOut, activeKey, tidOf } from './encounter.js';
 import { soakOf } from './powers.js';
@@ -12,7 +13,7 @@ import { healRule } from './allow.js';
 import { gap, distOf } from './range.js';
 
 const base = k => k.slice(2).replace(/\s+\d+$/, ''), rowOf = (k, pd) => (((pd && pd.bag && pd.bag.init) || {}).rows || []).find(r => 'm:' + r.name === k);
-const hardy = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.hardy(base(k))) || null;
+const hardy = (g, k) => (isMonsterKey(k) && rulesetOfTable(g).threat.hardy(kindName(g, k))) || null;
 /** The flags a blow carries: {bane?, sear?}. `types`: of its damage; `close`: a melee attack from within 5 ft. */
 export function marks(g, k, types, { crit = false, close = false } = {}) {
   const H = hardy(g, k); if (!H) return {}; const stops = [...((H.holds || {}).not || []), ...((H.heals || {}).not || []), ...((H.heads || {}).not || [])];

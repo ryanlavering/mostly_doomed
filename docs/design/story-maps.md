@@ -25,6 +25,7 @@ A **beat** is `{id, main?, when, do}`. Everything in `when` has to hold:
 MD-278:
 - An answer with `knows` is there only for a party that knows it; nobody is told that there was another. One answer left: no question. One answer at least must always be open.
 - A foe with `heroes` or `level` stands there only for that many heroes, or from that level on. One at least always does.
+- A foe with a `name` of its own has the stat block of its `kind` (MD-285): `g.saga.as` = {name: kind}, sent as the fight begins, read through `src/table/kinds.js`. On one map a name stands for one kind.
 - A `mark` is remembered on the DM's device, for all later maps, and never sent.
 - `end`: the campaign is over (`g.saga.end`). No fact and no place comes any more, and the game goes on.
 - A campaign's place with `first: true` is where a game with that campaign begins.

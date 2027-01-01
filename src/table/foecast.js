@@ -1,5 +1,6 @@
 /* MD-167: monsters cast the spells of their stat block (threat.spells). Slots and daily spells do not come back while the game lasts: a caster rarely lives to see the next day.
    What it has used, and what it concentrates on, is the DM's to know: it is kept on the creature's row of the tracker (`cast`: {level or name: how many}, `holds`: {spell, cond, on, hp}), never in the table's state. */
+import { kindName } from './kinds.js';   // MD-285
 import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isOut } from './encounter.js';
 import { helpless, condsIn } from './stance.js';
@@ -17,7 +18,7 @@ const keep = (key, pd) => { const r = rowOf(key, pd); if (r) return r; if (!loos
 const higher = (s, n) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(s.dmg || ''), k = Math.floor((s.up || 0) * n); if (!m || !k) return s.dmg; const plus = +(m[3] || 0) + (s.plus || 0) * k; return `${+m[1] + k}d${m[2]}${plus ? (plus > 0 ? '+' : '') + plus : ''}`; };
 /** What it can cast now, each with the lowest slot there is for it (`at`) and what that costs (`pay`: '' = nothing). */
 export function foeSpells(g, key, pd) {
-  const S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(key.slice(2).replace(/\s+\d+$/, '')); if (!S) return [];
+  const S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(kindName(g, key)); if (!S) return [];
   const row = keep(key, pd), used = row.cast || {}, out = [];
   for (const s of S.list) {
     if (s.conc && row.holds && (s.boon || !row.holds.boon)) continue;   // MD-231: it lets go of a shield of faith to hold somebody
@@ -35,7 +36,7 @@ export function spendSpell(g, key, s, pd) {
 }
 /** MD-217: the Shield spell, thrown up with the reaction against a hit that it turns into a miss: +5 AC until its next turn. True when it is up. */
 export function throwShield(t, key, pd) {
-  const g = t.view().game, S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(key.slice(2).replace(/\s+\d+$/, '')); if (!S || !S.shield || !mayReact(g, key)) return false;
+  const g = t.view().game, S = isMonsterKey(key) && rulesetOfTable(g).threat.spells(kindName(g, key)); if (!S || !S.shield || !mayReact(g, key)) return false;
   const row = keep(key, pd), used = row.cast || {}, pay = typeof S.shield === 'number' ? (used.Shield | 0) < S.shield && 'Shield' : Object.keys(S.slots).map(Number).sort((a, b) => a - b).find(n => (used[n] | 0) < S.slots[n]);
   if (!pay || !t.submit('g/boon', { key, name: 'shield', on: [key] })) return false; row.cast = { ...used, [pay]: (used[pay] | 0) + 1 }; try { pd.save(); } catch {} return true;
 }

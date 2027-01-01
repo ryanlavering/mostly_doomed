@@ -1,6 +1,7 @@
 /* PD-469: a fallen monster leaves a body; a character on or next to it searches it, once. Pure (no DOM).
    g.bodies = [{id, key, x, y, sz, n, ask?: {id, key}, done?}]: n = the fight it fell in; ask = a search the DM's device has yet to answer. Public, and it never holds what is in it:
    that is rolled on the DM's device when the search is made (tickBodies), from the monster record there, and travels as the find alone. */
+import { kindName } from './kinds.js';   // MD-285
 import { activeKey, isOut, isMonsterKey } from './turns.js';
 import { seen } from '../map/grid.js';
 import { bodyRule } from './allow.js';
@@ -66,7 +67,7 @@ const sent = new Set(), rolled = new Map();   // what a body held is rolled once
 export function tickBodies(t, g, pd, rng = Math.random) {
   for (const b of g.bodies || []) {
     const tag = b.ask && `${(t.meta && t.meta.roomId) || 'x'}|${b.ask.id}|${g.restored ? g.restored.at : ''}|${(g.undone && g.undone.id) || ''}`; if (!tag || sent.has(tag)) continue;
-    const pool = (pd && pd.monsterPool && pd.monsterPool()) || [], find = k => pool.find(m => String(m.name).toLowerCase() === baseName(k).toLowerCase()), mon = find(b.key);
+    const pool = (pd && pd.monsterPool && pd.monsterPool()) || [], find = k => pool.find(m => String(m.name).toLowerCase() === kindName(g, k).toLowerCase()), mon = find(b.key);
     const fight = [...(g.bodies || []).filter(x => x.n === b.n).map(x => x.key), ...(b.n === (g.combats | 0) ? Object.keys(g.pos).filter(isMonsterKey) : [])];   // the leader: the highest challenge rating of that fight, 3 or more
     const cr = mon ? crNum(mon.cr) : 0, leader = cr >= 3 && fight.every(k => crNum((find(k) || {}).cr) <= cr);
     const k = `${(t.meta && t.meta.roomId) || 'x'}|${b.id}`, r = rolled.get(k) || bodyLoot(mon || { name: baseName(b.key), type: '', cr: 0 }, rng, { leader });

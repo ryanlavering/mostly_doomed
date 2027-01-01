@@ -1,5 +1,6 @@
 /* MD-166: what comes from being near a creature, by its rules (threat.auras): a ghast's stench, a medusa's eyes, the dread of a dragon. A save is laid on the table as a turn begins, and resolves itself like the save against a bite (castrun.js).
    Who was asked and who is spared is kept in g.enc.auras (stance.js auraMet), so an undo or a reload asks nobody twice. Only creatures the players can see: anything else would give them away. */
+import { kindName } from './kinds.js';   // MD-285
 import { rulesetOfTable } from '../rulesets/table.js';
 import { isMonsterKey, isLost, isOut, activeKey, tidOf, visibleMonsters } from './encounter.js';
 import { gap, clear, distOf } from './range.js';
@@ -8,7 +9,7 @@ import { marksOn } from './conds.js';
 import { unaware } from './quiet.js';   // MD-171: no dread and no gaze from one that has not noticed them
 import { areaFor } from './burst.js';
 
-const ofThem = (g, m) => rulesetOfTable(g).threat.auras(m.slice(2).replace(/\s+\d+$/, ''));
+const ofThem = (g, m) => rulesetOfTable(g).threat.auras(kindName(g, m));
 /** Who has to save now, and against what: [{key, by, aura}]. Pure. */
 export function aurasDue(g) {
   const k = activeKey(g), out = []; if (!k || !g.map) return out; const at = `${g.combats | 0}|${tidOf(g)}`, spared = `${g.combats | 0}|spared`, foes = visibleMonsters(g).filter(m => !isOut(g, m) && !isLost(g.enc, m) && g.pos[m]);

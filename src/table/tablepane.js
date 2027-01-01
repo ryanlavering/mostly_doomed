@@ -464,7 +464,7 @@ function tick() {
   if (dm === me) tickNewcomers(table, table.view().game, soloNow() && !arriving()).catch(e => console.warn('newcomer', e));   // MD-51
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
-  if (dm === me && !decides(table) && !manual(table)) tickAward(table, g, soloNow());   // PD-452
+  if (dm === me && !decides(table) && !manual(table)) tickAward(table, g, soloNow(), 5000, playsItself(table));   // PD-452
   if (dm === me && soloNow() && !decides(table) && !manual(table)) tickLevels(table, table.view().game, pd());
   tickConc(table, table.view().game, dm === me, pd());   // MD-35
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person

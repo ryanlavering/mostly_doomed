@@ -66,6 +66,7 @@ export function registerGuard(t, pd = host()) {
   ops.setHandGuard({
     table: t,
     rules: () => { try { return (t.active && t.view().game.rules) || ''; } catch { return ''; } },   // whose monsters the host looks up
+    as: () => { try { return (t.active && (t.view().game.saga || {}).as) || null; } catch { return null; } },   // MD-285: and which of them go by another name (kinds.js)
     dropped: id => { try { return t.active ? droppedOf(t.view().game, 'c:' + id) : []; } catch { return []; } },
     check(c, it, patch) {
       if (known) return { ok: true };
