@@ -1,5 +1,5 @@
 /* PD-360: the Award XP card (DM) and the device-side tick that applies XP to characters held by this device. Design: src/table/xp.js. */
-import { kindOfName } from './kinds.js';   // MD-285
+import { kindOfName, plainName } from './kinds.js';   // MD-285
 import { undoPoint } from './undo.js';
 import { host } from './host.js';
 import { share, sharers, XP_MAX } from './xp.js';
@@ -10,7 +10,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 
 const levelsOf = g => Object.values((g && g.cards) || {}).filter(c => !c.away && (!g.award || g.award.cids.includes(c.card.cid))).map(c => Number(c.card.level) || 1);
 /** The XP of the fight's foes: {total, unknown}. How it is counted is the rules' (MD-15). */
-export const foeXp = (foes, pool, g = null) => { const parts = new Set((((host() || {}).bag || {}).init || { rows: [] }).rows.filter(r => r.part).map(r => r.name)); return rulesetOfTable(g).reward.foeXp(foes.filter(f => !parts.has(f)).map(f => kindOfName(g, f)), pool, levelsOf(g)); };   // MD-149: what came off a split ooze brings nothing more
+export const foeXp = (foes, pool, g = null) => { const parts = new Set((((host() || {}).bag || {}).init || { rows: [] }).rows.filter(r => r.part).map(r => r.name)); return rulesetOfTable(g).reward.foeXp(foes.filter(f => !parts.has(f)).map(f => { const k = kindOfName(g, f); return k === plainName(f) ? f : k; }), pool, levelsOf(g)); };   // MD-149: what came off a split ooze brings nothing more
 
 let sure = '';   // the offer the DM tapped Dismiss on once: the second tap gives nobody XP
 /** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */
@@ -59,7 +59,6 @@ export function tickFx(t, g, me, isDM, pd) {
 /** PD-452: at a Just me table where bots play everyone, the XP of a fight is given by itself after a moment, so that watching goes on; the card can still be used first. A foe with no known XP waits for the person. */
 let offer = { id: '', at: 0 };
 export function tickAward(t, g, solo, wait = 5000, alone = false) {   // alone: Full auto, nobody to fill in the XP of a foe that has none known: what is known is given (MD-285)
- 
   const w = g.award, out = !!(((g.orders || {}).go || {}).dir || (g.orders || {}).place); if (!w || !solo || (!out && Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c)))) return;   // MD-156: told to leave, they take it with them
   if (offer.id !== w.id) { offer = { id: w.id, at: Date.now() }; return; } if (Date.now() - offer.at < (out ? Math.min(wait, 600) : wait)) return;
   const el = typeof document !== 'undefined' && document.activeElement; if (el && el.closest && el.closest('[data-key="xp"]')) return;
