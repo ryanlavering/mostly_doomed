@@ -97,6 +97,9 @@ const all = room => IDBKeyRange.bound([room, 0], [room, Infinity]);
 export const readAll = room => run('readonly', s => s.getAll(all(room)));
 export const forget = room => run('readwrite', s => s.delete(all(room))).catch(() => {});
 
+/** Rows out of a file for the game in `room`: they take the place of what is there, unless that is the longer account. */
+export async function bring(room, rows) { const had = await readAll(room); if (!rows.length || (had.length ? had.at(-1).i : -1) >= rows.at(-1).i) return false; await run('readwrite', s => { s.delete(all(room)); for (const r of rows) s.put(r, [room, r.i]); }); return true; }
+
 const TAIL = 400;   // rows kept in memory; the rest is read when somebody opens the account
 const now = { room: '', was: null, known: null, rows: [], n: 0, dirty: new Map(), timer: 0, ready: false, stored: true };
 const lost = (room, e) => { console.warn('chronicle not written', e); if (now.room === room) now.stored = false; };   // the game goes on; the record lasts as long as the page

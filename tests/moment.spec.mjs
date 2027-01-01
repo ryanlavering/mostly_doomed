@@ -2,8 +2,10 @@
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until, createMap } from './helpers/table.mjs';
 import { makeMap, encode } from '../src/map/grid.js';
-import { momentAt, framing } from '../src/table/moment.js';
+import { momentAt, framing, nextStep, stepMs } from '../src/table/moment.js';
 import { news, knownFrom } from '../src/table/chronicle.js';
+import { toStory, fromStory } from '../src/table/storyfile.js';
+import { writeFileSync } from 'node:fs';
 
 const m = makeMap(6, 4); m.cells[5] = 'u'; const enc = encode(m);
 const rows = [{ k: 'place', name: 'The mill', p: 'a' }, { k: 'frame', why: 'came', map: enc, pos: { 'c:a': [1, 1, 1], 'm:Bat 1': [5, 0, 1] }, who: { a: ['Ash', 'bard', 2] } }, { k: 'walk', w: { key: 'c:a', path: [[1, 1], [2, 1], [3, 1]] } }, { k: 'event', f: 1, r: 1, e: { k: 'turn', a: 'c:a' } }, { k: 'frame', f: 1, r: 1, why: 'fight', map: enc, pos: { 'c:a': [3, 1, 1], 'm:Rat 1': [4, 1, 1] }, who: {} },
@@ -45,4 +47,25 @@ for (const width of [390, 320, 1280]) test(`MD-263 at ${width} px: the map goes 
   await map.locator('canvas').click({ position: { x: spot.x, y: spot.y } }); await expect(sheet.locator('[data-storyfilter]')).toHaveValue(key); await expect(sheet.locator('.tlone', { hasText: 'Line 3' })).toHaveCount(0); await map.locator('canvas').click({ position: { x: spot.x - 2 * spot.C, y: spot.y } }); await expect(sheet.locator('[data-storyfilter]')).toHaveValue('');
   expect(await page.locator('#tabledrawer .sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0); const btn = sheet.locator('[data-storymap]'); expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await btn.click(); await expect(map).toBeHidden(); await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('[data-bookbtn]').click(); await expect(sheet.locator('.slbar')).toBeVisible(); await expect(map).toBeHidden(); await btn.click(); await expect(map).toBeVisible();
+});
+test('@quick MD-263: played: pictures and what was taken back pass unseen, over the world only the places count, and it ends', () => {
+  const seen = w => { const l = []; for (let i = -1; (i = nextStep(rows, i, w)) >= 0;) l.push(i / 2); return l; }; expect(seen(false)).toEqual([0, 2, 5, 6, 7, 10]); expect(seen(true)).toEqual([0, 10]);
+  expect(stepMs({ k: 'story', t: 'x'.repeat(900) })).toBe(5000); expect(stepMs(rows[2])).toBeGreaterThanOrEqual(250);
+});
+test('@quick MD-263: a story file comes back as it was; what is not right in one is left out, row by row', () => {
+  const world = { w: 'w', here: 'p1', places: { p1: { id: 'p1', place: 'mill', name: 'The mill', at: [0, 0, 0], enc, ways: [] } } }, whole = rows.map(r => ({ ...r, ...(r.p ? { p: 'p1' } : {}), ...(r.k === 'walk' ? { w: { n: 1, spd: 30, ...r.w } } : {}), ...(r.k === 'event' ? { e: { id: String(r.i), r: 0, tn: 0, ...r.e } } : {}) })), back = fromStory(toStory({ rows: whole, world }));
+  expect(back.rows).toEqual(whole); expect(Object.keys(back.world.places)).toEqual(['p1']); expect(fromStory('nonsense').error).toContain('no story'); expect(fromStory('{"format":"mostly-doomed-story","version":9,"rows":[]}').error).toContain('newer'); expect(fromStory('{"format":"mostly-doomed-story","version":1,"rows":[1]}').error).toContain('empty');
+  const bad = [{ i: 0, k: 'place', name: { a: 1 } }, { i: 1, k: 'frame', why: 'came', map: '9x9:3o', pos: {} }, { i: 2, k: 'walk', w: { key: 'c:a', path: [[0, 0], ['x', 1]] } }, { i: 3, k: 'event', e: { k: 'nothing' } }, { i: 4, k: 'frame', why: 'came', map: enc, kit: '__proto__', pos: { 'c:a': [1, 1, 99], bad: [1, 1, 1], 'm:x': 'here' }, who: { a: [5, 'bard', 'x'] }, more: 1 }, { i: -1, k: 'place' }, { i: 5, k: 'story', how: 'spell', t: 'x' }];
+  expect(fromStory(JSON.stringify({ format: 'mostly-doomed-story', version: 1, rows: bad })).rows).toEqual([{ i: 0, k: 'place', name: '' }, { i: 4, k: 'frame', why: 'came', map: enc, pos: { 'c:a': [1, 1, 1] }, who: { a: ['', 'bard', 1] } }]);
+});
+for (const width of [390, 320, 1280]) test(`MD-263 at ${width} px: it plays from the line on, a scroll stops it; a story goes to a file and is read from it, and the game's own is untouched`, async ({ app, page }) => {
+  test.setTimeout(60000); await scene(app, page, width); await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true })); await page.evaluate(() => localStorage.setItem('md.table.motion', '1')); await page.locator('[data-bookbtn]').click(); const sheet = page.locator('[data-sheet="log"]'), map = sheet.locator('[data-moment]'), play = sheet.locator('[data-storyplay]'), speed = sheet.locator('[data-storyspeed]'), here = () => page.evaluate(() => Number((document.querySelector('.slhere') || { dataset: {} }).dataset.i));
+  await sheet.locator('[data-depth="turns"]').click(); await expect(play).toHaveAccessibleName('Play from here'); await sheet.locator('.tlone', { hasText: 'Rat 1' }).nth(3).click(); const from = await here(); for (const b of [play, speed]) { const r = await b.boundingBox(); expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44); }
+  await speed.click(); await speed.click(); await expect(speed).toHaveText('4×'); await play.click(); await expect(play).toHaveAccessibleName('Stop playing'); await expect.poll(here).toBeGreaterThan(from + 3); await page.screenshot({ path: `test-results/shots/play-${width}.png` });
+  await expect(sheet.locator('.slhere')).toBeInViewport(); await page.locator('#tabledrawer .sbody').evaluate(b => { b.scrollTop -= 90; }); await expect(play).toHaveAccessibleName('Play from here'); const still = await here(); await page.waitForTimeout(700); expect(await here()).toBe(still);
+  await sheet.locator('.tlone', { hasText: 'Line 20' }).click(); await play.click(); await expect(play).toHaveAccessibleName('Play from here', { timeout: 8000 }); await expect(sheet.locator('.slhere')).toContainText('Line 23');   // the end stops it
+  const down = page.waitForEvent('download'); await sheet.locator('[data-storysave]').click(); const file = await (await down).path(), n = await sheet.locator('.tlone').count(); await expect(sheet.locator('[role=status]')).toContainText('names of the characters'); await page.screenshot({ path: `test-results/shots/story-file-${width}.png` });
+  const other = test.info().outputPath('other.json'); writeFileSync(other, toStory({ rows })); const pick = sheet.locator('input[type=file]'); await pick.setInputFiles(other); await expect(sheet.locator('[data-storyread]')).toBeVisible(); await expect(sheet.locator('.slplace').first()).toContainText('The mill'); await expect(sheet.locator('[data-storysave]')).toBeHidden(); await expect(map.locator('.slcap')).toContainText('The weir'); await expect(sheet.locator('.tlone', { hasText: 'Ash' }).first()).toBeVisible(); await page.screenshot({ path: `test-results/shots/story-read-${width}.png` });
+  await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'x', ev: { k: 'talk', w: 'Meanwhile.' } })); await expect(sheet.locator('.tlmore')).toBeHidden(); expect(await page.locator('#tabledrawer .sbody').evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+  await sheet.getByRole('button', { name: 'Back to this game' }).click(); await expect(sheet.locator('.tlone')).toHaveCount(n + 1); await pick.setInputFiles(file); await expect(sheet.locator('.tlone')).toHaveCount(n); await pick.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await expect(sheet.locator('[role=status]')).toContainText('no story in that file');
 });

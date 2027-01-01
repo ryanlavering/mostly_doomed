@@ -6,6 +6,8 @@ import { momentOf } from './clock.js';
 import { dmNotes } from './events.js';
 import { gi } from '../art/icons.js';
 import { momentPane, MOMENT_CSS } from './momentpane.js';
+import { nextStep, stepMs, indexOf } from './moment.js';
+import { toStory, fromStory, BIGGEST } from './storyfile.js';
 
 const KEY = 'md.table.depth', MAP = 'md.table.storymap', PAGE = 200;
 const depthNow = () => { const i = DEPTHS.findIndex(([id]) => id === localStorage.getItem(KEY)); return i < 0 ? 2 : i + 1; };
@@ -23,22 +25,41 @@ function make(t, $, id, room) {
   const want = $('select', { 'data-storyfilter': '', 'aria-label': 'What to show', onchange: ev => { me.want = ev.target.value; ev.target.blur(); whole(); } });
   const body = () => me.node.closest('.sbody');
   /* Step 4: the map shows the line at the reading mark. The mark goes down the page with the scrolling, so the first line and the last are both reached; a tapped line holds it until the next scroll. */
-  const pane = momentPane($, { token: k => { if (k === me.want || !k && me.want[1] !== ':') return; if (k && ![...want.options].some(o => o.value === k)) want.append($('option', { value: k }, keyName(t.view().game, k))); me.want = want.value = k; if (k && me.depth < 3) me.depth = 3; me.near = pane.i; draw(); me.near = undefined; goTo(pane.i); }, place: i => { me.near = i; draw(); me.near = undefined; goTo(i, 'start'); } });
+  const pane = momentPane($, { token: k => { if (k === me.want || !k && me.want[1] !== ':') return; if (k && ![...want.options].some(o => o.value === k)) want.append($('option', { value: k }, keyName(t.view().game, k))); me.want = want.value = k; if (k && me.depth < 3) me.depth = 3; me.near = pane.i; draw(); me.near = undefined; goTo(pane.i); }, place: i => { me.near = i; draw(); me.near = undefined; goTo(i, 'start'); }, world: () => stop() });
+  const game = () => me.src ? me.src.g : t.view().game;   // a story out of a file has its own world, and nobody of this table in it
+  /* Step 5: played from the marked line on. A scroll, a tap on a line or the end stops it. */
+  const SPEEDS = [1, 2, 4], playBtn = $('button', { type: 'button', 'data-storyplay': '', onclick: () => me.play ? stop() : start() }), fast = $('button', { type: 'button', 'data-storyspeed': '', title: 'How fast it plays', onclick: () => { me.speed = SPEEDS[(SPEEDS.indexOf(me.speed) + 1) % 3]; showPlay(); } });
+  const showPlay = () => { playBtn.textContent = me.play ? '❚❚' : '▶'; playBtn.setAttribute('aria-label', me.play ? 'Stop playing' : 'Play from here'); fast.textContent = `${me.speed}×`; fast.setAttribute('aria-label', `Speed: ${me.speed} times`); }; me.speed = 1; showPlay(); pane.box.append($('div', { class: 'slplay' }, playBtn, fast));
+  function stop() { if (!me.play) return; clearTimeout(me.play); me.play = 0; showPlay(); }
+  function start() {
+    if (!me.rows.length) return; let i = pane.i; if (nextStep(me.rows, i, pane.world) < 0) { if (pane.world) i = -1; else { let n = indexOf(me.rows, i); while (n > 0 && me.rows[n].k !== 'place') n--; i = me.rows[n].i - 1; } }   // at the end: this place once more, or the whole way
+    me.play = 1; showPlay(); step(i);
+  }
+  function step(from) {
+    if (!me.play || at !== me || !pane.box.isConnected || !pane.box.offsetParent && !pane.box.clientWidth) return stop(); const i = nextStep(me.rows, from, pane.world); if (i < 0) return stop();
+    const ms = stepMs(me.rows[indexOf(me.rows, i)], pane.world) / me.speed; follow(i); pane.play(me.rows, i, game(), ms); me.play = setTimeout(step, ms, i);
+  }
+  /** The mark on the line for row `i`, and that line in sight. */
+  function follow(i) {
+    if (me.last !== undefined && i > me.last && me.to < me.count1) { me.near = i; draw(); me.near = undefined; } const all = lines(), n = all.filter(x => Number(x.dataset.i) <= i).at(-1) || all[0]; if (!n) return; me.hold = i; me.pick = Number(n.dataset.i); if (me.here !== n) mark(n);
+    const r = n.getBoundingClientRect(), y1 = body().getBoundingClientRect().bottom; if (r.top < pane0() + 4 || r.bottom > y1 - 40) { bring(n, 'center'); bring(n, 'center'); } me.still = body().scrollTop;
+  }
+  const mark = n => { if (me.here) me.here.classList.remove('slhere'); me.here = n; n.classList.add('slhere'); };
   const mapped = () => { try { return localStorage.getItem(MAP) !== 'off'; } catch { return true; } };
-  const mapBtn = $('button', { type: 'button', 'data-storymap': '', title: 'The map as it was at the line you read', onclick: () => { try { localStorage.setItem(MAP, mapped() ? 'off' : 'on'); } catch {} keep(showMap); look(); } }, 'Map');
+  const mapBtn = $('button', { type: 'button', 'data-storymap': '', title: 'The map as it was at the line you read', onclick: () => { try { localStorage.setItem(MAP, mapped() ? 'off' : 'on'); } catch {} stop(); keep(showMap); look(); } }, 'Map');
   const showMap = () => { const on = mapped(); me.node.classList.toggle('mapped', on); pane.box.hidden = !on; mapBtn.setAttribute('aria-pressed', String(on)); };
   const lines = () => [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent), pane0 = () => bar.getBoundingClientRect().bottom;
   function look() {
-    const b = body(); if (!b || !mapped() || !me.rows.length) return; const all = lines(); if (!all.length) return; const y0 = pane0(), y1 = b.getBoundingClientRect().bottom, room = b.scrollHeight - b.clientHeight, y = y0 + 6 + (y1 - y0 - 12) * (room > 1 ? Math.min(1, b.scrollTop / room) : 1);
+    const b = body(); if (!b || me.play || !mapped() || !me.rows.length) return; const all = lines(); if (!all.length) return; const y0 = pane0(), y1 = b.getBoundingClientRect().bottom, room = b.scrollHeight - b.clientHeight, y = y0 + 6 + (y1 - y0 - 12) * (room > 1 ? Math.min(1, b.scrollTop / room) : 1);
     let n = me.pick !== undefined ? all.find(x => Number(x.dataset.i) === me.pick) : null; if (!n) { let lo = 0, hi = all.length - 1; n = all[0]; while (lo <= hi) { const m = (lo + hi) >> 1; if (all[m].getBoundingClientRect().top <= y) { n = all[m]; lo = m + 1; } else hi = m - 1; } }
-    if (me.here !== n) { if (me.here) me.here.classList.remove('slhere'); me.here = n; n.classList.add('slhere'); }
-    const last = room > 1 && b.scrollTop >= room - 1 || room <= 1, i = me.pick === undefined && last && n === all.at(-1) && me.to >= me.count1 && !me.want ? me.top : Number(n.dataset.i); pane.show(me.rows, i, t.view().game);   // at the very end: the latest there is
+    if (me.here !== n) mark(n);
+    const last = room > 1 && b.scrollTop >= room - 1 || room <= 1, i = me.pick === undefined && last && n === all.at(-1) && me.to >= me.count1 && !me.want ? me.top : me.pick !== undefined && me.hold !== undefined ? me.hold : Number(n.dataset.i); pane.show(me.rows, i, game());   // at the very end: the latest there is
   }
   /* Only the page of the account moves: scrollIntoView would push the whole screen as well. */
   const bring = (n, block) => { const b = body(), y0 = pane0(), y1 = b.getBoundingClientRect().bottom, r = n.getBoundingClientRect(); b.scrollTop += r.top - (block === 'start' ? y0 + 6 : Math.max(y0 + 6, (y0 + y1 - r.height) / 2)); };
-  const goTo = (i, block = 'center') => { const n = lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]; if (!n) return; bring(n, block); bring(n, block); me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); };
-  let due = 0; const later = () => { const b = body(); if (b && me.still !== undefined && Math.abs(b.scrollTop - me.still) > 4) me.pick = me.still = undefined; if (!due) due = requestAnimationFrame(() => { due = 0; look(); }); };
-  list.addEventListener('click', ev => { const n = ev.target.closest('[data-i]'); if (!n || ev.target.closest('button')) return; me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); });
+  const goTo = (i, block = 'center') => { const n = lines().filter(x => Number(x.dataset.i) <= i).at(-1) || lines()[0]; if (!n) return; stop(); me.hold = undefined; bring(n, block); bring(n, block); me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); };
+  let due = 0; const later = () => { const b = body(); if (b && me.still !== undefined && Math.abs(b.scrollTop - me.still) > 4) { stop(); me.pick = me.still = me.hold = undefined; } if (!due) due = requestAnimationFrame(() => { due = 0; look(); }); };
+  list.addEventListener('click', ev => { const n = ev.target.closest('[data-i]'); if (!n || ev.target.closest('button')) return; stop(); me.hold = undefined; me.pick = Number(n.dataset.i); me.still = body().scrollTop; look(); });
   /* The row at the top of the page is still there after a change, or the nearest one before it. */
   const keep = fn => {
     const b = body(), y0 = b ? pane0() : 0, first = b && [...list.querySelectorAll('[data-i]')].find(n => n.offsetParent && n.getBoundingClientRect().bottom > y0 + 4), i = first ? Number(first.dataset.i) : -1, dy = first ? first.getBoundingClientRect().top : 0;
@@ -64,30 +85,36 @@ function make(t, $, id, room) {
     return [r.r && me.depth > 2 && !(p && p.f === r.f && p.r === r.r) ? $('div', { class: 'rd' }, `Round ${r.r}`) : null, rowEl(r, g, notes)];
   }
   function draw() {
-    const v = t.view(), g = v.game, notes = v.me === (g.dm || v.host) ? dmNotes(t) : {}, { items, out: n } = tellAll(me.rows, me.depth, me.want), first = x => (x.row || x.fight).i;
+    const v = t.view(), g = game(), notes = !me.src && v.me === (g.dm || v.host) ? dmNotes(t) : {}, { items, out: n } = tellAll(me.rows, me.depth, me.want), first = x => (x.row || x.fight).i;
     for (const b of depths.children) b.setAttribute('aria-pressed', String(b.dataset.depth === DEPTHS[me.depth - 1][0]));
     // a long game is drawn a page at a time, around the row that was asked for, else at its end
     const mark = me.near !== undefined ? items.findLastIndex(x => first(x) <= me.near) : -1; if (mark >= 0) { me.from = Math.max(0, mark - PAGE / 2); me.to = Math.min(items.length, mark + PAGE); } else if (!me.to) { me.to = items.length; me.from = Math.max(0, me.to - PAGE); }
-    me.count1 = items.length; me.to = Math.min(me.to, items.length); me.from = Math.min(me.from, me.to);
+    me.count1 = items.length; me.to = Math.min(me.to, items.length); me.from = Math.min(me.from, me.to); me.last = me.to ? first(items[me.to - 1]) : undefined;
     const page = (label, attr, run) => $('button', { type: 'button', class: 'slpage', [attr]: '', onclick: () => keep(() => { const k = me.near; me.near = undefined; run(); draw(); me.near = k; }) }, label);
     list.replaceChildren(...[me.from ? page(`Earlier (${me.from})`, 'data-earlier', () => { me.from = Math.max(0, me.from - PAGE); }) : null, ...items.slice(me.from, me.to).flatMap((x, i) => itemEl(x, items[me.from + i - 1], g, notes)), me.to < items.length ? page(`Later (${items.length - me.to})`, 'data-later', () => { me.to = Math.min(items.length, me.to + PAGE); }) : null].filter(Boolean));
     if (!items.length) list.append($('p', { class: 'muted' }, me.want ? 'Nothing of that kind so far.' : 'Nothing has happened yet.'));
     out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`; later();
   }
   async function load(end) {
-    const r = await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
+    stop(); const r = me.src || await account(); if (at !== me) return; me.rows = r.rows; me.stored = r.stored; me.top = r.rows.length ? r.rows.at(-1).i : -1;
     const names = new Map(); for (const x of r.rows) if (x.who) for (const [cid, [n]] of Object.entries(x.who)) names.set('c:' + cid, n); nameKeys(names);
     want.replaceChildren(...FILTERS.map(([v, l]) => $('option', { value: v }, l)), ...(names.size ? [$('optgroup', { label: 'One of the heroes' }, ...[...names].map(([k, n]) => $('option', { value: k }, n)))] : [])); want.value = me.want;
     lossy.hidden = r.stored; const here = id && !end ? rowFor(r.rows, id) : null; if (here) { me.on = here.i; me.depth = Math.max(me.depth, depthFor(r.rows, id)); me.near = here.i; }
     if (end) me.to = 0; draw(); me.near = undefined; me.count();
-    showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = undefined; if (here) { me.pick = here.i; }
+    showMap(); const b = body(); if (b && me.heard !== b) { me.heard = b; b.addEventListener('scroll', later, { passive: true }); } if (end) me.pick = me.hold = undefined; if (here) { me.pick = here.i; }
     const on = list.querySelector('.tlone.on, .slstory.on') || (id && id[0] === '#' ? list.querySelector(`[data-i="${me.on}"]`) : null); if (on && !end) for (let k = 0; k < 2; k++) bring(on, on.matches('.slplace') ? 'start' : 'center');   // twice: the bar sticks only once it is scrolled
      else if (b) b.scrollTop = b.scrollHeight; if (here) me.still = b.scrollTop; look();
   }
   const lossy = $('p', { class: 'muted', hidden: '' }, 'This device cannot keep the story: it lasts until the page is closed.');
-  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn));
-  me.node = $('div', { class: 'slbox' }, pane.box, bar, lossy, out, list);
-  me.count = () => { const n = me.top < 0 ? 0 : newestRow() - me.top; more.hidden = !(n > 0); const say = 'New ↓'; if (more.textContent !== say) more.textContent = say; };
+  /* A story as a file: this one out, another one in. What is read from a file is only shown, never put with this game's own. */
+  const told = $('p', { class: 'muted', role: 'status', hidden: '' }), tell = x => { told.textContent = x; told.hidden = !x; }, pick = $('input', { type: 'file', accept: '.json,application/json', hidden: '', 'aria-label': 'A story file', onchange: async () => { const f = pick.files[0]; pick.value = ''; if (!f) return; const r = f.size > BIGGEST ? { error: 'That file is too big for a story.' } : fromStory(await f.text()); if (r.error) return tell(r.error); show({ rows: r.rows, stored: true, g: { cards: {}, world: r.world }, at: r.at }); } });
+  const show = src => { tell(''); me.src = src; me.want = ''; me.near = me.hold = me.pick = undefined; me.open.clear(); reading.hidden = !src; outBtn.hidden = !!src; load(true); };
+  const outBtn = $('button', { type: 'button', 'data-storysave': '', onclick: async () => { const { rows } = await account(), w = t.view().game.world, a = document.createElement('a'), url = URL.createObjectURL(new Blob([toStory({ rows, world: w })], { type: 'application/json' })); a.href = url; a.download = `mostly-doomed-story-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); tell('Saved. The names of the characters are in it; nothing the players did not see is.'); } }, 'Save as a file');
+  const reading = $('div', { class: 'slread', hidden: '', 'data-storyread': '' }, $('span', {}, 'You are reading a story from a file.'), $('button', { type: 'button', onclick: () => show(null) }, 'Back to this game'));
+  const files = $('div', {}, $('div', { class: 'slfile' }, outBtn, $('button', { type: 'button', 'data-storyopen': '', onclick: () => pick.click() }, 'Read one from a file'), pick), told);
+  const bar = $('div', { class: 'slbar' }, depths, $('div', { class: 'slrow' }, want, more, mapBtn), reading);
+  me.node = $('div', { class: 'slbox' }, pane.box, bar, lossy, out, list, files);
+  me.count = () => { const n = me.src || me.top < 0 ? 0 : newestRow() - me.top; more.hidden = !(n > 0); const say = 'New ↓'; if (more.textContent !== say) more.textContent = say; };
   at = me; load(false); return me;
 }
 export const STORYLINE_CSS = MOMENT_CSS + `

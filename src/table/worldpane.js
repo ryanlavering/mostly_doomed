@@ -68,7 +68,7 @@ const mapOf = (g, p) => p.id === g.world.here && g.map ? g.map : p.enc ? decode(
 function build($) {
   const tabs = $('div', { class: 'row wmtabs', role: 'group', 'aria-label': 'Floors' }), box = $('div', { class: 'wmbox', tabindex: '0', role: 'group', 'aria-label': 'World map: drag to look around, pinch or use the buttons to zoom' }), inner = $('div', { class: 'wminner' }); box.append(inner);
   const btn = (label, name, fn) => $('button', { type: 'button', 'aria-label': name, onclick: fn }, label);
-  const flip = $('button', { type: 'button', 'data-worldview': '', onclick: () => { try { localStorage.setItem(VIEW, slanted() ? 'flat' : 'above'); } catch {} ui.sig = ''; ui.draw(); center(); } });
+  const flip = $('button', { type: 'button', 'data-worldview': '', onclick: () => { ui.flat = !ui.flat; ui.sig = ''; ui.draw(); center(); } });
   const tools = $('div', { class: 'row wmtools' }, btn('−', 'Zoom out', () => zoom(ui.s / 1.3)), btn('+', 'Zoom in', () => zoom(ui.s * 1.3)), btn('Here', 'Show where the party is', () => { ui.z = null; ui.sig = ''; ui.draw(); center(); }), flip);
   const need = $('p', { class: 'muted', 'data-wmneed': '', hidden: '' }), all = $('div', { class: 'wmall' }, tabs, box, tools, need), one = $('div', { class: 'wmone' }), root = $('div', { class: 'wm' }, all, one);
   let from = null, moved = 0, two = null; const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
@@ -80,7 +80,7 @@ function build($) {
   box.addEventListener('touchstart', e => { two = e.touches.length === 2 ? { d: apart(e), s: ui.s } : null; }, { passive: true });
   box.addEventListener('touchmove', e => { if (!two || e.touches.length !== 2) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoom(two.s * apart(e) / two.d, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top); }, { passive: false });
   box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoom(ui.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-  return { root, all, one, flip, rows: null, readTo: -1, need, tabs, box, inner, s: 1, z: null, sel: '', sig: '', oneSig: '', on: false };
+  return { root, all, one, flip, flat: false, rows: null, readTo: -1, need, tabs, box, inner, s: 1, z: null, sel: '', sig: '', oneSig: '', on: false };
 }
 /** Zoom, with the spot at (x, y) of the box staying where it is. */
 function zoom(s, x = ui.box.clientWidth / 2, y = ui.box.clientHeight / 2) {
@@ -90,7 +90,7 @@ function center() { const h = ui.inner.querySelector('.wmhere') || ui.inner.quer
 const NS = 'http://www.w3.org/2000/svg', svg = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 const at = v => `calc(var(--s)*${Math.round(v * 10) / 10}px)`, mid = v => PAD + TILE / 2 + v * STEP;
 
-const VIEW = 'md.table.worldview', slanted = () => { try { return localStorage.getItem(VIEW) !== 'flat'; } catch { return true; } };
+const slanted = () => !ui.flat;   // owner, 2026-12-31: flat is for this look only; the compass always opens the slanted one
 /** The record is read when the map opens and when it has grown by a place. */
 async function readTrail() { const n = ui.reads = (ui.reads || 0) + 1, r = await account(); if (n !== ui.reads) return; ui.rows = r.rows; ui.readTo = newestRow(); if (ui.on) { ui.sig = ui.oneSig = ''; ui.draw(); } }
 /** MD-263: the world from above. Slabs are buttons laid on the slant, so a tap goes by what one sees. */
@@ -113,7 +113,7 @@ function drawIso(g, $) {
   ui.inner.style.setProperty('--s', ui.s); ui.inner.style.width = at(l.W); ui.inner.style.height = at(l.H); ui.inner.replaceChildren(lines, ...tiles, over, ...names, ...floors);
 }
 function drawAll(g, $) {
-  const iso = slanted(); ui.flip.textContent = iso ? 'Flat map' : 'From above'; if (iso) return drawIso(g, $);
+  const iso = slanted(); ui.flip.textContent = iso ? 'Flat map' : '3D map'; if (iso) return drawIso(g, $);
   const w = g.world, floors = floorsOf(w), home = w.places[w.here], z = ui.z !== null && floors.includes(ui.z) ? ui.z : home ? home.at[2] : floors.includes(0) ? 0 : floors[0], sig = JSON.stringify([w.w, w.here, z, Object.values(w.places).map(p => [p.id, p.enc.length, p.ways])]);
   if (sig === ui.sig && ui.map === g.map) return; ui.sig = sig; ui.map = g.map;
   ui.tabs.hidden = floors.length < 2; ui.tabs.replaceChildren(...floors.map(f => $('button', { type: 'button', 'aria-pressed': String(f === z), onclick: () => { ui.z = f; ui.draw(); center(); } }, floorName(f) + (home && home.at[2] === f && floors.length > 1 ? ' •' : ''))));
@@ -141,7 +141,7 @@ export function shopLine(t, g) {
 }
 /** The sheet's body. `open`: it is on screen now. */
 export function worldSheet({ t, g, $, open }) {
-  if (!open || !g.world || !Object.keys(g.world.places).length) { if (ui) { ui.on = false; ui.sel = ''; ui.z = null; ui.sig = ui.trailSig = ''; } return open ? [$('p', { class: 'muted' }, 'No journey yet: roll a scene, and the places the party comes to are drawn here.')] : []; }
+  if (!open || !g.world || !Object.keys(g.world.places).length) { if (ui) { ui.on = ui.flat = false; ui.sel = ''; ui.z = null; ui.sig = ui.trailSig = ''; } return open ? [$('p', { class: 'muted' }, 'No journey yet: roll a scene, and the places the party comes to are drawn here.')] : []; }
   if (!ui) ui = build($); ui.draw = () => { const G = ui.g; if (ui.sel && !G.world.places[ui.sel]) ui.sel = ''; ui.all.hidden = !!ui.sel; ui.one.hidden = !ui.sel; if (ui.sel) drawOne(G, $); else drawAll(G, $); }; ui.g = g; ui.draw(); const need = t ? shopLine(t, g) : ''; if (ui.need.textContent !== need) { ui.need.textContent = need; ui.need.hidden = !need; }
   if (!ui.on) { ui.on = true; requestAnimationFrame(center); } return [ui.root];
 }

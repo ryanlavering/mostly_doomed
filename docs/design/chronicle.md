@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away and stays chosen). Step 4 (the map of the moment beside the timeline, src/table/moment.js and momentpane.js). The Journal page stays until the story maps list has a new home.
+Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away, for that look only). Step 4 (the map of the moment beside the timeline, src/table/moment.js and momentpane.js). Step 5 (playing it, src/table/storyline.js; files, src/table/storyfile.js; the long test games save one). The Journal page stays until the story maps list has a new home.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -12,7 +12,7 @@ Owner, later the same day, on where it lives: the map button on the main screen 
 | --- | --- | --- |
 | Running log | always on the main screen | the newest lines, at the depth Turns |
 | Timeline | the book, beside the compass | the whole account, with depths and filters |
-| World map | the compass | the world from above with the party's path; a switch, remembered, shows the flat map of today instead |
+| World map | the compass | the world from above with the party's path; a switch shows the flat map instead, until the sheet is closed |
 
 No view keeps a list of its own: all three read the record. The record in memory comes first and storage second, so the log works where nothing can be stored. A device that joins or reloads fills it from `g.events` before the first draw. A line that waits for its blow on the board, or is struck out by Undo, does so in the view, by the row's id.
 
@@ -47,7 +47,7 @@ Rules:
 - **On each device, by itself.** Not an op and not in the snapshot sent to others: every device sees the same public state and writes its own. Who joins late has the account from then on; sending the earlier part along is a later step.
 - **In IndexedDB** (database `mostlydoomed.chronicle`, a row under room and number), because localStorage is shared by everything and small. When it cannot be written the game goes on without it, and the page says so.
 - **Bounded.** Measured at the fastest speed, where most happens: about 600 rows and 105 KB in 110 seconds, so some 3 MB an hour; at normal speed far less. A game keeps at most 24,000 rows. Past that the oldest walks go first, then the frames within a fight, steps, other lines of the log and the remaining frames; chapters and story stay.
-- **Saved games** keep theirs on the device; deleting a game deletes it, and a new game at the same table starts a new one. A game saved to a file does not carry it yet (step 5).
+- **Saved games** keep theirs on the device; deleting a game deletes it, and a new game at the same table starts a new one. A game saved to a file carries it; loaded elsewhere it is taken over unless that device has the longer account of the same game. Deleting one copy of a game leaves the story while another copy is there.
 
 ## One account, four depths
 
@@ -73,7 +73,7 @@ Phone: the account below, a map above it that folds away. Desktop: side by side.
 - Tapping a token leaves only the lines about it; tapping the ground brings the rest back.
 - Who does something to whom is ringed and joined by an arrow; a walk is drawn as a line.
 - **World** shows the world from above in the same box, with the places reached by then and the way between them; tapping a slab goes to its chapter.
-- **Play** runs from the current row on, with the board's own walks and strikes (motion.js on its own clock, MD-250).
+- **Play** runs from the current row on, at three speeds, with the walks and strikes of the board (the sums of walk.js; motion.js itself belongs to the live board). Pictures, steps of the log and what was taken back pass unseen; over the world only the places count. A scroll, a tapped line or the end stops it.
 
 ## The world from above
 
@@ -102,6 +102,10 @@ It is an account, not a re-run: it does not promise to compute the same game aga
 5. Play; export and import; long games write it.
 
 Steps 1 and 2 come before more of the 2.0 story work: facts and carriers (MD-244) then show up in the account from the day they exist, and games played from now on are worth reading later.
+
+## As a file
+
+`mostly-doomed-story`: the rows and the places of the world as everybody at the table sees them. It can be read on any device from the end of the account ("Read one from a file"); it is only shown, never mixed with the game on the table. The file of a saved game can be read the same way. A file comes from anywhere, so each row is built anew from checked parts and what is not right is left out. Names of characters are in it; the page says so.
 
 ## Open, with what I would do
 

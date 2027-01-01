@@ -1,5 +1,6 @@
 /* MD-263, step 4: a moment of the game, worked out of the record (chronicle.js): the last picture before it, and the walks and falls since. Pure. Docs: docs/design/chronicle.md. */
 import { decode, seen } from '../map/grid.js';
+import { walkMs } from '../map/walk.js';
 
 /** The index of row `i`, or of the last one before it. */
 export function indexOf(rows, i) { let a = 0, b = rows.length - 1, n = -1; while (a <= b) { const m = (a + b) >> 1; if (rows[m].i <= i) { n = m; a = m + 1; } else b = m - 1; } return n; }
@@ -31,3 +32,14 @@ export function framing(m, W, H, least = 17, most = 52) {
   const put = (from, n, room, want) => n <= room ? from - (room - n) / 2 : Math.max(from, Math.min(from + n - room, want - room / 2));
   return { C, x: put(a, nw, W / C, mid('x')), y: put(b, nh, H / C, mid('y')) };
 }
+const BLOWS = ['hit', 'shot', 'crit', 'miss', 'burn', 'save', 'spell'];
+/** Is it something one does to another, drawn as a strike? */
+export const isBlow = r => r.k === 'event' && BLOWS.includes(r.e.k) && !!r.e.a && !!r.e.t && r.e.a !== r.e.t;
+/** How long a row is on when the account is played, in ms; 0: it passes unseen. `world`: over the world only the places count. */
+export function stepMs(r, world = false) {
+  if (r.k === 'place') return world ? 900 : 1300; if (world) return 0; const read = (s, base) => Math.min(5000, base + 28 * String(s || '').length);
+  if (r.k === 'story') return read(r.t, 900); if (r.k === 'walk') return Math.max(250, walkMs(r.w.path, { dash: r.w.dash, spd: r.w.spd, k: .6 }));
+  if (r.k !== 'event' || r.e.gone || ['move', 'turn'].includes(r.e.k)) return 0; if (isBlow(r) || r.e.k === 'down' || r.e.k === 'up') return 1100; return r.e.k === 'roll' ? 200 : read(r.e.say && r.e.say.t || r.e.w, 450);
+}
+/** The number of the next row to play after row `i`, or -1. */
+export function nextStep(rows, i, world) { for (let n = indexOf(rows, i) + 1; n < rows.length; n++) if (stepMs(rows[n], world)) return rows[n].i; return -1; }

@@ -5,9 +5,10 @@
 import { normalizeCharacter } from '../characters.js';
 import { host } from '../table/host.js';
 import { placeOf } from '../table/tally.js';
-import { forget } from '../table/chronicle.js';
+import { forget, readAll, bring, flush } from '../table/chronicle.js';
+import { cleanRows } from '../table/storyfile.js';
 
-export const TABLE_KEY = 'md.game_table/v1', HERE = 'md.save.here', FORMAT = 'mostly-doomed-game', VERSION = 1, BIGGEST = 8e6;
+export const TABLE_KEY = 'md.game_table/v1', HERE = 'md.save.here', FORMAT = 'mostly-doomed-game', VERSION = 1, BIGGEST = 4e7;
 const ALSO = ['md.table.cid', 'md.table.hand', 'md.table.held', 'md.table.boons'];   // the game on the table, without its room in the name
 const ROOM = /^[\w-]{1,60}$/, KEYS = /^md\.[a-z]+\.[a-z]+\./i;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => Number.isInteger(v) && v >= 0 ? Math.min(v, 1e6) : 0;
@@ -34,10 +35,11 @@ export function cleanRecord(o) {
   return { rec: { id: str(o.id, 40), at: Number.isFinite(o.at) ? o.at : Date.now(), name: str(o.name, 60), place: str(o.place, 40), party: (Array.isArray(o.party) ? o.party : []).slice(0, 12).map(x => str(x, 40)), maps: num(o.maps), fights: num(o.fights), level: num(o.level) || 1, room: o.room, table: o.table,
     keys: Object.fromEntries(Object.entries(isObj(o.keys) ? o.keys : {}).filter(([k, x]) => keyOfRoom(k, o.room) && typeof x === 'string').slice(0, 80)), init: isObj(o.init) && Array.isArray(o.init.rows) ? o.init : null, chars } };
 }
-export const toFile = rec => JSON.stringify({ format: FORMAT, version: VERSION, game: rec });
+/** `rows`: what was written down of that game (MD-263); older versions leave it lying. */
+export const toFile = (rec, rows = []) => JSON.stringify({ format: FORMAT, version: VERSION, game: rec, ...(rows.length ? { story: { rows } } : {}) });
 export function fromFile(text) {
   let o = null; try { o = JSON.parse(text); } catch {} if (!isObj(o) || o.format !== FORMAT) return { error: 'There is no saved game in that file.' };
-  if (!(o.version <= VERSION)) return { error: 'That file is from a newer version of the game. Reload the page and try again.' }; return cleanRecord(o.game);
+  if (!(o.version <= VERSION)) return { error: 'That file is from a newer version of the game. Reload the page and try again.' }; const c = cleanRecord(o.game); return c.error || !isObj(o.story) ? c : { ...c, rows: cleanRows(o.story.rows) };
 }
 /** Write `rec` into `storage` in place of whatever game is there. All or nothing: a full device gets its old keys back. */
 export function put(storage, rec) {
@@ -54,11 +56,12 @@ export const all = async () => { try { return (await run('readonly', s => s.getA
 const get = id => run('readonly', s => s.get(id)), store = rec => run('readwrite', s => s.put(rec));
 const drop = id => run('readwrite', s => { s.delete(id); });
 /** Deleted by hand: what was written down of that game goes too (MD-263). */
-export async function remove(id) { const r = await get(id); await drop(id); if (r) await forget(r.room); }
+export async function remove(id) { const r = await get(id); await drop(id); if (r && !onTable(r.room) && !(await all()).some(x => x.room === r.room)) await forget(r.room); }   // not while another copy of the game is about
+const onTable = room => { try { return JSON.parse(localStorage.getItem(TABLE_KEY)).meta.roomId === room; } catch { return false; } };
 export async function rename(id, name) { const r = await get(id); if (r) await store({ ...r, name: str(name, 60) }); }
 const newId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-export async function addFile(text) { const r = fromFile(text); if (r.error) return r; const rec = { ...r.rec, id: newId() }; await store(rec); return { rec }; }
-export const fileOf = async id => toFile(await get(id));
+export async function addFile(text) { const r = fromFile(text); if (r.error) return r; const rec = { ...r.rec, id: newId() }; await store(rec); if (r.rows && !onTable(rec.room)) await bring(rec.room, r.rows).catch(e => console.warn('story not kept', e)); return { rec }; }
+export const fileOf = async id => { const r = await get(id); return toFile(r, await readAll(r.room).catch(() => [])); };
 
 /* ---- the game on the table ---- */
 const named = () => { try { return JSON.parse(localStorage.getItem(HERE)) || {}; } catch { return {}; } };
@@ -67,7 +70,7 @@ const bagOf = () => (host() || {}).bag || { characters: [] };
 async function aside(t) {
   t.persistNow(); const room = t.meta.roomId, at = named(), rec = gather({ storage: localStorage, room, v: t.view(), bag: bagOf(), name: at.room === room ? at.name : '', id: newId() }); t.persist = t.persistNow = () => {}; t.submit = () => false; t.unsaved = false; t.meta = null;   // from here on the running table does and writes nothing more: whatever comes, the page starts anew
   if (!rec) throw new Error('nothing to save');
-  await store(rec); const bag = bagOf(); bag.characters = without(bag.characters || [], room); bag.init = { rows: [], turn: 0, round: 1 }; host().save(); clear(localStorage, room); localStorage.removeItem(HERE); return rec;
+  await store(rec); await flush(); const bag = bagOf(); bag.characters = without(bag.characters || [], room); bag.init = { rows: [], turn: 0, round: 1 }; host().save(); clear(localStorage, room); localStorage.removeItem(HERE); return rec;
 }
 const again = go => { try { sessionStorage.removeItem('md.play.newgame'); sessionStorage.removeItem('md.play.in'); if (go) sessionStorage.setItem('md.save.then', go); } catch {} location.reload(); return new Promise(() => {}); };
 /** Put the running game aside. `then` 'new': the next page goes on to New game; 'doom': to the game that was offered (MD-128). */
