@@ -3,7 +3,7 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { nearestPlace, isSurface, downward, belowNow, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -33,7 +33,7 @@ export function importWorld(t, w) {
   if (!isObj(w) || w.v !== 1 || !/^\w{1,20}$/.test(w.key) || !isObj(w.nodes) || !Number.isInteger(w.n)) return; const nodes = {}, spots = new Set();
   for (const [id, n] of Object.entries(w.nodes)) {
     if (!/^p\d{1,4}$/.test(id) || +id.slice(1) > w.n || !isObj(n) || !PLACES.some(p => p.id === n.place) || !LANDS.includes(n.land) || !Array.isArray(n.at) || n.at.length !== 3 || !n.at.every(Number.isInteger) || spots.has(n.at.join())) continue; spots.add(n.at.join());
-    nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0 };
+    nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0, ...(typeof n.story === 'string' && /^[a-z0-9-]{1,16}$/.test(n.story) ? { story: n.story } : {}) };
   }
   const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, ...(r.ran === true ? { ran: true, ...(Number.isInteger(r.saw) ? { saw: r.saw } : {}) } : {}), left: Number(r.left) || 0, longs: r.longs | 0 };
   keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0, below: Math.max(0, w.below | 0) });
@@ -81,12 +81,28 @@ export function wantedSides(t, shop = null, rng = Math.random) {   // shop: erra
   if (shop) return [shop.path[0]];
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir)), head = headOf(t.view().game);   // MD-138: an order for where to go comes before the party's own wish for daylight
   const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return rise;
+  const tale = !head && heardOf(w); if (tale) { const path = (w.tale | 0) < TALE_FAR && towards(w, n.id, tale.id, known); return path ? [path[0]] : []; }   // MD-244: no way there, or too long on the way: the long road, which ends there (beginNext)
   const path = toUnknown(w, n.id, known); if (!path) return [];
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
 }
 const headOf = g => (g && g.orders && g.orders.head) || '';
 /** MD-269: the way from here to a place of the world, over ways the party has walked: {path: [dir]}, empty when they are there; null when there is none, or this map is not one of the world's. */
-export function wayTo(t, id) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && nearestPlace(w, n.id, x => x === id); }
+export function wayTo(t, id) {
+  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l), r = n && nearestPlace(w, n.id, x => x === id); if (r || !n || !(w.nodes[id] || {}).story) return r;
+  const path = towards(w, n.id, id, x => knownWays(x, unseenOf(w, x.id, l, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir))); return path && { id, path };   // MD-244: only heard of: that way, as far as they can tell
+}
+/* MD-244: a story map the party has heard of is a place of the world with `story` = the map's id until they come there. */
+const TALE_FAR = 8;   // places on the way there before the road simply leads to it
+export const heardOf = w => Object.values(w.nodes).find(n => n.story) || null;
+const heardPlace = n => ({ id: n.id, place: n.place, name: n.name, at: n.at, enc: '', ways: [], heard: true });
+/** The table has lost sight of it (a step back in time): said again. True when it was. */
+export function sayHeard(t, g) { const w = loadWorld(t), n = heardOf(w); return !!n && !!g.world && g.world.w === w.key && !g.world.places[n.id] && t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(n) }) !== false; }
+/** Put it on the map, two to four places from here. False when that cannot be done now. */
+export function hearOf(t, g, { map, heard, place }, rng = Math.random) {
+  const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !w.key || !g.world || g.world.w !== w.key) return false; const at = spotNear(w, n.at, 0, rng); if (!at) return false;
+  const { recs, ...bare } = w, [next, id] = addPlace(bare, { place, at, land: landFor(place, n), name: heard }); next.nodes[id].story = map;
+  if (t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(next.nodes[id]) }) === false) return false; keep(t, { ...next, recs, tale: 0 }); return true;
+}
 /** MD-138: how deep the party is: {top: on the surface, end: nothing is deeper}, or null on a map that is not one of the world's. */
 export function depthNow(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return n && { top: isSurface(n.place), end: n.at[2] <= BOTTOM }; }
 /** Floors below or above the ground, 0 on a map from elsewhere (MD-139). */
@@ -105,7 +121,7 @@ export function waysFrom(t) {
 /** What lies past the side `dir` of the place the party is in: {from, dir, node} (been there), {from, dir, places} to choose from, or null: a journey, anywhere. */
 export function nextBy(t, dir) {
   const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
-  const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id } : { from: n.id, dir, places: p.places };
+  const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id, ...(p.node.story ? { story: p.node.story } : {}) } : { from: n.id, dir, places: p.places };
 }
 /** MD-156: would this side lead to a place they have come back to twice already since the last new place or fight? */
 export function roundAgain(t, dir) { const w = loadWorld(t), by = nextBy(t, dir), n = t.view().game.combats | 0; return !!(by && by.node) && (w.back || []).filter(([id, at]) => id === by.node.id && at === n).length >= 2; }
@@ -138,15 +154,15 @@ export function markEdge(t, spot, dir) {
 }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; w.tale = (w.tale | 0) + 1; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
   const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
-  if (from && via.again && bare.nodes[via.again]) { id = via.again; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...bare.nodes[id], ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
+  if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
   else {
     const at = from && stepFrom(from.at, via.dir), joined = at && !nodeAt(bare, at);
     [w, id] = addPlace(bare, { place, at: joined ? at : farSpot(bare, place), land: landFor(place, joined ? from : null), name: rec.name, ways: waysOf(m, rec.entries) }); w.nodes[id] = { ...w.nodes[id], w: m.w, h: m.h };
     if (!joined) { keep(t, { ...w, here: id, recs }); return id; }
   }
-  keep(t, { ...walked(w, via.from, via.dir, id), recs }); return id;
+  keep(t, { ...(from ? walked(w, via.from, via.dir, id) : { ...w, here: id }), recs }); return id;
 }
 /** MD-246: the sides of the place they are in that lead back to enemies they ran from, each with how many of those they had in sight there (MD-261). */
 export function ranFrom(t, w = loadWorld(t)) {

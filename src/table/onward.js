@@ -13,7 +13,7 @@ import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
 import { sagaHolds } from './saga.js';   // MD-251
-import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
+import { wantedSides, heardOf, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -106,7 +106,7 @@ function walk(t, g, now, rngFor, to = '') {
     let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     const shop = goal && goal.path[0] === dir ? goal : null; if (shop && shop.path.length === 1) shopTrip(t, shop.id);   // MD-108
-    t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${to && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
+    t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far && !heardOf(loadWorld(t)) ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${to && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${!to && !head && !shop && heardOf(loadWorld(t)) ? `, making for ${heardOf(loadWorld(t)).name}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {

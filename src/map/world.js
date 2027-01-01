@@ -81,6 +81,22 @@ export function nearestPlace(w, id, is) {
   return null;
 }
 
+/** MD-244: a free spot two to four steps from `at` on the floor z, for a place they have only heard of; null when everything around is taken. */
+export function spotNear(w, at, z, rng = Math.random) {
+  const l = []; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const d = Math.abs(dx) + Math.abs(dy), p = [at[0] + dx, at[1] + dy, z]; if (d >= 2 && d <= 4 && !nodeAt(w, p)) l.push(p); } return l.length ? l[Math.floor(rng() * l.length)] : null;
+}
+/** MD-244: towards a place no way they have walked leads to: by the way nobody has taken that ends nearest to it, counting the steps to get there. The sides to go, in order; null when no way is left. */
+export function towards(w, id, target, known = n => n.ways) {
+  const goal = w.nodes[target], seen = new Set([id]), todo = [[id, []]]; if (!goal || !w.nodes[id]) return null; let best = null;
+  const far = a => Math.abs(a[0] - goal.at[0]) + Math.abs(a[1] - goal.at[1]) + 2 * Math.abs(a[2] - goal.at[2]);
+  while (todo.length) {
+    const [at, path] = todo.shift(), n = w.nodes[at];
+    for (const { dir } of known(n)) if (!n.taken.includes(dir)) { const cost = path.length + 1 + far(stepFrom(n.at, dir)); if (!best || cost < best.cost) best = { cost, path: [...path, dir] }; }
+    for (const d of n.taken) { const to = past(w, at, d).node; if (to && !seen.has(to.id)) { seen.add(to.id); todo.push([to.id, [...path, d]]); } }
+  }
+  return best && best.path;
+}
+
 /* MD-136 (owner, 2026-12-27): "bias toward going up if they haven't been to the surface in 5 or more encounters (retracing cleared rooms that do not have new monsters does not count)". */
 const UNDER = ['cave', 'mine', 'crypt', 'sewer', 'cellar'], BACK = 12;
 export const LONG_BELOW = 5;
@@ -134,7 +150,7 @@ export function publicPlace(node, map) {
 const DIRS = Object.keys(STEP), int = v => Number.isInteger(v) && Math.abs(v) < 1000;
 /** A public place as it comes in an op, checked; null when it is not one. */
 export function cleanPlace(p) {
-  if (!p || typeof p !== 'object' || !/^p\d{1,4}$/.test(p.id) || !Array.isArray(p.at) || p.at.length !== 3 || !p.at.every(int) || typeof p.enc !== 'string' || p.enc.length > 8000 || !decode(p.enc)) return null;
+  if (!p || typeof p !== 'object' || !/^p\d{1,4}$/.test(p.id) || !Array.isArray(p.at) || p.at.length !== 3 || !p.at.every(int) || typeof p.enc !== 'string' || p.enc.length > 8000 || !(p.heard === true ? p.enc === '' : decode(p.enc))) return null;   // heard: nobody has been there yet (MD-244)
   const ways = (Array.isArray(p.ways) ? p.ways : []).filter(e => e && DIRS.includes(e.dir) && int(e.x) && int(e.y)).slice(0, 8).map(e => ({ x: e.x, y: e.y, dir: e.dir, name: String(e.name || '').slice(0, 30), ...(e.taken === true ? { taken: true } : {}) }));
-  return { id: p.id, place: String(p.place || '').slice(0, 20), name: String(p.name || '').slice(0, 40), at: [...p.at], enc: p.enc, ways };
+  return { id: p.id, place: String(p.place || '').slice(0, 20), name: String(p.name || '').slice(0, 40), at: [...p.at], enc: p.enc, ways: p.heard === true ? [] : ways, ...(p.heard === true ? { heard: true } : {}) };
 }

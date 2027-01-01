@@ -1,6 +1,6 @@
 /* MD-251: a story map in play (docs/design/story-maps.md). Two parts:
    public, g.saga = {facts: [{id, t, from, at}], choice?: {id, q, opts: [{id, label}], votes: {key: answer}}}, by g/saga from the DM and g/pick from whoever answers for a character. It is not there until a story map needs it.
-   On the DM's device alone, md.table.saga.<room> = {map: the story map as it was checked, done, picks, on?: {id, n}: the beat going on and its next step}. */
+   On the DM's device alone, md.table.saga.<room> = {map: the story map as it was checked, done, picks, on?: {id, n}: the beat going on and its next step, past: [the same for the story maps they were on before (MD-244), the latest last]}. */
 import { tell } from './events.js';
 import { host } from './host.js';
 import { houseRule } from './allow.js';
@@ -58,13 +58,20 @@ const load = t => { try { const r = JSON.parse(localStorage.getItem(KEY(t))); re
 const keep = (t, r) => { try { localStorage.setItem(KEY(t), JSON.stringify(r)); } catch {} };
 export const clearSaga = t => { try { localStorage.removeItem(KEY(t)); } catch {} };
 export const exportSaga = t => load(t);
-/** The next DM's device takes it on, checked like a new one. */
-export function importSaga(t, r) {
-  const m = isObj(r) && cleanStoryMap({ ...r.map }).map; if (!m) return; const ids = new Set(m.beats.map(b => b.id)), on = isObj(r.on) && ids.has(r.on.id) ? { on: { id: r.on.id, n: Math.max(0, r.on.n | 0) } } : {};
-  keep(t, { map: m, done: (Array.isArray(r.done) ? r.done : []).filter(x => ids.has(x)), picks: Object.fromEntries(Object.entries(isObj(r.picks) ? r.picks : {}).filter(([k, v]) => ID.test(k) && ID.test(v)).slice(0, 20)), ...on });
+/** One of them, checked like a new one; null when it is none. */
+function sound(r) {
+  const m = isObj(r) && cleanStoryMap({ ...r.map }).map; if (!m) return null; const ids = new Set(m.beats.map(b => b.id)), on = isObj(r.on) && ids.has(r.on.id) ? { on: { id: r.on.id, n: Math.max(0, r.on.n | 0) } } : {};
+  return { map: m, done: (Array.isArray(r.done) ? r.done : []).filter(x => ids.has(x)), picks: Object.fromEntries(Object.entries(isObj(r.picks) ? r.picks : {}).filter(([k, v]) => ID.test(k) && ID.test(v)).slice(0, 20)), ...on };
 }
-export const startSaga = (t, map) => keep(t, { map, done: [], picks: {} });
-const here = (t, g) => { const r = load(t); return r && g.map && g.map.label === r.map.label ? r : null; };
+const PAST = 8, pastOf = r => r && Array.isArray(r.past) ? r.past.filter(x => isObj(x) && isObj(x.map)) : [], alone = ({ past: _p, ...r }) => r;
+/** The next DM's device takes it on. */
+export function importSaga(t, r) { const now = sound(r); if (now) keep(t, { ...now, past: pastOf(r).slice(-PAST).map(sound).filter(Boolean) }); }
+export function startSaga(t, map) { const r = load(t); keep(t, { map, done: [], picks: {}, past: r ? [...pastOf(r), alone(r)].filter(x => x.map.id !== map.id).slice(-PAST) : [] }); }
+/** The story map they are on; back on an earlier one, its story goes on where it was. */
+function here(t, g) {
+  const r = load(t), is = x => x.map.label === g.map.label; if (!r || !g.map) return null; if (is(r)) return r;
+  const old = pastOf(r).find(is); if (!old) return null; const now = { ...old, past: [...pastOf(r).filter(x => x !== old), alone(r)] }; keep(t, now); return now;
+}
 const standOf = (g, r) => ({ done: r.done, picks: r.picks, told: new Set((g.feats || []).filter(f => f.told).map(f => f.id)), party: Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), calm: !Object.keys(g.pos).some(k => k[0] === 'm' && !isOut(g, k)) });
 export const SLOW = 2, GIVE_UP = 10;   // quiet rounds before the story goes on by itself; and before it lets the party walk on whatever is left
 /** Does the story hold the party here (onward.js)? */

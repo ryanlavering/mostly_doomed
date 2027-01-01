@@ -51,7 +51,7 @@ const put = (g, kind, val, deaf, words, by = null) => {
 };
 const less = (g, kind) => { if (!g.orders || !g.orders[kind]) return g; const { [kind]: _, ...o } = g.orders; return { ...g, orders: o.foe || o.will || o.go || o.head || o.place ? o : null }; };
 /** A place on the world map as an order says it: "the street market", or its own name. */
-export const placeWords = p => { const k = PLACES.find(x => x.id === p.place); return k ? `the ${k.name.toLowerCase()}` : p.name || 'that place'; };
+export const placeWords = p => { if (p.heard) return p.name; const k = PLACES.find(x => x.id === p.place); return k ? `the ${k.name.toLowerCase()}` : p.name || 'that place'; };
 const sights = (g, id) => g.world && typeof id === 'string' && Object.hasOwn(g.world.places, id) && id !== g.world.here ? g.world.places[id] : null;
 /** What a guest may call; never the way out of the scene. */
 const CALLS = { foe: 'foe', stand: 'will', flee: 'will', pin: 'go' };

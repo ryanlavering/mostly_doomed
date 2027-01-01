@@ -1,11 +1,14 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
-import { isSurface } from '../map/world.js';
-import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld } from './journey.js';
-import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
+import { isSurface, openWay } from '../map/world.js';
+import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf } from './journey.js';
+import { OPPOSITE, DIR_WORDS, arriveBy } from '../map/entries.js';
+import { decode } from '../map/grid.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { startSaga } from './saga.js';
+import { storyAhead, startCampaign, campaignNow, playable } from './campaign.js';   // MD-244
+import { campaigns } from '../map/campaigns.js';
 import { storyRecord, featsOfMap, rollsFor } from '../map/storymap.js';
 import { restName } from './restpane.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -50,11 +53,14 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
   const plain = sceneMap(rolls, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
-/** MD-251: the party goes to a story map (storymap.js), checked before. False when there is nobody to go. */
-export function beginStoryMap(t, g, sm) {
+/** MD-251: the party goes to a story map (storymap.js), checked before. False when there is nobody to go. `via`: {from, dir} of the way that leads there (MD-244); `rest`: as in beginScene. */
+export function beginStoryMap(t, g, sm, via = null, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid); if (!party.length) return false;
-  const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene(moodOf(rolls)) }; keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); leavePlace(t, g);
-  if (g.enc || g.map) t.submit('g/leave', {}); t.submit('g/clock', { time: entryFor('time', rolls).id }); joinPlace(t, rec, sm.place, null);
+  const rolls = rollsFor(sm, rollAll()), rec = { ...storyRecord(sm), mood: fuelScene(moodOf(rolls)) }, n = heardOf(loadWorld(t)), by = n && n.story === sm.id ? { ...via, again: n.id } : null;
+  if (by && by.dir) { const m = decode(rec.enc), back = OPPOSITE[by.dir], ways = openWay(m, rec.entries, back); rec.entries = (ways && arriveBy(m, ways, back)) || rec.entries; }
+  keep(t, { ...load(t), ...rolls, from: g.combats | 0, pin: null, arrive: null, via: null }); newScene(t); awaitNewcomers(t, g); leavePlace(t, g);
+  if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }
+  t.submit('g/clock', { time: entryFor('time', rolls).id }); joinPlace(t, rec, sm.place, by);
   if (!enterMap(t, t.view().game, rec, { ...rolls, laid: true }, party)) return false; hideInScene(t, { feats: featsOfMap(sm) }); startSaga(t, sm); return true;
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
@@ -87,9 +93,10 @@ function takeWay(t, dir) {
 function wayOn(t, g) { const r = load(t), by = r.way && g.map && waysFrom(t).some(w => w.dir === r.way) && nextBy(t, r.way); return by ? { dir: r.way, known: !!by.node } : null; }
 /** Begin, by the way picked if any. */
 function begin(t, g, rng, rest) {
-  const way = wayOn(t, g), had = load(t); keep(t, { ...had, way: '', ...(way ? {} : { arrive: null, via: null }) });
+  const way = wayOn(t, g), had = load(t), tale = !g.map && had.camp && campaigns().find(c => c.id === had.camp); keep(t, { ...had, way: '', camp: '', ...(way ? {} : { arrive: null, via: null }) }); if (tale) startCampaign(t, g, tale);
   if (!way) return beginScene(t, g, load(t), rng, rest);
-  edgeWay(t, way.dir); if (!way.known) return beginScene(t, g, load(t), rng, rest);
+  edgeWay(t, way.dir); { const by = nextBy(t, way.dir), s = by && by.again && storyAhead(t, by.again); if (s) return beginStoryMap(t, g, s.map, { from: by.from, dir: by.dir }, rest); }
+  if (!way.known) return beginScene(t, g, load(t), rng, rest);
   const by = nextBy(t, way.dir); leavePlace(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
 }
 /** MD-32: is the next place a stop, where nobody wants a fight? `n` = scenes fought in since the last one: from the third one time in two, from the fifth always. */
@@ -102,6 +109,7 @@ export const quietUp = (from, dir, place, rng = Math.random) => from === 'tavern
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
+  const ahead = by ? by.again && storyAhead(t, by.again) : storyAhead(t); if (ahead) { const ok = beginStoryMap(t, g, ahead.map, by ? { from: by.from, dir: by.dir } : null, rest || false); t.emit('state'); return ok; }   // MD-244: this way leads to the story map they have heard of, and so does the long road
   if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long'); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
   const head = g.orders && g.orders.head; if (head && by && by.places) { const l = by.places.filter(p => isSurface(p) === (head === 'up')); if (l.length) by.places = l; }   // MD-138
   const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
@@ -120,6 +128,12 @@ export const adventureOver = (g, hidden = 0, from = 0) => !!g.enc && !!(g.enc.de
 /** The same for this table, from what this device knows. */
 export const sceneDone = (t, g) => adventureOver(g, hiddenLeft(t), load(t).from | 0);
 
+/** MD-244: at the first place of a game: a campaign, if there is one to be had. */
+function campaignRow({ t, g, $, off }) {
+  if (g.map || g.world || campaignNow(t, g)) return null; const l = campaigns(() => t.emit('state')).filter(playable), on = l.find(c => c.id === load(t).camp); if (!l.length) return null;
+  return $('div', { 'data-campaign': '' }, $('label', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Story'), $('select', Object.assign({ 'aria-label': 'Story', 'data-keep': 'scene-camp', onchange: ev => { keep(t, { ...load(t), camp: ev.target.value }); t.emit('state'); } }, off),
+    $('option', { value: '' }, 'None: free play'), ...l.map(c => $('option', Object.assign({ value: c.id }, c === on ? { selected: '' } : {}), c.title)))), on && on.teaser ? $('p', { class: 'muted' }, on.teaser) : null);
+}
 export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null }) {
   const runs = g.clock ? timeNo(after(g.clock, next && state.rest ? 'long' : '')) : 0;   // the time of day runs on from the last scene, unless it is picked by hand
   if (runs && !load(t).pin && load(t).time !== runs) keep(t, { ...load(t), time: runs });
@@ -134,6 +148,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t, rngFor) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
     ways.length ? $('div', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Way on'), $('select', Object.assign({ 'aria-label': 'Way on', 'data-keep': 'scene-way', onchange: ev => { takeWay(t, ev.target.value); t.emit('state'); } }, off),
       $('option', { value: '' }, 'A journey, anywhere'), ...ways.map(w => $('option', Object.assign({ value: w.dir }, way && way.dir === w.dir ? { selected: '' } : {}), `${word(w.dir)}: ${w.to ? w.to + ', been there' : 'unknown'}`)))) : null,
+    campaignRow({ t, g, $, off }),
     ...ROWS.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
     next && !gotAway(g) ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ` ${restName(g, 'long', true)} first`) : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
