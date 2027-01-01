@@ -11,7 +11,7 @@ const grass = v => [[1 + v, 2, .5, 1, 'l'], [2 + v, 1.5, .5, 1.5, 'l'], [6 - v, 
 export const FLOORS = {
   wood: { art: wood, b: '#4a3728', d: '#33261d', l: '#553f2e' }, brick: { art: brick, b: '#443332', d: '#312a2d', l: '#4d3a39' }, paver: { art: paver, b: '#3b404b', d: '#2c3039', l: '#424752' },
   slab: { art: slab, b: '#323641', d: '#292d36', l: '#373b46' }, marble: { art: marble, b: '#3b3f4b', e: '#2f343f', l: '#424753' }, cream: { art: marble, b: '#57513f', e: '#3f3b32', l: '#645d4a' },
-  earth: { art: earth, b: '#343234', d: '#2e2d33', l: '#393738' }, grass: { art: grass, b: '#3d5616', d: '#334913', l: '#4d6a22' }   // one green (owner): under the blue of a night out of doors (TINT in scenetables.js) it is the dark one the owner picked, by day it is much greener
+  earth: { art: earth, b: '#343234', d: '#2e2d33', l: '#393738' }, grass: { art: grass, b: '#3c5816', d: '#334913', l: '#4d6a22' }   // one green (owner): under the blue of a night out of doors (TINT in scenetables.js) it is the dark one the owner picked, by day it is much greener
 };
 const OF_KIT = { room: 'wood', store: 'brick', drain: 'brick', street: 'paver', tomb: 'slab', ruin: 'slab', cave: 'earth', wood: 'grass' };
 /** The floor of a map with this mood, '' for the plain one. */
