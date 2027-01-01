@@ -74,6 +74,7 @@ import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../
 import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { talkTo, leanOf, coldWords, insultWords } from './patrons.js';
+import { BEASTS, beastWarns } from './beasts.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
@@ -93,9 +94,9 @@ import { inHand, handKey, handEntry } from '../table/hand.js';
 function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); if (f.told) x.globalAlpha = .45; x.beginPath(); if (f.who) { x.arc(cx, cy - R * .42, R * .42, 0, 7); x.moveTo(cx + R * .8, cy + R); x.arc(cx, cy + R, R * .8, 0, Math.PI, true); } else for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
 /** MD-242: a guest of a tavern looks like what they are, with a plain rim: no foe until there is a fight. False without a picture. */
 function drawGuest(x, f, C, again) {
-  const em = f.kind ? picFor('m:' + f.kind, f.kind, '', '', again) : ''; if (!f.kind) return false; const cx = f.x * C + C / 2, cy = f.y * C + C / 2;
-  x.save(); x.beginPath(); x.arc(cx, cy, C / 2 - 3, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(f.kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke();
-  if (em) drawPic(x, em, cx, cy, C); else { x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.name[0], cx, cy); } x.restore(); return true;
+  const kind = f.beast ? BEASTS[f.beast].pic || f.beast : f.kind; if (!kind) return false; const em = picFor('m:' + kind, kind, '', '', again), at = f.beast ? mo.look('b:' + f.id, f) : f, cx = at.x * C + C / 2, cy = (at.y - (at.lift || 0)) * C + C / 2;
+  x.save(); x.beginPath(); x.arc(cx, cy, C / 2 - 3, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke();
+  if (em) drawPic(x, em, cx, cy, C); else { x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.beast ? kind[0].toUpperCase() : f.name[0], cx, cy); } x.restore(); return true;
 }
 /** MD-236: about here somebody said to search: a dashed ring over the squares around it. */
 function drawHunch(x, h, C) { const cx = h.x * C + C / 2, cy = h.y * C + C / 2, r = C * 1.7; x.save(); x.setLineDash([C * .35, C * .25]); for (const [w, c] of [[C * .16, 'rgba(0,0,0,.55)'], [C * .08, '#c9a0ff']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); } x.restore(); }
@@ -199,11 +200,17 @@ function followWares(t, g) {
 }
 /** MD-242: what a guest of a tavern says to somebody, and how the whole crew takes it from there: noted in the record. */
 function guestSays(m, f, ask, rng = Math.random) {
+  if (f.beast) return beastSays(m, f, ask, rng);
   const rec = ((host() || {}).monsterPool ? host().monsterPool() : []).find(x => x.name === f.kind) || { name: f.kind }, how = talkTo(f.foe, ask.total, ask.al, leanOf(rec)), crew = m.feats.filter(x => x.foe && x.foe.crew === f.foe.crew), ids = crew.map(x => x.id);
   const all = part => { m.feats = m.feats.map(x => ids.includes(x.id) ? part(x) : x); };
   if (how === 'pal') { const text = (f.hides || {}).text || 'Good to meet you.'; all(({ wary: _w, ...x }) => ({ ...x, foe: { ...x.foe, pal: true }, ...(x.id === f.id ? { told: text } : {}) })); return { text, ids, wary: false }; }
   if (how === 'cold') return { text: coldWords(rng), sour: true };
   const fight = !f.foe.pal && (f.wary || f.foe.temper === 2); all(x => ({ ...x, wary: true, ...(fight ? { foe: { ...x.foe, mad: ask.key } } : {}) })); return { text: insultWords(rng), sour: true, ids, wary: true };
+}
+/** MD-253: how an animal takes it when somebody tries to win it over: it does something nice, or nothing; one that warns is at ease from then on, or has had enough. */
+function beastSays(m, f, ask, rng) {
+  const B = BEASTS[f.beast], ok = ask.total >= f.dc, set = part => { m.feats = m.feats.map(x => x.id === f.id ? part(x) : x); }; if (ok) { set(({ wary: _w, ...x }) => ({ ...x, told: B.won, ...(x.foe ? { foe: { ...x.foe, pal: true } } : {}) })); return { text: B.won, ids: [f.id], wary: false }; }
+  if (!f.foe || ask.total > f.dc - 5) return { sour: true }; const mad = f.wary && !f.foe.pal; set(x => ({ ...x, wary: true, ...(mad ? { foe: { ...x.foe, mad: ask.key } } : {}) })); return { text: beastWarns(f.beast, rng), sour: true, ids: [f.id], wary: true };
 }
 /** The guests in the DM's record (table/brawl.js), and a change to it: `fn` gives each as it is now, or null when they are gone. */
 export function patronsOf(t) { if (!st.local) st.local = loadLocal(t); return ((st.local || {}).feats || []).filter(f => f.foe); }
@@ -213,7 +220,7 @@ export function settleFeats(t, g) {
   followWares(t, g); const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
   for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
-    const guest = (m.feats || []).find(x => x.id === f.id && x.foe); if (guest) { if (t.submit('g/feattold', { id: f.id, req: f.ask.id, ...guestSays(m, guest, f.ask) })) { done.add(tag); m.feats = m.feats.map(x => x.id === f.id ? { ...x, by: f.by } : x); } continue; }
+    const guest = (m.feats || []).find(x => x.id === f.id && (x.foe || x.beast)); if (guest) { if (t.submit('g/feattold', { id: f.id, req: f.ask.id, ...guestSays(m, guest, f.ask) })) { done.add(tag); m.feats = m.feats.map(x => x.id === f.id ? { ...x, by: f.by } : x); } continue; }
     const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []), hunch = r.clue && aboutThere(m, r.clue); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(hunch ? { hunch } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
     done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}), ...(hunch ? { hunch } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
   saveLocal(t, m); if (door) { st.localSig = ''; st.losSig = ''; } return door;
@@ -772,7 +779,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, W, H);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; if (!drawGuest(x, f, C, again)) drawFeat(x, f, C); } x.globalAlpha = 1; const rings = isDM && !E && L.hidden && featsOn(g) ? hunches(g) : []; for (const h of rings) drawHunch(x, h, C); cv.dataset.rings = rings.length;   // MD-262 (owner, 2026-12-31): for the DM's eyes only; the party has the words of the hint
+    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? mo.withStrays(openFeats(g)) : []) { x.globalAlpha = inView('', f) ? 1 : .3; if (!drawGuest(x, f, C, again)) drawFeat(x, f, C); } x.globalAlpha = 1; const rings = isDM && !E && L.hidden && featsOn(g) ? hunches(g) : []; for (const h of rings) drawHunch(x, h, C); cv.dataset.rings = rings.length;   // MD-262 (owner, 2026-12-31): for the DM's eyes only; the party has the words of the hint
     for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { if (l.chest) { x.globalAlpha = inView('', l) ? 1 : .3; drawChest(x, l.x, l.y, C); x.globalAlpha = 1; continue; } const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; const em = l.kind === 'npc' ? picFor('n:', plainName(l.label), '', '', again) : ''; if (em) { x.fillStyle = '#9ad1ff'; x.beginPath(); x.arc(cx, cy, C * .46, 0, 7); x.fill(); x.stroke(); drawPic(x, em, cx, cy, C * .94); } else x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens

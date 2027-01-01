@@ -45,6 +45,7 @@ import { waitK } from '../map/walk.js';
 import { guestly } from './owners.js';
 import { lightUp } from './lamppane.js';
 import { alOf, dares, leanOf } from '../map/patrons.js';
+import { gentle } from '../map/beasts.js';
 import { STEPS, STOP } from './botsteps.js';
 import {
   oaAttack, held, throwing, entryOf, meOf, strikesLight, hpFractions, shrugs, kindOf, MINDLESS, d20, baseName, idleWords, stepWait, hurt, botKey,
@@ -263,7 +264,7 @@ const toss = w => { let h = 2166136261; for (const c of w) h = Math.imul(h ^ c.c
 function lookAbout(t, g, pd, state, mine, opts, now) {
   const at = ((t.meta && t.meta.roomId) || 'x') + '|' + ((g.map && g.map.label) || ''), s = state.looks && state.looks.at === at ? state.looks : (state.looks = { at, sent: {}, walks: {} }), all = openFeats(g); if (all.some(f => f.ask)) return true;
   const left = all.filter(f => !f.told && Object.keys(f.by || {}).length < LOOKS);
-  const chat = (f, k) => !f.kind || !f.wary && !all.some(o => o !== f && o.kind === f.kind && (o.told || o.by)) && !f.by && dares((alOf(f, k, pd).al), leanOf(((pd && pd.monsterPool && pd.monsterPool()) || []).find(m => m.name === f.kind) || { name: f.kind }), toss(at + f.id + k));   // MD-242
+  const chat = (f, k) => f.beast ? !f.wary && !all.some(o => o !== f && o.beast === f.beast && (o.told || o.by)) && !f.by && toss(at + f.id + k) < (gentle((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || { card: {} }).card.cls) ? .9 : f.kind ? .1 : .4) : !f.kind || !f.wary && !all.some(o => o !== f && o.kind === f.kind && (o.told || o.by)) && !f.by && dares((alOf(f, k, pd).al), leanOf(((pd && pd.monsterPool && pd.monsterPool()) || []).find(m => m.name === f.kind) || { name: f.kind }), toss(at + f.id + k));   // MD-242
   for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '' || !chat(f, k)) continue; s.sent[tag] = 1; botCheck(t, { op: 'g/featlook', base: { id: f.id, key: k, ...alOf(f, k, pd) }, key: k, r: rollCheck(pd && pd.bag, k, lookSkill(g, f)) }); return true; }
   if (state.exploring || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0) || !(now - (state.quiet || now) > (opts.exploreAfter ?? 900 * waitK(g)))) return false;
   const near = left.filter(f => (s.walks[f.id] || 0) < 2 && !Object.keys(f.by || {}).length && mine.some(k => chat(f, k) && Math.max(Math.abs(g.pos[k].x - f.x), Math.abs(g.pos[k].y - f.y)) <= 4)).map(f => ({ ...f, sz: 1 })), p = near.length ? bodyPlan(g, mine, k => meOf(g, k, pd), new Set(), near, ASIDE) : null;

@@ -100,6 +100,12 @@ Three steps, each good by itself.
 2. **Animals that come along.** Bought (a mule, a dog), won over with Animal Handling, or given. The rules know calming an animal but not taming one for good, so that part is a house rule: three successes on different days, food helps, harm undoes it. One for each hero at most. Followers move with their hero, carry or warn or help, and bite only if it is their nature.
 3. **Familiars** by the book: the spell Find Familiar, with its forms. It scouts, helps and does not attack; at 0 HP it is gone until it is called again.
 
+**Step 1 as built** (MD-253, src/map/beasts.js who they are, src/map/herd.js where they stand, src/table/herd.js what they do):
+- An animal is a feature of a place with `who` and a public `beast`, so it comes into view, is kept in the record and is there when the party returns, like a guest of a tavern. 18 sorts, one sort in a place: 8 places in 10 where nobody fights, 5 in 10 out of doors, 3 in 10 inside; none in hard, sneak and boss rooms.
+- Four ways: it does not mind; it scatters (from the next square); it runs (from three squares; the second time it is gone, and when a fight breaks out at once), not from druids and rangers; it warns (two squares), and the next time it may charge. Only the last kind can be fought, and only where the party could bear it; nobody gets experience for a hen.
+- Winning one over is Animal Handling, one try for each hero. It stays then, and is at ease. Step 2 builds on that.
+- They move by `g/herd` from the DM's device, only over ground the party has seen; nobody waits for it. House rule `beasts`.
+
 Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
 
 ## Where campaigns live

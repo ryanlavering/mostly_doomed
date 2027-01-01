@@ -35,6 +35,7 @@ import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceChests } from './chests.js';
 import { reduceBrawl } from './brawl.js';
+import { reduceHerd } from './herd.js';
 import { reduceFeats } from './feats.js';
 import { answered } from './secrets.js';
 import { noteKeys, keyFor, cleanKeys } from './keys.js';
@@ -148,6 +149,7 @@ export const game = {
     const ch = reduceChests(g, op, ctx, {dm: g.dm || ctx.host});   // MD-175
     if (ch !== undefined) return ch;
     const br = reduceBrawl(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (br !== undefined) return br;   // MD-242
+    const hd = reduceHerd(g, op, {dm: g.dm || ctx.host}); if (hd !== undefined) return hd;   // MD-253
     const dx = reduceDeus(g, op, {dm: g.dm || ctx.host}); if (dx !== undefined) return dx;   // MD-51
     const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host, owns});   // MD-24
     if (ft !== undefined) return ft;

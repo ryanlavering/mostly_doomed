@@ -3,6 +3,7 @@
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, paceK, lit, goneFrom, SHAKE_MS } from './walk.js';
 import { flyMs, FLASH_MS } from './shots.js';
 import { walkOff } from './leave.js';
+import { findPath } from './path.js';
 
 const KEY = 'md.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
 export function motionMode() {
@@ -28,7 +29,7 @@ export function heldClock(real) {
 const held = heldClock(() => performance.now()), clock = held.at;
 /** After `ms` by that clock: the badge of a blow waits for the blow, also when the picture was held up. */
 export function after(ms, fn) { const due = clock() + ms, look = () => { const rest = due - clock(); if (rest > 25) setTimeout(look, rest); else fn(); }; setTimeout(look, Math.max(0, ms)); }
-const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), freed: null, redraw: null };
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), strays: new Map(), herd: null, freed: null, redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
 /* MD-230: whoever was freed is off the board at once, for the rules; to look at, they stay until their words are read, and then walk out by a way that leads home (leave.js). */
@@ -51,18 +52,29 @@ function setOff(key) {
 /** Is somebody who was just freed still to be seen on that square? */
 export const lingers = s => [...reg.leavers.values()].some(l => l.p.x === s.x && l.p.y === s.y);
 
+/* MD-253: an animal that got out of somebody's way hops there; one that is gone is seen leaving. Worked out here from where it was and where it is, for the eye only: nobody waits for it. */
+function noteHerd(g, now) {
+  const place = (g.map || {}).label || '', is = new Map((g.feats || []).filter(f => f.beast).map(f => [f.id, f])), was = reg.herd; reg.herd = { place, is }; if (!was || was.place !== place || motionMode() !== 'full') { if (was && was.place !== place) reg.strays.clear(); return; }
+  for (const [id, f] of was.is) { const o = is.get(id), key = 'b:' + id; if (o && o.x === f.x && o.y === f.y) continue;
+    const p = o && findPath(g.map, { x: f.x, y: f.y, sz: 1 }, { x: o.x, y: o.y }), path = o ? p && p.path.length < 16 && [[f.x, f.y], ...p.path.map(c => [c.x, c.y])] : g.enc && walkOff(g.map, f); if (!path || path.length < 2) continue;
+    const ms = walkMs(path, { spd: 60, k: paceK(g) }); held.begin(paceK(g)); reg.walks.set(key, [{ path, start: now, ms, dash: false }]); if (!o) reg.strays.set(key, { ...f, x: path.at(-1)[0], y: path.at(-1)[1] }); }
+}
+/** The things in a room to draw: those there are, and an animal on its way out. */
+export const withStrays = feats => { prune(clock()); return reg.strays.size ? [...feats, ...reg.strays.values()] : feats; };
+
 const walkEnd = key => { const l = reg.walks.get(key); return l && l.length ? l[l.length - 1].start + l[l.length - 1].ms : 0; };
 function prune(now) {
   for (const [k, l] of reg.leavers) if (l.start && l.start + l.ms <= now) { reg.leavers.delete(k); reg.walks.delete(k); }
+  for (const k of reg.strays.keys()) if (!reg.walks.has(k) || walkEnd(k) <= now) reg.strays.delete(k);
   for (const [k, l] of reg.walks) { const rest = l.filter(w => w.start + w.ms > now); if (rest.length) reg.walks.set(k, rest); else reg.walks.delete(k); }
   for (const [k, s] of reg.strikes) { if (s.land == null && now - s.start > DICE_CAP) s.land = now; if (strikeEnd(s) <= now) reg.strikes.delete(k); }
 }
 /** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
 export function note(t, g) {
   const room = String((t.meta && t.meta.roomId) || '');
-  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls, reg.leavers]) m.clear(); reg.freed = null; }
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls, reg.leavers, reg.strays]) m.clear(); reg.freed = null; reg.herd = null; }
   reg.redraw = () => t.emit('state');
-  if (!t.view().ready) return; noteLeavers(g, clock());
+  if (!t.view().ready) return; noteLeavers(g, clock()); noteHerd(g, clock());
   const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
   if (reg.walkTop === null) { reg.walkTop = wTop; reg.strikeTop = sTop; return; }
   const now = clock(), mode = motionMode(), k = paceK(g);
@@ -98,7 +110,7 @@ export function landed(key, miss = false) {
 /** How long until `key` (or, with no key, everybody) has stopped moving here; dice still in the air do not count. */
 export function busyMs(t, key = null) {
   note(t, t.view().game); const now = clock(); prune(now); let end = now;
-  for (const k of key ? [key] : reg.walks.keys()) if (!reg.leavers.has(k)) end = Math.max(end, walkEnd(k));
+  for (const k of key ? [key] : reg.walks.keys()) if (!reg.leavers.has(k) && k[0] !== 'b') end = Math.max(end, walkEnd(k));
   for (const [k, s] of reg.strikes) if ((!key || s.key === key) && s.land != null) end = Math.max(end, strikeEnd(s));
   return Math.ceil(end - now);
 }
