@@ -282,7 +282,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       g = rescued(g, true);
       if (g.rest && !g.rest.rows.some(r => r.st === 'ask')) g = {...g, rest: null};   // a rest everyone has answered and a closed vote belong to the place left behind (runs 8 and 9); an open one still wants its answers
       if (g.vote && !g.vote.open) g = {...g, vote: null};
-      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], conc: [], dlog: [], exams: [], tries: [], elog: [], bodies: [], feats: [], dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([, x]) => x.st === 'dead' || (x.st === 'stable' && g.flight && g.flight.st === 'gone')))};   // the dead stay dead, and whoever was carried out of a lost fight is still out cold (MD-53); the door lines belong to the map left behind (run-1 F10)
+      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], conc: [], dlog: [], exams: [], tries: [], elog: [], bodies: [], feats: [], dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([, x]) => x.st === 'dead' || (g.enc && g.enc.fell) || (x.st === 'stable' && g.flight && g.flight.st === 'gone')))};   // the dead stay dead, and whoever was carried out of a lost fight is still out cold (MD-53), and who fell down a hole is as badly off at the bottom (MD-239); the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
   }

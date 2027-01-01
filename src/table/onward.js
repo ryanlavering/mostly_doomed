@@ -13,7 +13,7 @@ import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
 import { sagaHolds } from './saga.js';   // MD-251
-import { wantedTrip, takeTrip, isTrip, waysFrom, markEdge, errand, shopTrip, loadWorld, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
+import { wantedTrip, takeTrip, isTrip, waysFrom, markEdge, errand, shopTrip, loadWorld, fallTo, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -88,6 +88,21 @@ function fled(t, g, now, rngFor, solo) {
   const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = g.flight.quiet ? 'Nobody noticed' : 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil(); else setRan(t, hereNow(t, t.view().game));
 }
+/** MD-239: somebody has fallen through the floor. Straight down after them, without a rest and without a question; then up again, if nobody has said where to. */
+const LOOK_MS = 2500; let hole = 0;
+function plunge(t, g, now, rngFor) {
+  const { k, n } = g.enc.fell; if (!hole) hole = now; if (g.halt || undoPending() || g.enc.phase !== 'free' || g.enc.defeat || partyOver(g) || (g.tpl || []).length || g.award && now - hole < XP_MS || now - hole < LOOK_MS * waitK(g)) return;
+  const by = fallTo(t, n); if (!by) { hole = 0; t.submit('g/trap', { act: 'pulled', key: k }); return; }   // nothing there after all
+  if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil('Down, and after them'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
+  hole = 0; left = (g.map && g.map.label) || ''; rested = 'A long way down'; setGoing(t, ''); mem = fresh(mem.room); underVeil(); if (party(g).filter(x => x !== k && !isOut(g, x)).length) t.submit('g/trap', { act: 'after', key: k });
+  if (beginNext(t, t.view().game, rngFor, null, false, { by }) === false) { openVeil(); t.submit('g/trap', { act: 'pulled', key: k }); } else climb = `${loadWorld(t).here}`;
+}
+let climb = '';
+/** Down there they make for the surface, unless the party has its orders or somebody plays a hero by hand. */
+function crawl(t, g) {
+  if (!climb || !g.map || !g.enc || g.enc.phase !== 'free' || !party(g).length) return; const at = loadWorld(t).here === climb && depthNow(t); climb = '';
+  if (at && !at.top && unasked(t, g) && !(g.orders && (g.orders.head || g.orders.go || g.orders.place))) t.submit('g/order', { k: 'head', to: 'up' });
+}
 /* MD-115 (owner, 2026-12-26): "If the party escapes to a quiet room they may take a rest there. On flee." The place they ran to is kept until they have rested, fought or gone on. */
 const RAN = t => 'md.table.ran.' + String((t.meta && t.meta.roomId) || 'x'), hereNow = (t, g) => `${loadWorld(t).here || ''}|${g.combats | 0}`;
 const ranTo = t => { try { return localStorage.getItem(RAN(t)) || ''; } catch { return ''; } }, setRan = (t, v) => { try { v ? localStorage.setItem(RAN(t), v) : localStorage.removeItem(RAN(t)); } catch {} };
@@ -133,7 +148,8 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
   tickVeil(g, left, rested, waitK(g));
   if (gotAway(g)) return fled(t, g, now, rngFor, solo);
-  through = false; restHere(t, g); if (!solo) return;
+  if (g.enc && g.enc.fell) return plunge(t, g, now, rngFor);
+  hole = 0; through = false; crawl(t, g); restHere(t, g); if (!solo) return;
   let go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
   const aim = !go && g.orders && g.orders.place;   // MD-269: to a place on the world map: a step at a time, each by the next way there
   if (aim && g.map && g.enc && g.enc.phase === 'free' && !g.enc.defeat) {

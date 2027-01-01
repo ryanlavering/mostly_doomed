@@ -97,6 +97,12 @@ export function past(w, id, dir) {
   const from = w.nodes[id], side = stepFrom(from.at, dir), win = (from.ways || []).some(e => e.win && e.dir === dir), at = win ? [side[0], side[1], 0] : side, node = nodeAt(w, at);
   if (node) return { at, node }; const places = beyond(from, dir, at[2]), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, want[0] === 'ruined-keep' || want[0] === 'upper-floor' ? 1 : 2) };
 }
+/** MD-239: where somebody ends up who falls `deep` floors at most from place `id`: {drop, at, node} or {drop, at, places}, as past() has it. The first place under there stops them; the ground does too, for who falls upstairs; `shut(node)`: one they must not fall into. null: there is nothing to fall into. */
+export function under(w, id, deep, bottom = -4, shut = () => false) {
+  const from = w.nodes[id], [x, y, z] = from.at, low = Math.max(z - deep, z > 0 ? 0 : bottom); let to = z;
+  while (to > low) { const node = nodeAt(w, [x, y, to - 1]); if (node && shut(node)) break; to--; if (node) return { drop: z - to, at: [x, y, to], node }; }
+  if (to === z) return null; const at = [x, y, to], places = beyond(from, 'down', to), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { drop: z - to, at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, 1) };
+}
 /** A new place in the world: `ways` as the map's own record has them, each with the side it leads to. Returns [world, id]. */
 export function addPlace(w, { place, at, land, name = '', ways = [] }) {
   if (nodeAt(w, at)) throw new Error('there is a place already');

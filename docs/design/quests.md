@@ -130,7 +130,12 @@ Whatever they do must stay quick to watch: an animal acts with its hero, without
 - It is in the DM's record alone (`traps`), with the monsters that will come, chosen when the place is laid out so that the party can bear them: fewer where there are monsters already.
 - Noticed by passive Perception within 10 ft (5 less for who sees nothing in the dark), at the last step before it, by a friend within 20 ft who calls out, or by searching. Then it is a feature of the place and harms nobody.
 - Walked into, by any square of a walk: a bell rings, and up to three monsters come into view some way off. The fight begins as always.
-- Still to come: pits (MD-239) and the one that takes a prisoner (MD-240), on the same record.
+- **Pits** (MD-239): one in three of them is a covered pit, or rotten boards in a house. Who walks onto it makes a Dexterity save like against a spell, with their own dice if they want. Saved, or able to fly: nothing. Failed: 1d6 a floor, one floor at level 1, up to two from level 2, up to three from level 5.
+  - The place they come out in lies so many floors below on the world map (`under` in src/map/world.js). The first place they know under there stops the fall, and so does the ground for who falls upstairs. They never fall into a place they have only heard of.
+  - The others climb down after: curtain, no rest, and they stand in the middle of that place, not at a way in. The hole is no way back up, so they have to find another. In Full auto the party then makes for the surface, unless it has orders.
+  - It holds while they fight: nobody is to fight on two floors at once.
+- House rule `traps`: on, bells (no pits), off.
+- Still to come: the one that takes a prisoner (MD-240), on the same record.
 
 ## Where campaigns live
 Owner, 2026-12-31: "keep these in a side repo that can be optionally subtree'd (or partially subtreed, to grab just one campaign or story at a time) into the main MD."

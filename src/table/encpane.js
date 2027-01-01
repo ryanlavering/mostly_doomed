@@ -1,6 +1,6 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { houseRule } from './allow.js';
-import { floorsOff } from './journey.js';
+import { floorsOff, fallTo } from './journey.js';
 import { riskAt, gainAt } from '../map/world.js';
 import { guestly } from './owners.js';
 import { concHit } from './conc.js';
@@ -42,8 +42,8 @@ import { castScene, castCaptive, castHere } from './cast.js';   // MD-252
 import { featuresFor, FEATS_MAX } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { boxed, bearable, MIMIC } from '../map/chests.js';
-import { trapsFor } from '../map/traps.js';
-import { trapsOn } from './traps.js';
+import { trapsFor, deepFor, landing } from '../map/traps.js';
+import { trapsOn, pitsOn } from './traps.js';
 import { speakUp } from './decide.js';
 import { prizeOf, anyPrize, vaultPrizes, KINDS } from '../map/treasure.js';
 import { vaultOf, hinted } from '../map/vault.js';
@@ -187,7 +187,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const turned = scene ? locksAndKey(g, real || map, start, [...used, ...loot, ...feats, ...(cap ? [cap] : [])], lv, rng) : null; if (turned && turned.key) loot.push(turned.key);
   const v = scene ? secretRoom(t, g, feats, rich, rng, [tale.feat, fact.feat, ...asks]) : { feats, loot: [], note: '' }, box = boxed(loot.filter(l => l.id !== 'key'), bites, rng), safe = boxed(v.loot, false, rng);   // MD-236: no mimic in there
   const bears = (names, m = rolled.find(x => names.includes(x.name))) => m && bearable(T, m, crNum(m.cr), lv) ? m.name : '', herd = scene && !hard && !sneak && !boss.length && !tale.villain ? herdHere(g, { map: real || map, place: entryFor('place', scene).id, taken: [...used, ...hidden, ...loot, ...v.feats, ...v.loot, ...(cap ? [cap] : [])], near: start, rng, kindFor: bears, n: v.feats.length }) : [];   // MD-253
-  const wires = scene && trapsOn(g) && !hard && !sneak && !boss.length && !tale.villain ? trapsFor({ map: real ? { ...real, entries: real.entries || [] } : map, place: entryFor('place', scene).id, start, taken: [...used, ...hidden, ...loot, ...v.feats, ...v.loot], foes: pickMonsters(near(top).filter(landBound), lv, rng, { T, share: tough * (picks.length ? .4 : .8), maxCount: 3, mini: 0, hp }).map(m => m.name), rng }) : [];   // MD-238
+  const wires = scene && trapsOn(g) && !hard && !sneak && !boss.length && !tale.villain ? trapsFor({ map: real ? { ...real, entries: real.entries || [] } : map, place: entryFor('place', scene).id, start, taken: [...used, ...hidden, ...loot, ...v.feats, ...v.loot], foes: pickMonsters(near(top).filter(landBound), lv, rng, { T, share: tough * (picks.length ? .4 : .8), maxCount: 3, mini: 0, hp }).map(m => m.name), deep: pitsOn(g) && fallTo(t, 1) ? deepFor(lv) : 0, rng }) : [];   // MD-238
   hideInScene(t, { monsters: hidden, traps: wires, loot: [...box.loot, ...safe.loot, ...loot.filter(l => l.id === 'key')], chests: { ...box.chests, ...safe.chests }, feats: [...v.feats, ...herd], people, ...(scene ? { locks: turned.locks } : {}) }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${due && boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${hard && hidden.length ? ' This is a hard room: more of them than usual, and better loot.' : ''}${r ? ` Reward: a chest with ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}${v.note}`;
 }
@@ -228,12 +228,12 @@ export function enterMap(t, g, rec, scene = null, who = null, back = null) {   /
   dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (scene || back) for (const l of g.loot || []) t.submit('g/unloot', { id: l.id });   // what lay there stays there
   if (!(back ? reopenMap(t, rec, { label: rec.name, mood: rec.mood }) : loadMapRecord(t, rec))) return false;
   const real = realMap(t);
-  const way = (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
+  const hole = rec.fell && real ? landing(real, rec.entries || []) : null, way = hole || (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
   let spots = real && from ? startSpots(real, party, from, back ? Object.values(rec.staged || {}) : []) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
   if (back) { if (spots.length) lightAt(t, spots); const I = host() && host().bag; if (I && back.rows.length) { const init = I.init || (I.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...back.rows.filter(r => !(init.rows || []).some(x => x.name === r.name))]; try { host().save(); } catch {} } }
   else if (scene && spots.length) { setSight(true); enterDark(t, spots); }   // MD-91: a rolled scene is always played by sight. It was switched on only once the scene was laid out, so the first map of a new game went out whole
   else if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
-  state.entering = { party, label: String(rec.name || '').slice(0, 40), spots, scene, back }; return true;
+  state.entering = { party, label: String(rec.name || '').slice(0, 40), spots, scene, back, hole }; return true;
 }
 /** The party is between two places. */
 export const arriving = () => !!state.entering;
@@ -243,7 +243,7 @@ function putIn(t, g, e) {
   const missing = () => { const now = t.view().game; return e.party.filter(k => !now.pos[k] && Object.values(now.cards).some(c => 'c:' + c.card.cid === k)); };
   if (!e.tried) for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) if (!g.pos[sp.key]) t.submit('g/place', sp);
   if (e.tried && Date.now() - e.tried < 500) return !missing().length;   // a table over the network answers in its own time
-  if (e.tried) { const left = missing(), now = t.view().game, real = realMap(t), door = (loadLocal(t).entries || [])[0] || (e.spots || [])[0], taken = [...Object.values(now.pos), ...captives(now), ...Object.values(loadLocal(t).staged || {})];
+  if (e.tried) { const left = missing(), now = t.view().game, real = realMap(t), door = e.hole || (loadLocal(t).entries || [])[0] || (e.spots || [])[0], taken = [...Object.values(now.pos), ...captives(now), ...Object.values(loadLocal(t).staged || {})];
     if (left.length) { const spots = real && door ? startSpots(real, left, [door.x, door.y], taken) : []; if (spots.length) lightWayIn(t, now, spots);
       for (const sp of [...spots, ...entrySpots(t.view().game.map, left.slice(spots.length), [...taken, ...spots])]) t.submit('g/place', sp); } }
   e.tried = Date.now(); e.n = (e.n || 0) + 1; return !missing().length;
