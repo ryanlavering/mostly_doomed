@@ -219,8 +219,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     case 'g/struck': {
       if (!may || typeof d.target !== 'string') return g;
       const o0 = cur.hide !== undefined || cur.mocked || cur.given ? put(g, key, without(without(without(cur, 'hide'), 'mocked'), 'given')) : g, lit = stanceOf(o0, d.target), o = lit.lit ? put(o0, d.target, without(lit, 'lit')) : o0, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
-      const pet = !by && petHelps(o, key, d.target, !o.pos[d.target] || beside(o, key).includes(d.target));   // MD-253: and so it does an animal's, once a fight
-      return by ? put(o, by, without(stanceOf(o, by), 'help')) : pet ? petSpent(o, pet) : o;
+      const pet = !by && petHelps(o, key, d.target, !o.pos[d.target] || beside(o, key).includes(d.target));   // MD-253: and so it does an animal's, once a fight, and a familiar's, once a round
+      return by ? put(o, by, without(stanceOf(o, by), 'help')) : pet ? petSpent(o, pet, d.target) : o;
     }
     case 'g/rider': {   // what the spell that just hit leaves on its target
       const k = riderOf(d.spell), on = d.target; if (!may || !k || typeof on !== 'string' || !g.pos[on] || on === key || out(g, on) || h.active(g) !== key || !(e.acts[key] || {}).action) return g;

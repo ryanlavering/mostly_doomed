@@ -14,6 +14,7 @@ import { ownRoll, after, deathMeans } from './ownroll.js';
 import { handCheck } from './inspire.js';
 import { capital } from './tries.js';
 import { offerLamp, lightUp } from './lamppane.js';
+import { callWhy } from './petrun.js';
 import { handKey } from './hand.js';
 import { lockBonus } from './locks.js';
 import { aimSpell } from '../map/mappane.js';
@@ -214,7 +215,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   run.search = a => { const b = openBodies(g).find(x => x.id === a.bid); if (b) searchDo(t, g, b, a.key, isDM).run(); };   // PD-469
   run.lookover = a => { const f = openFeats(g).find(x => x.id === a.fid); if (f) lookDo(t, g, f, a.key, isDM).run(); };   // MD-24
   { const free = !call && !g.halt && e && e.phase === 'free' && !e.defeat, key = free ? handKey(g, me) : null, L = key && offerLamp(g, key);   // MD-102: a person lights their own
-    if (L && L.needed) now.actions.unshift({ id: 'lamp', label: L.kind === 'light' ? 'Cast Light' : `Light ${L.name}`, reason: 'It is dark here', key, kind: L.kind }); run.lamp = a => lightUp(t, a.key, a.kind); }
+    if (L && L.needed) now.actions.unshift({ id: 'lamp', label: L.kind === 'light' ? 'Cast Light' : `Light ${L.name}`, reason: 'It is dark here', key, kind: L.kind }); run.lamp = a => lightUp(t, a.key, a.kind);
+    const mage = free && [key, ...(isDM ? Object.values(g.cards || {}).filter(c => c.seat && !c.bot && !c.away).map(c => 'c:' + c.card.cid) : [])].find(k => k && callWhy(g, k) !== null); if (mage) now.actions.push({ id: 'familiar', label: 'Call a familiar', reason: `${nameOf(g, mage)} knows the spell for it`, key: mage }); run.familiar = a => openSheet('familiar', a.key); }   // MD-253
   run.engulf = () => { undoPoint(t, 'spell', 'Engulf', act); laySweep(t, act); };
   run.foecard = () => openFoe(tapped);
   for (const a of now.actions) if (a.area) run[a.id] = () => aimSpell(t, { ...a.area, key: act, go: () => { undoPoint(t, 'spell', a.area.name, act); return useArea(t, act, a.area, pd0); } });

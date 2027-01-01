@@ -4,6 +4,7 @@ import { gi, giLabel } from '../art/icons.js';
 import { refitMap } from '../map/mappane.js';
 import { doorSide } from './door.js';   // MD-129
 import { tradeSheet } from './tradepane.js';
+import { callSheet } from './callpane.js';
 import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
 import { canFill, filled, toggleFull } from './fullscreen.js';   // MD-259
@@ -56,10 +57,10 @@ export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
 const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'map'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help'], ['bug', 'Report a bug', 'bug']];
 const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
-const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+const TITLE = { bug: 'Report a bug', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade', familiar: 'Call a familiar' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade']);
+const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade', 'familiar']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -255,6 +256,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     quests: id === 'quests' ? questSheet({ t, g, $, isDM }) : [],
     folk: id === 'folk' ? folkSheet({ g, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
+    familiar: id === 'familiar' ? callSheet({ t, g, $, key: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
     maptools: [zoom, id === 'maptools' ? $('div', { class: 'menulist' }, ...MAPTOOLS.filter(allowed).map(entry)) : null],

@@ -28,7 +28,7 @@ const SPELLS = {
   druid: [['Produce Flame', 'Shillelagh'], ['Cure Wounds', 'Healing Word', 'Thunderwave', 'Entangle', 'Faerie Fire'], [[2, 'Hold Person']]],
   sorcerer: [['Fire Bolt', 'Ray of Frost', 'Light', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands'], [[2, 'Shatter'], [3, 'Fireball']]],
   warlock: [['Eldritch Blast', 'Chill Touch'], ['Hellish Rebuke', 'Charm Person'], [[2, 'Shatter'], [3, 'Fireball']]],
-  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands', 'Sleep', 'Mage Armor', 'Detect Magic'], [[2, 'Web'], [2, 'Shatter'], [3, 'Fireball']]]
+  wizard: [['Fire Bolt', 'Ray of Frost', 'Mage Hand'], ['Magic Missile', 'Shield', 'Burning Hands', 'Sleep', 'Mage Armor', 'Find Familiar'], [[2, 'Web'], [2, 'Shatter'], [3, 'Fireball']]]
 };
 const keyOf = ch => (!ch || (ch.system && ch.system !== '5e')) ? '' : String(ch.class || '').trim().toLowerCase();
 export const hasKit = ch => Object.hasOwn(KITS, keyOf(ch));

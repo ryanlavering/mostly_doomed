@@ -114,7 +114,13 @@ Three steps, each good by itself.
 - Drawn small at the foot of its hero's token: no square of its own, no turn, no path to find.
 - Its hero goes down: it is hurt and runs off, and is back after a long rest; by the hard rule it may die. Its hero dies or leaves: it goes with somebody who has none, or its own way.
 - Not built: an animal given as thanks or for a quest.
-- Step 3 is the same with `spirit: true`: called by who knows Find Familiar, helps every round, does not attack, and is gone when it is hit until it is called again.
+
+**Step 3 as built** (MD-253, the same files; the numbers in src/rulesets/5e/familiar.js, the sheet in src/table/callpane.js):
+- The same record with `spirit: true`, beside an animal if there is one. Called by whoever has Find Familiar on their sheet (`g/petcall`), as a ritual: 10 gp, and 70 minutes on the clock unless the party is resting. New wizards have the spell in their book instead of Detect Magic, which does nothing here. Bots call one when they rest and can pay.
+- It helps once every round, near or far, for its own hero's attack, and it helps to search. It never attacks.
+- The book gives it a turn and a square; here it has neither. For that, the foe it bothered strikes at it one time in three, with its reaction, against the armour class of the shape. An owl slips away (Flyby). Hit, it is gone until it is called again, with the same name.
+- Its hero dies or leaves: it turns to smoke. The house rule `pets` turns familiars off too.
+- Not built: seeing through its eyes, spells of touch through it, being caught in an area, other shapes of the list, Find Steed.
 
 Whatever they do must stay quick to watch: an animal acts with its hero, without a turn of its own in the list, except a familiar where the rules want one.
 

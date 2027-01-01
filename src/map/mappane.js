@@ -76,7 +76,7 @@ import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { talkTo, leanOf, coldWords, insultWords } from './patrons.js';
 import { BEASTS, beastWarns } from './beasts.js';
-import { petOf, petWatches } from '../table/pets.js';
+import { petOf, petWatches, spiritOf } from '../table/pets.js';
 import { peoplePart, tells, person } from './people.js';
 import { chestPart } from './chests.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
@@ -101,9 +101,10 @@ function drawGuest(x, f, C, again) {
   if (em) drawPic(x, em, cx, cy, C); else { x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.beast ? kind[0].toUpperCase() : f.name[0], cx, cy); } x.restore(); return true;
 }
 /** MD-253: the animal that came along, small, at the foot of its hero's token (the corner that is free: badge, letters and bar have the others). False when it is not there. */
-function drawPet(x, g, key, cx, cy, r, again) {
-  const p = key[0] === 'c' && r >= 18 && petOf(g, key); if (!p || p.away) return false; const kind = BEASTS[p.beast].pic || p.beast, em = picFor('m:' + kind, kind, '', '', again), R = Math.max(8, r * .24), px = cx + r * .34, py = cy + r * .22;
-  x.save(); x.beginPath(); x.arc(px, py, R, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#e8e2d0'; x.stroke(); if (em) drawPic(x, em, px, py, R * 2); else { x.fillStyle = '#fff'; x.font = `700 ${R}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(kind[0].toUpperCase(), px, py); } x.restore(); return true;
+function drawPet(x, g, key, cx, cy, r, again) { const own = key[0] === 'c' && r >= 18, l = own ? [petOf(g, key), spiritOf(g, key)].filter(p => p && !p.away) : []; l.forEach((p, i) => petAt(x, p, cx, cy - i * r * .5, r, again)); return l.length > 0; }   // a familiar above an animal, when somebody has both
+function petAt(x, p, cx, cy, r, again) {
+  const kind = BEASTS[p.beast].pic || p.beast, em = picFor('m:' + kind, kind, '', '', again), R = Math.max(8, r * .24), px = cx + r * .34, py = cy + r * .22;
+  x.save(); x.beginPath(); x.arc(px, py, R, 0, 7); x.fillStyle = em ? FOE_DISC : hueOf(kind); x.fill(); x.lineWidth = 1.5; x.strokeStyle = p.spirit ? '#9fd0ff' : '#e8e2d0'; x.stroke(); if (em) drawPic(x, em, px, py, R * 2); else { x.fillStyle = '#fff'; x.font = `700 ${R}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(kind[0].toUpperCase(), px, py); } x.restore();
 }
 /** MD-236: about here somebody said to search: a dashed ring over the squares around it. */
 function drawHunch(x, h, C) { const cx = h.x * C + C / 2, cy = h.y * C + C / 2, r = C * 1.7; x.save(); x.setLineDash([C * .35, C * .25]); for (const [w, c] of [[C * .16, 'rgba(0,0,0,.55)'], [C * .08, '#c9a0ff']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); } x.restore(); }
