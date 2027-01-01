@@ -105,6 +105,13 @@ export function cleanMood(m) {
   if (!m || typeof m !== 'object' || !TIME_IDS.includes(m.time) || !SKY_IDS.includes(m.sky)) return null;
   return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {}), ...(typeof m.floor === 'string' && Object.hasOwn(FLOORS, m.floor) ? {floor: m.floor} : {}), ...(layOk(m.lay) ? {lay: m.lay} : {})};
 }
+/** MD-286: of a mood, what the story keeps: {time, sky, out?}; null when there is none. */
+export const skyOf = m => { const c = cleanMood(m); return c ? { time: c.time, sky: c.sky, ...(c.out ? { out: true } : {}) } : null; };
+/** The same for a story from before it was kept, out of the name of the place ("Coast, evening, wind") and the hour by the clock, if there is one; null when the name says nothing. */
+export function skyFromName(label, time = '') {
+  const [what, ...rest] = String(label || '').toLowerCase().split(',').map(x => x.trim()), named = l => l.find(x => rest.includes(x.name.toLowerCase())), t = named(TIMES), w = named([...WEATHERS, HEAT]), p = tableOf('place').list.find(x => x.name.toLowerCase() === what);
+  return t || w ? { time: time || (t || { id: 'noon' }).id, sky: (w || { id: 'clear' }).id, ...(p && p.out ? { out: true } : {}) } : null;
+}
 /** The part of a stored or published map that says so; nothing when there is no mood. */
 export const moodPart = j => { const m = cleanMood(j && j.mood); return m ? {mood: m} : {}; };
 /** How many squares one sees on a map. */

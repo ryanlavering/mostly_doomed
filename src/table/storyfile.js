@@ -4,12 +4,13 @@ import { cleanPlace } from '../map/world.js';
 import { decode } from '../map/grid.js';
 import { KITS } from '../map/tiles.js';
 import { FLOORS, layOk } from '../map/floors.js';
+import { skyOf } from '../map/scenetables.js';
 import { MOST } from './chronicle.js';
 
 export const STORY = 'mostly-doomed-story', VERSION = 1, BIGGEST = 4e7;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = (v, most) => Number.isInteger(v) && v >= 0 && v <= most;
 const keyOk = k => /^[cmn]:.{1,60}$/.test(k), spot = p => Array.isArray(p) && num(p[0], 200) && num(p[1], 200), square = p => [p[0], p[1], num(p[2], 9) && p[2] || 1];
-const entries = (o, n) => Object.entries(isObj(o) ? o : {}).slice(0, n), WHY = ['came', 'saw', 'left', 'fight', 'round', 'over'], HOW = ['note', 'fact', 'end', 'level'];
+const entries = (o, n) => Object.entries(isObj(o) ? o : {}).slice(0, n), WHY = ['came', 'saw', 'left', 'fight', 'round', 'over', 'hour'], HOW = ['note', 'fact', 'end', 'level'];
 function cleanRow(r) {
   if (!isObj(r) || !num(r.i, 1e9)) return null; const out = { i: r.i, k: r.k }; for (const [k, most] of [['c', 1e10], ['f', 1e6], ['r', 1e5]]) if (num(r[k], most)) out[k] = r[k]; if (/^p\d{1,4}$/.test(r.p)) out.p = r.p;
   if (r.k === 'place') return { ...out, name: str(r.name, 60) };
@@ -22,7 +23,7 @@ function cleanRow(r) {
   if (r.k === 'put') return { ...out, pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && (p === 0 || spot(p))).map(([k, p]) => [k, p && square(p)])) };
   if (r.k !== 'frame' || !WHY.includes(r.why) || typeof r.map !== 'string' || r.map.length > 16000 || !decode(r.map)) return null;
   const fell = (Array.isArray(r.out) ? r.out : []).filter(keyOk).slice(0, 200);
-  return { ...out, why: r.why, map: r.map, ...(Object.hasOwn(KITS, r.kit) ? { kit: r.kit } : {}), ...(typeof r.floor === 'string' && Object.hasOwn(FLOORS, r.floor) ? { floor: r.floor } : {}), ...(layOk(r.lay) ? { lay: r.lay } : {}), pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && spot(p)).map(([k, p]) => [k, square(p)])), ...(fell.length ? { out: fell } : {}),
+  return { ...out, why: r.why, map: r.map, ...(Object.hasOwn(KITS, r.kit) ? { kit: r.kit } : {}), ...(typeof r.floor === 'string' && Object.hasOwn(FLOORS, r.floor) ? { floor: r.floor } : {}), ...(layOk(r.lay) ? { lay: r.lay } : {}), ...(skyOf(r.mood) ? { mood: skyOf(r.mood) } : {}), pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && spot(p)).map(([k, p]) => [k, square(p)])), ...(fell.length ? { out: fell } : {}),
     who: Object.fromEntries(entries(r.who, 60).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k.slice(0, 80), [str(l[0], 40), str(l[1], 30), num(l[2], 99) ? l[2] : 1]])) };
 }
 /** Rows from a file, checked, in order, each number once. */

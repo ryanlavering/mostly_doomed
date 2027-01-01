@@ -78,6 +78,7 @@ Owner, 2027-01-01: start at the beginning and scroll down; the furthest line rea
 Phone: the account below, a map above it that folds away. Desktop: side by side. The two are linked:
 
 - Scrolling the account moves the map to that moment: the place as it was seen then, tokens where they stood, whoever was down in grey (MD-260).
+- It is drawn in the light and the weather the party had there (MD-286): each picture keeps the hour and the weather, and a new one is taken when they change. A story from before that reads them from the name of the place and from the clock.
 - The line that counts is marked. The mark goes down the page as one scrolls, so the first and the last line are both reached; a tapped line holds it until the next scroll.
 - Tapping a token leaves only the lines about it; tapping the ground brings the rest back.
 - Who does something to whom is ringed and joined by an arrow; a walk is drawn as a line.

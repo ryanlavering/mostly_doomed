@@ -12,6 +12,7 @@ import { encode } from '../map/grid.js';
 import { factsOf, endOf } from './saga.js';
 import { kitOf } from '../map/tiles.js';
 import { floorOf } from '../map/floors.js';
+import { skyOf } from '../map/scenetables.js';   // MD-286
 
 export const EVERY = 4;                     // rounds between two frames of a fight
 export const MOST = 24000, WALKS_MOST = 6000;   // rows of one game; the oldest walks go first
@@ -23,7 +24,7 @@ const nameOf = g => (g.map && g.map.label) || '';
 
 export function frameOf(g, why) {
   const m = g.map, out = Object.keys(g.pos || {}).filter(k => isOut(g, k));
-  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), ...(kitOf(m.mood) === 'wild' ? {} : { kit: kitOf(m.mood) }), ...(floorOf(m.mood) ? { floor: floorOf(m.mood) } : {}), ...(m.mood && m.mood.lay ? { lay: m.mood.lay } : {}), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
+  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), ...(kitOf(m.mood) === 'wild' ? {} : { kit: kitOf(m.mood) }), ...(floorOf(m.mood) ? { floor: floorOf(m.mood) } : {}), ...(m.mood && m.mood.lay ? { lay: m.mood.lay } : {}), ...(skyOf(m.mood) ? { mood: skyOf(m.mood) } : {}), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
     who: Object.fromEntries(Object.values(g.cards || {}).filter(c => c && c.card && !c.away).map(c => [c.card.cid, [c.card.name || '', c.card.cls || '', c.card.level || 1]])) };
 }
 const stampOf = g => ({ ...(g.clock ? { c: g.clock.t } : {}), ...(placeOf(g) ? { p: placeOf(g) } : {}), ...(fighting(g) ? { f: g.combats | 0, r: g.enc.round | 0 } : {}) });
@@ -74,6 +75,7 @@ export function news(was, g, known) {
     if (fighting(g) && !(was && fighting(was))) { push(frameOf(g, 'fight')); known.framed = n; }
     else if (!fighting(g) && was && fighting(was)) push(frameOf(g, 'over'));
     else if (fighting(g) && g.enc.round % EVERY === 0 && known.framed !== n) { known.framed = n; push(frameOf(g, 'round')); }
+    else if (was && was.map && was.map !== g.map && JSON.stringify(skyOf(was.map.mood)) !== JSON.stringify(skyOf(g.map.mood))) push(frameOf(g, 'hour'));   // MD-286: it grew late there, or the weather turned
     else if (!fighting(g) && (!was || g.map !== was.map)) { const d = dark(g); if (known.dark === Infinity) known.dark = d; else if (known.dark - d >= Math.max(12, g.map.cells.length / 12)) { known.dark = d; push(frameOf(g, 'saw')); } }
   }
   if (g.map && was && was.map && !moved && was.pos !== g.pos && !add.slice(before).some(r => r.k === 'frame')) {

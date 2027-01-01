@@ -12,10 +12,13 @@ import { isAlly } from './npc.js';
 import { keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { decode } from '../map/grid.js';
+import { tintsOf, WEATHERS } from '../map/scenetables.js';
 import { isoLayout, levelColor, trailOf, pathOf, strands, HALF_W, HALF_H, THICK, TILE, A, B } from '../map/isoworld.js';
 
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 const GOLD = '#ffd166';
+/** The weather, when the name of the place does not say it already. */
+const weatherOf = m => { const w = m.mood && m.mood.out && m.mood.sky !== 'clear' && (m.mood.sky === 'heat' ? 'Heat' : (WEATHERS.find(x => x.id === m.mood.sky) || {}).name); return w && !String(m.name).toLowerCase().includes(w.toLowerCase()) ? w.toLowerCase() : ''; };
 /** `on.token(key)`, `on.place(row)`: something on the picture was tapped; `on.world()`: it shows the other picture now. */
 export function momentPane($, on) {
   const cv = $('canvas', { role: 'img' }), say = $('p', { class: 'slcap', 'aria-live': 'off' }), flip = $('button', { type: 'button', class: 'slflip', 'data-momentworld': '' }), box = $('div', { class: 'slmap', 'data-moment': '' }, cv, say, flip);
@@ -38,6 +41,7 @@ export function momentPane($, on) {
     const flo = floorsOf(m), { C, x: x0, y: y0 } = go && go.view || framing(m, W, H), { w, h, cells } = m.map, kindAt = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? undefined : cells[j * w + i];
     x.save(); x.translate(Math.round(-x0 * C), Math.round(-y0 * C)); x.imageSmoothingEnabled = false;
     for (let j = Math.max(0, Math.floor(y0)); j < Math.min(h, y0 + H / C); j++) for (let i = Math.max(0, Math.floor(x0)); i < Math.min(w, x0 + W / C); i++) { const k = kindAt(i, j); if (k === 'u') continue; drawTile(x, k, i, j, C, kindAt, false, m.kit, flo(i, j)); x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); }
+    const sky = tintsOf(m); for (const c of sky) { x.fillStyle = c; x.fillRect(0, 0, w * C, h * C); } box.dataset.sky = m.mood ? [m.mood.time, m.mood.sky, ...(sky.length ? ['out'] : [])].join(' ') : '';   // MD-286: the light and the weather they had
     x.imageSmoothingEnabled = true; const mid = k => { const p = m.pos.get(k), q = lean && lean.key === k ? lean : { x: 0, y: 0 }; return [(p.x + q.x + p.sz / 2) * C, (p.y + q.y + p.sz / 2) * C]; };
     if (m.walk) { x.strokeStyle = GOLD; x.lineWidth = Math.max(2, C * .12); x.lineJoin = x.lineCap = 'round'; x.globalAlpha = .7; x.beginPath(); m.walk.forEach(([a, b], n) => x[n ? 'lineTo' : 'moveTo']((a + .5) * C, (b + .5) * C)); x.stroke(); x.globalAlpha = 1; }
     const cards = Object.values(g.cards || {}).map(c => c.card).filter(Boolean), old = Object.entries(m.who).filter(([cid]) => !cards.some(c => c.cid === cid)).map(([cid, [name, cls]]) => ({ cid, name, cls })), faces = partyPics([...cards, ...old]);
@@ -50,7 +54,7 @@ export function momentPane($, on) {
     }
     if (m.to) { const [ax, ay] = mid(m.from), [bx, by] = mid(m.to), d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, r = C * .5, n = C * .28; if (d > C * 1.1) { x.strokeStyle = x.fillStyle = GOLD; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(ax + ux * r, ay + uy * r); x.lineTo(bx - ux * r, by - uy * r); x.stroke(); x.setLineDash([]); x.beginPath(); x.moveTo(bx - ux * r, by - uy * r); x.lineTo(bx - ux * (r + n) - uy * n * .6, by - uy * (r + n) + ux * n * .6); x.lineTo(bx - ux * (r + n) + uy * n * .6, by - uy * (r + n) - ux * n * .6); x.fill(); } }
     if (tag) { const [tx, ty] = mid(tag.key), z = Math.max(16, C * .5); x.font = `800 ${z}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = '#000'; x.fillStyle = tag.tone === 'dmg' ? '#ff8a7a' : tag.tone === 'heal' ? '#7be0a0' : '#e8eaf0'; const y = ty - C * (.35 + .5 * tag.u); x.strokeText(tag.text, tx, y); x.fillText(tag.text, tx, y); }
-    x.restore(); say.textContent = [m.name || 'Somewhere', m.r ? `round ${m.r}` : '', !m.r && m.c !== undefined ? momentOf(m.c) : ''].filter(Boolean).join(' · ');
+    x.restore(); say.textContent = [m.name || 'Somewhere', m.r ? `round ${m.r}` : '', !m.r && m.c !== undefined ? momentOf(m.c) : '', weatherOf(m)].filter(Boolean).join(' · ');
     const list = [...m.pos.keys()], who = f => list.filter(f).map(k => keyName(g, k)).join(', '), down = who(k => m.out.has(k)); cv.setAttribute('aria-label', `${say.textContent}. There: ${who(k => !m.out.has(k)) || 'nobody'}${down ? `. Down: ${down}` : ''}`);
     box.dataset.pos = [...m.pos].map(([k, p]) => `${k} ${Math.round(p.x * 100) / 100},${Math.round(p.y * 100) / 100}`).join('; '); box.dataset.out = [...m.out].filter(k => m.pos.has(k)).join('; ');
   }

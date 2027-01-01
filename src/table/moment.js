@@ -1,6 +1,8 @@
 /* MD-263, step 4: a moment of the game, worked out of the record (chronicle.js): the last picture before it, and the walks and falls since. Pure. Docs: docs/design/chronicle.md. */
 import { decode, seen } from '../map/grid.js';
 import { walkMs } from '../map/walk.js';
+import { skyFromName } from '../map/scenetables.js';
+import { timeOf } from './clock.js';
 
 /** The index of row `i`, or of the last one before it. */
 export function indexOf(rows, i) { let a = 0, b = rows.length - 1, n = -1; while (a <= b) { const m = (a + b) >> 1; if (rows[m].i <= i) { n = m; a = m + 1; } else b = m - 1; } return n; }
@@ -22,7 +24,7 @@ export function momentAt(rows, i) {
   }
   for (const [k, p] of pos) if (!seen(map, p)) pos.delete(k);
   const e = row.k === 'event' ? row.e : {}, has = k => pos.has(k) ? k : undefined;
-  return { map, kit: at.kit || 'wild', floor: at.floor || '', ...(at.lay ? { lay: at.lay } : {}), name: rows[a].k === 'place' ? rows[a].name : '', c: row.c, f: row.f, r: row.r, p: row.p, pos, out, who: at.who || {}, ...(row.k === 'walk' ? { walk: row.w.path } : {}), ...(e.t && e.t !== e.a && has(e.a) && has(e.t) ? { from: e.a, to: e.t } : has(e.a || e.t) ? { from: e.a || e.t } : row.k === 'walk' ? { from: has(row.w.key) } : {}) };
+  return { map, kit: at.kit || 'wild', floor: at.floor || '', ...(at.lay ? { lay: at.lay } : {}), mood: at.mood || skyFromName(rows[a].k === 'place' ? rows[a].name : '', row.c === undefined ? '' : timeOf({ t: row.c, moon: -14 })), name: rows[a].k === 'place' ? rows[a].name : '', c: row.c, f: row.f, r: row.r, p: row.p, pos, out, who: at.who || {}, ...(row.k === 'walk' ? { walk: row.w.path } : {}), ...(e.t && e.t !== e.a && has(e.a) && has(e.t) ? { from: e.a, to: e.t } : has(e.a || e.t) ? { from: e.a || e.t } : row.k === 'walk' ? { from: has(row.w.key) } : {}) };
 }
 /** The part of the map to show in a box of W by H: {C: size of a square, x, y: the square at the left top (may be a fraction)}. All that is known when it is large enough to read; else the part around what happens. */
 export function framing(m, W, H, least = 17, most = 52) {
