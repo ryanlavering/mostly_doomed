@@ -4,7 +4,7 @@ import { host } from './host.js';
 import { houseRule } from './allow.js';
 import { featsOn, capFirst } from './feats.js';
 import { questsOf, openQuests, OPEN_MOST } from './questlist.js';
-import { loadWorld, hearOf } from './journey.js';
+import { loadWorld, hearOf, sayHeard } from './journey.js';
 import { factFrom } from './campaign.js';
 import { waits } from './decide.js';
 import { readers } from './moments.js';
@@ -56,6 +56,7 @@ export function tickQuests(t, g, now = Date.now()) {
     keep(t, { ...rest, had: [...r.had, T.id].slice(-20), told: { ...r.told, [id]: { tpl: T.id, name: giver } } }); return t.submit('g/quest', { add: { id, kind: T.kind, title: T.title, giver: `${giver} in the ${home}`.slice(0, 60), todo: T.todo, where: T.heard, goal, home: here, pay: l.pay } }) !== false;
   }
   if (!openQuests(g).length || g.enc.phase !== 'free' || waits(t) || readers(t).size || !upOnes(g).length) return false;
+  if (sayHeard(t, g)) return true;
   const calm = !hiddenLeft(t) && !Object.keys(g.pos).some(k => k[0] === 'm' && !isOut(g, k));
   for (const q of openQuests(g)) {
     const mine = r.told[q.id], T = mine && questOf(mine.tpl); if (!T) { t.submit('g/quest', { id: q.id, st: 'drop' }); return true; }   // nobody here knows any more what it was about
