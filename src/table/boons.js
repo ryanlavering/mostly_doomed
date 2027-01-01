@@ -3,27 +3,13 @@
    Monsters and allies have no sheet: spellDie gives their d4 where they roll. The spell ends with its caster's concentration, the fight, ten rounds, or its one use (Guidance). */
 import { tell } from './events.js';
 import { gap, distOf } from './range.js';
-import { mayReact } from './offturn.js';
-import { roundOf } from './encounter.js';
+import { BOONS } from './boonlist.js';
+import { roundOf } from './turns.js';
 import { out, nameOf, boonsOf, give, without } from './powers.js';
 import { GROUND, mires, inMire, endMire, turnMire, keepsMire, raiseMire } from './mire.js';   // MD-209
+export { BOONS } from './boonlist.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-/** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves, `foe` = only by a failed save, `free` = no concentration. The ids are the sheet's switches (effects.js). */
-export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}, turned: {name: 'Turning', word: 'turned: it flees', sign: 0, fight: true, foe: true, free: true}, 'sacred-weapon': {name: 'Sacred Weapon', word: 'sacred weapon', sign: 0, fight: true, free: true, self: true},
-  // MD-203: `ac` for whoever has it, `dice` more with every weapon hit (on the marked one only, with `mark`), all added by the table; `mark` = on one foe, without a save, and it moves on when that one falls
-  'shield-of-faith': {name: 'Shield of Faith', word: 'shielded by faith, +2 AC', sign: 0, fight: true, table: true, ac: 2}, 'divine-favor': {name: 'Divine Favor', word: 'divine favor, +1d4 with weapons', sign: 0, fight: true, table: true, self: true, dice: '1d4', type: 'radiant', says: 'calls on divine favor'},
-  shield: {name: 'Shield', word: 'behind a Shield, +5 AC', sign: 0, fight: true, free: true, table: true, self: true, ac: 5, brief: true, stops: 'Magic Missile', says: 'throws up a Shield'},   // MD-217: with the reaction, until its next turn begins (`brief`)
-  'hunters-mark': {name: "Hunter's Mark", word: 'marked by a hunter', sign: 0, fight: true, table: true, mark: true, dice: '1d6'},
-  // MD-206: on whoever an area caught. `conds` come with it (conds.js namesOn), `esc` = a Strength check against its DC ends it, `glows` = attacks on it have advantage and it cannot be unseen, `wakes` = damage or a shake ends it, `pool` = no save: the DM's device says whom the dice reach
-  entangle: {name: 'Entangle', word: 'held by vines', sign: 0, fight: true, foe: true, table: true, conds: ['restrained'], esc: true, says: 'is caught in the vines: restrained'}, 'faerie-fire': {name: 'Faerie Fire', word: 'outlined in light', sign: 0, fight: true, foe: true, table: true, glows: true, says: 'is outlined in light: attacks on it have advantage'},
-  sleep: {name: 'Sleep', word: 'asleep', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['unconscious'], wakes: true, pool: true, says: 'falls asleep'},
-  // MD-207: `again` = a new save (that ability) at the end of each of its turns; `sore` = another, with advantage, whenever it is hurt; `falls` = it lies down; `turn` = its conditions hold only during its next turn, which begins with it lying down, and then it is over
-  'hold-person': {name: 'Hold Person', word: 'held by magic', sign: 0, fight: true, foe: true, table: true, conds: ['paralyzed'], again: 'wis', says: 'is paralyzed'}, 'hold-monster': {name: 'Hold Monster', word: 'held by magic', sign: 0, fight: true, foe: true, table: true, conds: ['paralyzed'], again: 'wis', says: 'is paralyzed'},
-  laughter: {name: 'Hideous Laughter', word: 'laughing helplessly', sign: 0, fight: true, foe: true, table: true, conds: ['incapacitated'], again: 'wis', sore: true, falls: true, says: 'falls over laughing'}, blindness: {name: 'Blindness/Deafness', word: 'blinded by magic', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['blinded'], again: 'con', says: 'is blinded'},
-  command: {name: 'Command', word: 'under a command', sign: 0, fight: true, foe: true, free: true, table: true, conds: ['incapacitated'], turn: true, says: 'must grovel on its next turn'}, web: {name: 'Web', word: 'stuck in webs', sign: 0, fight: true, foe: true, table: true, conds: ['restrained'], esc: true, says: 'is stuck in the webs: restrained'},
-  'spirit-guardians': {name: 'Spirit Guardians', word: 'among guardian spirits', sign: 0, fight: true, table: true, self: true, says: 'calls up guardian spirits'},   // MD-234: the ground around them is mire.js's
-  blessing: {name: 'Bless', word: 'blessing all within 15 ft', sign: 0, fight: true, free: true, self: true, table: true, says: 'blesses everybody near'}};   // `table`: no switch on the sheet, the table adds it (auraPlus)
 const ROUNDS = 10;   // a minute
 export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
 export const boonWords = (g, k) => Object.keys(spellsOn(g, k)).map(n => BOONS[n].word);
@@ -70,7 +56,7 @@ export const spellAc = (g, k) => Object.keys(spellsOn(g, k)).reduce((n, s) => n 
 export const spellPlus = (g, key, target, at) => at.spell || at.slot ? [] : [...Object.keys(spellsOn(g, key)).filter(n => BOONS[n].self && BOONS[n].dice), ...Object.keys(spellsOn(g, target)).filter(n => BOONS[n].mark && spellsOn(g, target)[n].by === key)].map(n => ({damage: BOONS[n].dice, type: BOONS[n].type || at.type, why: BOONS[n].name}));
 
 /** g/boon {key: the caster, name, on: [keys]}: laid (the cast itself is g/cast); {name, on: [keys], end: true}: over. */
-export function reduceBoons(g, op, ctx, h) {   // h: {dm, owns}
+export function reduceBoons(g, op, ctx, h) {   // h: {dm, owns, mayReact}: the last is offturn.js's, handed in because it asks conds.js, which asks this file
   switch (op.k) { case 'g/boon': return setBoon(g, op, h); default: return undefined; }
 }
 function setBoon(g, op, h) {
@@ -88,7 +74,7 @@ function setBoon(g, op, h) {
   }
   if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
   if (b.self && on.join() !== d.key) return g;
-  if (b.brief) return !isDM || d.key[0] !== 'm' || spellsOn(g, d.key)[d.name] || !mayReact(g, d.key) ? g : tell({...lay(g, d.key, d.name, d.key), reacted: {...g.reacted, [d.key]: roundOf(g)}}, `${nameOf(g, d.key)} ${b.says}.`, {k: 'power', a: d.key, w: b.says, x: '+5 AC until its next turn'});
+  if (b.brief) return !isDM || d.key[0] !== 'm' || spellsOn(g, d.key)[d.name] || !h.mayReact(g, d.key) ? g : tell({...lay(g, d.key, d.name, d.key), reacted: {...g.reacted, [d.key]: roundOf(g)}}, `${nameOf(g, d.key)} ${b.says}.`, {k: 'power', a: d.key, w: b.says, x: '+5 AC until its next turn'});
   if (b.mark) {
     const k = on[0]; if (on.length !== 1 || !g.pos[k] || (k[0] === 'm') === (d.key[0] === 'm') || out(g, k)) return g;
     return tell(lay(marksBy(g, d.key, d.name).reduce((x, o) => lift(x, o, d.name), g), k, d.name, d.key), `${nameOf(g, d.key)} marks ${nameOf(g, k)}: ${b.name}.`, {k: 'power', a: d.key, w: `marks ${nameOf(g, k)}`});

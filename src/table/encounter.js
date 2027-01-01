@@ -1,7 +1,8 @@
-/* PD-342 E3: the encounter state machine for the table game. Pure (no DOM, no pretty_dice imports beyond the map helpers) so it can move to lib/game_table.
+/* PD-342 E3: the encounter state machine for the table game. Pure (no DOM, nothing of the page). It knows the rules through rulesets/table.js, so it is not for lib/game_table. Whose turn it is and who is out: turns.js.
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
+import { isMonsterKey, isOut, isLost, tidOf, activeKey } from './turns.js';
 import { addBody } from './bodies.js';
 import { distOf } from './range.js';
 import { groundFor } from './mire.js';
@@ -18,12 +19,8 @@ import { awardOf } from './xp.js';
 import { turnStance, dropStance, lieProne, woundsOf, startLess } from './stance.js';
 import { deathOf, areaFor } from './burst.js';
 import { targets, clean as cleanTpl } from '../map/template.js';
+export { isMonsterKey, isOut, isLost, tidOf, roundOf, reactionSpent, activeKey } from './turns.js';
 
-export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
-/** Down, dying, stable or dead: such a creature neither blocks the way (its space is difficult ground, SRD: moving through an incapacitated creature) nor takes opportunity attacks. */
-export const isOut = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
-/** PD-348.23: a foe the table has met and no longer sees. Its token is on the DM's device only; it keeps its place in the order and still counts as in the fight. */
-export const isLost = (e, k) => !!(e && e.lost && e.lost[k]);
 const gone = (g, e, k) => !!e.down[k] || (!g.pos[k] && !isLost(e, k));
 /** The DM may end a fight in which nobody has seen a foe for a whole round. */
 export const quietFight = g => { const e = g.enc, u = e && e.phase === 'combat' && !e.defeat && !creeping(g) && e.unseen; return !!u && !visibleMonsters(g).length && (e.round > u.round + 1 || (e.round === u.round + 1 && e.turn >= u.turn)); };
@@ -57,15 +54,7 @@ export function countQuiet(was, g, op) {
   const idle = news || way ? 0 : (g.enc.idle || 0) + (op.k === 'g/qgo' || (op.k === 'g/dreq' && op.d && op.d.act === 'search') ? 1 : 0), ways = news ? 0 : had + (way ? 1 : 0);
   return idle === (g.enc.idle || 0) && ways === had ? g : {...g, enc: {...g.enc, idle, ways}};
 }
-/** The id of the current turn, for per-turn bookkeeping (movement used, reactions): the encounter's round and turn in combat, else the legacy tracker's round and active row. */
-export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
-/** The round for once-per-round bookkeeping (reactions): the encounter's own round in combat, else the legacy tracker's. */
-export const roundOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round : g.proj ? g.proj.round : 0;
-/** Has this creature used its reaction? In a fight a reaction comes back at the start of the creature's own turn (passTurn clears the mark), not when the round changes (run 10 friction 012); with only the legacy tracker, once a round. */
-export const reactionSpent = (g, k) => rulesetOfTable(g).turn.reactionSpent((g.reacted || {})[k], !!(g.enc && g.enc.phase === 'combat'), roundOf(g));
 const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
-/** The key whose turn it is in combat, else null. */
-export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
 /** PD-365: what changing what is in hand costs a creature right now (the rules': turn.handCost). act: 'draw' | 'stow' | 'drop'; shield: the item is a shield. Returns {ok, use: 'none' | 'free' | 'action', why}. Outside a fight, and for a character not in the order, everything is free. */
 export function handCost(g, key, act, shield = false) {
   const e = g.enc;
