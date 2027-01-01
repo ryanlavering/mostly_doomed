@@ -8,7 +8,7 @@ import { publicPlace, stepFrom, tripRisk } from '../map/world.js';
 import { DIR_WORDS, OPPOSITE } from '../map/entries.js';
 import { decode, kindAt } from '../map/grid.js';
 import { PLACES } from '../map/scenetables.js';
-import { isoLayout, trailOf, pathOf, between, HALF_W, HALF_H, THICK, A, B } from '../map/isoworld.js';   // MD-263
+import { isoLayout, trailOf, pathOf, strands, between, HALF_W, HALF_H, THICK, A, B } from '../map/isoworld.js';   // MD-263
 import { account, newestRow } from './chronicle.js';
 import { momentOf } from './clock.js';
 import { openSheet, homeSheets } from './sheets.js';
@@ -99,10 +99,10 @@ async function readTrail() { const n = ui.reads = (ui.reads || 0) + 1, r = await
 function drawIso(g, $) {
   const w = g.world, sig = JSON.stringify(['iso', goalOf(g), w.w, w.here, Object.values(w.places).map(p => [p.id, p.enc.length, p.ways])]); if (sig === ui.sig && ui.map === g.map) return; if (sig !== ui.trailSig) { ui.trailSig = sig; readTrail(); } ui.sig = sig; ui.map = g.map; ui.tabs.hidden = true;
   const l = isoLayout(w), trail = trailOf(ui.rows || [], w), lines = svg('svg', { viewBox: `0 0 ${l.W} ${l.H}`, 'aria-hidden': 'true' }), over = svg('svg', { viewBox: `0 0 ${l.W} ${l.H}`, 'aria-hidden': 'true', class: 'wmover' });
-  for (const [a, b, kind] of l.lines) lines.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: kind }));
+  const legs = pathOf(between(trail.stops, w), l.spots), gone = new Set(legs.map(p => p.key)); for (const [a, b, kind] of l.lines) if (!gone.has([a.p.id, b.p.id].sort().join())) lines.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: kind }));
   for (const s of l.stubs) lines.append(svg('line', { x1: s.x, y1: s.y, x2: s.x + s.dx * 56, y2: s.y + s.dy * 56, class: 'stub' }));
   const slabs = l.spots.map(s => svg('path', { d: `M${s.x - HALF_W} ${s.y}l${HALF_W} ${HALF_H}l${HALF_W} ${-HALF_H}v${THICK}l${-HALF_W} ${HALF_H}l${-HALF_W} ${-HALF_H}z`, class: 'slab' }));
-  for (const p of pathOf(between(trail.stops, w), l.spots)) lines.append(svg('line', { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, class: 'trail', 'data-trips': p.n, 'stroke-opacity': (.3 + .6 * p.age ** 2).toFixed(2) }));   // MD-271: behind the slabs, the last steps brightest
+  for (const p of legs) lines.append(...strands(p).map(q => svg('line', { ...q, class: 'trail', 'data-trips': p.n, 'stroke-opacity': (.35 + .55 * p.age ** 2).toFixed(2) })));   // MD-271: behind the slabs, the last steps brightest
   lines.append(...slabs);
   const last = l.spots.find(s => s.p.id === w.here), first = trail.stops[0] && l.spots.find(s => s.p.id === trail.stops[0].id); if (first && first !== last) over.append(svg('circle', { cx: first.x, cy: first.y, r: 5, class: 'start' })); if (last) over.append(svg('circle', { cx: last.x, cy: last.y, r: 7, class: 'party' }));
   const tiles = l.spots.map(({ p, x, y }) => {
@@ -164,7 +164,7 @@ export const WORLD_CSS = `
 #tabledrawer .home .wmp.wmhere{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}#tabledrawer .wmp canvas{display:block;width:100%;height:100%}#tabledrawer .wmnone{font-size:20px}
 #tabledrawer .wmn{position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:calc(var(--s)*${STEP}px - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;background:#0b0c0fcc;border-radius:4px;padding:0 3px}#tabledrawer .wmhere .wmn{color:#ffd166;font-weight:700}
 #tabledrawer .home .wm .wmbox .wmp.wmiso{transform:matrix(${A},${B},-${A},${B},0,0);border-radius:4px;border-color:#6b7490}#tabledrawer .home .wm .wmbox .wmp.wmhere.wmiso{border-color:#ffd166}
-#tabledrawer .wmiso canvas{filter:brightness(1.5)}#tabledrawer .wminner .wmover{pointer-events:none}#tabledrawer .wminner line.way,#tabledrawer .wminner line.stairs{stroke:#59617a;stroke-width:4}#tabledrawer .wminner line.stairs{stroke-dasharray:3 7}#tabledrawer .wminner line.trail{stroke:#ffb52e;stroke-width:3}#tabledrawer .wminner .slab{fill:#2b3140;stroke:#3a4256}#tabledrawer .wminner .start{fill:#0b0c0f;stroke:#ffb52e;stroke-width:3}#tabledrawer .wminner .party{fill:#ffd166;stroke:#0b0c0f;stroke-width:2.5}
+#tabledrawer .wmiso canvas{filter:brightness(1.5)}#tabledrawer .wminner .wmover{pointer-events:none}#tabledrawer .wminner line.way,#tabledrawer .wminner line.stairs{stroke:#59617a;stroke-width:4}#tabledrawer .wminner line.stairs{stroke-dasharray:3 7}#tabledrawer .wminner line.trail{stroke:#ffb52e;stroke-width:2.5}#tabledrawer .wminner .slab{fill:#2b3140;stroke:#3a4256}#tabledrawer .wminner .start{fill:#0b0c0f;stroke:#ffb52e;stroke-width:3}#tabledrawer .wminner .party{fill:#ffd166;stroke:#0b0c0f;stroke-width:2.5}
 #tabledrawer .wmin{position:absolute;transform:translate(-50%,-4px);max-width:calc(var(--s)*100px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:18px;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}#tabledrawer .wmin.wmsaid{white-space:normal;width:max-content;max-width:calc(var(--s)*150px)}#tabledrawer .wmmk{margin-left:4px;color:#ffd166}#tabledrawer .wmin .gi{position:static;width:14px;height:14px;vertical-align:-2px;margin-right:2px}#tabledrawer .wmfl{position:absolute;transform:translateY(-100%);font-size:14px;color:var(--gt-mut);pointer-events:none}
 #tabledrawer .home .wm .wmbox .wmp.wmgoal{border-color:#7ee0a1;border-style:dashed}#tabledrawer .home .wm .wmbox .wmp.wmheard{border-style:dashed;background:#1b1e27}#tabledrawer .home .wmsend{margin:8px 0}#tabledrawer .home .wmsend button{width:100%}#tabledrawer .wmsend button+p{margin:6px 0}#tabledrawer .wmsend p{margin:0 0 6px}
 #tabledrawer .wmst{position:absolute;right:0;top:0;font-size:14px;line-height:18px;background:#0b0c0fcc;border-radius:4px;padding:0 3px}#tabledrawer .wmq{position:absolute;transform:translate(-50%,-50%);font-size:16px;font-weight:700;color:#e8eaf0;background:#0b0c0f;border-radius:50%;width:20px;line-height:20px;text-align:center;pointer-events:none}

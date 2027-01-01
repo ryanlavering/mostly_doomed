@@ -43,12 +43,18 @@ export function between(stops, world) {
   }
   return out;
 }
-/** The way through the layout: one line for each two places, however often they went between them (MD-271: a line for each trip hid the map): [{x1, y1, x2, y2, n: how often, age: of the last time, 0 (oldest) to 1}], oldest first. Drawn behind the slabs. */
+const GAP = 5;   // between two lines side by side
+/** The way through the layout: one leg for each two places, however often they went between them (MD-271: a line for each trip hid the map; strands() shows once, twice or more): [{key: the two places, x1, y1, x2, y2, n: how often, age: of the last time, 0 (oldest) to 1}], oldest first. Drawn behind the slabs. */
 export function pathOf(stops, spots) {
   const pos = new Map(spots.map(s => [s.p.id, s])), most = stops.length - 2, legs = new Map();
   stops.slice(1).forEach((b, i) => {
     const p = pos.get(stops[i].id), q = pos.get(b.id); if (!p || !q) return; const key = [p.p.id, q.p.id].sort().join(), n = ((legs.get(key) || {}).n || 0) + 1;
-    legs.delete(key); legs.set(key, { x1: p.x, y1: p.y, x2: q.x, y2: q.y, n, age: most > 0 ? i / most : 1 });
+    legs.delete(key); legs.set(key, { key, x1: p.x, y1: p.y, x2: q.x, y2: q.y, n, age: most > 0 ? i / most : 1 });
   });
   return [...legs.values()];
+}
+/** MD-272 (owner, 2027-01-01: "I like seeing one vs two vs many traversals"): a leg of pathOf as the thin lines to draw: one for once, two side by side for twice, three for more. Never wider than that. */
+export function strands(p) {
+  const k = Math.min(3, p.n), dx = p.x2 - p.x1, dy = p.y2 - p.y1, d = Math.hypot(dx, dy) || 1;
+  return Array.from({ length: k }, (_, i) => { const o = (i - (k - 1) / 2) * GAP, ox = -dy / d * o, oy = dx / d * o; return { x1: p.x1 + ox, y1: p.y1 + oy, x2: p.x2 + ox, y2: p.y2 + oy }; });
 }

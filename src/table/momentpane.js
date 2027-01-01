@@ -11,7 +11,7 @@ import { isAlly } from './npc.js';
 import { keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { decode } from '../map/grid.js';
-import { isoLayout, trailOf, pathOf, HALF_W, HALF_H, THICK, TILE, A, B } from '../map/isoworld.js';
+import { isoLayout, trailOf, pathOf, strands, HALF_W, HALF_H, THICK, TILE, A, B } from '../map/isoworld.js';
 
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 const GOLD = '#ffd166';
@@ -59,7 +59,7 @@ export function momentPane($, on) {
     if (!spots.length) { say.textContent = 'Not on the map of the world.'; cv.setAttribute('aria-label', say.textContent); return; }
     const x0 = Math.min(...spots.map(p => p.x)) - HALF_W - 8, x1 = Math.max(...spots.map(p => p.x)) + HALF_W + 8, y0 = Math.min(...spots.map(p => p.y)) - HALF_H - 8, y1 = Math.max(...spots.map(p => p.y)) + HALF_H + THICK + 8, here = spots.find(p => p.p.id === trail.stops.at(-1).id);
     const k = Math.max(.62, Math.min(2, W / (x1 - x0), H / (y1 - y0))), put = (a, b, room, want) => (b - a) * k <= room ? (room - (b - a) * k) / 2 - a * k : -Math.max(a * k, Math.min(b * k - room, want * k - room / 2)), ox = put(x0, x1, W, here.x), oy = put(y0, y1, H, here.y);
-    const path = pathOf(trail.stops, l.spots), line = p => { x.globalAlpha = .3 + .6 * p.age ** 2; x.strokeStyle = '#ffb52e'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(p.x1, p.y1); x.lineTo(p.x2, p.y2); x.stroke(); x.globalAlpha = 1; };
+    const path = pathOf(trail.stops, l.spots), line = p => { x.globalAlpha = .35 + .55 * p.age ** 2; x.strokeStyle = '#ffb52e'; x.lineWidth = 2.5; x.lineCap = 'round'; x.beginPath(); for (const q of strands(p)) { x.moveTo(q.x1, q.y1); x.lineTo(q.x2, q.y2); } x.stroke(); x.globalAlpha = 1; };
     x.save(); x.translate(ox, oy); x.scale(k, k); for (const p of path) line(p);   // MD-271: all behind the slabs
     for (const p of spots) {
       x.fillStyle = '#2b3140'; x.beginPath(); x.moveTo(p.x - HALF_W, p.y); for (const [a, b] of [[0, -HALF_H], [HALF_W, 0], [HALF_W, THICK], [0, HALF_H + THICK], [-HALF_W, THICK]]) x.lineTo(p.x + a, p.y + b); x.fill();

@@ -5,7 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { MAX_PICTURES, MAX_PLACES } from '../src/table/worldstate.js';
 import { layout, floorsOf, floorName, waysText } from '../src/table/worldpane.js';
 import { makeMap, encode } from '../src/map/grid.js';
-import { isoLayout, trailOf, pathOf, HALF_W, HALF_H } from '../src/map/isoworld.js';
+import { isoLayout, trailOf, pathOf, strands, HALF_W, HALF_H } from '../src/map/isoworld.js';
 
 const enc = encode(makeMap(12, 10)), place = (id, at, ways = [], kind = 'forest') => ({ id, place: kind, name: `${kind} ${id}`, at, enc, ways: ways.map(([dir, taken]) => ({ x: 1, y: 1, dir, name: '', ...(taken ? { taken: true } : {}) })) });
 const start = () => { let n = 0, g = { ...game.init(), dm: 'dm' }; return { get g() { return g; }, set g(v) { g = v; }, red: (d, a = 'dm') => (g = game.reduce(g, { k: 'g/world', d, a, s: ++n }, { host: 'dm', isActive: () => true })) }; };
@@ -68,6 +68,7 @@ test('@quick MD-263: the way is the places in the order they were come to; a way
   expect(t.stops.map(s => s.id)).toEqual(['p1', 'p2', 'p3', 'p2']); expect(t.at.get('p2')).toMatchObject({ fell: 1, notes: 0 }); expect(t.at.get('p2').visits.map(v => v.i)).toEqual([2, 6]); expect(t.at.get('p1').notes).toBe(1);
   const l = pathOf(t.stops, isoLayout(w).spots); expect(l.map(p => [p.n, p.age])).toEqual([[1, 0], [2, 1]]);
   const many = pathOf(Array.from({ length: 41 }, (_, i) => ({ id: i % 2 ? 'p2' : 'p1' })), isoLayout(w).spots); expect(many).toHaveLength(1); expect(many[0]).toMatchObject({ n: 40, age: 1 }); expect(pathOf([{ id: 'p1' }], isoLayout(w).spots)).toEqual([]);
+  expect(l.map(p => strands(p).length)).toEqual([1, 2]); const wide = strands(many[0]); expect(wide).toHaveLength(3); expect(wide[1]).toEqual({ x1: many[0].x1, y1: many[0].y1, x2: many[0].x2, y2: many[0].y2 }); expect(Math.hypot(wide[0].x1 - wide[2].x1, wide[0].y1 - wide[2].y1)).toBeCloseTo(10);   // MD-272: once, twice, more
 });
 for (const width of [320, 390, 1280]) test(`MD-263 at ${width} px: the compass opens the world from above with the way through it; a slab leads to its chapter; the flat map is one tap away, and only for this look`, async ({ app, page }) => {
   test.setTimeout(45000); await page.setViewportSize({ width, height: 740 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await randomIntoParty(page); await until(page, () => window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1);
@@ -78,7 +79,7 @@ for (const width of [320, 390, 1280]) test(`MD-263 at ${width} px: the compass o
       M.publishMap(t, t.view().game); for (let i = 0; i < 60 && !(t.view().game.map || {}).label?.startsWith(p.name); i++) await wait(20); for (let i = 12; i < 30 && !t.submit('g/place', { key: k, x: i % 12, y: i / 12 | 0 }); i++); t.submit('g/world', { w: 'a', here: id, place: { ...p, enc } }); await wait(60);
     }
   }, five());
-  await page.locator('[data-worldbtn]').click(); const sheet = page.locator('[data-sheet="world"]'), slab = id => sheet.locator(`[data-place="${id}"]`); await expect(sheet.locator('.wmiso')).toHaveCount(5); await expect(sheet.locator('line.trail')).toHaveCount(4); await page.screenshot({ path: `test-results/shots/world-above-${width}.png` });
+  await page.locator('[data-worldbtn]').click(); const sheet = page.locator('[data-sheet="world"]'), slab = id => sheet.locator(`[data-place="${id}"]`); await expect(sheet.locator('.wmiso')).toHaveCount(5); await expect(sheet.locator('line.trail')).toHaveCount(6); await page.screenshot({ path: `test-results/shots/world-above-${width}.png` });
   expect(await page.evaluate(async () => { const b = document.querySelector('.wmiso'); await new Promise(r => setTimeout(r, 400)); return b.isConnected; }), 'the slabs stay while nothing changes').toBe(true);
   const near = await page.evaluate(() => { const a = document.querySelector('.wmhere').getBoundingClientRect(), b = document.querySelector('.wmbox').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }); expect(near).toBe(true);
   expect(await sheet.locator('.wmbox').evaluate(b => { const l = [...b.querySelectorAll('line.trail')], svg = l[0].closest('svg'); return l.every(x => x.closest('svg') === svg && x.compareDocumentPosition(svg.querySelector('.slab')) & 4) && !!(svg.compareDocumentPosition(b.querySelector('.wmiso')) & 4); }), 'the way runs behind the places').toBe(true);
@@ -89,6 +90,6 @@ for (const width of [320, 390, 1280]) test(`MD-263 at ${width} px: the compass o
   await page.locator('.slplace').first().click(); await expect(map).toHaveAttribute('data-been', 'p1'); { const b = await map.boundingBox(); await map.locator('canvas').click({ position: { x: b.width / 2, y: b.height / 2 } }); } await expect(page.locator('.slplace').first()).toHaveClass(/slhere/); await map.locator('.slflip').click(); await expect(map).toHaveAttribute('data-shows', 'place');
   await page.locator('#tabledrawer .hsheet .sx').click();
   await page.locator('[data-worldbtn]').click(); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(0); await expect(sheet.locator('.wmp').first()).toBeVisible(); await expect(sheet.locator('[data-worldview]')).toHaveText('3D map');
-  await page.screenshot({ path: `test-results/shots/world-flat-${width}.png` }); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(5); await expect(sheet.locator('line.trail')).toHaveCount(4); await expect(sheet.locator('[data-worldview]')).toHaveText('Flat map'); await page.screenshot({ path: `test-results/shots/world-back-${width}.png` }); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(0); await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('[data-worldbtn]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(5);
+  await page.screenshot({ path: `test-results/shots/world-flat-${width}.png` }); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(5); await expect(sheet.locator('line.trail')).toHaveCount(6); await expect(sheet.locator('[data-worldview]')).toHaveText('Flat map'); await page.screenshot({ path: `test-results/shots/world-back-${width}.png` }); await sheet.locator('[data-worldview]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(0); await page.locator('#tabledrawer .hsheet .sx').click(); await page.locator('[data-worldbtn]').click(); await expect(sheet.locator('.wmiso')).toHaveCount(5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
