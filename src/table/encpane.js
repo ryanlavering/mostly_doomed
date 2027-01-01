@@ -249,6 +249,7 @@ export function tickEntry(t, g) {
   tickBoss(t, g); tickMorale(t, g, host(), autopilotOn(g)); tickHardy(t, g, host()); tickGut(t, t.view().game, host());
   const e = state.entering; if (!e || !g.map) return;
   if (g.map.label !== e.label) return;
+  { const real = realMap(t); if (real && (real.w !== g.map.w || real.h !== g.map.h)) return; }   // two places of the same name in a row: what is on the table is still the one before, and a scene laid out by its size loses whoever stands outside the new one
   if (!putIn(t, g, e) && e.n < TRIES) return;   // a square lost to somebody else is no reason to stay outside: they were left out for good, and with nobody in no scene began
   g = t.view().game;
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
