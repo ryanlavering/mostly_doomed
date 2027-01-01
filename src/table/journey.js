@@ -5,6 +5,7 @@ import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { handOf, aimOf } from './questlist.js';
 import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, stepFrom, toUnknown, walked, waysOf, fitting, houseOf, houseWays } from '../map/world.js';
+import { canClimb } from './windows.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -55,8 +56,8 @@ export function hereIn(w, local) {
   return same(h) ? h : Object.values(w.nodes).find(same) || null;
 }
 /** The ways out of a place the party knows of: those whose square it has seen, and under the open sky every side. */
-export function knownWays(n, unseen = new Set()) {
-  const seen = n.ways.filter(e => !unseen.has(e.x + ',' + e.y) || n.taken.includes(e.dir)); if (openAir(n.place)) for (const dir of SIDES) if (!seen.some(e => e.dir === dir)) seen.push({ dir }); return seen;
+export function knownWays(n, unseen = new Set(), climb = false) {   // climb: they can leave by a window (MD-275)
+  const seen = n.ways.filter(e => (climb || !e.win) && (!unseen.has(e.x + ',' + e.y) || n.taken.includes(e.dir))); if (openAir(n.place)) for (const dir of SIDES) if (!seen.some(e => e.dir === dir)) seen.push({ dir }); return seen;
 }
 const unseenOf = (w, id, local, here) => new Set(((id === here ? local : (w.recs[id] || {}).local) || {}).unrevealed || []);
 /** MD-108: the nearest shop, by places on the way, where the party has seen `name` for sale and some was left: {id, name, who, path}, or null. Only traders that came into view count (`out`), and the place they are in now is not one to go back to. */
@@ -125,12 +126,12 @@ export function noteShut(t, open) {
 export function waysFrom(t) {
   const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return [];
   const near = errand(t, w, local);   // MD-108: said in front of whoever chooses
-  return knownWays(n, unseenOf(w, n.id, local, n.id)).map(({ dir }) => { const to = n.taken.includes(dir) && past(w, n.id, dir).node; return { dir, to: to ? (PLACES.find(p => p.id === to.place) || {}).name || to.name : '' }; }).map(x => { return near && near.path[0] === x.dir && x.to ? { ...x, to: `${x.to}, for ${near.what}` } : x; });
+  return knownWays(n, unseenOf(w, n.id, local, n.id), canClimb(t.view().game)).map(({ dir, win }) => { const to = (win || n.taken.includes(dir)) && past(w, n.id, dir).node; return { dir, to: to ? ((PLACES.find(p => p.id === to.place) || {}).name || to.name) + (win ? ', by the window' : '') : '' }; }).map(x => { return near && near.path[0] === x.dir && x.to ? { ...x, to: `${x.to}, for ${near.what}` } : x; });
 }
 /** What lies past the side `dir` of the place the party is in: {from, dir, node} (been there), {from, dir, places} to choose from, or null: a journey, anywhere. */
 export function nextBy(t, dir) {
   const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
-  const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id, ...(p.node.story ? { story: p.node.story } : {}) } : { from: n.id, dir, places: p.places };
+  const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node, ...(n.ways.some(e => e.win && e.dir === dir) ? { win: true } : {}) } : { from: n.id, dir, places: [p.node.place], again: p.node.id, ...(p.node.story ? { story: p.node.story } : {}) } : { from: n.id, dir, places: p.places };
 }
 /** MD-270: each place between, on a quick trip: the chance that somebody is met there; null when long ways are walked place by place. */
 export const tripOdds = g => ({ ten: .1, five: .2, safe: 0, walk: null })[houseRule(g, 'trips')];
@@ -201,5 +202,5 @@ export function stepBack(m, staged, door, rng = Math.random) {
 export function openPlace(t, via, resting = false, met = false) {   // met: somebody is there now, whatever the chance was (MD-270)
   const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
   const refill = met || movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; if (r.ran) r.local.staged = stepBack(m, r.local.staged || {}, list[0]); const next = { ...w, back: refill ? [] : [...(w.back || []), [id, t.view().game.combats | 0]].slice(-30), below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
-  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, met, place: via.node.place };
+  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, met, place: via.node.place, ...(via.win ? { win: true } : {}) };
 }

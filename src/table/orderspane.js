@@ -9,9 +9,10 @@ import { nameOf } from './flight.js';
 import { host } from './host.js';
 import { loadLocal } from '../map/mappane.js';
 import { kindAt } from '../map/grid.js';
+import { usable } from './windows.js';
 import { wayDir, DIR_WORDS } from '../map/entries.js';
 
-const outside = g => !!(g.map.mood && g.map.mood.out), entries = t => (loadLocal(t) || {}).entries || [], fight = g => g.enc.phase === 'combat';
+const outside = g => !!(g.map.mood && g.map.mood.out), entries = t => usable(t.view().game, (loadLocal(t) || {}).entries), fight = g => g.enc.phase === 'combat';
 /** Is there anybody to give an order to, and something to order? */
 export const mayOrder = (g, isDM, me = '') => !!((isDM || guestMay(g, me)) && g.map && g.enc && !g.enc.defeat && !g.halt && ['combat', 'free'].includes(g.enc.phase) && !(g.flight && g.flight.st === 'gone') && listeners(g).length);
 /** MD-129: is this a guest's device? Theirs is a call, which the table's device weighs. */

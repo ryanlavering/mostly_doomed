@@ -7,7 +7,7 @@ import { isSurface } from './world.js';
 /** The ways out they would like, best first, in groups: under ground a way up; on an upper floor the stairs down; else, and when there is none, a way that stays level; then any. */
 export function likes(map, ways, label = '') {
   const name = String(label).split(',')[0].trim(), p = PLACES.find(x => x.name === name), dir = w => wayDir(map, w), best = p && p.id === 'upper-floor' ? ['down'] : p && !isSurface(p.id) ? ['up'] : [];
-  return [ways.filter(w => best.includes(dir(w))), ways.filter(w => !['up', 'down'].includes(dir(w))), ways].filter(l => l.length);
+  ways = ways.filter(w => !w.win); return [ways.filter(w => best.includes(dir(w))), ways.filter(w => !['up', 'down'].includes(dir(w))), ways].filter(l => l.length);
 }
 /** The walk out from `from`: [[x, y], ...] with the start, or null when no way out that has been seen can be reached. */
 export function walkOff(map, from) {

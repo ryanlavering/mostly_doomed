@@ -2,6 +2,7 @@
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
 import { isSurface, openWay } from '../map/world.js';
 import { leavePlace, joinPlace, fitFor, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf, goalNow } from './journey.js';
+import { climbWords } from './windows.js';
 import { OPPOSITE, DIR_WORDS, arriveBy } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { host } from './host.js';
@@ -52,6 +53,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); awaitNewcomers(t, g); if (!back) goFrom(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
+  if (back && back.win) t.submit('g/elog', { text: climbWords(t.view().game) });   // MD-275
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
   const plain = sceneMap({ ...rolls, fit: fitFor(t, entryFor('place', rolls).id, rolls.via || null) }, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }

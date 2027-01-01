@@ -21,6 +21,7 @@ import { startSpots } from '../map/scene.js';
 import { motionMode, busyMs } from '../map/motion.js';
 import { waitK } from '../map/walk.js';
 import { closeVeil, tickVeil, underVeil, openVeil, veiled, FADE_MS } from './veil.js';
+import { usable } from './windows.js';
 import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { gotAway } from './flight.js';   // MD-53
 
@@ -102,7 +103,7 @@ export function pickSide(want, open, rng = Math.random) { const l = (want || [])
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
     const head = !to && g.orders && g.orders.head, open = openWays(t, g).map(w => w.dir); noteShut(t, open);
-    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, wish = to ? null : wantedTrip(t, goal), want = to ? [to] : wish && wish.sides, side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), side) : null;
+    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, wish = to ? null : wantedTrip(t, goal), want = to ? [to] : wish && wish.sides, side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], usable(g, l.entries), !!(g.map.mood && g.map.mood.out), side) : null;
     let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null, hops: null }; mem.at = now; mem.tries = {};
     { const o = to && g.orders && g.orders.place, hops = o ? !o.walk && (wayTo(t, o.id) || {}).hops : !to && wish && wish.hops; if (dir && isTrip(g, hops) && hops[0] === dir) mem.plan.hops = hops; }   // MD-270

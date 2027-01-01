@@ -79,3 +79,4 @@ Owner, 2027-01-01: "In towers and any upstairs place: unless there's a reason fo
 - `houseOf()`, `houseWays()`: each building is a tower (to floor 4, one floor in six with a bridge) or a palace (two floors up, three doors or more on a floor, at most five rooms there), the same on every floor. Only the DM's device knows.
 - On the world map a floor nobody has seen yet, under one they have, is a dashed shape.
 - Maps of games already under way are not changed; the rule holds for every new place in them.
+- **Windows (MD-275).** Owner: "players that can fly or with rope may exit via upstairs windows; else no exit that way." A side upstairs over a place they know gets a way with `win: true`, which `past()` leads down to the ground there. `src/table/windows.js` says who can take it: one rope for all, or everybody flies. It is never marked as taken, so no trip or wish leads over it, and nobody climbs back in.

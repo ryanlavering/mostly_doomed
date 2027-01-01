@@ -71,8 +71,10 @@ export function houseOf(w, at, place, from = null, rng = Math.random) {
 }
 /** The ways of a map (`m`, `entries`) as its building has them: a tower climbs, and has a bridge to the next one now and then; a palace has doors on every side, up to HALLS rooms on a floor. `back`: the side they come from, which stays. */
 export function houseWays(w, m, entries, { at, place, house, back = null, top = 2 }, rng = Math.random) {
-  let list = cleanEntries(entries); const z = at[2], dirOf = e => wayDir(m, e), air = overNothing(w, at, place), there = d => d === back || !!nodeAt(w, stepFrom(at, d)); list = list.filter(e => dirOf(e) === back || !air.includes(dirOf(e))); if (!house) return list;
-  const tower = house.as === 'tower', add = d => { const l = list.some(e => dirOf(e) === d) ? null : openWay(m, list, d); if (l && l.length > list.length && dirOf(l.at(-1)) === d) list = l; }, fresh = e => SIDES.includes(dirOf(e)) && !there(dirOf(e));
+  let list = cleanEntries(entries); const z = at[2], dirOf = e => wayDir(m, e), air = overNothing(w, at, place), there = d => d === back || !!nodeAt(w, stepFrom(at, d)); const below = d => { const s = stepFrom(at, d), n = nodeAt(w, [s[0], s[1], 0]); return air.includes(d) && !!n && n.ways.length > 0 && !HOUSE.includes(n.place) && !HILL.includes(n.place); };   // MD-275: a place they know lies under that side: a window
+  list = list.flatMap(e => dirOf(e) === back || !air.includes(dirOf(e)) ? [e] : below(dirOf(e)) ? [{ ...e, name: 'Window', win: true }] : []); if (!list.some(e => e.win)) for (const d of SIDES) if (d !== back && below(d)) { const l = openWay(m, list, d); if (l && l.length > list.length) { list = [...l.slice(0, -1), { ...l.at(-1), name: 'Window', win: true }]; break; } }
+  if (!house) return list;
+  const tower = house.as === 'tower', add = d => { const l = list.some(e => dirOf(e) === d) ? null : openWay(m, list, d); if (l && l.length > list.length && dirOf(l.at(-1)) === d) list = l; }, fresh = e => !e.win && SIDES.includes(dirOf(e)) && !there(dirOf(e));
   if (z > 0) {
     const halls = Object.values(w.nodes).filter(n => n.at[2] === z && n.house && n.house.id === house.id), known = new Set([at.join(), ...halls.flatMap(n => [n.at, ...n.ways.filter(e => SIDES.includes(e.dir)).map(e => stepFrom(n.at, e.dir))]).map(a => a.join())]);   // also the rooms nobody has been in yet
     if (tower) { const one = rng() < BRIDGE && list.find(fresh); list = list.filter(e => e === one || !fresh(e)); }
@@ -90,7 +92,7 @@ export function fitting(w, at, from = null) {
 }
 /** What lies past the way `dir` of place `id`: {at, node} when it is there already, else {at, places} to choose from. */
 export function past(w, id, dir) {
-  const from = w.nodes[id], at = stepFrom(from.at, dir), node = nodeAt(w, at);
+  const from = w.nodes[id], side = stepFrom(from.at, dir), win = from.ways.some(e => e.win && e.dir === dir), at = win ? [side[0], side[1], 0] : side, node = nodeAt(w, at);
   if (node) return { at, node }; const places = beyond(from, dir, at[2]), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, want[0] === 'ruined-keep' || want[0] === 'upper-floor' ? 1 : 2) };
 }
 /** A new place in the world: `ways` as the map's own record has them, each with the side it leads to. Returns [world, id]. */
@@ -104,6 +106,7 @@ export function farSpot(w, place) {
 }
 /** The party has gone from `a` by `dir` to `b`: both sides remember it. */
 export function walked(w, a, dir, b) {
+  if (w.nodes[a].ways.some(e => e.win && e.dir === dir)) return { ...w, here: b };   // MD-275: nobody climbs back in
   const mark = (n, d) => n.taken.includes(d) ? n : { ...n, taken: [...n.taken, d] };
   return { ...w, here: b, nodes: { ...w.nodes, [a]: mark(w.nodes[a], dir), [b]: mark(w.nodes[b], OPPOSITE[dir]) } };
 }
@@ -181,7 +184,7 @@ const isUnder = n => !!n && !isSurface(n.place);
 /* ---- the map's own side ---- */
 const NEW_WAY = { n: 'North passage', s: 'South passage', e: 'East passage', w: 'West passage', up: 'Stairs up', down: 'Stairs down' };
 /** The ways of a map with their sides. */
-export const waysOf = (m, entries) => cleanEntries(entries).map(e => ({ x: e.x, y: e.y, name: e.name, dir: wayDir(m, e) }));
+export const waysOf = (m, entries) => cleanEntries(entries).map(e => ({ x: e.x, y: e.y, name: e.name, dir: wayDir(m, e), ...(e.win ? { win: true } : {}) }));
 /** Two maps that grew together: this one gets a way on the side `dir` when it has none, on floor that can be walked to, as near that side as there is. Returns the entries (the same list when it had one), or null when there is no floor at all. */
 export function openWay(m, entries, dir) {
   const list = cleanEntries(entries); if (list.some(e => wayDir(m, e) === dir)) return list;
@@ -198,7 +201,7 @@ export function openWay(m, entries, dir) {
 
 /** What everybody may see of a place on the world map: its shape as far as the party has seen it, and the ways whose square it has seen. `map` is the published map, never the DM's. */
 export function publicPlace(node, map) {
-  const ways = node.ways.filter(e => e.x < map.w && e.y < map.h && (node.taken.includes(e.dir) || !['u', 's'].includes(kindAt(map, e.x, e.y))))   // 's': a secret square looks like a wall
+  const ways = node.ways.filter(e => !e.win && e.x < map.w && e.y < map.h && (node.taken.includes(e.dir) || !['u', 's'].includes(kindAt(map, e.x, e.y))))   // 's': a secret square looks like a wall
     .map(e => ({ x: e.x, y: e.y, dir: e.dir, ...(node.taken.includes(e.dir) ? { name: e.name, taken: true } : { name: '' }) }));   // what the DM calls a way is told once it has been taken
   return { id: node.id, place: node.place, name: node.name, at: node.at, enc: encode(map), ways };
 }
