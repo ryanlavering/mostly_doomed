@@ -35,44 +35,45 @@ const scene = async (page, place, n) => {
   await expect.poll(() => page.evaluate(async () => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, m = M.loadLocal(t), g = t.view().game; return !!g.enc && !!m && (m.loot || []).some(l => l.id === 'reward') && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
   return page.evaluate(async () => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, m = M.loadLocal(t); return { plan: JSON.parse(localStorage.getItem('md.table.story.' + t.meta.roomId)), clue: (m.feats || []).find(f => f.id === 'f0') || null, sent: JSON.stringify([...t.ops.values()].map(o => o.d)) }; });
 };
-test('a whole story: the clue is hidden until read, the journal keeps it, the villain is named when seen, its fall ends it', async ({ app, page }) => {
+test('a whole story: the clue is hidden until read, the account keeps it, the villain is named when seen, its fall ends it', async ({ app, page }) => {
   test.setTimeout(100000); await start(app, page); const a = await scene(page, 'crypt', 5), first = a.plan.plan.clues[0];
   expect(a.clue).toMatchObject({ name: first.name, dc: 5, hides: { text: first.text } }); expect(a.sent).not.toContain(first.text); expect(a.sent).not.toContain(a.plan.plan.title); expect(a.sent).not.toContain('g/story');
   // somebody stands beside it and reads it, the ordinary way
   await page.evaluate(async clue => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, k = Object.keys(t.view().game.pos).find(x => x[0] === 'c'), { x, y } = t.view().game.pos[k], f = { ...clue, x, y }, { hides, dc, wants, ...pub } = f; t.submit('g/enc', { end: true }); M.hideInScene(t, { feats: [f] }); t.submit('g/feats', { list: [pub] }); t.submit('g/featlook', { id: 'f0', key: k, total: 15 }); }, a.clue);
   const journal = () => page.evaluate(() => (window.__pdTable.view().game.story || { list: [] }).list.at(-1) || null);
   await expect.poll(async () => ((await journal()) || { notes: [] }).notes.length, { timeout: 8000 }).toBe(1); expect(await journal()).toMatchObject({ title: 'A story', of: a.plan.plan.clues.length, notes: [{ from: first.name, at: 'Crypt', text: first.text }] });
-  // the journal is in the menu; what is to come is folded, for the DM alone
-  await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu')); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator('[data-tojournal]').click(); const sh = page.locator('[data-sheet="journal"]');
-  await expect(sh.locator('[data-note]')).toHaveCount(1); await expect(sh.locator('[data-story] h3')).toHaveText('A story'); await expect(sh.getByText(a.plan.plan.clues[1].text.slice(0, 40))).toBeHidden(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/journal-390.png` });
-  await sh.getByText('What is still to come (only you)').click(); for (let i = 1; i < a.plan.plan.clues.length; i++) { await sh.getByRole('button', { name: 'Tell the party now' }).click(); await expect(sh.locator('[data-note]')).toHaveCount(i + 1); }
+  // what was found is in the story so far; what is to come is on a page of its own, folded, for the DM alone
+  const menu = async to => { await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu')); await page.locator('#tabledrawer [data-go="story"]').click(); await page.locator(`[data-sheet="story"] ${to}`).click(); }, tale = page.locator('[data-sheet="log"]'), sh = page.locator('[data-sheet="tales"]');
+  await menu('[data-go="log"]'); await expect(tale.locator('.slstory', { hasText: first.text.slice(0, 40) })).toHaveCount(1); await expect(tale.locator('[data-storyopenline]')).toHaveText(`Part 1 of ${a.plan.plan.clues.length} of a story. There is more to find.`);
+  await menu('[data-totales]'); await expect(sh.getByText(a.plan.plan.clues[1].text.slice(0, 40))).toBeHidden(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tales-390.png` });
+  await sh.getByText('What is still to come').click(); for (let i = 1; i < a.plan.plan.clues.length; i++) { await sh.getByRole('button', { name: 'Tell the party now' }).click(); await expect.poll(async () => (await journal()).notes.length).toBe(i + 1); }
   await expect(sh.getByRole('button', { name: 'Tell the party now' })).toHaveCount(0); await page.evaluate(async () => (await import('/src/table/sheets.js')).homeSheets());
   // now the villain, in a place that fits
   const b = await scene(page, a.plan.plan.lair.find(p => p !== 'cellar' && p !== 'upper-floor'), 7); expect(b.clue).toBeNull(); expect(b.plan.key).toMatch(/^m:/); expect(b.sent).not.toContain(b.plan.key.slice(2)); expect(b.sent).not.toContain(a.plan.plan.end);
   await page.evaluate(async key => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, g = t.view().game, at = Object.values(g.pos), i = g.map.cells.findIndex((c, i) => c === 'o' && !at.some(p => p.y * g.map.w + p.x === i)); M.hideInScene(t, { monsters: [{ key, x: i % g.map.w, y: Math.floor(i / g.map.w), sz: 1 }] }); }, b.plan.key);
   await expect.poll(async () => (await journal()).foe, { timeout: 8000 }).toBe(a.plan.plan.foe);
   await page.evaluate(key => { const t = window.__pdTable, g = t.view().game; if (g.enc.phase !== 'combat') t.submit('g/init', { rolls: Object.keys(g.pos).map((k, i) => ({ key: k, total: 20 - i })) }); t.submit('g/down', { key }); }, b.plan.key);
-  await expect.poll(async () => (await journal()).end, { timeout: 8000 }).toBe(a.plan.plan.end); expect((await journal()).title).toBe(a.plan.plan.title);
+  await expect.poll(async () => (await journal()).end, { timeout: 8000 }).toBe(a.plan.plan.end); expect((await journal()).title).toBe(a.plan.plan.title); await menu('[data-go="log"]'); await expect(tale.locator('[data-how="end"]')).toContainText(`${a.plan.plan.title}. ${a.plan.plan.end}`); await expect(tale.locator('[data-storyopenline]')).toHaveCount(0); await page.evaluate(async () => (await import('/src/table/sheets.js')).homeSheets());
   const c = await scene(page, 'forest', 9); expect(c.plan.plan.id).not.toBe(a.plan.plan.id); expect(c.plan.plan.tpl).not.toBe(a.plan.plan.tpl); expect(c.clue).not.toBeNull();   // the next one begins
 });
 test('@quick MD-180: the title of a story is not told before its end, and not at all of one that was dropped', () => {
   let g = { events: [] }; const red = d => { g = reduceStory(g, { k: 'g/story', d, a: 'dm' }, { dm: 'dm' }); }, note = { how: 'note', from: 'a bill', at: 'Crypt', text: 'Eleven bells.' }, said = () => g.events.map(e => e.w).join(' | '), last = () => g.story.list.at(-1);
   red({ id: 's1', title: 'Somebody Sold the Moon', of: 2, n: 0, note }); red({ id: 's1', foe: 'the Moonmonger', key: 'm:Ogre 1' });   // the title is there already in a game from before
-  expect(said()).toContain('Part 1 of 2 of a story is in the journal'); expect(said()).not.toContain('Sold'); expect(titleOf(last())).toBe('A story');
+  expect(said()).toContain('Part 1 of 2 of a story is found'); expect(said()).not.toContain('Sold'); expect(titleOf(last())).toBe('A story');
   red({ id: 's1', title: 'Somebody Sold the Moon', end: 'It is back.' }); expect(said()).toContain('Somebody Sold the Moon, the end. It is back.'); expect(titleOf(last())).toBe('Somebody Sold the Moon');
   red({ id: 's2', title: 'The Ninth Guest', of: 2, n: 0, note }); red({ id: 's2', end: 'Nobody knows.', drop: true }); expect(titleOf(last())).toBe('A story'); expect(said()).not.toContain('Ninth');
 });
-test('a clue nobody found is laid out again, the house rule turns stories off, and a new game empties the journal', async ({ app, page }) => {
+test('a clue nobody found is laid out again, the house rule turns stories off, and a new game empties the story', async ({ app, page }) => {
   test.setTimeout(80000); await start(app, page); const a = await scene(page, 'crypt', 5), b = await scene(page, 'forest', 6); expect(b.plan.plan.id).toBe(a.plan.plan.id); expect(b.clue.hides.text).toBe(a.clue.hides.text);
   await page.evaluate(async () => { const S = await import('/src/table/story.js'), t = window.__pdTable; S.tellClue(t, t.view().game); t.submit('g/allowset', { story: 'off' }); }); const c = await scene(page, 'crypt', 8); expect(c.clue).toBeNull();
   expect(await page.evaluate(() => window.__pdTable.view().game.story.list.length)).toBe(1); await page.evaluate(async () => (await import('/src/game/roster.js')).resetTable(window.__pdTable));
   expect(await page.evaluate(() => [window.__pdTable.view().game.story, localStorage.getItem('md.table.story.' + window.__pdTable.meta.roomId)])).toEqual([null, null]);
 });
-test('the journal at 320 px: nothing sideways, targets of 44 px; another story asks once more', async ({ app, page }) => {
-  test.setTimeout(60000); await start(app, page, 320, 640); await scene(page, 'crypt', 5); await page.evaluate(async () => { const S = await import('/src/table/story.js'), t = window.__pdTable; S.tellClue(t, t.view().game); S.tellClue(t, t.view().game); (await import('/src/table/sheets.js')).openSheet('journal'); });
-  const sh = page.locator('[data-sheet="journal"]'), dm = sh.locator('[data-storydm] summary'); await dm.click(); await expect(sh.getByRole('button', { name: 'Another story' })).toBeVisible();
-  for (const l of [dm, sh.getByRole('button', { name: 'Tell the party now' }), sh.getByRole('button', { name: 'Another story' })]) expect((await l.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/journal-320.png` });
-  await sh.getByRole('button', { name: 'Another story' }).click(); await sh.getByRole('button', { name: 'Really drop this one' }).click(); await expect(sh.getByText('Nobody ever learned how it ended.')).toBeVisible();
+test('stories to come at 320 px: nothing sideways, targets of 44 px; another story asks once more', async ({ app, page }) => {
+  test.setTimeout(60000); await start(app, page, 320, 640); await scene(page, 'crypt', 5); await page.evaluate(async () => { const S = await import('/src/table/story.js'), t = window.__pdTable; S.tellClue(t, t.view().game); S.tellClue(t, t.view().game); (await import('/src/table/sheets.js')).openSheet('tales'); });
+  const sh = page.locator('[data-sheet="tales"]'), dm = sh.locator('[data-storydm] summary'); await dm.click(); await expect(sh.getByRole('button', { name: 'Another story' })).toBeVisible();
+  for (const l of [dm, sh.getByRole('button', { name: 'Tell the party now' }), sh.getByRole('button', { name: 'Another story' })]) expect((await l.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tales-320.png` });
+  await sh.getByRole('button', { name: 'Another story' }).click(); await sh.getByRole('button', { name: 'Really drop this one' }).click(); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.story.list.at(-1).end)).toBe('Nobody ever learned how it ended.');
 });
 test('a clue on an enemy is found with its body; somebody from a story that ended well says thanks at the next stop, once', async ({ app, page }) => {
   test.setTimeout(80000); await start(app, page); await scene(page, 'crypt', 5);

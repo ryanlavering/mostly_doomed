@@ -5,6 +5,7 @@ import { lineEl, nameKeys, keyName } from './logview.js';
 import { momentOf } from './clock.js';
 import { dmNotes } from './events.js';
 import { gi } from '../art/icons.js';
+import { openLine, titleOf } from './story.js';
 import { momentPane, MOMENT_CSS } from './momentpane.js';
 import { nextStep, stepMs, indexOf } from './moment.js';
 import { toStory, fromStory, BIGGEST } from './storyfile.js';
@@ -67,8 +68,9 @@ function make(t, $, id, room) {
     const now = [...list.querySelectorAll('[data-i]')].filter(n => n.offsetParent && Number(n.dataset.i) <= i).at(-1); if (now) b.scrollTop += now.getBoundingClientRect().top - dy;
   };
   const whole = () => { me.to = 0; draw(); const b = body(); if (b) b.scrollTop = b.scrollHeight; };
+  const titled = (r, g) => { const s = r.how === 'end' && !me.src && ((g.story || {}).list || []).find(x => x.id === r.id && x.end && !x.drop); return s ? $('b', {}, `${titleOf(s)}. `) : null; };   // a story has its title once it is over
   function rowEl(r, g, notes) {
-    if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
+    if (r.k === 'story') return $('div', { class: `jnote slstory${r.how === 'end' ? ' jend' : ''}${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': r.how }, $('p', {}, r.how === 'level' ? gi('star', 18) : null, titled(r, g), r.t), r.from || r.at ? $('small', {}, [r.from && cap(r.from), r.at].filter(Boolean).join(' · ')) : null);
     if (r.k === 'walk') return $('div', { class: 'slwalk', 'data-i': r.i }, `${keyName(g, r.w.key)} ${r.w.dash ? 'dashes' : 'walks'} ${(r.w.path.length - 1) * 5} ft`);
     const fate = me.depth === 1 && fateOf(r.e);
     if (fate) return $('div', { class: `jnote slstory${r.i === me.on ? ' on' : ''}`, 'data-i': r.i, 'data-how': fate }, $('p', {}, gi(fate === 'life' ? 'heart' : 'skull', 18), fateWords(fate, keyName(g, r.e.t || r.e.a))));
@@ -95,6 +97,7 @@ function make(t, $, id, room) {
     const page = (label, attr, run) => $('button', { type: 'button', class: 'slpage', [attr]: '', onclick: () => keep(() => { const k = me.near; me.near = undefined; run(); draw(); me.near = k; }) }, label);
     list.replaceChildren(...[me.from ? page(`Earlier (${me.from})`, 'data-earlier', () => { me.from = Math.max(0, me.from - PAGE); }) : null, ...items.slice(me.from, me.to).flatMap((x, i) => itemEl(x, items[me.from + i - 1], g, notes)), me.to < items.length ? page(`Later (${items.length - me.to})`, 'data-later', () => { me.to = Math.min(items.length, me.to + PAGE); }) : null].filter(Boolean));
     if (!items.length) list.append($('p', { class: 'muted' }, me.want ? 'Nothing of that kind so far.' : 'Nothing has happened yet.'));
+    const open = !me.src && me.to === items.length && ['', 'story'].includes(me.want) && openLine(g); if (open) list.append($('p', { class: 'muted', 'data-storyopenline': '' }, open));
     out.hidden = !n; out.textContent = `${n} other ${n === 1 ? 'line is' : 'lines are'} left out.`; later();
   }
   async function load(end) {

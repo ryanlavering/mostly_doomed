@@ -16,6 +16,8 @@ export const storyOn = g => houseRule(g, 'story') === 'on' && featsOn(g);
 export const storyNow = g => { const s = ((g.story || {}).list || []).at(-1); return s && !s.end ? s : null; };
 /** What a story is called until it has ended (MD-180): its title gives the plot away, so it is sent with the end and not before. A game from before that has it in its record already: ask here for what to show. */
 export const HUSHED = 'A story';
+/** What is open about the story they are in, in a line for everybody; '' when nothing is. */
+export const openLine = g => { const s = ((g.story || {}).list || []).at(-1); return !s || s.end ? '' : s.foe ? `${s.foe[0].toUpperCase()}${s.foe.slice(1)} has shown up. This is not over.` : s.notes.length < s.of ? `Part ${s.notes.length} of ${s.of} of a story. There is more to find.` : 'That is all there is to find. Somebody is waiting for you.'; };
 export const titleOf = s => s.end && !s.drop && s.title ? s.title : HUSHED;
 /** g/story {id, title, of, n, note: {how, from, at, text}}: clue number n was found; {id, foe}: the villain was seen; {id, end, title?, drop?}: it is over; {clear: true}: a new game. */
 export function reduceStory(g, op, { dm }) {
@@ -27,7 +29,7 @@ export function reduceStory(g, op, { dm }) {
   if (isObj(d.note)) {
     const text = str(d.note.text, 160), title = str(d.title, 60), of = Math.max(1, Math.min(NOTES_MAX, d.of | 0)), notes = s ? s.notes : []; if (!text || !title || (s && s.end) || d.n !== notes.length || notes.length >= (s ? s.of : of)) return g;
     const note = { how: ['who', 'dm', 'body'].includes(d.note.how) ? d.note.how : 'note', from: str(d.note.from, 40), at: str(d.note.at, 40), text }, o = s ? { ...s, notes: [...notes, note] } : { id: d.id, title, of, notes: [note] };
-    return tell(put(o), null, { k: 'story', w: `Part ${o.notes.length} of ${o.of} of a story is in the journal${note.how === 'dm' ? `. “${text.replace(/^“|”$/g, '')}”` : note.how === 'body' ? `. ${note.from[0].toUpperCase()}${note.from.slice(1)}: ${text}` : ''}` });
+    return tell(put(o), null, { k: 'story', w: `Part ${o.notes.length} of ${o.of} of a story is found${note.how === 'dm' ? `. “${text.replace(/^“|”$/g, '')}”` : note.how === 'body' ? `. ${note.from[0].toUpperCase()}${note.from.slice(1)}: ${text}` : ''}` });
   }
   if (!s || s.end) return g;
   if (str(d.foe, 40)) return tell(put({ ...s, foe: str(d.foe, 40) }), null, { k: 'story', w: `So this is ${str(d.foe, 40)}` + (typeof d.key === 'string' && d.key[0] === 'm' ? `: ${d.key.slice(2, 42)}` : '') });

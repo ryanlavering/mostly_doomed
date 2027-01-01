@@ -1,6 +1,6 @@
 # The chronicle: the story as one account you can zoom into (MD-263)
 
-Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away, for that look only). Step 4 (the map of the moment beside the timeline, src/table/moment.js and momentpane.js). Step 5 (playing it, src/table/storyline.js; files, src/table/storyfile.js; the long test games save one). The Journal page stays until the story maps list has a new home.
+Status: accepted, 2026-12-31. Built: step 1 (the record, src/table/chronicle.js) and step 2 (the timeline, src/table/account.js and storyline.js; the running log reads the record). Step 3 (the world from above behind the compass, src/map/isoworld.js, drawn by src/table/worldpane.js; the flat map is a button away, for that look only). Step 4 (the map of the moment beside the timeline, src/table/moment.js and momentpane.js). Step 5 (playing it, src/table/storyline.js; files, src/table/storyfile.js; the long test games save one). The Journal page is gone; what was for the DM alone is the page Stories to come.
 
 Owner, 2026-12-31: one linear account of the game and its story, "viewed with different filters to highlight the information of interest", with "the ability to zoom in on the data in the timeline by adding more layers"; mixed with maps as they were at the time, linked both ways; and a zoomed-out isometric view of the world with the party's path drawn through it. It should tie in with the recording, replay and snapshot work.
 
@@ -96,7 +96,7 @@ It is an account, not a re-run: it does not promise to compute the same game aga
 ## Order of work
 
 1. The record, with sizes measured in a long game, and the test for secrets.
-2. The timeline behind the book button, with depths and filters, in place of the Journal page; the running log reads the record. The story maps fold moves along.
+2. The timeline behind the book button, with depths and filters, in place of the Journal page; the running log reads the record. The Journal page is gone: its two DM lists are the page Stories to come (src/table/storypane.js), what is open about a story is the last line of the account.
 3. The world from above behind the compass, with the path; the flat map as the alternative.
 4. The map of the moment beside the timeline, linked both ways.
 5. Play; export and import; long games write it.

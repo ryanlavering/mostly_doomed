@@ -76,18 +76,18 @@ for (const [width, height] of [[390, 844], [320, 640]]) test(`at ${width} px: wr
   await box(page).getByRole('button', { name: '‹ Back' }).click(); await expect(box(page)).toHaveCount(0); await expect(page.locator('.gflow [data-stories]')).toHaveText('Your stories (2)');
 });
 
-for (const [width, height] of [[390, 844], [320, 640]]) test(`at ${width} px: the DM picks an own story in the Journal; nothing to come is sent; thanks is said after the template is gone`, async ({ app, page }) => {
+for (const [width, height] of [[390, 844], [320, 640]]) test(`at ${width} px: the DM picks an own story among the stories to come; nothing to come is sent; thanks is said after the template is gone`, async ({ app, page }) => {
   test.setTimeout(80000); await page.setViewportSize({ width, height }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   await randomIntoParty(page); await page.waitForFunction(() => Object.keys(window.__pdTable.view().game.cards).length === 1);
   const { story } = S.recordOf(filled({ thanks: 'My stones are back.', only: true }));
-  await page.evaluate(async story => { localStorage.setItem('mostlydoomed.stories', JSON.stringify([story, { id: 'ubad' }])); (await import('/src/table/sheets.js')).openSheet('journal'); }, story);
-  const sh = page.locator('[data-sheet="journal"]'); await sh.getByText('What is still to come (only you)').click(); await sh.getByLabel('The next story').selectOption({ label: 'The Stale Crown' }); await page.screenshot({ path: SHOTS + `journal-${width}.png` });
+  await page.evaluate(async story => { localStorage.setItem('mostlydoomed.stories', JSON.stringify([story, { id: 'ubad' }])); (await import('/src/table/sheets.js')).openSheet('tales'); }, story);
+  const sh = page.locator('[data-sheet="tales"]'); await sh.getByText('What is still to come').click(); await sh.getByLabel('The next story').selectOption({ label: 'The Stale Crown' }); await page.screenshot({ path: SHOTS + `journal-${width}.png` });
   await sh.getByRole('button', { name: 'Start a story' }).click(); await expect(sh).toContainText('The Stale Crown, part 1 of 3: a floury note.'); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const n of ['Another story', 'Your stories', 'Tell the party now']) await expect.poll(async () => ((await sh.getByRole('button', { name: n }).boundingBox()) || { height: 0 }).height).toBeGreaterThanOrEqual(44); await page.screenshot({ path: SHOTS + `picked-${width}.png` });
   const sent = () => page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()].map(o => o.d)));
   for (const t of ['The Stale Crown', 'Grind them all', 'My stones are back', 'The mill stops']) expect(await sent()).not.toContain(t);
   await sh.getByRole('button', { name: 'Your stories' }).click(); await box(page).getByRole('button', { name: 'Delete The Stale Crown' }).click(); await box(page).getByRole('button', { name: '‹ Back' }).click();
-  for (let i = 1; i <= 3; i++) { await sh.getByRole('button', { name: 'Tell the party now' }).click(); await expect(sh.locator('[data-note]')).toHaveCount(i); }
+  for (let i = 1; i <= 3; i++) { await sh.getByRole('button', { name: 'Tell the party now' }).click(); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.story.list.at(-1).notes.length)).toBe(i); }
   expect(await sent()).not.toContain('My stones are back'); expect(await sent()).not.toContain('The mill stops');
   const thanks = await page.evaluate(async () => { const T = await import('/src/table/story.js'), { makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, g = () => t.view().game, id = T.storyNow(g()).id, map = { ...makeMap(20, 16), entries: [{ x: 0, y: 5, dir: 'west' }], secret: [] };
     /* somebody the party talked to, and the story ends well */
