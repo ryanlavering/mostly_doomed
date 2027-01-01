@@ -116,6 +116,7 @@ test('MD-278: they pay all they have and the story ends; the answer they could n
 });
 test('MD-285: named foes of a story map strike, resist, hold loot and bring XP like their kind, and Full auto does not wait over XP nobody knows', async ({ app, page }) => {
   test.setTimeout(60000); await go(app, page, { mode: 'manual' });
+  await page.waitForFunction(() => (window.__pd.charOps.handGuard || {}).table === window.__pdTable);   // the host learns the names from the table's first tick, and a quick machine is here before it
   const r = await page.evaluate(async () => { const t = window.__pdTable, pd = window.__pd, X = await import('/src/table/xppane.js'), pool = pd.monsterPool(), before = [pd.monsterInfo('Pie thief'), X.foeXp(['Pie thief 1'], pool, t.view().game).unknown.length]; t.submit('g/saga', { as: { 'Pie thief': 'Goblin' } }); const g = t.view().game, i = pd.monsterInfo('Pie thief'), gob = pd.monsterInfo('Goblin');
     return { before, same: JSON.stringify(i) === JSON.stringify(gob), atk: i.attacks.length, save: pd.rollSave('Pie thief', 'dex').ok, xp: X.foeXp(['Pie thief 1', 'Goblin 2'], pool, g), none: pool.some(m => m.name === 'Pie thief') }; });
   expect(r.before).toEqual([null, 1]); expect(r).toMatchObject({ same: true, save: true, xp: { total: 100, unknown: [] }, none: false }); expect(r.atk).toBeGreaterThan(0);
