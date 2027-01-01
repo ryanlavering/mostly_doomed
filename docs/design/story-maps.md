@@ -5,7 +5,7 @@ Step 2 of quests.md: one story map, playable by hand. The plots themselves are n
 ## A story map
 Data, checked whole by `src/map/storymap.js`; a bad one is refused with a word why. Nothing in it is run as code.
 
-`{id, label, place, time, rows, entries, folk, things, beats}`: the rows as in src/map/samples.js; `folk` and `things` are `{id, x, y, name, look, says}`, and become ordinary room features (MD-24): what they say is hidden until somebody asks.
+`{id, label, place, time, kit?, floor?, rows, entries, folk, things, beats}`: the rows as in src/map/samples.js; `folk` and `things` are `{id, x, y, name, look, says}`, and become ordinary room features (MD-24): what they say is hidden until somebody asks.
 
 A **beat** is `{id, main?, when, do}`. Everything in `when` has to hold:
 
@@ -17,15 +17,24 @@ A **beat** is `{id, main?, when, do}`. Everything in `when` has to hold:
 | `chose: [choice, answer]` | the party decided so |
 | `after: [beats]` | one of these is over |
 | `calm: true` | no enemy is standing |
+| `knows: [ids]`, `lacks: [ids]` | they know all of these facts or marks; none of these (MD-278) |
 
 `do` is a list of steps, one at a time, each when the one before has been read:
-`{say: id, by?, t}`, `{show: plaque|book|scroll, at: id or x, y, by, t}`, `{log}`, `{fact: id, from, t}`, `{gift}`, `{come: person}`, `{leave: id}`, `{fight: [{kind, name, x, y}]}`, `{choice: id, q, opts: [{id, label, for?}]}`. `for` (lawful, chaotic, good, evil): a bot of that alignment is three times as likely to say it.
+`{say: id, by?, t}`, `{show: plaque|book|scroll, at: id or x, y, by, t}`, `{log}`, `{fact: id, from, t}`, `{gift}`, `{come: person}`, `{leave: id}`, `{fight: [{kind, name, x, y, heroes?, level?}]}`, `{choice: id, q, opts: [{id, label, for?, knows?}]}`, `{mark: id}`, `{pay: 'all' or copper from each, to?}`, `{end: id, title, t}`. `for` (lawful, chaotic, good, evil): a bot of that alignment is three times as likely to say it.
 
-Not yet: walking people, doors, light, a hero who falls, strength of a fight by the party's level.
+MD-278:
+- An answer with `knows` is there only for a party that knows it; nobody is told that there was another. One answer left: no question. One answer at least must always be open.
+- A foe with `heroes` or `level` stands there only for that many heroes, or from that level on. One at least always does.
+- A `mark` is remembered on the DM's device, for all later maps, and never sent.
+- `end`: the campaign is over (`g.saga.end`). No fact and no place comes any more, and the game goes on.
+- A campaign's place with `first: true` is where a game with that campaign begins.
+
+Not yet: walking people, doors, light, a hero who falls.
 
 ## Never stuck
 - After 2 quiet rounds the first `main` beat still to come begins by itself, whoever was not talked to.
 - The party does not walk on while a `main` beat can still come; after 10 quiet rounds it may, whatever is left.
+- Every set of answers and facts was walked through by `nextBeat` alone for the maps that ship: none is stuck, every end can be reached.
 - A party that runs from the fight leaves as always. The place is one of the world's, so it can come back, and the story goes on where it was.
 
 ## The choice
