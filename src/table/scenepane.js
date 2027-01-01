@@ -54,7 +54,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back && back.win) t.submit('g/elog', { text: climbWords(t.view().game) });   // MD-275
-  if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene({ ...moodOf(rolls), ...(back.rec.mood && back.rec.mood.floor ? { floor: back.rec.mood.floor } : {}) }) }, rolls, party, back);
+  if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene({ ...moodOf(rolls), ...(back.rec.mood && back.rec.mood.floor ? { floor: back.rec.mood.floor } : {}), ...(back.rec.mood && back.rec.mood.lay ? { lay: back.rec.mood.lay } : {}) }) }, rolls, party, back);
   const plain = sceneMap({ ...rolls, fit: fitFor(t, entryFor('place', rolls).id, rolls.via || null) }, rng), made = houseRule(g, 'vault') === 'on' ? withVault(plain, entryFor('place', rolls).id) : plain, rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
 /** MD-252: the place is kept as it is, and whoever was left in chains there remembers it. */

@@ -11,7 +11,7 @@ import { PLACES as PLACES_ALL } from '../src/map/scenetables.js';
 import { decode, encode, makeMap, setKind, kindAt } from '../src/map/grid.js';
 
 const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
-const ALL = [...new Set([...PLACES, 'cellar', 'upper-floor'])], OUT = ['street-market', 'forest', 'desert', 'swamp', 'coast'], SIDES = ['n', 's', 'e', 'w'];
+const ALL = [...new Set([...PLACES, 'cellar', 'upper-floor'])], OUT = ['street-market', 'farm', 'forest', 'desert', 'swamp', 'coast'], SIDES = ['n', 's', 'e', 'w'];
 
 test('@quick the owner\'s rules: what may lie past a way', () => {
   const bad = [], must = (ok, what) => { if (!ok && bad.length < 10) bad.push(what); };
@@ -22,7 +22,7 @@ test('@quick the owner\'s rules: what may lie past a way', () => {
     must(l.length > 0 && l.every(p => ALL.includes(p)), says);
     must(z === 0 || none(...OUT), says);   // the open sky is on the ground only
     must(z <= 0 || l.every(p => p === 'upper-floor' || p === 'ruined-keep' && ['cave', 'mine', 'ruined-keep'].includes(place)), says);   // MD-136: a keep on the hill over a mine must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
-    must(land === 'town' || ['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place) || none('sewer', 'cellar'), says);   // no sewer under a desert
+    must(land === 'town' || ['sewer', 'cellar', 'tavern', 'warehouse', 'street-market', 'farm'].includes(place) || none('sewer', 'cellar'), says);   // no sewer under a desert
     must(z !== 0 || !SIDES.includes(dir) || none('tavern', 'warehouse') || place === 'street-market', says);   // a tavern is reached from a street
   }
   expect(bad).toEqual([]);

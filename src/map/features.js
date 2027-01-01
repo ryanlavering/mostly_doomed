@@ -87,6 +87,17 @@ export const FEATURES = {
     ['a miner\'s shrine', 'A candle stub and a very small helmet.', 'The offerings stop in the week that the digging broke through.', 'w'],
     ['a winch', 'The cable goes down. Something down there pulls back.', 'The counter says forty went down. It says thirty-eight came up.', 'o'],
   ],
+  'farm': [
+    ['a scarecrow', 'It is better dressed than most of you.', 'The pockets hold seed, string and a letter to another scarecrow.', 'o'],
+    ['a plough', 'Left in the middle of a furrow, and in the middle of a word.', 'The blade has been sharpened for something other than soil.', 'o'],
+    ['a beehive', 'It hums one note, and means it.', 'Behind the combs somebody keeps a tin, and a great deal of courage.', 'o'],
+    ['a water trough', 'Green at the edges, and something has been drinking from it.', 'The bottom is paved with lost horseshoes.', 'w'],
+    ['a prize pumpkin', 'It has a ribbon and a small fence of its own.', 'It is hollow, and has been for some time.', 'o'],
+    ['a pitchfork in a post', 'Thrown, by the look of it, and thrown well.', 'The notches in the post are a tally. It is a long one.', 'w'],
+    ['a milk churn', 'Full yesterday. Cheese tomorrow.', 'The lid has a false top, with a smuggler\'s price list under it.', 'w'],
+    ['a dog house', 'The name over the door is "Lord Biscuit".', 'Under the blanket lie eleven left shoes.', 'w'],
+    ['an almanac on a nail', 'It promises rain, and has been right once.', 'One day next month is ringed in red, with no reason given.', 'w'],
+  ],
   'forest': [
     ['a hollow oak', 'Big enough for a bear, or for one brave idiot.', 'An owl has filed its regrets in here, as pellets.', 'o'],
     ['a ring of mushrooms', 'Neat, round, and clearly expecting guests.', 'There are very small dancing shoes in the moss.', 'o'],

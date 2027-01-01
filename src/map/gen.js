@@ -4,6 +4,7 @@
 import { makeMap, kindAt, setKind, coverKind } from './grid.js';
 import { startSpots, distances } from './scene.js';
 import { wayDir } from './entries.js';
+import { farm } from './farm.js';
 
 /* builder; way-in name (`dir`: it is a stair or a hatch); `out`: what the way out can be; `more`: further ways, up to two (MD-5: so that a journey can branch); label; for caves and open ground, what walls are made of is always solid ('s'); `gap` is what a split is made of: water, or a drop (solid) */
 const PLACE = {
@@ -22,6 +23,7 @@ const PLACE = {
   /* not on the die: a building leads to them (world.js) */
   'cellar': { b: 'rooms', label: 'Cellar', way: 'Cellar steps', dir: 'up', out: [['Bricked-up arch'], ['Drain cover', 'down']], more: [['Low door'], ['Coal tunnel'], ['Old well', 'down']], gap: 'w' },
   'upper-floor': { b: 'rooms', label: 'Upper floor', way: 'Stairs down', dir: 'down', out: [['Roof walk'], ['Attic ladder', 'up']], more: [['Balcony'], ['Plank to the next roof'], ['Ladder up', 'up']], gap: 's' },
+  'farm': { b: 'open', label: 'Farm', way: 'Farm gate', out: [['Far field']], more: [['Cart track'], ['Gap in the hedge'], ['Root cellar', 'down']], gap: 'w' },   // MD-277: a road leads there
 };
 export const PLACES = Object.keys(PLACE);
 export const LAYOUTS = ['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm'];
@@ -237,7 +239,7 @@ function caves(R, W, H, place, layout) {
 
 /* ---- open ground ---- */
 function ground(R, W, H, place, layout) {
-  const m = makeMap(W, H, 'o'), mid = W >> 1, cy = H >> 1, wall = (x, y) => setKind(m, x, y, 's'), market = place === 'street-market';
+  const m = makeMap(W, H, 'o'); if (place === 'farm') return { m, entryY: H >> 1 }; const mid = W >> 1, cy = H >> 1, wall = (x, y) => setKind(m, x, y, 's'), market = place === 'street-market';
   /* what stands in a barrier's square: mostly solid, with a bush or a stack at random in it outdoors */
   const thick = (x, y) => setKind(m, x, y, !market && R.chance(0.12) ? 't' : 's');
   if (layout === 'two-halves') {
@@ -280,6 +282,7 @@ function hedges(m, R, n, keep) {
   for (let i = 0; i < n && runs.length; i++) { const [run] = runs.splice(R.int(0, runs.length - 1), 1), len = Math.min(run.length, R.int(3, 6)), at = R.int(0, run.length - len); if (run.every(([x, y]) => AROUND.every(([a, b]) => kindAt(m, x + a, y + b) !== 'h'))) for (const [x, y] of run.slice(at, at + len)) setKind(m, x, y, 'h'); }
 }
 const OUTDOOR = {
+  farm,
   'street-market': (m, R, n, keep) => {
     for (let i = 0; i < n * 3; i++) { const w = R.int(3, 5), h = R.int(2, 4), x = R.int(4, m.w - w - 1), y = R.chance(0.5) ? 0 : m.h - h; for (let j = y; j < y + h; j++) for (let k = x; k < x + w; k++) if (!keep(k, j) && kindAt(m, k, j) === 'o') setKind(m, k, j, 's'); }   // house fronts
     keep = large(m, R, ['h', 'T'], n, keep); hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
@@ -327,7 +330,7 @@ function attempt(R, place, layout, w, h, arrive) {
     if (best) fill(m, Math.min(best[0], W - 4), best[1] - 1, W - 2, best[1] + 1, 'o');
   }
   const keep = (x, y) => x <= 3 && Math.abs(y - ey) <= 2, n = Math.max(1, Math.round(W * H / 430));
-  (P.b === 'rooms' ? FURNISH : P.b === 'caves' ? UNDER : OUTDOOR)[place](m, R, n, keep);
+  (P.b === 'rooms' ? FURNISH : P.b === 'caves' ? UNDER : OUTDOOR)[place](m, R, n, keep); if (m.failed) return null;
   const got = reach(m, 1, ey), secret = [];
   each(m, (x, y, k) => { if (k !== 's' && k !== 'H' && k !== 'T' && !got.has(y * W + x)) setKind(m, x, y, 's'); });
   if (P.b === 'rooms' && R.chance(0.45)) {   // a secret way through a wall between two places that are joined anyway
@@ -337,8 +340,8 @@ function attempt(R, place, layout, w, h, arrive) {
   const far = farWay(m, { x: 1, y: ey }, secret.map(c => c.join(','))); if (!far) return null;
   /* turn the way in to its side: 0 left, 1 right, 2 top, 3 bottom */
   const spin = (x, y) => side === 0 ? [x, y] : side === 1 ? [W - 1 - x, y] : side === 2 ? [y, x] : [y, W - 1 - x];
-  const out = makeMap(w, h);
-  each(m, (x, y, k) => { const [a, b] = spin(x, y); out.cells[b * w + a] = k; });
+  const out = makeMap(w, h); if (m.lay) out.lay = m.lay.slice();
+  each(m, (x, y, k) => { const [a, b] = spin(x, y); out.cells[b * w + a] = k; if (m.lay) out.lay[b * w + a] = m.lay[y * W + x]; });
   const [x, y] = spin(1, ey), [a, b] = spin(far.x, far.y);
   return { ...out, entries: ways(place, { x, y }, { x: a, y: b }, arrive, R), secret: secret.map(c => spin(...c).join(',')), start: [x, y] };
 }

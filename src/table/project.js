@@ -73,13 +73,15 @@ export function rebuildTracker(proj) {
     full = {w, h, cells[], unrevealed?: ['x,y'...], secret?: ['x,y'...], label?}. Allow-list: only w, h, cells, the label, time and weather (PD-450), and the ways in and out on squares they have seen (MD-82) leave. */
 import { encode } from '../map/grid.js';
 import { moodPart } from '../map/scenetables.js';
+import { shownLay } from '../map/floors.js';
 import { seenWays } from '../map/entries.js';
 export function projectMap(full) {
   const cells = full.cells.slice(), at = s => { const [x, y] = String(s).split(',').map(Number); return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < full.w && y < full.h ? y * full.w + x : -1; };
   for (const s of full.secret || []) { const i = at(s); if (i >= 0) cells[i] = 's'; }
   for (const s of full.unrevealed || []) { const i = at(s); if (i >= 0) cells[i] = 'u'; }
   const bg = full.bg && /^[0-9a-f]{32}$/.test(full.bg.hash) ? {hash: full.bg.hash, w: int(full.bg.w, 1, 4000, 1), h: int(full.bg.h, 1, 4000, 1)} : null;
-  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {}), ...(full.sight ? {sight: true} : {}), ...moodPart(full), ...seenWays({w: full.w, h: full.h, cells}, full.entries)};
+  const mood = moodPart(full); if (mood.mood && mood.mood.lay) { const lay = shownLay(mood.mood.lay, cells), { lay: _l, ...rest } = mood.mood; mood.mood = { ...rest, ...(lay ? { lay } : {}) }; }   // MD-277: the ground of a square nobody has seen is not told
+  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {}), ...(full.sight ? {sight: true} : {}), ...mood, ...seenWays({w: full.w, h: full.h, cells}, full.entries)};
 }
 
 /** The character a tracker row stands for: its cid, or (a row typed by hand in the tracker has none) the one table character with the same name (playtest run 6 P1: turn-gated moves were unusable for hand-typed PC rows). */

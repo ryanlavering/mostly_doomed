@@ -31,8 +31,10 @@ export const KEEP = {
 /** Who lives where. The cellars and sewers have rats enough on the monster side; these are the peaceful ones. */
 export const HOMES = {
   'warehouse': ['cat', 'rats'], 'tavern': ['cat', 'dog'], 'street-market': ['hen', 'hen', 'goat', 'mule', 'dog', 'cat', 'sheep'], 'sewer': ['rats', 'frog'], 'crypt': ['raven', 'cat'], 'cave': ['bear', 'lizard'], 'mine': ['mule', 'rats'],
-  'forest': ['deer', 'deer', 'boar', 'owl', 'badger', 'bear'], 'desert': ['camel', 'lizard'], 'swamp': ['frog', 'frog', 'boar'], 'coast': ['gull', 'crab', 'goat'], 'ruined-keep': ['raven', 'goat', 'sheep', 'hen'], 'cellar': ['cat', 'rats'], 'upper-floor': ['cat'],
+  'forest': ['deer', 'deer', 'boar', 'owl', 'badger', 'bear'], 'desert': ['camel', 'lizard'], 'swamp': ['frog', 'frog', 'boar'], 'coast': ['gull', 'crab', 'goat'], 'ruined-keep': ['raven', 'goat', 'sheep', 'hen'], 'cellar': ['cat', 'rats'], 'upper-floor': ['cat'], 'farm': ['sheep', 'goat', 'mule'],
 };
+/** MD-277: a farm always has livestock, in the paddock, and some of these about the yard. */
+export const YARD = ['hen', 'hen', 'dog', 'cat'];
 /** How often a place has any: where nobody wants a fight, out of doors, inside. */
 export const ODDS = { stop: .8, out: .5, in: .3 };
 /** How near somebody comes before it does something, in squares; how far it gets in one go. */

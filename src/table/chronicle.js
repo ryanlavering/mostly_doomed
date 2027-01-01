@@ -23,7 +23,7 @@ const nameOf = g => (g.map && g.map.label) || '';
 
 export function frameOf(g, why) {
   const m = g.map, out = Object.keys(g.pos || {}).filter(k => isOut(g, k));
-  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), ...(kitOf(m.mood) === 'wild' ? {} : { kit: kitOf(m.mood) }), ...(floorOf(m.mood) ? { floor: floorOf(m.mood) } : {}), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
+  return { k: 'frame', why, map: encode({ w: m.w, h: m.h, cells: m.cells }), ...(kitOf(m.mood) === 'wild' ? {} : { kit: kitOf(m.mood) }), ...(floorOf(m.mood) ? { floor: floorOf(m.mood) } : {}), ...(m.mood && m.mood.lay ? { lay: m.mood.lay } : {}), pos: Object.fromEntries(Object.entries(g.pos || {}).map(([k, p]) => [k, [p.x, p.y, p.sz || 1]])), ...(out.length ? { out } : {}),
     who: Object.fromEntries(Object.values(g.cards || {}).filter(c => c && c.card && !c.away).map(c => [c.card.cid, [c.card.name || '', c.card.cls || '', c.card.level || 1]])) };
 }
 const stampOf = g => ({ ...(g.clock ? { c: g.clock.t } : {}), ...(placeOf(g) ? { p: placeOf(g) } : {}), ...(fighting(g) ? { f: g.combats | 0, r: g.enc.round | 0 } : {}) });

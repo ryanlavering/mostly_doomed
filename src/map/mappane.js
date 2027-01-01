@@ -1,7 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { lights } from './flare.js';
-import { floorOf } from './floors.js';
+import { floorsOf } from './floors.js';
 import { drawTile, liftCover, bandOf, drawChest, kitOf, solidify } from './tiles.js';
 import { castOwn, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless, walkPays } from '../table/stance.js';
@@ -771,9 +771,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, W, H); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText('Loading the map picture…', 12, 24); }
-    const kit = kitOf(m.mood), flo = floorOf(m.mood), shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
+    const kit = kitOf(m.mood), flo = floorsOf(m.mood), shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = shownAt(i, j); x.imageSmoothingEnabled = false; drawTile(x, k, i, j, C, shownAt, !!m.bg, kit, flo); x.imageSmoothingEnabled = true;   // a picture shows through floor
+      const k = shownAt(i, j); x.imageSmoothingEnabled = false; drawTile(x, k, i, j, C, shownAt, !!m.bg, kit, flo(i, j)); x.imageSmoothingEnabled = true;   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = E ? '#000a' : '#0007'; x.fillRect(i * C, j * C, C, C); }
@@ -796,7 +796,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const look = tokenLook(), faces = partyPics(Object.values(g.cards).map(c => c.card), look), face = key => picFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name, again);   // MD-109, MD-142
     cv.dataset.faces = look; const greys = [];
     const pets = [], over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
-    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), band = bandOf(at.x, at.y, p.sz); for (const [i, j] of band.at) { const k = shownAt(i, j), c = i + ',' + j; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, {pic: [liftCover(cv, k, i, j, C, kit, cv.width / W, shownAt, flo), i * C, j * C, C, C], bands: []}); fronts.get(c).bands.push(band); } }
+    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), band = bandOf(at.x, at.y, p.sz); for (const [i, j] of band.at) { const k = shownAt(i, j), c = i + ',' + j; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, {pic: [liftCover(cv, k, i, j, C, kit, cv.width / W, shownAt, flo(i, j)), i * C, j * C, C, C], bands: []}); fronts.get(c).bands.push(band); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
       const tk = tokenFor(g, key), gut = !!p.in && inGut(g, key, p), up = !gut && (g.carry || {})[key], fit = up || gut ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (gut ? gut.x * C : up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (gut ? gut.y * C : up ? C * (1 - fit) : 0), em = tk && tk.img ? '' : face(key), pic = isPic(em), badge = pic && !isGone(g, key) ? '' : badgeFor(g, key, r);   // MD-142: a drawn hero wears the class

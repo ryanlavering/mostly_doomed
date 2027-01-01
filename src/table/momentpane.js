@@ -4,6 +4,7 @@ import { walkAt, strikeAt, impactAt, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
 import { motionMode } from '../map/motion.js';
 import { lineNumber } from './events.js';
 import { drawTile, COLORS } from '../map/tiles.js';
+import { floorsOf } from '../map/floors.js';
 import { partyPics, picFor, drawPic, isPic, fade } from '../map/tokenpic.js';
 import { drawTag, numberOf, FOE_DISC } from '../map/emoji.js';
 import { lettersFor } from './initials.js';
@@ -34,9 +35,9 @@ export function momentPane($, on) {
     /* being played: the walker is still under way, the blow is still falling, and who falls stands until it has */
     let lean = null; if (go && go.row.k === 'walk' && m.pos.has(go.row.w.key)) { const p = m.pos.get(go.row.w.key), w = walkAt(go.row.w.path, ms, go.ms); if (!go.view) go.view = framing(m, W, H); m.pos.set(go.row.w.key, { ...p, x: w.x, y: w.y - w.lift }); }
     if (go && isBlow(go.row) && m.to) { const a = m.pos.get(m.from), b = m.pos.get(m.to), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = go.ms / (SHAKE_MS + LUNGE_MS * 2), st = { start: 0, land: SHAKE_MS * k, k, dir: [dx / d, dy / d], far: d > 1.5 * Math.max(a.sz, b.sz) }, q = strikeAt(st, ms), n = lineNumber(go.row.e); if (q) lean = { key: m.from, x: q.dx * a.sz + q.lx, y: q.dy * a.sz + q.ly }; if (n && ms >= impactAt(st)) tag = { key: m.to, ...n, u: Math.min(1, (ms - impactAt(st)) / (go.ms * .4)) }; }
-    const { C, x: x0, y: y0 } = go && go.view || framing(m, W, H), { w, h, cells } = m.map, kindAt = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? undefined : cells[j * w + i];
+    const flo = floorsOf(m), { C, x: x0, y: y0 } = go && go.view || framing(m, W, H), { w, h, cells } = m.map, kindAt = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? undefined : cells[j * w + i];
     x.save(); x.translate(Math.round(-x0 * C), Math.round(-y0 * C)); x.imageSmoothingEnabled = false;
-    for (let j = Math.max(0, Math.floor(y0)); j < Math.min(h, y0 + H / C); j++) for (let i = Math.max(0, Math.floor(x0)); i < Math.min(w, x0 + W / C); i++) { const k = kindAt(i, j); if (k === 'u') continue; drawTile(x, k, i, j, C, kindAt, false, m.kit, m.floor); x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); }
+    for (let j = Math.max(0, Math.floor(y0)); j < Math.min(h, y0 + H / C); j++) for (let i = Math.max(0, Math.floor(x0)); i < Math.min(w, x0 + W / C); i++) { const k = kindAt(i, j); if (k === 'u') continue; drawTile(x, k, i, j, C, kindAt, false, m.kit, flo(i, j)); x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); }
     x.imageSmoothingEnabled = true; const mid = k => { const p = m.pos.get(k), q = lean && lean.key === k ? lean : { x: 0, y: 0 }; return [(p.x + q.x + p.sz / 2) * C, (p.y + q.y + p.sz / 2) * C]; };
     if (m.walk) { x.strokeStyle = GOLD; x.lineWidth = Math.max(2, C * .12); x.lineJoin = x.lineCap = 'round'; x.globalAlpha = .7; x.beginPath(); m.walk.forEach(([a, b], n) => x[n ? 'lineTo' : 'moveTo']((a + .5) * C, (b + .5) * C)); x.stroke(); x.globalAlpha = 1; }
     const cards = Object.values(g.cards || {}).map(c => c.card).filter(Boolean), old = Object.entries(m.who).filter(([cid]) => !cards.some(c => c.cid === cid)).map(([cid, [name, cls]]) => ({ cid, name, cls })), faces = partyPics([...cards, ...old]);

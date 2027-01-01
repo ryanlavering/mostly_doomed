@@ -11,7 +11,7 @@ import { wayDir } from '../src/map/entries.js';
 const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30], [14, 12], [12, 17], [46, 34], [28, 40]], SEEDS = 240;
 
 test('@quick the ids: fourteen places, six layouts, three builders', () => {
-  expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep', 'cellar', 'upper-floor']);
+  expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep', 'cellar', 'upper-floor', 'farm']);
   expect(LAYOUTS).toEqual(['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm']);
   expect([...new Set(PLACES.map(builderOf))].sort()).toEqual(['caves', 'open', 'rooms']);
   expect(() => generate({ place: 'moon', layout: 'ring' })).toThrow();

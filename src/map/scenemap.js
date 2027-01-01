@@ -18,5 +18,5 @@ export function sceneMap(rolls, rng = Math.random) {
   if (built.length && rng() < (size ? 1 / 2 : 1 / 3)) return { ...built[Math.floor(rng() * built.length)], name, mood };
   const { w, h } = fitSides(size ? sidesOf(size, rng) : { w: 24, h: 18 }, rolls.fit);
   const m = generate({ place, layout, w, h, seed: 1 + Math.floor(rng() * 2 ** 30), arrive });
-  return { enc: encode(m), unrevealed: [], secret: m.secret || [], entries: m.entries, start: m.entries[0] && [m.entries[0].x, m.entries[0].y], name, mood };
+  return { enc: encode(m), unrevealed: [], secret: m.secret || [], entries: m.entries, start: m.entries[0] && [m.entries[0].x, m.entries[0].y], name, mood: m.lay ? { ...mood, lay: encode({ w: m.w, h: m.h, cells: m.lay }) } : mood };
 }

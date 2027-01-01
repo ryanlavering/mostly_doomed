@@ -1,15 +1,19 @@
 /* MD-253: laying the animals of a place out, and where one goes that somebody came too near to. Who they are: beasts.js. Pure (no DOM). */
 import { spotsFor } from './features.js';
 import { findPath, stands } from './path.js';
-import { BEASTS, HOMES, KEEP, ODDS } from './beasts.js';
+import { BEASTS, HOMES, KEEP, ODDS, YARD } from './beasts.js';
+import { fenced } from './farm.js';
 
 const pick = (rng, l) => l[Math.floor(rng() * l.length)], apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** The animals of a place, as features for the DM's record: one sort, each with a square of its own, together, away from the way in.
     `kindFor(names)` = the creature of the monster list one of those names stands for, if the party could bear a fight with it, or ''; `calm`: nobody here is to start anything, so none that warns. */
-export function herdFor({ map: m, place, rng = Math.random, taken = [], near = null, stop = false, out = false, room = 20, kindFor = () => '' }) {
-  const homes = HOMES[place]; if (!homes || !m.entries || !m.entries[0] || room < 1 || rng() >= (stop ? ODDS.stop : out ? ODDS.out : ODDS.in)) return [];
+export function herdFor(o) {
+  if (o.place !== 'farm' || o.pen !== undefined) return herd(o); const l = herd({ ...o, pen: true }), room = (o.room ?? 20) - l.length; return [...l, ...herd({ ...o, pen: false, homes: YARD, taken: [...(o.taken || []), ...l], room }).map((f, i) => ({ ...f, id: 'b' + (l.length + i + 1) }))];   // MD-277: some in the paddock, some about the yard
+}
+function herd(o) {
+  const { map: m, place, rng = Math.random, taken = [], near = null, stop = false, out = false, room = 20, kindFor = () => '', pen = null, homes = HOMES[place] } = o; if (!homes || !m.entries || !m.entries[0] || room < 1 || rng() >= (place === 'farm' ? 1 : stop ? ODDS.stop : out ? ODDS.out : ODDS.in)) return [];
   const can = homes.filter(id => BEASTS[id].way !== 'warn' || !stop && kindFor(BEASTS[id].kinds)); if (!can.length) return [];
-  const beast = pick(rng, can), B = BEASTS[beast], kind = B.kinds ? kindFor(B.kinds) : '', from = near || m.entries[0], spots = spotsFor(m).filter(s => apart(s, from) >= 4 && taken.every(u => apart(u, s) >= 2)); if (!spots.length) return [];
+  const beast = pick(rng, can), B = BEASTS[beast], kind = B.kinds ? kindFor(B.kinds) : '', from = near || m.entries[0], spots = spotsFor(m).filter(s => apart(s, from) >= 4 && taken.every(u => apart(u, s) >= 2) && (place !== 'farm' || m.cells[s.y * m.w + s.x] === 'o') && (pen === null || fenced(m, s.x, s.y) === pen)); if (!spots.length) return pen ? herd({ ...o, pen: null }) : [];
   const first = pick(rng, spots), n = Math.min(room, B.n[0] + Math.floor(rng() * (B.n[1] - B.n[0] + 1))), at = [first, ...spots.filter(s => s !== first && apart(s, first) <= 3).sort((a, b) => apart(a, first) - apart(b, first) || a.y - b.y || a.x - b.x)].slice(0, n), start = Math.floor(rng() * B.looks.length);
   return at.map((s, i) => ({ id: 'b' + (i + 1), x: s.x, y: s.y, who: true, beast, ...(kind ? { kind } : {}), name: B.name, text: B.looks[(start + i) % B.looks.length], dc: B.dc, ...(stop && KEEP[beast].cp ? { cp: KEEP[beast].cp } : {}), hides: { text: B.won }, ...(kind ? { foe: { crew: 30, temper: 2 } } : {}) }));
 }

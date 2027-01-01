@@ -12,6 +12,7 @@ export const ROLES = {
   crypt: [['a gravedigger', true], ['a junior priest'], ['a mourner'], ['a scholar of old bones']],
   cave: [['a shepherd'], ['a hermit'], ['a caver', true], ['a mushroom picker']],
   mine: [['a miner', true], ['a surveyor'], ['a mule driver'], ['a pit boss', true]],
+  farm: [['a farmer', true], ['a milkmaid'], ['a goose girl'], ['a hired hand', true]],
   forest: [['a woodcutter', true], ['a charcoal burner'], ['a herbalist'], ['a poacher', true]],
   desert: [['a caravan guard', true], ['a well digger'], ['a salt trader'], ['a map maker']],
   swamp: [['an eel fisher'], ['a peat cutter', true], ['a leech gatherer'], ['a ferry hand', true]],

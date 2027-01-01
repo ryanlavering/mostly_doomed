@@ -10,7 +10,7 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), light = ([
 const moodAt = (id, time = 2) => cleanMood(moodOf({ place: PLACES.findIndex(p => p.id === id) + 1, time, weather: 1 }));
 
 test('@quick each kind of place has its floor, the same at every hour; a mood from elsewhere is checked', () => {
-  expect(Object.fromEntries(PLACES.map(p => [p.id, floorOf(moodAt(p.id))]))).toEqual({ warehouse: 'brick', tavern: 'wood', 'street-market': 'paver', sewer: 'brick', crypt: 'slab', cave: 'earth', mine: 'earth', forest: 'grass', desert: 'earth', swamp: 'grass', coast: 'earth', 'ruined-keep': 'slab', cellar: 'brick', 'upper-floor': 'wood' });
+  expect(Object.fromEntries(PLACES.map(p => [p.id, floorOf(moodAt(p.id))]))).toEqual({ warehouse: 'brick', tavern: 'wood', 'street-market': 'paver', sewer: 'brick', crypt: 'slab', cave: 'earth', mine: 'earth', forest: 'grass', desert: 'earth', swamp: 'grass', coast: 'earth', 'ruined-keep': 'slab', cellar: 'brick', 'upper-floor': 'wood', farm: 'grass' });
   for (let n = 1; n <= TIMES.length; n++) expect(floorOf(moodAt('forest', n)), 'owner: the map does not change with the time of day').toBe('grass');
   expect(floorOf(null)).toBe(''); expect(floorOf({ kit: 'toString' })).toBe(''); expect(cleanMood({ time: 'noon', sky: 'clear', far: 9, floor: 'constructor' }).floor).toBeUndefined(); expect(floorOf(cleanMood({ ...moodAt('ruined-keep'), floor: 'cream' }))).toBe('cream');
 });

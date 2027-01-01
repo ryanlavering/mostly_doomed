@@ -4,7 +4,7 @@ export const FAR = 12;
 
 /** `out` = open to the sky, so time and weather count. `like` = the creature types (or names) that belong here; the rest come only when too few fit. */
 import { KITS } from './tiles.js';
-import { FLOORS } from './floors.js';
+import { FLOORS, layOk } from './floors.js';
 export const PLACES = [
   {id: 'warehouse', kit: 'store', name: 'Warehouse', the: 'A warehouse', like: ['bandit', 'thug', 'spy', 'guard', 'wererat', 'rat', 'kobold', 'mimic', 'cultist']},
   {id: 'tavern', kit: 'room', name: 'Tavern', the: 'A tavern', like: ['bandit', 'thug', 'spy', 'berserker', 'scout', 'noble', 'cultist', 'mastiff']},
@@ -20,6 +20,7 @@ export const PLACES = [
   {id: 'ruined-keep', kit: 'ruin', name: 'Ruined keep', the: 'A ruined keep', out: true, like: ['orc', 'goblin', 'hobgoblin', 'bugbear', 'undead', 'bandit', 'gargoyle', 'animated armor', 'flying sword', 'ogre', 'raven', 'harpy']},
   {id: 'cellar', kit: 'store', name: 'Cellar', the: 'A cellar', dark: true, like: ['rat', 'wererat', 'ooze', 'spider', 'centipede', 'kobold', 'cultist', 'mimic', 'insects', 'bandit']},   // these two are not on the die: a building leads there (world.js), or a pick by hand
   {id: 'upper-floor', kit: 'room', name: 'Upper floor', the: 'An upper floor', like: ['bandit', 'thug', 'spy', 'cultist', 'noble', 'bat', 'rat', 'mimic', 'animated armor', 'flying sword']},
+  {id: 'farm', kit: 'farm', name: 'Farm', the: 'A farm', out: true, like: ['wolf', 'goblin', 'bandit', 'thug', 'gnoll', 'worg', 'boar', 'rat', 'zombie', 'orc', 'bugbear', 'scout', 'kobold', 'raven', 'ankheg']},   // MD-277: a road leads there (world.js)
 ];
 export const LAYOUTS = [
   {id: 'one-big-space', name: 'One big space'}, {id: 'two-halves', name: 'Two halves'}, {id: 'ring', name: 'Ring'},
@@ -102,7 +103,7 @@ const TIME_IDS = TIMES.map(t => t.id), SKY_IDS = [...new Set(WEATHERS.map(w => w
 /** A mood as it comes in an op or a stored record, checked; null when there is none. */
 export function cleanMood(m) {
   if (!m || typeof m !== 'object' || !TIME_IDS.includes(m.time) || !SKY_IDS.includes(m.sky)) return null;
-  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {}), ...(typeof m.floor === 'string' && Object.hasOwn(FLOORS, m.floor) ? {floor: m.floor} : {})};
+  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {}), ...(typeof m.floor === 'string' && Object.hasOwn(FLOORS, m.floor) ? {floor: m.floor} : {}), ...(layOk(m.lay) ? {lay: m.lay} : {})};
 }
 /** The part of a stored or published map that says so; nothing when there is no mood. */
 export const moodPart = j => { const m = cleanMood(j && j.mood); return m ? {mood: m} : {}; };

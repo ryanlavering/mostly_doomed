@@ -8,7 +8,7 @@ export const STEP = { n: [0, -1, 0], s: [0, 1, 0], e: [1, 0, 0], w: [-1, 0, 0], 
 /** What the land is like above and around: kept underground too, so that one who goes down in a desert comes up in a desert. */
 export const LANDS = ['town', 'forest', 'desert', 'swamp', 'coast'];
 const NEAR = { town: ['forest', 'coast'], forest: ['town', 'swamp', 'coast'], desert: ['coast'], swamp: ['forest', 'coast'], coast: ['town', 'forest', 'desert', 'swamp'] };   // which lands lie next to each other
-const LAND_OF = { 'street-market': 'town', tavern: 'town', warehouse: 'town', sewer: 'town', cellar: 'town', 'upper-floor': 'town', forest: 'forest', desert: 'desert', swamp: 'swamp', coast: 'coast' };
+const LAND_OF = { 'street-market': 'town', tavern: 'town', warehouse: 'town', sewer: 'town', cellar: 'town', 'upper-floor': 'town', farm: 'town', forest: 'forest', desert: 'desert', swamp: 'swamp', coast: 'coast' };
 const surface = land => land === 'town' ? 'street-market' : land;
 const BUILDING = ['tavern', 'warehouse'], DEEP = ['sewer', 'crypt', 'cellar'];
 /** The floor a place is on when the party starts there. */
@@ -16,6 +16,7 @@ export const floorOf = place => DEEP.includes(place) ? -1 : place === 'upper-flo
 
 /** The places that make sense past a way: `from` = {place, land}, `dir`, `z` = the floor it leads to. Never empty; one that is named twice is twice as likely. */
 export function beyond({ place, land }, dir, z) {
+  if (place === 'farm' && dir === 'down' && z < 0) return ['cellar'];   // MD-277: a root cellar
   const town = land === 'town', open = [surface(land), surface(land), ...NEAR[land].map(surface)], hollow = place === 'cave' || place === 'mine', top = town ? ['street-market'] : [surface(land), 'ruined-keep'];
   if (hollow && z > 0) return ['ruined-keep'];   // MD-136: up out of a mine in a hillside is the keep on the hill, not one more mine
   if (hollow && z === 0 && dir === 'down') return [place];
@@ -35,12 +36,13 @@ export function beyond({ place, land }, dir, z) {
   if (z > 0) return place === 'ruined-keep' ? ['ruined-keep', 'upper-floor'] : ['upper-floor'];   // the castle on the hill goes on
   if (z < 0) return place === 'sewer' ? ['sewer', 'sewer', 'crypt', 'cave'] : place === 'cellar' ? ['cellar', 'sewer', 'crypt'] : place === 'crypt' ? ['crypt', 'cave'] : ['cave', 'mine', 'crypt'];
   if (BUILDING.includes(place)) return ['street-market'];
-  if (place === 'street-market') return ['street-market', 'street-market', 'tavern', 'tavern', 'warehouse', 'warehouse', ...NEAR.town.map(surface)];
+  if (place === 'street-market') return ['street-market', 'street-market', 'tavern', 'tavern', 'warehouse', 'warehouse', 'farm', 'farm', ...NEAR.town.map(surface)];
+  if (place === 'farm') return ['farm', 'street-market', 'street-market', ...NEAR.town.map(surface), 'ruined-keep'];
   if (hollow || place === 'ruined-keep') return hollow ? [...open, 'ruined-keep'] : open;
-  return [...open, 'ruined-keep', 'ruined-keep', NEAR[land].includes('town') ? 'street-market' : surface(land), 'cave', 'mine'];
+  return [...open, ...(NEAR[land].includes('town') ? ['farm'] : []), 'ruined-keep', 'ruined-keep', NEAR[land].includes('town') ? 'street-market' : surface(land), 'cave', 'mine'];
 }
 /** The land around a new place reached from `from`: its own when it has one, else that of the way there. */
-export const landFor = (place, from) => place === 'street-market' || LANDS.includes(place) ? LAND_OF[place] : from ? from.land : LAND_OF[place] || 'forest';
+export const landFor = (place, from) => place === 'street-market' || place === 'farm' || LANDS.includes(place) ? LAND_OF[place] : from ? from.land : LAND_OF[place] || 'forest';
 
 export const emptyWorld = () => ({ v: 1, n: 0, here: null, nodes: {} });
 export const nodeAt = (w, at) => { for (const id in w.nodes) { const a = w.nodes[id].at; if (a[0] === at[0] && a[1] === at[1] && a[2] === at[2]) return w.nodes[id]; } return null; };

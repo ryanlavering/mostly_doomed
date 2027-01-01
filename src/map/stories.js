@@ -78,7 +78,7 @@ export function makeStory(rng = Math.random, { had = [], newName = () => 'A stra
 export function cleanStory(j) {
   if (!j || typeof j !== 'object' || !/^\w{1,12}$/.test(j.id) || !str(j.title, 60) || !str(j.foe, 40) || !Array.isArray(j.clues)) return null;
   const clues = j.clues.slice(0, 8).map(c => c && str(c.name, 40) && str(c.text, 160) ? { how: c.how === 'who' ? 'who' : 'note', name: str(c.name, 40), look: str(c.look, 140), text: str(c.text, 160) } : null);
-  return clues.length && clues.every(Boolean) ? { id: j.id, tpl: str(j.tpl, 20), title: str(j.title, 60), foe: str(j.foe, 40), lair: (Array.isArray(j.lair) ? j.lair : []).filter(x => typeof x === 'string').slice(0, 14), clues, end: str(j.end, 160), thanks: str(j.thanks, 160) } : null;
+  return clues.length && clues.every(Boolean) ? { id: j.id, tpl: str(j.tpl, 20), title: str(j.title, 60), foe: str(j.foe, 40), lair: (Array.isArray(j.lair) ? j.lair : []).filter(x => typeof x === 'string').slice(0, 40), clues, end: str(j.end, 160), thanks: str(j.thanks, 160) } : null;
 }
 /** What they say who are met again after the end of our story called `title`; '' for one that is not ours. Only for a story begun before the DM's record kept the words (story.js, `owe`). */
 export const thanksFor = title => (STORIES.find(s => s.title === title) || {}).thanks || '';

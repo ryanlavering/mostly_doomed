@@ -1,7 +1,7 @@
 ---
 id: MD-277
 title: 'A farm as a kind of place'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -20,5 +20,5 @@ Owner, 2027-01-01: New map tile type to add: Farm. One or two small buildings (f
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-After MD-276 (grass and earth floors) and MD-253 step 2 (animals).
+docs/design/map-art.md. Tests: tests/farm.spec.mjs.
 <!-- SECTION:NOTES:END -->

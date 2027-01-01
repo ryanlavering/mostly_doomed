@@ -3,7 +3,7 @@ import { cleanEvent } from './events.js';
 import { cleanPlace } from '../map/world.js';
 import { decode } from '../map/grid.js';
 import { KITS } from '../map/tiles.js';
-import { FLOORS } from '../map/floors.js';
+import { FLOORS, layOk } from '../map/floors.js';
 import { MOST } from './chronicle.js';
 
 export const STORY = 'mostly-doomed-story', VERSION = 1, BIGGEST = 4e7;
@@ -22,7 +22,7 @@ function cleanRow(r) {
   if (r.k === 'put') return { ...out, pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && (p === 0 || spot(p))).map(([k, p]) => [k, p && square(p)])) };
   if (r.k !== 'frame' || !WHY.includes(r.why) || typeof r.map !== 'string' || r.map.length > 16000 || !decode(r.map)) return null;
   const fell = (Array.isArray(r.out) ? r.out : []).filter(keyOk).slice(0, 200);
-  return { ...out, why: r.why, map: r.map, ...(Object.hasOwn(KITS, r.kit) ? { kit: r.kit } : {}), ...(typeof r.floor === 'string' && Object.hasOwn(FLOORS, r.floor) ? { floor: r.floor } : {}), pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && spot(p)).map(([k, p]) => [k, square(p)])), ...(fell.length ? { out: fell } : {}),
+  return { ...out, why: r.why, map: r.map, ...(Object.hasOwn(KITS, r.kit) ? { kit: r.kit } : {}), ...(typeof r.floor === 'string' && Object.hasOwn(FLOORS, r.floor) ? { floor: r.floor } : {}), ...(layOk(r.lay) ? { lay: r.lay } : {}), pos: Object.fromEntries(entries(r.pos, 200).filter(([k, p]) => keyOk(k) && spot(p)).map(([k, p]) => [k, square(p)])), ...(fell.length ? { out: fell } : {}),
     who: Object.fromEntries(entries(r.who, 60).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k.slice(0, 80), [str(l[0], 40), str(l[1], 30), num(l[2], 99) ? l[2] : 1]])) };
 }
 /** Rows from a file, checked, in order, each number once. */

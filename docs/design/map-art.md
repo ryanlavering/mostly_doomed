@@ -22,3 +22,12 @@ Owner, 2027-01-01: "additional room tile art/variation that varies based on the 
 
 ## Large things
 Two by two squares. Each kind of place has its own statues, and marble halls have others again. Statues and sarcophagi block (MD-183).
+
+## A place with more than one ground: the farm (MD-277)
+Owner, 2027-01-01: "New map tile type to add: Farm. One or two small buildings (farmhouse, shed) or a barn, a garden or paddock with livestock. Grass and dirt ground covers."
+
+- `src/map/farm.js` lays it out on open ground: the paddock or the garden first, then a house or a barn, perhaps a second building, then trodden paths between the doors and the gate.
+- What one walks on is a second layer, `mood.lay`, coded like the cells of a map. `projectMap` blanks it where the players have not looked, and under walls.
+- A fence is half cover that joins: one can climb over it, like a table. Rows of a garden are difficult ground.
+- There is always livestock (`herdFor`): sheep, goats or a mule in the paddock, hens, a dog or a cat about the yard.
+- It is not on the die for the place. Roads lead there from town, forest and coast, and it can be picked by hand.
