@@ -10,12 +10,12 @@ function show(d, cx, cy) {
   const b = box(), h = document.createElement('b'); h.textContent = d.title; b.replaceChildren(h, ...d.lines.map(l => { const p = document.createElement('div'); p.textContent = l; return p; })); b.hidden = false;
   const w = b.offsetWidth, H = b.offsetHeight; b.style.left = Math.max(4, Math.min(innerWidth - w - 4, cx + 14)) + 'px'; b.style.top = (cy + 18 + H > innerHeight - 4 ? Math.max(4, cy - H - 14) : cy + 18) + 'px';
 }
-/** Wire a canvas. `at(e)` gives the square under the pointer, `describe(x, y)` its words (or null), `busy()` is true while painting or aiming. Returns tap(e): describes the square and says true when Describe is on. */
+/** Wire a canvas. `at(e)` gives the square under the pointer, `describe(x, y, asked)` its words (or null; `asked` = a tap with Describe on, not a mouse passing over), `busy()` is true while painting or aiming. Returns tap(e): describes the square and says true when Describe is on. */
 export function attachInspect(cv, {at, describe, busy = () => false, signal}) {   // signal: the board keeps its canvas and wires it anew at each redraw (PD-460)
   const put = (e, now) => {
     const c = at(e), id = c.x + ',' + c.y, {clientX, clientY} = e; if (busy()) return hide(); if (st.at === id && !now) return;
-    if (!describe(c.x, c.y)) return hide(); clearTimeout(st.timer); st.at = id; st.spot = spot(); if (now) return show(describe(c.x, c.y), clientX, clientY);
-    box().hidden = true; st.timer = setTimeout(() => { const d = st.at === id && describe(c.x, c.y); if (d) show(d, clientX, clientY); }, 350);   // a short rest on the square, so crossing the map does not flicker
+    if (!describe(c.x, c.y, now)) return hide(); clearTimeout(st.timer); st.at = id; st.spot = spot(); if (now) return show(describe(c.x, c.y, now), clientX, clientY);
+    box().hidden = true; st.timer = setTimeout(() => { const d = st.at === id && describe(c.x, c.y, now); if (d) show(d, clientX, clientY); }, 350);   // a short rest on the square, so crossing the map does not flicker
   };
   cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) put(e, false); }, {signal});
   cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); }, {signal});

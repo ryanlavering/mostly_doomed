@@ -5,7 +5,7 @@ import { PLACES, SIZES, sidesOf } from '../src/map/scenetables.js';
 import { LAYOUTS, generate, reach } from '../src/map/gen.js';
 import { kindAt } from '../src/map/grid.js';
 import { mulberry32 } from '../src/rand.js';
-import { randomIntoParty, until, justMe, editMap, editView, tool, done } from './helpers/table.mjs';
+import { randomIntoParty, until, justMe, createMap, editMap, editView, tool, done } from './helpers/table.mjs';
 import { makeMap, encode } from '../src/map/grid.js';
 import { describeCell } from '../src/map/describe.js';
 import { game } from '../src/table/pd-game.js';
@@ -49,6 +49,26 @@ test('@quick a square in use stays free, and a map with no list gets none', () =
 
 /* ---- step 2: on the board ---- */
 const WELL = { id: 'f1', x: 3, y: 3, name: 'an old well', text: 'Deep.' };
+test('@quick MD-291: a mouse passing over a thing nobody has looked over tells nothing; once looked over it does; a token on it, people and stalls still show', () => {
+  const map = makeMap(8, 8), at = (f, more = {}) => describeCell({ map, unread: true, feats: [{ ...WELL, ...f }], ...more }, 3, 3);
+  expect(at({})).toBeNull(); expect(at({ by: { 'c:a': 9 }, ask: { id: '1', key: 'c:a' } })).toBeNull();   // the plaque is not up yet
+  expect(at({ by: { 'c:a': 9 } }).lines).toEqual(['An old well: Deep.']); expect(at({ told: 'A rope.' }).lines).toEqual(['An old well: Deep. A rope.']);
+  expect(at({}, { tokens: [['c:a', { x: 3, y: 3, sz: 1 }]], info: () => ({ name: 'Vex' }) }).lines).toEqual(['Vex.']);
+  for (const k of ['who', 'beast', 'trade', 'cp']) expect(at({ [k]: true }).lines, k).toEqual(['An old well: Deep.']); expect(describeCell({ map, unread: true, feats: [WELL] }, 4, 3).title).toBe('Floor · 4,3');
+});
+test('MD-291: in party view the tooltip of a thing comes only after somebody has looked it over; the DM\'s own view has it at once', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback' }); await justMe(page); await randomIntoParty(page); await createMap(page);
+  const spot = await page.evaluate(async () => { const t = window.__pdTable, g0 = t.view().game; t.submit('g/allowset', { quests: 'off', cast: 'off', beasts: 'off', pets: 'off', traps: 'off', decide: 'manual' });
+    const m = g0.map, free = []; for (let y = 1; y < m.h - 2; y++) for (let x = 1; x < m.w - 2; x++) if (m.cells[y * m.w + x] === 'o' && m.cells[y * m.w + x + 1] === 'o' && !(g0.feats || []).some(f => f.x === x && f.y === y) && !Object.values(g0.pos).some(p => Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2)) free.push([x, y]);
+    const [x, y] = free[0]; const mp = await import('/src/map/mappane.js'); mp.putRawLocal(t, JSON.stringify({ ...JSON.parse(mp.rawLocal(t)), feats: [{ id: 'zz1', x, y, name: 'an old well', text: 'Deep.' }] })); mp.publishMap(t, t.view().game); return { x, y }; });
+  await until(page, () => (window.__pdTable.view().game.feats || []).some(f => f.id === 'zz1'));
+  const tip = page.locator('#tileinfo'), over = async (x, y) => { const cv = page.locator('canvas[data-map]'); await cv.evaluate((c, [x, y]) => { const r = c.getBoundingClientRect(), C = r.width / +c.dataset.w, f = (dx, t) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: 'mouse', clientX: r.left + (x + dx) * C, clientY: r.top + (y + .5) * C })); f(.5, 'pointerleave'); f(.5, 'pointermove'); }, [x, y]); await page.waitForTimeout(500); };
+  const eyes = v => page.evaluate(async v => (await import('/src/map/layers.js')).setEyes(window.__pdTable, v), v);
+  await eyes('dm'); await over(spot.x, spot.y); await expect(tip).toContainText('An old well: Deep.'); await eyes('party');
+  await over(spot.x, spot.y); await expect(tip).toBeHidden();
+  await page.evaluate(({ x, y }) => { const t = window.__pdTable, f = t.view().game.feats; t.submit('g/feats', { set: true, list: f.map(q => q.id === 'zz1' ? { ...q, by: { 'c:zz': 7 } } : q) }); }, spot);
+  await over(spot.x, spot.y); await expect(tip).toContainText('An old well: Deep.');
+});
 test('@quick only the DM puts one on the board, stripped of what it hides; one line in the log, none when it was seen before; the house rule turns them off', () => {
   let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }), g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(10, 10)), label: 'T' });
   expect(red(g, 'g/feats', { list: [WELL] }, 'p')).toBe(g); expect(red(g, 'g/feats', { list: [{ ...WELL, x: 40 }, null, { id: 'f2', x: 1, y: 1 }] })).toBe(g);
