@@ -1,6 +1,7 @@
 /* What is on a square, in words (PD-415, owner 2026-12-21). Pure. `o` holds what this person may know: map = the map they see (the DM's own, or the public one), and for the DM only: unrevealed, secret, staged and featNotes.
    Players get nothing here that the board does not already send them. Returns {title, lines: [string]}, or null off the map. */
 import { kindAt } from './grid.js';
+import { isPost, lanternsOn } from './lamppost.js';
 
 const KIND = {
   o: ['Floor'], d: ['Rough ground', 'Difficult terrain: costs double to cross.'], w: ['Water', 'Difficult terrain: costs double to cross.'], s: ['Wall', 'Blocks movement and sight.'],
@@ -14,7 +15,7 @@ const unseen = f => !(f.who || f.beast || f.trade || f.cp) && (!!f.ask || !(f.to
 /** `o.unread`: a mouse only passes over, so a thing nobody has looked over yet says nothing, and its square neither unless there is something else on it. */
 export function describeCell(o, x, y) {
   const {map, tokens = [], loot = [], areas = [], feats = [], featNotes = []} = o; if (!map || x < 0 || y < 0 || x >= map.w || y >= map.h) return null;
-  const id = x + ',' + y, k = kindAt(map, x, y), [name, rule] = KIND[k] || ['Square'], lines = [];
+  const id = x + ',' + y, k = kindAt(map, x, y), post = isPost(k, x, y, (i, j) => i < 0 || j < 0 || i >= map.w || j >= map.h ? undefined : kindAt(map, i, j), (map.mood || {}).kit), [name, rule] = post ? ['Lamppost', `${lanternsOn(map).length ? 'Its lantern is lit.' : 'Its lantern is out until evening.'} Half cover: ${KIND.h[1]}`] : KIND[k] || ['Square'], lines = [];
   if (rule) lines.push(rule); const bare = lines.length; let quiet = false;
   if ((o.secret || []).includes(id)) lines.push('Secret door: players see a wall.');
   if ((o.unrevealed || []).includes(id)) lines.push('Hidden from players.');

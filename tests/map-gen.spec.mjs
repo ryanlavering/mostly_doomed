@@ -106,7 +106,7 @@ test('@quick MD-173: a street market has rows of green along its walls, and its 
 test('@quick MD-174: markets, crypts, ruined keeps and forests hold a large thing or two, never on the way in or out', () => {
   for (const place of ['street-market', 'crypt', 'ruined-keep', 'forest']) { const kit = TABLE.find(p => p.id === place).kit; expect(KITS[kit]).toBeTruthy(); let maps = 0, some = 0;
     for (const layout of LAYOUTS) for (const [w, h] of [[24, 18], [30, 22]]) for (let seed = 1; seed <= 6; seed++) {
-      const m = generate({ place, layout, w, h, seed }), at = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? undefined : m.cells[y * m.w + x], l = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const q = largeOf(at(x, y), x, y, at, kit); if (q && !q.qx && !q.qy) l.push([x, y]); }
+      const m = generate({ place, layout, w, h, seed }), at = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? undefined : m.cells[y * m.w + x], l = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const q = largeOf(at(x, y), x, y, at, kit); if (q && q.pic !== 'post' && !q.qx && !q.qy) l.push([x, y]); }
       for (const [x, y] of l) expect(at(x, y), place).toMatch({ crypt: /[HT]/, 'ruined-keep': /[hT]/, 'street-market': /[hT]/, forest: /t/ }[place]);   // MD-183: statues and sarcophagi block
       maps++; if (l.length) some++; expect(l.length, `${place} ${layout} ${w} ${seed}`).toBeLessThanOrEqual(5); for (const e of m.entries) expect(at(e.x, e.y)).toBe('o');
     }

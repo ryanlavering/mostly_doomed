@@ -116,6 +116,8 @@ export function skyFromName(label, time = '') {
 export const moodPart = j => { const m = cleanMood(j && j.mood); return m ? {mood: m} : {}; };
 /** How many squares one sees on a map. */
 export const seesOn = map => (map && map.mood && map.mood.far) || FAR;
+/** How many squares one sees out there where there is light: only the weather counts (MD-297). */
+export const farInLight = map => { const m = map && map.mood; return m && m.out ? Math.min(FAR, (WEATHERS.find(w => w.id === m.sky) || { far: FAR }).far) : seesOn(map); };
 const TINT = {dawn: '#ff9a7a22', evening: '#ff7a2a2e', night: '#0a1f6a55', moonless: '#030a3a77', rain: '#4a6f9f26', storm: '#24344f44', fog: '#c9d1d938', 'thick-fog': '#c9d1d95e', snow: '#ffffff2e', heat: '#ffc83320'};
 /** The washes over the whole board for the time and the weather, outdoors only. */
 export const tintsOf = map => map && map.mood && map.mood.out ? [TINT[map.mood.time], TINT[map.mood.sky]].filter(Boolean) : [];

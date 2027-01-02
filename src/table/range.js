@@ -3,7 +3,8 @@
 import { line } from '../map/los.js';   // for the cover on the way only
 import { kindAt } from '../map/grid.js';
 import { sealed } from '../map/path.js';
-import { aimsOn } from '../map/scenetables.js';
+import { aimsOn, farInLight, FAR } from '../map/scenetables.js';
+import { underLantern } from '../map/lamppost.js';   // MD-297
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const FIVE = rulesetOfTable(null).distance;
@@ -29,7 +30,9 @@ function cornerClear(map, ax, ay, bx, by) {
   }
   return false;
 }
-export const clear = (map, a, b, D = FIVE) => !sealed(a, b) && gap(a, b, D) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
+/** How far off `b` can be and still be aimed at, in feet: who stands in the light of a lantern is seen as by day. */
+const aimFeet = (map, b) => { const n = aimsOn(map); if (n === Infinity || !underLantern(map, b)) return n * 5; const f = farInLight(map); return f < FAR ? Math.max(n, f) * 5 : Infinity; };
+export const clear = (map, a, b, D = FIVE) => !sealed(a, b) && gap(a, b, D) <= aimFeet(map, b) && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
 const open = (map, a, b) => cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
 /** The farthest an attack goes, in feet. */
 export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(at.reach || 5, at.range || 20) : at.reach || 5;
@@ -40,7 +43,7 @@ export function whyNot(map, a, b, at, far = false, D = FIVE) {
   if (sealed(a, b)) return a.in && !a.open ? 'there is a monster around you' : 'they are inside a monster';   // MD-186
   const d = gap(a, b, D), max = far ? longOf(at) : rangeOf(at);
   if (d > max) return `${d} ft away, and ${at.label || 'the attack'} reaches ${max} ft`;
-  if (map && d > aimsOn(map) * 5) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
+  if (map && d > aimFeet(map, b)) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
   return map && !clear(map, a, b, D) ? 'a wall or a closed door is in the way' : null;
 }
 /** Why an attack from `a` to `b` is rolled with disadvantage (SRD), or '': at long range, or a ranged attack with a foe right next to the attacker. `near` = the footprints of the attacker's foes who could get in the way. */

@@ -1,7 +1,8 @@
 /* PD-455: how a token gets from here to there, and how it strikes. Pure (no DOM): the state changes at once, only the drawing takes time, and every time and place is worked out here.
    A turn is six seconds of the game's time: at normal pace in a fight a full move takes about 4 s, an action about 2.7 s, with a breath before each turn. A walk's path is a list of [x, y] squares, the start first. */
 import { seen, kindAt } from './grid.js';
-import { outOfSight } from './los.js';
+import { goneByLantern } from './lamppost.js';
+import { seesOn, farInLight } from './scenetables.js';
 import { FLASH_MS } from './shots.js';
 import { isDark, outOfLight } from '../table/lamps.js';   // MD-102
 
@@ -60,7 +61,7 @@ export function lit(map, x, y, sz, gone) {
   return false;
 }
 /** The squares out of view on a map played by sight (null otherwise). */
-export const goneFrom = (map, pos, g) => map && map.sight ? g && isDark(g, map) ? outOfLight({ ...g, map, pos }) : outOfSight(map, Object.entries(pos).filter(([k]) => k[0] === 'c').map(([, p]) => p)) : null;
+export const goneFrom = (map, pos, g) => map && map.sight ? g && isDark(g, map) ? outOfLight({ ...g, map, pos }) : goneByLantern(map, Object.entries(pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), { radius: seesOn(map), far: farInLight(map) }) : null;
 
 export const WALKS_KEPT = 8;
 /** The public record of the latest walks, for every device to play: {n, key, path, spd, dash}. A monster's squares in the players' dark are cut out here, so they are never published. */

@@ -1,9 +1,9 @@
 /* MD-102 (owner, 2026-12-25): "For caves, the players either need a torch or other lighting item, a lighting cantrip/spell, dark vision". Pure (no DOM).
    A map is dark when its mood says so (scenetables.js) and the house rule leaves it on. g.lamps = {'c:<cid>': {kind, until?}}: what a character has burning, public; it goes with them from place to place and ends with its time.
    A monster's token carries what the table needs: pos[key].dv = how far it sees in the dark in feet, pos[key].lamp = the light it holds. What sheds light and who sees in the dark is the rule set's (light.js there). */
-import { seenByAll } from '../map/los.js';
+import { seenByLantern } from '../map/lamppost.js';   // MD-297
 import { litCells, allSeeInDark, seesToken, isLit } from '../map/light.js';
-import { seesOn } from '../map/scenetables.js';
+import { seesOn, farInLight } from '../map/scenetables.js';
 import { kindAt } from '../map/grid.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { houseRule } from './allow.js';
@@ -32,7 +32,7 @@ export function darkView(g, map, eyes, { secret = new Set(), more = [] } = {}) {
   return allSeeInDark(map, eyes.map(v => ({ ...v, dv: darkSight(g, v.key, v) })), lit, { radius: seesOn(map), secret });
 }
 /** What `eyes` see of a map, as a Set of 'x,y': on a lit one as far as the day and the weather allow. */
-export const seenFrom = (g, map, eyes, o = {}) => isDark(g, map) ? new Set(darkView(g, map, eyes, o).keys()) : seenByAll(map, eyes, { radius: seesOn(map), ...(o.secret ? { secret: o.secret } : {}) });
+export const seenFrom = (g, map, eyes, o = {}) => isDark(g, map) ? new Set(darkView(g, map, eyes, o).keys()) : seenByLantern(map, eyes, { radius: seesOn(map), far: farInLight(map), ...(o.secret ? { secret: o.secret } : {}) });
 /** The squares a dark, published map shows as known that nobody sees now. */
 export function outOfLight(g, eyes = partyOn(g)) {
   const o = new Set(); if (!eyes.length) return o; const now = darkView(g, g.map, eyes);

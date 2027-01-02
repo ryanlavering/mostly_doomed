@@ -2,6 +2,7 @@
    A tile is drawn once for each size and stamped from then on. It looks at its neighbours for the edges only; next to a square nobody has seen it draws no edge, which would tell what is there. */
 import { PAL, PICS, LARGE } from './art/cover.js';
 import { floorArt, kitOn } from './floors.js';
+import { isPost, POST } from './lamppost.js';   // MD-297
 import { blocks, coverKind, kindAt as kindOn } from './grid.js';
 /** The one colour of each kind, for a map too small for pictures (the world map). Kinds: grid.js. */
 export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#4f586b', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#6f6a5e', t: '#8d8778', H: '#6f6a5e', T: '#8d8778', w: '#1b3f5e', u: '#000' };
@@ -89,8 +90,9 @@ const EDGED = { w: [[0, -1]], s: [[0, 1], [0, -1]] };
 /* MD-174 (owner, 2026-12-29): a block of two by two squares of cover with nothing else beside it is one large thing. Told by the squares that are shown alone: the map says nothing more, and before all four are seen it is ordinary cover. */
 const LARGE_OF = { street: { h: ['fountain', 'fountain2'], T: ['princess', 'cat', 'mermaid'] }, ruin: { h: ['dry'], T: ['dragon', 'sword', 'archer', 'column', 'stump'] }, tomb: { H: ['coffin'], T: ['wraith', 'angel', 'twins'] }, wood: { t: ['tree', 'tree2'] }, farm: {} };
 const HALL = ['elephant', 'centaur', 'orb', 'pillar'];   // MD-276: what stands on marble
-/** {pic, qx, qy}: the large thing on this square and which quarter of it, or null. */
+/** {pic, qx, qy}: the large thing on this square and which quarter of it, or null. A lamppost is told the same way and fills its one square. */
 export function largeOf(k, i, j, kindAt, kit, fl = '') {
+  if (isPost(k, i, j, kindAt, kit)) return { pic: 'post', qx: 0, qy: 0 };
   const l = LARGE_OF[kit] && (k === 'T' && (fl === 'marble' || fl === 'cream') ? HALL : LARGE_OF[kit][k]); if (!l) return null;
   for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i - qx, y = j - qy; let ok = true;
     for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 2; a++) { const o = kindAt(x + a, y + b), on = a >= 0 && a < 2 && b >= 0 && b < 2; if (on ? o !== k : coverKind(o)) { ok = false; break; } }
@@ -109,7 +111,7 @@ export function solidify(m, kit, held = () => false) {
   return m;
 }
 /** A quarter of a large thing, in eighths of a square like the rest. */
-export const largeArt = ({ pic, qx, qy }) => { const [pal, text] = LARGE[pic], rows = text.split('/'), out = [];
+export const largeArt = ({ pic, qx, qy }) => { if (pic === 'post') return POST; const [pal, text] = LARGE[pic], rows = text.split('/'), out = [];
   for (let y = 0; y < 16; y++) for (let x = 0, row = rows[qy * 16 + y]; x < 16;) { const c = row[qx * 16 + x]; let e = x + 1; while (e < 16 && row[qx * 16 + e] === c) e++; if (c !== '.') out.push([x / 2, y / 2, (e - x) / 2, .5, pal[c.charCodeAt(0) - 97]]); x = e; }
   return out; };
 let stamps = new Map();

@@ -281,11 +281,18 @@ function hedges(m, R, n, keep) {
     each(m, (x, y) => { if (!ok(x, y) || ok(x - ax, y - ay)) return; const run = []; while (ok(x, y)) { run.push([x, y]); x += ax; y += ay; } if (run.length >= 3) runs.push(run); }); }
   for (let i = 0; i < n && runs.length; i++) { const [run] = runs.splice(R.int(0, runs.length - 1), 1), len = Math.min(run.length, R.int(3, 6)), at = R.int(0, run.length - len); if (run.every(([x, y]) => AROUND.every(([a, b]) => kindAt(m, x + a, y + b) !== 'h'))) for (const [x, y] of run.slice(at, at + len)) setKind(m, x, y, 'h'); }
 }
+/** MD-297: `n` lampposts along the house fronts (then anywhere), at least six squares apart, each with nothing but open ground and walls around it; what told them apart stays so: returns `keep` with the squares about them added. */
+function lampposts(m, R, n, keep) {
+  const got = [], walls = (x, y) => SIDES.filter(([a, b]) => kindAt(m, x + a, y + b) === 's'), clear = (x, y) => inner(m, x, y) && !keep(x, y) && kindAt(m, x, y) === 'o' && AROUND.every(([a, b]) => ['o', 's'].includes(kindAt(m, x + a, y + b)) && !keep(x + a, y + b));
+  const spots = [[], []]; each(m, (x, y) => { if (!clear(x, y)) return; const w = walls(x, y); if (w.length === 0) spots[1].push([x, y]); else if (w.length === 1 && kindAt(m, x - 2 * w[0][0], y - 2 * w[0][1]) === 'o') spots[0].push([x, y]); });
+  for (const list of spots) while (got.length < n && list.length) { const [x, y] = list.splice(R.int(0, list.length - 1), 1)[0]; if (got.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) < 6)) continue; got.push([x, y]); setKind(m, x, y, 'h'); }
+  return (x, y) => keep(x, y) || got.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) <= 1);
+}
 const OUTDOOR = {
   farm,
   'street-market': (m, R, n, keep) => {
     for (let i = 0; i < n * 3; i++) { const w = R.int(3, 5), h = R.int(2, 4), x = R.int(4, m.w - w - 1), y = R.chance(0.5) ? 0 : m.h - h; for (let j = y; j < y + h; j++) for (let k = x; k < x + w; k++) if (!keep(k, j) && kindAt(m, k, j) === 'o') setKind(m, k, j, 's'); }   // house fronts
-    keep = large(m, R, ['h', 'T'], n, keep); hedges(m, R, n * 3 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
+    keep = large(m, R, ['h', 'T'], n, keep); hedges(m, R, n * 3 + 1, keep); keep = lampposts(m, R, n * 2 + 1, keep); const off = (x, y) => keep(x, y) || SIDES.some(([a, b]) => kindAt(m, x + a, y + b) === 's');   // the goods stand off the walls: what is green there is a hedge
     lay(m, R, [block(3, 1, 'h'), block(2, 1, 'h'), block(1, 2, 'h')], n * 13, off); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 7, off); patches(m, R, 'd', n, 1, keep);
   },
   'forest': (m, R, n, keep) => { keep = large(m, R, ['t'], n + 1, keep); patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 's'), block(2, 2, 's'), [[0, 0, 's'], [1, 1, 's']]], n * 22, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 11, keep); lay(m, R, [block(3, 1, 'h'), block(1, 2, 'h')], n * 4, keep); },

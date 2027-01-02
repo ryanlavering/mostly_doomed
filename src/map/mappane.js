@@ -16,10 +16,10 @@ import { editOf, isEditing, setEdit, draftPos, commitPlan } from './editmode.js'
 import { editView, boardTool, isPaint, toolHelp, resetBar, thingPicked, ui as bar } from './editbar.js';
 import { wholeSheet, waysSheet, featsSheet, blankMap, setLock } from './wholemap.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
-import { outOfSight } from './los.js';
 import { isDark, seenFrom, outOfLight, darkView, lampsOn, partyOn } from '../table/lamps.js';
 import { litCells, dimness } from './light.js';   // MD-102
-import { moodPart, seesOn, tintsOf } from './scenetables.js';
+import { goneByLantern, drawLanterns } from './lamppost.js';   // MD-297
+import { moodPart, seesOn, farInLight, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { countMoves, millRound } from './mill.js';   // MD-89
 import { haloConds, colorMap, arcs } from './halo.js';
@@ -538,8 +538,8 @@ const flares = lights(), news = unveiling();
 let dimSig = '', dimSet = new Set();
 /** What the party has seen but does not see now, from the public map alone, so every device draws the same (PD-348.23). */
 function dimCells(g, eyes = partyOn(g)) {
-  if (!g.map || !g.map.sight) return new Set(); const sig = g.map.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + seesOn(g.map) + lightSig(g, g.map);
-  if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g, eyes) : outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
+  if (!g.map || !g.map.sight) return new Set(); const sig = g.map.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + seesOn(g.map) + ((g.map.mood || {}).time || '') + lightSig(g, g.map);
+  if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g, eyes) : goneByLantern(g.map, eyes, { radius: seesOn(g.map), far: farInLight(g.map) }); } return dimSet;
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).pace ?? 30; } catch { return 30; } };   // MD-148: a flier flies
 /** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
@@ -792,6 +792,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     { const n = E ? 0 : drawMire(x, m, (g.map || {}).mire, C, (i, j) => !blocks(shownAt(i, j)) && !hid.has(i + ',' + j)); if (n) cv.dataset.mire = n; else delete cv.dataset.mire; }   // MD-209
     let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw, eyesNow); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
+    { const n = L.sight && !E && !m.bg ? drawLanterns(x, m, C, sec) : 0; if (n) cv.dataset.lanterns = n; else delete cv.dataset.lanterns; }   // MD-297
     if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, W, H);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, W, H);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
