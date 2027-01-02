@@ -1,7 +1,7 @@
 /* PD-451: the party for a "Just me" table (docs/design/solo-adventure.md): tick bag characters, fill up to four with temporary ones, and keep whom you like.
    A temporary character is an ordinary sheet in the bag's store with `temporary: {room, at, since}`, so it plays, saves and reloads like any other; the bag's own lists and files leave it out.
    Nothing here is shared game state: who is temporary is this device's business alone. `since` is the table's fight count when it joined or was last dealt with. */
-import { SHEETS, DEFAULT_RULES, passivePerception, speedOf, initiativeBonus, deathOf, levelOf, levelUpReady } from '../characters.js';
+import { SHEETS, DEFAULT_RULES, passivePerception, speedOf, initiativeBonus, deathOf, levelOf, levelUpReady, slotMax, slotsLeft } from '../characters.js';
 import { acOf } from '../armor.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { publicCard } from './project.js';
@@ -25,7 +25,8 @@ export const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) 
 export const cardFor = ch => {
   let d = null; try { d = host() && host().defenseOf && host().defenseOf(ch.id); } catch {}
   if (!d) { let ac = ch.ac; try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); if (a && Number.isFinite(a.ac)) ac = a.ac; } catch {} d = { ac, speed: speedOf(ch) }; }
-  return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, med: d.med, init: initiativeBonus(ch), dv: rulesetOfTable({ rules: ch.system }).light.darkvision({ species: ch.species, features: (ch.features || []).map(f => String((f && f.name) || f || '')), items: (ch.items || []).filter(i => i.equipped).map(i => String(i.name || '')) }), exh: (ch.conditions || []).some(c => /^exhausted/i.test(c)) ? ch.exhaustion || 1 : 0, rope: (ch.items || []).some(i => /\brope\b/i.test(i.name) && i.uses !== 0), fly: /\bfly\b/i.test(ch.moves || '') || (ch.items || []).some(i => i.equipped && /winged boots|broom of flying|wings of flying/i.test(i.name)) });
+  const left = slotsLeft(ch), slots = slotMax(ch).map((n, i) => [i + 1, left[i], n]).filter(s => s[2]);   // MD-292
+  return publicCard(ch, { slots, ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, med: d.med, init: initiativeBonus(ch), dv: rulesetOfTable({ rules: ch.system }).light.darkvision({ species: ch.species, features: (ch.features || []).map(f => String((f && f.name) || f || '')), items: (ch.items || []).filter(i => i.equipped).map(i => String(i.name || '')) }), exh: (ch.conditions || []).some(c => /^exhausted/i.test(c)) ? ch.exhaustion || 1 : 0, rope: (ch.items || []).some(i => /\brope\b/i.test(i.name) && i.uses !== 0), fly: /\bfly\b/i.test(ch.moves || '') || (ch.items || []).some(i => i.equipped && /winged boots|broom of flying|wings of flying/i.test(i.name)) });
 };
 
 /* ---- pure ---- */

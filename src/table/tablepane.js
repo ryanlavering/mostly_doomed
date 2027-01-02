@@ -481,7 +481,7 @@ function tick() {
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
     const ch = (bag.characters || []).find(x => x.id === c.card.cid); if (!ch) continue;
     const card = cardFor(ch), sg = JSON.stringify(card), sl = last.seatSig || (last.seatSig = {});
-    if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; const key3 = x => JSON.stringify([x.hp, x.ac, x.speed, x.init, x.dv || 0]); if (!first || key3(c.card) !== key3(card)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
+    if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; const key3 = x => JSON.stringify([x.hp, x.ac, x.speed, x.init, x.dv || 0, x.slots || 0]); if (!first || key3(c.card) !== key3(card)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
   }
   if (dm === me) { tickTracker(table, g); watchStandIn(table, table.view().game); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();

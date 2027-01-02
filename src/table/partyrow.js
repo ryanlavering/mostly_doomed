@@ -42,22 +42,26 @@ export function deathMarks($, dy, D) {
   if (!dy || dy.st !== 'dying') return null; const M = D.MARKS, line = (n, kind, of) => Array.from({ length: of }, (_, i) => $('i', { class: `${kind}${i < n ? ' on' : ''}` }));
   return $('span', { class: 'dsaves', role: 'img', 'data-dsaves': `${dy.s}/${dy.f}`, 'aria-label': `${D.saveName[0].toUpperCase()}${D.saveName.slice(1)}s: ${D.shortTally(dy)}` }, ...line(dy.s, 'ok', M.good), M.good ? $('i', { class: 'gap' }) : null, ...line(dy.f, 'bad', M.bad));
 }
+/** MD-292 (owner, 2027-01-01): the spell slots on a tile: a strip under the health, a group for each spell level, the spent ones dark. Empty for whoever has none, so the lines of all tiles stay level. */
+const slotsOf = m => (m.c && m.c.card.slots) || [];
+const slotStrip = ($, l) => $('span', { class: 'mslots', ...(l.length ? { title: 'Spell slots left. ' + l.map(([lv, n, of]) => `Level ${lv}: ${n} of ${of}`).join(', ') } : {}) }, ...l.map(([lv, n, of]) => $('span', { 'data-lv': lv, style: `flex:${of}` }, ...Array.from({ length: of }, (_, i) => $('i', i < n ? { class: 'on' } : {})))));
 /** A tap on a cell aims it (`aim`), a second one opens the card. */
 export const row = { sel: '' };
 /* a cell has room for a first name, unless two share it */
 const shortName = (all, m) => { const first = n => n.split(' ')[0]; return all.filter(x => first(x.name) === first(m.name)).length > 1 || !m.c ? m.name : first(m.name); };
-function cell({ g, me, $, m, crew, short, one, up, names, weapon, onTap }) {
-  const hp = barOf(m.key, hpOfMember(g, m), 'row', !!g.enc), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], D = rulesetOfTable(g).down, marks = deathMarks($, dy, D);
+function cell({ g, me, $, m, crew, magic, short, one, up, names, weapon, onTap }) {
+  const hp = barOf(m.key, hpOfMember(g, m), 'row', !!g.enc), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], D = rulesetOfTable(g).down, marks = deathMarks($, dy, D), slots = slotsOf(m);
   const who = !c ? 'ally' : c === handEntry(g, me) && !c.bot && !c.seat ? 'you' : c.bot ? 'bot' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
   const lv = c ? c.card.level || 1 : 0;   // MD-99
   const label = mineSeat ? 'you' : who, ci = conds.length ? ICONS[conds[0].toLowerCase()] : '', st = formOf(g, m) ? [gi('beast')] : conds.length ? [gi(ci || 'magic'), conds.length > 1 ? '+' : ''] : [];
   const icon = dy && dy.st === 'dying' ? 'dying' : dy && dy.st === 'stable' ? 'asleep' : down ? 'skull' : iconFor(c && c.card.cls) || (c ? '' : 'ally');
   return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? cheered(c.card.cid) ? ' cheered' : '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
-    'aria-label': `${m.name}${lv ? `, level ${lv}` : ''}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, ${D.saveName}s ${D.shortTally(dy)}` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
+    'aria-label': `${m.name}${lv ? `, level ${lv}` : ''}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${slots.length ? `, ${slots.reduce((a, s) => a + s[1], 0)} of ${slots.reduce((a, s) => a + s[2], 0)} spell slots` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, ${D.saveName}s ${D.shortTally(dy)}` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
     $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, gi(icon)) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
     marks || $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
-    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st.length ? ' ' : '', ...st), lv ? $('span', { class: 'mlv' }, 'L' + lv) : null, crew && label === 'bot' ? null : $('span', { class: label === 'you' ? 'me' : 'pl' }, label === 'bot' ? gi('bot') : label)));
+    magic && !marks ? slotStrip($, slots) : null,
+    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: `mx${hp.max > 99 ? ' big' : ''}` }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st.length ? ' ' : '', ...st), lv ? $('span', { class: 'mlv' }, 'L' + lv) : null, crew && label === 'bot' ? null : $('span', { class: label === 'you' ? 'me' : 'pl' }, label === 'bot' ? gi('bot') : label)));
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */
@@ -66,11 +70,12 @@ export function partyRow({ g, me, $, names, onTap, add = false, addLabel = '' })
   if (row.sel && !all.some(m => m.key === row.sel)) row.sel = '';
   const n = all.length + (add ? 1 : 0), room = add ? 7 : 8, shown = n > 8 ? all.slice(0, room - 1) : all.slice(0, room), rest = all.length - shown.length;
   const crew = all.every(m => !m.c || (m.c.bot && m.c !== handEntry(g, me)));   // all bots: the robot on every tile says nothing, and the level needs the room (MD-99)
-  const cells = shown.map(m => cell({ g, me, $, m, crew, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
+  const magic = shown.some(m => slotsOf(m).length);
+  const cells = shown.map(m => cell({ g, me, $, m, crew, magic, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
   for (const { c } of takenOf(g)) cells.push($('div', { class: 'mem down taken', 'data-taken': c.card.cid, title: `${c.card.name} is held captive in a place still to come` }, $('span', { class: 'mnm' }, $('i', { 'aria-hidden': 'true' }, gi('restrained')), c.card.name.split(' ')[0]), $('span', { class: 'mst' }, $('span', {}, 'Taken'))));   // MD-240
   if (rest > 0) cells.push($('button', { type: 'button', class: 'mem more', 'data-mem': 'rest', 'aria-label': `${rest} more: the turn order`, onclick: () => openSheet('turns') }, `+${rest}`));
   if (add) cells.push($('button', { type: 'button', class: 'mem add', 'data-mem': 'add', 'aria-label': addLabel && all.length ? 'Edit the party' : all.length ? 'Change who is going' : 'Add characters', onclick: () => openSheet('party') }, all.length ? addLabel || '＋ Change' : '＋ Add characters'));
-  return $('div', { class: `hparty${crew ? ' crew' : ''} n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
+  return $('div', { class: `hparty${crew ? ' crew' : ''}${magic ? ' magic' : ''} n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
 }
 /** Take over or give back (PD-452): the DM, for a character the DM's device holds. null when it does not apply. */
 export function takeOverOf(g, isDM, key) {

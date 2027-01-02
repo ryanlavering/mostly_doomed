@@ -30,6 +30,11 @@ export function projectTracker({rows = [], round = 1, turn = 0} = {}) {
 }
 
 /** A character sheet (private) to its public card. Names only the fields the table may see. */
+/** MD-292: the spell slots of a character as [[level, left, of], …], only the levels it has; nothing for whoever casts none. */
+function slotsPart(l) {
+  const out = []; for (const s of Array.isArray(l) ? l.slice(0, 9) : []) { if (!Array.isArray(s)) continue; const lv = int(s[0], 1, 9, 0), of = int(s[2], 1, 9, 0); if (lv && of && !out.some(x => x[0] >= lv)) out.push([lv, int(s[1], 0, of, 0), of]); }
+  return out.length ? {slots: out} : {};
+}
 export function publicCard(ch, derived = {}) {
   return {
     cid: str(ch && ch.id, 40), name: str(ch && ch.name, 40), species: str(ch && ch.species, 30), cls: str(ch && ch.class, 30), level: int(ch && ch.level, 1, 20, 1),
@@ -40,10 +45,11 @@ export function publicCard(ch, derived = {}) {
     ...(int(derived.dv, 0, 300, 0) ? {dv: int(derived.dv, 0, 300, 0)} : {}),   // MD-102: how far it sees in the dark, in feet
     ...(int(derived.med, 1, 60, 0) ? {med: int(derived.med, 1, 60, 0)} : {})   // MD-153: how good at treating wounds, only for somebody trained and in rules that ask
     , ...(derived.rope === true ? {rope: true} : {}), ...(derived.fly === true ? {fly: true} : {})   // MD-275: who can leave by a window
+    , ...(slotsPart(derived.slots))   // MD-292
   };
 }
 /** The reducer's own allow-list for a published card (a client may send extra fields; they are never stored). */
-export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level, system: c.rules}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init, exh: c.exh, dv: c.dv, med: c.med, rope: c.rope, fly: c.fly});
+export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level, system: c.rules}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init, exh: c.exh, dv: c.dv, med: c.med, rope: c.rope, fly: c.fly, slots: c.slots});
 /** A long notation (a word die's list, magic8) is cut with an ellipsis, never silently mid-word (PD-294.11). */
 const shortNotation = n => { const t = String(n == null ? '' : n); return t.length <= 40 ? t : t.slice(0, 39) + '…'; };
 /** A roll log entry to a public roll event, or null when secret. */
