@@ -6,7 +6,7 @@ import { host } from './host.js';
 import { guestEntry, guestsOf, guestly, holdsNone, uidOf, keyOf, entriesOf } from './owners.js';
 import { activeKey } from './encounter.js';
 import { cardFor } from './party.js';
-import { normalizeCharacter, levelOf, DEFAULT_RULES } from '../characters.js';
+import { normalizeCharacter, levelOf, deathOf, DEFAULT_RULES } from '../characters.js';
 import { isGone } from './dead.js';
 import { signOf } from './guestclock.js';
 
@@ -23,8 +23,9 @@ let mem = fresh('');
 const use = t => { if (mem.room !== room(t)) mem = fresh(room(t)); return mem; };
 const chars = () => (((host() || {}).bag || {}).characters) || [];
 const sheetOf = cid => chars().find(c => c.id === cid);
-const visits = () => chars().filter(c => c.temporary && c.temporary.visit);
+const visits = () => chars().filter(c => c.temporary && c.temporary.visit && !c.temporary.stay);   // a copy of one's own stays as long as its table does (MD-258)
 const nameOf = (g, cid) => (Object.values(g.cards || {}).find(c => c.card.cid === cid) || { card: {} }).card.name || 'the hero';
+const copyOf = (t, cid) => { const S = (host() || {}).stays; return S ? S.copyId(cid, room(t)) : ''; };
 const dmOf = v => (v.game && v.game.dm) || v.host;
 
 /* ---- pure ---- */
@@ -74,8 +75,18 @@ export function standUp(t) {
   const v = t.view(), e = guestEntry(v.game, v.me); if (!e) return;
   const cid = e.card.cid; send(t, cid); write(t, null); t.submit('g/stand', { cid }); drop(); t.emit('state');
 }
+/** MD-258: at a table that runs itself a guest's own hero plays as a copy; what happens there comes home when the stay is over, and only what its owner wants. One who stands on the map already goes on as they are. */
+function sendCopy(t, v) {
+  const S = (host() || {}).stays, g = v.game, me = v.me; if (!S || !g.own || guestEntry(g, me)) return;
+  let cid = ''; try { cid = localStorage.getItem('md.table.cid') || ''; } catch {} const c = cid && sheetOf(cid);
+  if (c && !c.temporary && !(g.pos['c:' + cid] && entriesOf(g, me).some(([, e]) => !e.away && e.card.cid === cid))) {
+    const id = S.begin(cid, room(t), { table: (v.members.find(x => x.uid === dmOf(v)) || {}).name || '', won: (g.tally || {}).won | 0 });
+    try { id ? localStorage.setItem('md.table.cid', id) : localStorage.removeItem('md.table.cid'); } catch {} if (!id) use(t).note = `${c.name} cannot join here.`;
+  }
+  S.tell(room(t), { won: (g.tally || {}).won | 0, dead: x => isGone(g, 'c:' + x) });
+}
 function tickGuest(t, v, now) {
-  const m = use(t), g = v.game, me = v.me, e = guestEntry(g, me), rec = read(t);
+  sendCopy(t, v); const m = use(t), g = v.game, me = v.me, e = guestEntry(g, me), rec = read(t);
   if (m.ask && now - m.ask.at > ASK_MS) { m.ask = null; m.note = 'The table did not answer. Try again.'; t.emit('state'); }
   m.holding = entriesOf(g, me).some(([, c]) => !c.away && guestly(g, c)); if (!m.holding) { m.warn = 0; m.lax = false; } else listen(t);
   drawWarn(t);
@@ -216,8 +227,8 @@ export function guestCards({ t, view, $ }) {
   }
   if (step === 'bring') {
     const rules = g.rules || DEFAULT_RULES, seated = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
-    const mine = chars().filter(c => !c.temporary && (c.system || DEFAULT_RULES) === rules && !seated.has(c.id) && !((c.death || {}).dead)).slice(0, 6);
-    return card('Who joins? They come in at the next scene.', ...mine.map(c => row(b(`${c.name} · ${[c.class, levelOf(c)].filter(Boolean).join(' ')}`, () => bring(t, c.id), { 'data-bring': c.id }))),
+    const mine = chars().filter(c => !c.temporary && (c.system || DEFAULT_RULES) === rules && !seated.has(c.id) && !deathOf(c).dead && ![c.id, copyOf(t, c.id)].some(x => seated.has(x) || isGone(g, 'c:' + x))).slice(0, 6);
+    return card('Who joins? They come in at the next scene.', mine.length ? $('p', { class: 'muted' }, 'A copy plays here. Afterwards you choose what comes home.') : null, ...mine.map(c => row(b(`${c.name} · ${[c.class, levelOf(c)].filter(Boolean).join(' ')}`, () => bring(t, c.id), { 'data-bring': c.id }))),
       row(b('A random one', ev => { ev.target.disabled = true; random(t).catch(e => console.warn('guest character', e)); }), b('‹ Back', go(''))));
   }
   const free = Object.values(g.cards).filter(c => !c.away && c.seat && c.bot && !isGone(g, 'c:' + c.card.cid));
@@ -232,5 +243,5 @@ export function joinChip({ t, view, $ }) {
 export function leaveRow({ t, view, $ }) {
   if (!isVisitor(view)) return [];
   const e = guestEntry(view.game, view.me), own = entriesOf(view.game, view.me).filter(([, c]) => !c.away && !c.guest).map(([, c]) => c.card.name);
-  return [$('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); t.leave(); } }, ...giLabel('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} leaves with you`) : null)];
+  return [$('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); t.leave(); } }, ...giLabel('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} ${own.length > 1 ? 'come' : 'comes'} home with you`) : null)];
 }

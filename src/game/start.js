@@ -10,6 +10,7 @@ import { storyBox } from './storybox.js';
 import { connNote } from '../table/connsay.js';   // MD-23
 import { savedList } from './savedlist.js';   // MD-100
 import { doomCard, cleanOffer } from './doom.js';   // MD-128
+import { homecoming } from './homecoming.js';   // MD-258
 import { openGuide } from './guide.js';   // MD-124
 import { all as savedGames, asked, putAside } from './saves.js';
 
@@ -122,7 +123,7 @@ export function makeStart({ name, characters }) {
     const about = button('creditlink', 'About', credits); about.dataset.start = 'About';
     const book = button('creditlink', 'The Book', () => window.__pd.openBook()); book.dataset.start = 'The Book';   // MD-123: monsters, spells and the rest, to look up
     const how = button('creditlink', 'How to play', () => openGuide()); how.dataset.start = 'How to play';   // MD-124
-    const foot = el('div', 'startfoot'); foot.append(how, book, about); stack.append(el('h1', 'gothic', name), menu, foot); root.append(hero, stack);
+    const foot = el('div', 'startfoot'); foot.append(how, book, about); const back = homecoming({ stays: window.__pd.stays, sheet: id => window.__pd.showSheet(id) }); stack.append(el('h1', 'gothic', name), back.el, menu, foot); root.append(hero, stack);
 
     /* the game's name over the map on a desktop: the way back to this screen */
     const brand = button('hbrand', null, () => api.back()); brand.setAttribute('aria-label', `${name}: back to the start screen`); brand.append(el('b', 'gothic', name), el('span'));
@@ -134,6 +135,7 @@ export function makeStart({ name, characters }) {
       if (home) { if (brand.parentNode !== home) home.append(brand); const map = table.view().game.map; put(brand.lastChild, (map && map.label) || ''); }
       if (on && then && (then !== 'play' || table.view().ready)) { const what = then; then = ''; setTimeout(() => { if (what === 'new') who(); else if (what === 'doomed') doomed(); else if (what === 'doom') playOffer(); else if (what === 'join') api.join(); else if (what === 'play') flow.resume(false); else { const b = screen('That did not work', ''); b.append(el('p', '', what === 'full' ? 'This device has no room for that game now. It is still in Saved games. Delete a saved game or some characters, then try again.' : 'The game could not be put aside, so it is still here: Continue goes on with it.')); } }, 0); }
       if (!on) { close(); return; }
+      back.sync();
       /* what the table's own top line says, so nothing is told here that the table hides */
       const info = flow.game(); contbox.hidden = !info; for (const x of ['gold', 'cont']) doom.classList.toggle(x, !info); doom.classList.toggle('second', !!info);
       if (!info) return;

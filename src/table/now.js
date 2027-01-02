@@ -108,7 +108,7 @@ export function nowState(g, me, opts = {}) {
     else out.text = mineCard ? `You play ${mineCard.card.name || 'your character'}` : 'Pick the character you play';
   } else if (stage === 'scene') {
     const party = Object.keys(g.pos).filter(k => k[0] === 'c').length;
-    if (isDM) { out.text = `${g.map.label || 'Map'} · ${party} of ${chars.length} placed`; act('open-enc', 'Start encounter', party ? {} : {disabled: true, reason: chars.length ? 'Place a character on the map first.' : 'Add a character first, then place it on the map.'}); if (!party) out.text = `${g.map.label || 'Map'} · ${chars.length ? `0 of ${chars.length} placed: place a character to start` : 'add a character to start'}`; }   // PD-348.33: the reason stands in the line itself: a title is not seen on a phone
+    if (isDM) { out.text = `${g.map.label || 'Map'} · ${party} of ${chars.length} placed`; act('open-enc', 'Start encounter', party ? {} : {disabled: true, reason: chars.length ? 'Place a character on the map first.' : 'Add a character first, then place them on the map.'}); if (!party) out.text = `${g.map.label || 'Map'} · ${chars.length ? `0 of ${chars.length} placed: place a character to start` : 'add a character to start'}`; }   // PD-348.33: the reason stands in the line itself: a title is not seen on a phone
     else out.text = 'The DM is setting the scene.';
   } else if (stage === 'explore' || stage === 'after') {
     const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';
@@ -163,7 +163,7 @@ export function nowState(g, me, opts = {}) {
         }
       }
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
-    } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
+    } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? ' is taking its' : ' (bot) is taking their'} turn…`;
     else { const held = cardEntry(g, key), uid = held && uidOf(...held), who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
     if (who === 'me' && fleeing(g, key)) out.text += ` · way out: ${wayWords(g.flight.at)}`;
     if (voteOpen(g)) { out.text = 'Stand or flee? The party votes'; out.actions = []; return out; }   // MD-53

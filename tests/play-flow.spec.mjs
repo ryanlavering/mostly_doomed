@@ -129,7 +129,7 @@ test('at the table: Edit in the party row, the menu, swap, remove, add, random, 
   await member(page, first.name).getByRole('button', { name: 'Swap' }).click(); await party(page).locator('[data-pick="Mira"]').getByRole('button', { name: 'Choose' }).click();
   await until(page, n => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === n), 'Mira'); expect(await names(page)).not.toContain(first.name);
   expect((await cards(page)).find(c => c.name === 'Mira').bot).toBe(true);
-  await member(page, 'Mira').getByRole('button', { name: 'Play it yourself' }).click(); await expect(member(page, 'Mira')).toContainText('You');
+  await member(page, 'Mira').getByRole('button', { name: 'Play them yourself' }).click(); await expect(member(page, 'Mira')).toContainText('You');
   await member(page, second.name).getByRole('button', { name: 'Remove' }).click(); await count(page, 3); await expect(party(page).locator('.pempty')).toHaveCount(1);
   await party(page).getByRole('button', { name: 'Random hero' }).click(); await count(page, 4);
   await member(page, 'Mira').getByRole('button', { name: 'Remove' }).click(); await count(page, 3);

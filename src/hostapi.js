@@ -1,5 +1,6 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
+import { makeStays } from './staying.js';
 import { betterGear, gearWords } from './gear.js';
 import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext, lessOne, usedUp } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
@@ -60,6 +61,7 @@ pd.tidyPack=(cid,limit)=>{ const c=ops().find(cid); if(!c||!c.items) return []; 
   if(items.length!==c.items.length&&ops().edit(cid,{items}).ok) save(); return left.map(i=>i.name); };
 pd.sellable=cid=>sellableOf(ops().find(cid),listed(ops().find(cid)));
 pd.shopping=(cid,f,price,torches=0,buys=false)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed(c)),price,torches,buys,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
+pd.stays=makeStays({getBag,save,ops});   // MD-258
 pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
 pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell'&&d.items) return {ok:d.items.filter(x=>ops().sell(cid,x.id,x.cp).ok).length===d.items.length}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form||pd.powersOf(cid).some(p=>p.kind==='mend')) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from

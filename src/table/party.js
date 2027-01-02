@@ -82,7 +82,7 @@ export function fillParty(t, { size = PARTY_SIZE, rng = Math.random } = {}) {
 async function fill(t, size, rng) {
   const pd = host(); if (!pd || !pd.randomCharacter || !pd.charOps) return [];
   const room = roomOf(t), old = Date.now() - 864e5;
-  for (const c of [...chars()]) if (c.temporary && c.temporary.room !== room && c.temporary.at < old) pd.charOps.remove(c.id);   // strangers of a table left more than a day ago
+  for (const c of [...chars()]) if (c.temporary && !c.temporary.stay && c.temporary.room !== room && c.temporary.at < old) pd.charOps.remove(c.id);   // strangers of a table left more than a day ago
   const g = t.view().game, here = Object.values(g.cards).filter(c => !c.away && !isGone(g, 'c:' + c.card.cid));
   const sheets = here.map(c => chars().find(x => x.id === c.card.cid)).filter(x => !x || !deathOf(x).dead);
   const level = partyLevel(here.map(c => (chars().find(x => x.id === c.card.cid) ? levelOf(chars().find(x => x.id === c.card.cid)) : c.card.level) || 1));

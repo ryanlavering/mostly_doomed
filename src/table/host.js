@@ -42,6 +42,7 @@ export const HOST_MEMBERS = {
   tidyPack:        { group: 'characters', doc: 'Throw away what is used up in a pack; (cid, true) = and leave behind what is more than the character can carry, the least worth its weight first: the names of it (MD-288).' },
   sellable:        { group: 'characters', doc: 'What a character could sell now and what a trader gives: [{id, name, cp}]; things in use are left out.' },
   shopping:        { group: 'rules',      doc: 'The next thing a bot buys from or sells to a trader ({trade, wares, off}, price(cp), torches to have, only what it would buy): {act, name, type, cp, item, wear}, or null when it is done there.' },
+  stays:           { group: 'characters', doc: 'The stays of this device\'s heroes at other tables (MD-258, src/staying.js): {begin(cid, room, {table, won}) -> the copy\'s id, tell(room, {won, dead}), sweep(room), copyId(cid, room), …}.' },
   payCoins:        { group: 'characters', doc: 'Take copper out of a purse, change made (below 0: put it in); false when it is short.' },
   trade:           { group: 'characters', doc: 'The side of the sheet of a deal the table took: {act: buy|sell|bed, name, type, cp, item}; {ok, item}.' },
   stock:           { group: 'rules',      doc: 'What a trader of a kind (inn, arms, goods, healer) keeps for a party of that level: [{name, type, cp, q}], by the rule set.' },

@@ -76,7 +76,7 @@ test('a player goes AFK: the bot flag is on their own character and they can tur
   const mine = (await openSheet(b, 'party')).locator('.chc', { hasText: 'Thorn' });
   await mine.getByRole('button', { name: 'Let a bot play' }).click();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot && !c.seat));
-  await mine.getByRole('button', { name: 'Play it yourself' }).click();
+  await mine.getByRole('button', { name: 'Play them yourself' }).click();
   await until(page, () => !Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
 });
 

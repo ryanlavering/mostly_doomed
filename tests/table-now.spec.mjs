@@ -95,7 +95,7 @@ test('@quick nowState in combat: my turn, a bot, a monster by hand, someone else
   expect(nowState(g, 'P').actions.map(a => [a.label, !!a.disabled])).toEqual([['Action used', true], ['Use bonus action', false], ['End turn', false]]);
   const other = nowState(combat(1), 'P'); expect(other.text).toBe("Goblin 1's turn · 3 turns until you"); expect(other.actions).toEqual([]);
   expect(nowState(combat(3), 'P').text).toBe("Goblin 2's turn · you are next");
-  expect(nowState(combat(2), 'D', { isDM: true }).text).toBe('Ottoline (bot) is taking its turn…');
+  expect(nowState(combat(2), 'D', { isDM: true }).text).toBe('Ottoline (bot) is taking their turn…');
   expect(nowState(combat(1), 'D', { isDM: true, autoMon: true }).text).toBe('Goblin 1 is taking its turn…');
   const byHand = nowState(combat(1), 'D', { isDM: true, autoMon: false });
   expect(byHand.text).toBe('Goblin 1: you play it'); expect(byHand.actions.map(a => a.id)).toEqual(['attack', 'play-turn', 'end-turn']);

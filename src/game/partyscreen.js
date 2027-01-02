@@ -41,6 +41,7 @@ function join(x, ch, also = false) {
 }
 /** MD-19: one more character on this phone, beside one's first. */
 function addAlso(x, ch, token = null) {
+  if (x.g.own && !x.isDM && !ch.temporary) { const S = host().stays, v = x.t.view(), id = S.begin(ch.id, x.t.meta.roomId, { table: (v.members.find(m => m.uid === (x.g.dm || v.host)) || {}).name || '', won: (x.g.tally || {}).won | 0 }); ch = id && sheets().find(c => c.id === id); if (!ch) return false; }   // MD-258
   const card = cardFor(ch); if (x.t.submit('g/card', { card, also: true }) === false) return false;
   state.gone = null;
   return x.t.submit('g/token', { cid: card.cid, token: token || { kind: 'disc', color: hexOf(card.name), initial: initials(card.name) } }) !== false;
@@ -105,10 +106,10 @@ function memberCard(x, { uid, c }, size) {
   const own = !c.seat && isMine(g, me, c), shared = own && several(g, me, isDM), away = shared && handEntry(g, me) !== c, you = own ? !c.bot && !away : c.seat && !c.bot && isDM;
   const tags = [dead ? 'Dead' : null, you ? 'You' : c.bot ? 'Bot plays' : away ? 'On this phone' : c.seat ? 'The DM plays' : owner, ch && ch.temporary ? 'Temporary' : null];
   const actions = [];
-  if (!dead && (isDM || own)) actions.push({ label: c.bot ? 'Play it yourself' : 'Let a bot play', onclick: () => say(x, t.submit('g/autoplay', { cid: c.card.cid, on: !c.bot }) !== false) });
-  const theirs = `${owner}'s own character: ${owner} changes it.`;
+  if (!dead && (isDM || own)) actions.push({ label: c.bot ? 'Play them yourself' : 'Let a bot play', onclick: () => say(x, t.submit('g/autoplay', { cid: c.card.cid, on: !c.bot }) !== false) });
+  const theirs = `${owner}'s own character: only ${owner} can change them.`;
   const swapWhy = fight ? FIGHT : isDM ? (c.seat || own ? '' : theirs) : own ? '' : 'The DM changes the party.';
-  const removeWhy = fight ? FIGHT : isDM ? (c.seat ? '' : own ? 'You joined with this one: Swap changes it.' : theirs) : 'The DM removes members.';
+  const removeWhy = fight ? FIGHT : isDM ? (c.seat ? '' : own ? 'You joined with this one: Swap puts somebody else in.' : theirs) : 'The DM removes members.';
   if (own && c.of) actions.push({ label: 'Remove', disabled: fight, why: fight ? FIGHT : '', onclick: () => dropAlso(x, c) });
   else {
     actions.push({ label: 'Swap', disabled: !!swapWhy, why: swapWhy, onclick: () => { state.pick = { uid, name }; state.note = ''; redraw(x); } });

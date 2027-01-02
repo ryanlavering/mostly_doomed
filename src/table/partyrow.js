@@ -95,7 +95,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
       hpb && hpb.tagName === 'BUTTON' ? hpb : null,
       to ? $('button', { class: 'small', title: to.title, onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: to.on }) }, to.label) : null,
       c && c.guest && !c.away && isDM ? $('button', { class: 'small', 'data-giveback': '', onclick: () => giveBack(t, c.card.cid) }, 'Give back to the bots') : null,
-      c && mine && c.guest ? $('button', { class: 'small', onclick: () => standUp(t) }, 'Give back to the bots') : c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play it yourself' : 'Let a bot play it') : null,
+      c && mine && c.guest ? $('button', { class: 'small', onclick: () => standUp(t) }, 'Give back to the bots') : c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play them yourself' : 'Let a bot play them') : null,
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
       isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,

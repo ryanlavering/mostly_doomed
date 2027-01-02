@@ -52,7 +52,7 @@ for (const width of [390, 320]) test(`MD-127: New game with these rules, and a t
   await over.getByLabel('Rules').selectOption('pf2'); await expect(over.locator('.gftrial')).toContainText('An early trial'); await flat(); await over.getByRole('button', { name: /Just me/ }).click();
   await page.getByRole('button', { name: 'Fill with random heroes' }).click(); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).length === 4);
   const seen = await page.evaluate(() => window.__pd.bag.characters.filter(c => c.temporary).map(c => [c.system, c.class])); expect(seen.every(([s, c]) => s === 'pf2' && ['Fighter', 'Rogue', 'Cleric', 'Wizard'].includes(c)) && seen.some(([, c]) => c === 'Wizard'), JSON.stringify(seen)).toBe(true);
-  await page.getByRole('button', { name: 'Play it yourself' }).first().click();
+  await page.getByRole('button', { name: 'Play them yourself' }).first().click();
   const key = await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, g = () => t.view().game, me = Object.values(g().cards).find(c => !c.bot), k = 'c:' + me.card.cid;
     for (const [id, c] of Object.entries(g().cards)) if (c !== me && c.seat) t.submit('g/unseat', { id }); localStorage.setItem('md.table.automon', '0'); window.__pd.charOps.edit(me.card.cid, { items: [{ id: 'w', name: 'Longsword', type: 'melee', equipped: true }] });
     window.__pd.bag.init = { rows: [{ name: 'Zombie Brute 1', ac: 15, hp: { cur: 500, max: 500 } }] };

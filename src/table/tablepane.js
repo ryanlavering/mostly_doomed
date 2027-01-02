@@ -244,7 +244,7 @@ function renderGame({ table: t, view, $ }) {
   if (isDM && !g.halt) B.needs.push(...legendCards({ t, g, pd: pd(), state: last.bots, $, opts: { own: true, say: (n, own, ev) => { mapNote(n); if (g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } }));
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
-  const allMine = ((pd() && pd().bag && pd().bag.characters) || []).filter(c => !c.temporary), goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
+  const allMine = ((pd() && pd().bag && pd().bag.characters) || []).filter(c => !c.temporary && !(g.own && pd().stays && entriesOf(g, me).some(([, e]) => !e.away && e.card.cid === pd().stays.copyId(c.id, t.meta.roomId)))), goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
   const bagChars = [...allMine.filter(c => !goneMine(c)), ...allMine.filter(goneMine)], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
   const cardOf = ch => cardFor(ch);
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(uidOf(u, c));
@@ -407,6 +407,7 @@ const rollLabel = (bag, e) => { const c = e.character && (bag.characters || []).
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.host); };
 function tick() {
+  { const S = (pd() || {}).stays; if (S && (pd().bag || {}).characters) S.sweep(table && table.active && table.meta ? table.meta.roomId : ''); }   // MD-258: who is home again
   if (!table || !table.active) { dropMat(); dropVisits(); return; }   // MD-16: the table left: the mat goes with it
   syncRoom(table);
   { const v = table.view(); if (v.ready) { const own = v.me === (v.game.dm || v.host) && soloNow(); tickDoor(table, own); tickAwake(own && doorOn(table)); } }   // MD-129: the door stays open behind the start screen too
