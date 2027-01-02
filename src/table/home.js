@@ -5,6 +5,8 @@ import { refitMap } from '../map/mappane.js';
 import { doorSide } from './door.js';   // MD-129
 import { tradeSheet } from './tradepane.js';
 import { callSheet } from './callpane.js';
+import { petSheet } from './petpane.js';   // MD-298
+import { petsOf } from './pets.js';
 import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
 import { canFill, filled, toggleFull } from './fullscreen.js';   // MD-259
@@ -58,10 +60,10 @@ export const MAX_BUTTONS = 4, MAX_MENU = 8;
 /* the menu (MD-157): what belongs together shares an entry, so nothing hangs loose under the eight; at its foot only the ways out */
 const MENU = [['party', 'Party', 'party'], ['story', 'Story', 'journal'], ['maptools', 'Map and time', 'brush', 'map'], ['ask', 'Ask or offer', 'talk'], ['people', 'People', 'person'], ['settings', 'Settings', 'gear'], ['help', 'Help', 'help'], ['bug', 'Report a bug', 'bug']];
 const MAPTOOLS = [['edit', 'Edit the map', 'brush', 'dm'], ['shown', 'What is shown', 'eye', 'dmmap'], ['snaps', 'Go back in time', 'back', 'dmmap'], ['newscene', 'New scene', 'map', 'flow']];   // MD-199: a new scene starts somewhere else: a tool, no step of the story
-const TITLE = { bug: 'Report a bug', save: 'Save game', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade', familiar: 'Call a familiar' };
+const TITLE = { bug: 'Report a bug', save: 'Save game', story: 'Story', help: 'Help', score: 'Score sheet', tales: 'Stories to come', quests: 'Quests', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'The story so far', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'After the fight', joined: 'Who joined for this game', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade', familiar: 'Call a familiar', pets: 'Pets' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade', 'familiar']);
+const TALL = new Set(['tales', 'quests', 'folk', 'score', 'world', 'log', 'turns', 'party', 'joined', 'roll', 'more', 'wrap', 'chain', 'trade', 'familiar', 'pets']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -235,7 +237,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, gi(icon, 20)), key === 'maptools' && !isDM ? 'Map' : label);   // MD-215: a player's has the zoom and no clock
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(allowed).slice(0, MAX_MENU).map(entry)),
-    $('div', { class: 'mfoot' }, ...(isDM && nowOpts.flow && Object.keys(g.cards || {}).length ? [$('button', { type: 'button', class: 'mout', 'data-go': 'save', onclick: () => pushSheet('save') }, ...giLabel('journal', 'Save game'))] : []), ...(canFill() ? [$('button', { type: 'button', class: 'mout', 'data-full': '', 'aria-pressed': String(filled()), onclick: () => toggleFull().then(ok => { if (ok) homeSheets(); }) }, filled() ? 'Leave full screen' : 'Full screen')] : []), ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
+    $('div', { class: 'mfoot' }, ...(petsOf(g).length ? [$('button', { type: 'button', class: 'mout', 'data-go': 'pets', onclick: () => pushSheet('pets') }, `Pets (${petsOf(g).length})`)] : []), ...(isDM && nowOpts.flow && Object.keys(g.cards || {}).length ? [$('button', { type: 'button', class: 'mout', 'data-go': 'save', onclick: () => pushSheet('save') }, ...giLabel('journal', 'Save game'))] : []), ...(canFill() ? [$('button', { type: 'button', class: 'mout', 'data-full': '', 'aria-pressed': String(filled()), onclick: () => toggleFull().then(ok => { if (ok) homeSheets(); }) }, filled() ? 'Leave full screen' : 'Full screen')] : []), ...(isDM && nowOpts.flow ? [$('button', { type: 'button', class: 'mout', 'data-go': 'newgame', onclick: go.newgame }, ...giLabel('dice', 'New game'))] : []),
       ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, ...giLabel('dice', 'Back to the dice'))] : []),
       ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
       ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : []))];   // PD-476, play.html
@@ -257,6 +259,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, zoom, shown, as
     quests: id === 'quests' ? questSheet({ t, g, $, isDM }) : [],
     folk: id === 'folk' ? folkSheet({ g, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
+    pets: id === 'pets' ? petSheet({ t, g, $, me, isDM }) : [],
     familiar: id === 'familiar' ? callSheet({ t, g, $, key: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],

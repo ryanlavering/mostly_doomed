@@ -1,6 +1,6 @@
 /* MD-253, step 2 (docs/design/quests.md): animals that come along. Pure (no DOM), the same on every device.
-   g.pets = [{id, beast, of: 'c:<cid>', trust: 1..3, name?, away?: true, slept?: the long rest it was last asked after, spent?: the fight it has helped in, from?: 'place|id' where it stood}]: public, one for each hero; not there until somebody has one.
-   Won over (feats.js) it follows at trust 1; after each long rest its hero tries again (petrun.js rolls), and at 3 it is theirs: it has a name and is of use. A farm animal at a stop can be bought, and is at 3 at once.
+   g.pets = [{id, beast, of: 'c:<cid>', trust: 1..3, name?, away?: true, slept?: the long rest it was last asked after, spent?: the round it last helped in (fight * 1000 + round), hop?: whom it helped against then, for the board, from?: 'place|id' where it stood}]: public, one for each hero; not there until somebody has one.
+   Won over (feats.js) it follows at trust 1 and soon has a name (petrun.js, MD-298); after each long rest its hero tries again, and at 3 it is theirs and of use. A farm animal at a stop can be bought, and is at 3 at once.
    It has no square and no turn: it is drawn at the foot of its hero's token. Its hero goes down: it is hurt, runs off, and is back after a long rest.
    Step 3, familiars: the same record with `spirit: true`, beside an animal if there is one. Called by who knows the spell (rulesets: familiar), it helps once every round, near or far, and never attacks. The foe it bothered (`on`) may strike at it as it gets away; hit, it is gone (`away`) until it is called again. */
 import { tell } from './events.js';
@@ -26,10 +26,25 @@ const does = (g, key, use) => { const p = petOf(g, key); return p && !p.away && 
 const near1 = (g, key) => { const p = spiritOf(g, key); return p && !p.away ? p : null; }, roundNo = g => (g.combats | 0) * 1000 + ((g.enc && g.enc.round) | 0);
 export const petWatches = (g, key) => near1(g, key) || does(g, key, 'watch');
 export const petCarries = (g, key) => does(g, key, 'carry');
-/** A familiar: once a round, wherever the foe is. An animal: once in a fight, against a foe beside its hero (`near`). */
-export const petHelps = (g, key, target, near) => { if (!g.enc || g.enc.phase !== 'combat' || !target || target[0] !== 'm') return null; const s = near1(g, key); if (s && s.spent !== roundNo(g)) return s; const p = near ? does(g, key, 'help') : null; return p && p.spent !== (g.combats | 0) ? p : null; };
-export const petSpent = (g, p, target = '') => ({ ...g, pets: g.pets.map(x => x.id === p.id ? { ...x, ...(p.spirit ? { spent: roundNo(g), on: target } : { spent: g.combats | 0 }) } : x) });
-const USE = { watch: 'finds hidden doors more easily with it', carry: 'carries one of the fallen without losing speed', help: 'has advantage once a fight, on a foe beside them' };
+/** MD-298: has it still got help to give? A familiar: once every round. An animal that is theirs: the bold ones every third round, the others once in a fight. */
+const FRESH = 3, fresh = (g, p) => { const now = roundNo(g); if (p.spirit) return p.spent !== now; if (p.trust < TRUST) return false; return p.spent === undefined || Math.floor(p.spent / 1000) !== (g.combats | 0) || KEEP[p.beast].use === 'help' && now - p.spent >= FRESH; };
+/** A familiar helps wherever the foe is, an animal against a foe beside its hero (`near`). */
+export const petHelps = (g, key, target, near) => { if (!g.enc || g.enc.phase !== 'combat' || !target || target[0] !== 'm') return null; const s = near1(g, key); if (s && fresh(g, s)) return s; const p = near ? petOf(g, key) : null; return p && !p.away && fresh(g, p) ? p : null; };
+/** In a fight, for its row: can it help now? '' otherwise. */
+export const petReady = (g, p) => !g.enc || g.enc.phase !== 'combat' || p.away || p.trust < TRUST ? '' : fresh(g, p) ? 'Ready to help now.' : 'Has just helped.';
+export const petSpent = (g, p, target = '') => ({ ...g, pets: g.pets.map(x => x.id === p.id ? { ...x, spent: roundNo(g), hop: target, ...(p.spirit ? { on: target } : {}) } : x) });
+/** The attack by `key` on `target` used up the help of `p`: it is told the first time in a fight, with its voice; the board shows it each time (`hop`). */
+export function petHelped(g, p, key, target, foe) {
+  const first = p.spent === undefined || Math.floor(p.spent / 1000) !== (g.combats | 0), n = petSpent(g, p, target), at = (g.pos || {})[key]; if (!first) return n;
+  return tell(n, null, { k: 'power', a: key, w: `gets help from ${petName(p)} against ${foe}`, ...(at ? { say: { x: at.x, y: at.y, by: cap(petName(p)), t: BEASTS[p.beast].call, soft: true } } : {}) });
+}
+const USE = { watch: 'finds hidden doors more easily with it, and has advantage once a fight, on a foe beside them', carry: 'carries one of the fallen without losing speed, and has advantage once a fight, on a foe beside them', help: 'has advantage every third round, on a foe beside them' };
+/** What one is good for, in whole sentences, for its row. */
+export function petAbout(p) {
+  if (p.spirit) return p.away ? 'Gone, until it is called again.' : 'Helps against one foe every round, near or far, and looks for hidden doors. It never attacks.';
+  if (p.away) return 'Hurt, and back after a long rest.'; if (p.trust < TRUST) return `Still getting used to its hero: trust ${p.trust} of ${TRUST}. They try again after each long rest. Until then it keeps out of fights.`;
+  const u = KEEP[p.beast].use; return u === 'help' ? 'Helps every third round of a fight against a foe beside its hero.' : `Helps once a fight against a foe beside its hero, and ${u === 'watch' ? 'looks for hidden doors' : 'carries one of the fallen'}.`;
+}
 /** One line for the card of its hero about their familiar; '' without one. */
 export function spiritWords(g, key) { const p = spiritOf(g, key); return !p ? '' : `${p.name}, ${BEASTS[p.beast].name}: ${p.away ? 'gone, until it is called again' : 'helps against one foe every round, and finds hidden doors more easily with them'}`; }
 /** One line for the card of its hero; '' without one. */
@@ -58,6 +73,7 @@ export const mayCall = (g, key) => petsOn(g) && keyOk(key) && Object.keys(rulese
 
 /** g/petcall {key, beast, name}: a familiar is called, by whoever plays the hero; the coins leave the sheet on its own device, after the op was accepted (petrun.js).
     g/pet {act: 'swat', id, hit?}: from the DM's device: what became of the familiar after it helped; hit missing: nobody struck at it.
+    g/pet {act: 'name', id, name}: from whoever plays the hero: what it is called from now on (MD-298).
     g/pet, from the DM's device unless it says otherwise: {act: 'hurt', id, dead?} | {act: 'night', id, total, name?} (also from whoever plays the hero) | {act: 'heir', id, of?} | {clear: true}.
     g/petbuy {id: the animal there, key, cp, name}: the coins leave the sheet on its own device, after the op was accepted (petrun.js). */
 export function reducePets(g, op, h) {   // h: {dm, owns}
@@ -75,6 +91,10 @@ export function reducePets(g, op, h) {   // h: {dm, owns}
     case 'g/pet': {
       if (d.clear === true) { const { pets: _p, ...rest } = g; return isDM && g.pets ? rest : g; }
       const p = petsOf(g).find(x => x.id === d.id); if (!p) return g; const put = o => g.pets.map(x => x === p ? o : x), out = g.pets.filter(x => x !== p), nm = petName(p), Nm = cap(nm);
+      if (d.act === 'name') {
+        const name = str(typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ') : '', 24); if (!name || name === p.name || !(isDM || h.owns(g, a, p.of))) return g;
+        return tell({ ...g, pets: put({ ...p, name }) }, null, { k: 'sight', a: p.of, w: p.name ? `has a new name for ${p.name}: ${name}` : `calls ${nm} ${name}` });
+      }
       if (d.act === 'swat') {
         if (!isDM || !p.spirit || !p.on) return g; const { on, ...o } = p; if (typeof d.hit !== 'boolean') return { ...g, pets: put(o) };
         const done = { ...g, reacted: { ...g.reacted, [on]: (g.enc && g.enc.round) | 0 }, pets: put(d.hit ? { ...o, away: true } : o) };
@@ -89,8 +109,8 @@ export function reducePets(g, op, h) {   // h: {dm, owns}
         const r = g.rest, row = r && r.kind === 'long' && r.rows.find(x => 'c:' + x.cid === p.of); if (!row || row.st !== 'taken' || p.slept === r.id || !(isDM || h.owns(g, a, p.of))) return g; const o = { ...p, slept: r.id };
         if (p.away) { const { away: _w, ...back } = o; return tell({ ...g, pets: put(back) }, null, { k: 'sight', w: `${Nm} is back, a little thinner` }); }
         if (p.trust >= TRUST) return { ...g, pets: put(o) }; if (!Number.isInteger(d.total) || d.total < -10 || d.total > 60) return g;
-        const ev = w => ({ k: 'check', a: p.of, n: Math.max(0, d.total), w }), dc = petDc(p), fit = d.total >= dc, trust = p.trust + (fit ? 1 : 0), name = str(d.name, 24) || cap(BEASTS[p.beast].name.replace(/^an? /, ''));
-        if (fit) return trust < TRUST ? tell({ ...g, pets: put({ ...o, trust }) }, null, ev(`sits up with ${nm} for a while. It moves a little closer`)) : tell({ ...g, pets: put({ ...o, trust, name }) }, null, ev(`wakes up with ${nm} asleep across both feet. From now on its name is ${name}`));
+        const ev = w => ({ k: 'check', a: p.of, n: Math.max(0, d.total), w }), dc = petDc(p), fit = d.total >= dc, trust = p.trust + (fit ? 1 : 0), name = p.name || str(d.name, 24) || cap(BEASTS[p.beast].name.replace(/^an? /, ''));
+        if (fit) return trust < TRUST ? tell({ ...g, pets: put({ ...o, trust }) }, null, ev(`sits up with ${nm} for a while. It moves a little closer`)) : tell({ ...g, pets: put({ ...o, trust, name }) }, null, ev(`wakes up with ${nm} asleep across both feet. ${p.name ? 'That settles it: it is theirs' : `From now on its name is ${name}`}`));
         return d.total <= dc - 5 ? tell({ ...g, pets: out }, null, ev(`wakes up, and ${nm} has gone its own way`)) : tell({ ...g, pets: put(o) }, null, ev(`shares supper with ${nm}. It is still thinking it over`));
       }
       if (d.act === 'heir') {

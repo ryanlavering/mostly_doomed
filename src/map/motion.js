@@ -29,7 +29,7 @@ export function heldClock(real) {
 const held = heldClock(() => performance.now()), clock = held.at;
 /** After `ms` by that clock: the badge of a blow waits for the blow, also when the picture was held up. */
 export function after(ms, fn) { const due = clock() + ms, look = () => { const rest = due - clock(); if (rest > 25) setTimeout(look, rest); else fn(); }; setTimeout(look, Math.max(0, ms)); }
-const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), strays: new Map(), herd: null, freed: null, redraw: null };
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), leavers: new Map(), strays: new Map(), hops: new Map(), herd: null, freed: null, redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
 /* MD-230: whoever was freed is off the board at once, for the rules; to look at, they stay until their words are read, and then walk out by a way that leads home (leave.js). */
@@ -72,7 +72,7 @@ function prune(now) {
 /** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
 export function note(t, g) {
   const room = String((t.meta && t.meta.roomId) || '');
-  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls, reg.leavers, reg.strays]) m.clear(); reg.freed = null; reg.herd = null; }
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls, reg.leavers, reg.strays, reg.hops]) m.clear(); reg.freed = null; reg.herd = null; }
   reg.redraw = () => t.emit('state');
   if (!t.view().ready) return; noteLeavers(g, clock()); noteHerd(g, clock());
   const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
@@ -139,6 +139,14 @@ export function withStruck(tokens, map, pos, bodies = [], g = null) {
   if (motionMode() === 'full') for (const [k, l] of reg.leavers) if (!have.has(k) && !pos[k]) more.push([k, l.p]);
   return more.length ? [...tokens, ...more] : tokens;
 }
+/* MD-298: an animal or a familiar that helps runs (or flies) at the foe and back. `spent` changes each time it does. */
+export const HOP_MS = 1500;
+/** How far it is on its way to the foe `to`: {to, f: 0..1, lift}, or null while it sits with its hero. */
+export function hopOf(p) {
+  const was = reg.hops.get(p.id), now = clock(); if (!was || was.spent !== p.spent) { reg.hops.set(p.id, { spent: p.spent, start: was && p.hop && motionMode() === 'full' ? now : 0 }); if (!was) return null; }
+  const h = reg.hops.get(p.id), u = h.start ? (now - h.start) / HOP_MS : 1; if (!p.hop || u >= 1 || u < 0) return null;
+  const f = u < .35 ? u / .35 : u > .65 ? (1 - u) / .35 : 1; return { to: p.hop, f: f * f * (3 - 2 * f), lift: u > .35 && u < .65 ? Math.abs(Math.sin((u - .35) / .3 * Math.PI * 2)) * .2 : 0 };
+}
 /* MD-96: a bar (or a count of hit points) changes with the badge, not before it. A change that brings no badge shows after BAR_WAIT. */
 const BAR_WAIT = 900, same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The badge for `key` is on the screen: its bars may move. */
@@ -187,7 +195,7 @@ export function inTheAir() {
 
 /* One loop for the whole board: it runs only while something is under way, at about 30 frames a second, and follows whichever canvas was drawn last. */
 let cur = null, running = false, lastDraw = 0;
-const active = () => { prune(clock()); const now = clock(); return reg.walks.size > 0 || reg.strikes.size > 0 || [...reg.falls.values()].some(f => f.until > now); };
+const active = () => { prune(clock()); const now = clock(); return reg.walks.size > 0 || reg.strikes.size > 0 || [...reg.falls.values()].some(f => f.until > now) || [...reg.hops.values()].some(h => h.start && now - h.start < HOP_MS); };
 function frame(ts) {
   held.tick(); if (!cur || !cur.cv.isConnected) { running = false; held.rest(); return; }
   const more = motionMode() !== 'off' && active();

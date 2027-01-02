@@ -31,6 +31,7 @@ export function tickPets(t, g, { rng = Math.random, now = Date.now() } = {}) {
     if (isDM && down && !p.away && !p.spirit) return !!t.submit('g/pet', { act: 'hurt', id, ...(houseRule(g, 'pets') === 'hard' && rng() < .5 ? { dead: true } : {}) });
     if (c) lost.delete(id); else if (!lost.has(id)) lost.set(id, now);
     if (isDM && (!g.enc || g.enc.phase === 'free') && (c ? down && down.st === 'dead' : now - lost.get(id) > GONE_MS)) { const to = p.spirit ? '' : Object.values(g.cards || {}).filter(x => !x.away && x.card).map(x => 'c:' + x.card.cid).find(k => mayHave(g, k)); return !!t.submit('g/pet', { act: 'heir', id, ...(to ? { of: to } : {}) }); }
+    if (!p.name && c && !down && !p.away && (isDM && c.seat || isMine(g, v.me, c))) return !!t.submit('g/pet', { act: 'name', id, name: newName(g, rng) });   // MD-298: bots and people alike; a person can change it
     if (p.spirit || !c || !r || r.kind !== 'long' || p.slept === r.id || !r.rows.some(x => 'c:' + x.cid === p.of && x.st === 'taken') || !(isDM && c.seat || isMine(g, v.me, c))) continue;
     if (p.away || p.trust >= TRUST) return !!t.submit('g/pet', { act: 'night', id });
     const ops = pd && pd.charOps, food = ops && rationsOf(ops.find(c.card.cid)), total = rollCheck(pd && pd.bag, p.of, 'animal handling', rng).total + (food ? FED : 0);

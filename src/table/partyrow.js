@@ -21,6 +21,7 @@ import { heeds, orderWords } from './orders.js';
 import { lookWords } from './feats.js';
 import { takenOf } from './taken.js';
 import { petWords, spiritWords } from './pets.js';
+import { petRows } from './petpane.js';   // MD-298
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /** Everyone of the party, then its allies: [{key, uid, c (a card entry) | npc, name}]. */
@@ -99,7 +100,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
       isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,
-      stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), c && c.seat && isDM ? homeFileRow(t, g, key.slice(2), $) : null, hpe)];
+      stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), c && c.seat && isDM ? homeFileRow(t, g, key.slice(2), $) : null, petRows(t, g, key, { me, isDM, $ }), hpe)];
 }
 /** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
 function sheetCard(t, g, m, { me, isDM, conds, glance = null }) {
