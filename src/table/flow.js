@@ -27,6 +27,7 @@ export const STEPS = [
   {id: 'own-table',   stage: 'party', actor: 'system', does: 'Say that this table runs itself and takes guests (a Just me game with others here)', ops: ['g/own'], status: 'built', then: [], any_time: true},
   {id: 'guest-sit',   stage: 'party', actor: 'player', does: 'A guest takes over a hero a bot plays', ops: ['g/sit'], status: 'built', then: [], any_time: true},
   {id: 'guest-stand', stage: 'party', actor: 'player', does: 'Give a guest\'s hero back to the bots (on leaving, or when the guest is gone)', ops: ['g/stand'], status: 'built', then: [], any_time: true},
+  {id: 'guest-lodge', stage: 'party', actor: 'system', does: 'A guest leaves their own hero with the party, for the bots to play (MD-258)', ops: ['g/lodge'], status: 'built', then: [], any_time: true},
   {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
   // scene
   {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', note: 'PD-458: map edit mode (Edit map / Build a map); the players get it at Done', then: ['place-party']},

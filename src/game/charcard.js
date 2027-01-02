@@ -22,7 +22,7 @@ function fromSheet(c, packRef) {
   const d = { name: String(c.name || '?'), sub: r.identity, note: r.note, cls: c.class, color: (seat && seat.token && seat.token.color) || hexOf(c.name), dead: dead ? deadTag(g, key, true) : '', hp: hpOf(c.hp), tags: [], conds: [], stats: [] };
   if (dead) return d;
   Object.assign(d, { stats: r.facts, down: r.down, attack: r.attack, pips: r.pips, conds: r.conditions, tags: [...r.tags], xp: r.progress && r.progress.text, known: rules.known });
-  if (c.temporary) d.tags.push(c.temporary.stay ? { text: 'A copy' } : { text: 'Temporary', temp: true });
+  if (c.temporary) d.tags.push(c.temporary.stay ? { text: 'A copy' } : c.temporary.lent ? { text: 'A friend’s hero' } : { text: 'Temporary', temp: true });
   const conc = Object.keys(c.active || {}).find(k => k.startsWith('conc:') && c.active[k]);   // MD-255: for the card at a glance
   Object.assign(d, { abilities: ((rules.head && rules.head(c, ref)) || {}).abilities || [], gear: (c.items || []).filter(i => i.equipped).map(i => i.name), conc: conc ? conc.slice(5) : '' });
   return d;

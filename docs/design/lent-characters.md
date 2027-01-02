@@ -58,7 +58,9 @@ A hero left with the party keeps her own things. The bots may drink her potions 
 
 **11. Sam wants her back.** Sam joins the game again: "Neega is here. Play her / Take her home". If another guest is playing her, they are told, and she changes hands at the end of the fight.
 
-**12. Sam wants the gains without ending the stay.** *Bring home what is new so far*. Neega plays on, and next time only the newer part is offered.
+*(As built: outside a fight only. "After the fight" is an answer to ask again, not a queue.)*
+
+**12. Sam wants the gains without ending the stay.** *Bring home what is new so far*. Neega plays on, and next time only the newer part is offered. *(Not built: taking her home and coming back does the same. Without it the copy's start never moves, so the marks for older saves under* What is new *are not needed either.)*
 
 ### Coming home
 **13. The usual end.** The card comes when Neega leaves, or at the next start of the game:
@@ -161,7 +163,7 @@ Settling Marsh first gives the same hero.
 **What is new.** Each time something is brought home, the copy as it is then becomes the new starting point, and the copy is marked with how often that has happened. So a file opened twice, or a card answered twice, finds no difference. A copy with an older mark comes from an older save of the table (31). It is compared with the very first start, everything already brought home is taken off, and losses are left out.
 
 ## How it is built
-- **The stay**, kept on the owner's device (IndexedDB, `mostlydoomed.stays`): hero's id, room, the table's name, when it began, the sheet at the start, the latest copy, what was already brought home, state (here / left with the party / to settle / settled), a key.
+- **The stay**, kept on the owner's device (localStorage, `mostlydoomed.stays`): hero's id, room, the table's name, when it began, the sheet at the start, the latest copy, what was already brought home, state (here / left with the party / to settle / settled), a key.
 - **The copy has an id of its own**, made from the hero and the room. So it can never be written over the sheet at home, two stays never mix, and the table knows the hero again next time (5).
 - **The copy is a temporary character** (`temporary: {room, stay, home}`), like the heroes a table makes itself. Lists, saved games and cleaning up already handle those.
 - **Who has the newest copy**: the device that plays it. Sam's while Sam plays, and then the table gets it by whisper as for a borrowed hero; the table's while the bots or another guest play.
@@ -181,7 +183,7 @@ What a table or a file sends home is checked like any sheet from outside (`norma
 1. The difference, pure, with its tests. Nothing to see.
 2. The copy for a guest's own hero, and the card when they leave (1–9, 13–20, 22–24).
 3. Two stays, and the mark in the bag (25–30).
-4. Left with the party, and coming back for her (10–12, 21, 32).
+4. Left with the party, and coming back for her (10–12, 21, 32). Built: whispers `lodge?`, `home?`, `homesheet`, `homeno`, `homeok` (guestpane.js), op `g/lodge` (guests.js). The table's copy carries `temporary.lent: {key, items, cp}`; `hostapi.js` keeps those things and coins out of every sale, purchase and tidying.
 5. The file (33). The guide.
 
 Steps 1 and 2 go live together. Before step 2 the card is shown to the owner as a picture.

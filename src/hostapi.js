@@ -55,15 +55,17 @@ pd.stock=(kind,level,rng=Math.random,rules)=>{ const R=rulesetOf({system:rules})
 pd.bedPrice=rules=>rulesetOf({system:rules}).bed||0;
 const listed=c=>{ const R=c?rulesetOf(c):{}, std=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null; return !R.priced?(R.worth?n=>R.worth(n,m=>std(m)||std(listName(m))):std):n=>R.priced(n)||(w=>w&&{...w,cp:Math.max(1,Math.round(w.cp/10))})(std(n)); };   // the prices of this character's rules; a thing they do not list goes for a tenth of the standard price
 pd.asCarried=(cid,item)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.carried?R.carried(item):item; };   // MD-154
-pd.purseOf=cid=>{ const c=ops().find(cid); return {cp:c?purseCopper(c.purse):0,text:c?formatPurse(c.purse):''}; };
+const lent=c=>(c&&c.temporary&&c.temporary.lent)||null, brought=c=>{ const l=lent(c), ids=new Set((l&&l.items)||[]); return i=>ids.has(i.id); };   // MD-258: a friend's hero, left with the party
+const mayGo=c=>{ const mine=brought(c); return sellableOf(c,listed(c)).filter(x=>!mine(x)); }, mayPay=c=>c?Math.max(0,purseCopper(c.purse)-((lent(c)||{}).cp||0)):0;
+pd.purseOf=cid=>{ const c=ops().find(cid); return {cp:mayPay(c),text:c?formatPurse(c.purse):''}; };
 pd.tidyPack=(cid,limit)=>{ const c=ops().find(cid); if(!c||!c.items) return []; let items=c.items.filter(i=>!usedUp(i)); const left=[], R=rulesetOf(c);   // MD-288
-  if(limit&&R.load&&!c.form){ const ld=R.load(c,packRef()), shop=listed(c), rate=i=>offerFor(i,shop)/ld.of(i), heavy=items.filter(i=>!i.equipped&&ld.of(i)>0).sort((a,b)=>rate(a)-rate(b)); let has=items.reduce((n,i)=>n+ld.of(i),0); while(has>ld.most&&heavy.length){ const i=heavy.shift(); has-=ld.of(i); left.push(i); } items=items.filter(i=>!left.includes(i)); }
+  if(limit&&R.load&&!c.form){ const ld=R.load(c,packRef()), shop=listed(c), rate=i=>offerFor(i,shop)/ld.of(i), mine=brought(c), heavy=items.filter(i=>!i.equipped&&!mine(i)&&ld.of(i)>0).sort((a,b)=>rate(a)-rate(b)); let has=items.reduce((n,i)=>n+ld.of(i),0); while(has>ld.most&&heavy.length){ const i=heavy.shift(); has-=ld.of(i); left.push(i); } items=items.filter(i=>!left.includes(i)); }
   if(items.length!==c.items.length&&ops().edit(cid,{items}).ok) save(); return left.map(i=>i.name); };
-pd.sellable=cid=>sellableOf(ops().find(cid),listed(ops().find(cid)));
-pd.shopping=(cid,f,price,torches=0,buys=false)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed(c)),price,torches,buys,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
+pd.sellable=cid=>mayGo(ops().find(cid));
+pd.shopping=(cid,f,price,torches=0,buys=false)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:mayPay(c),sellable:mayGo(c),price,torches,buys,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
 pd.stays=makeStays({getBag,save,ops});   // MD-258
-pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
-pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell'&&d.items) return {ok:d.items.filter(x=>ops().sell(cid,x.id,x.cp).ok).length===d.items.length}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
+pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c||cp>mayPay(c)) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
+pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell'&&d.items) return {ok:d.items.filter(x=>ops().sell(cid,x.id,x.cp).ok).length===d.items.length}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; if(d.cp>mayPay(ops().find(cid))) return {ok:false}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form||pd.powersOf(cid).some(p=>p.kind==='mend')) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?once('s:',c,()=>spellsReady(c,packRef(),poolsOf(c))):[]; };   // PD-413: the palette
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets

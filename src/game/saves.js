@@ -27,11 +27,13 @@ export function gather({ storage, room, v, bag, name = '', id, at = Date.now() }
 export const without = (characters, room) => characters.filter(c => !(c.temporary && c.temporary.room === room));
 /** The characters after `rec` is loaded: temporary heroes as they were; your own as they are now (what they gained elsewhere is kept), or from the record when they are gone. */
 export function together(characters, rec) { const temp = rec.chars.filter(c => c.temporary), ids = new Set(temp.map(c => c.id)), here = characters.filter(c => !ids.has(c.id)), have = new Set(here.map(c => c.id)); return [...here, ...temp, ...rec.chars.filter(c => !c.temporary && !have.has(c.id))]; }
+/** A friend's hero who was left with the party (MD-258): what they brought, and the key that takes them home. */
+export const lentPart = l => isObj(l) ? { lent: { key: str(l.key, 40), items: (Array.isArray(l.items) ? l.items : []).slice(0, 300).map(x => str(x, 60)), cp: num(l.cp) } } : {};
 /** A record from a file or from the store, checked: {rec} or {error}. Only keys of its own room are ever written. */
 export function cleanRecord(o) {
   if (!isObj(o) || !ROOM.test(o.room) || typeof o.table !== 'string') return { error: 'There is no saved game in that file.' };
   let t = null; try { t = JSON.parse(o.table); } catch {} if (!isObj(t) || !isObj(t.meta) || t.meta.roomId !== o.room) return { error: 'That saved game is damaged.' };
-  const chars = []; for (const raw of (Array.isArray(o.chars) ? o.chars : []).slice(0, 60)) { const r = normalizeCharacter(raw); if (r && typeof raw.id === 'string' && /^[\w-]{1,80}$/.test(raw.id)) chars.push({ ...r.character, id: raw.id, ...(isObj(raw.temporary) ? { temporary: { room: o.room, at: Date.now(), since: num(raw.temporary.since) } } : {}) }); }
+  const chars = []; for (const raw of (Array.isArray(o.chars) ? o.chars : []).slice(0, 60)) { const r = normalizeCharacter(raw); if (r && typeof raw.id === 'string' && /^[\w-]{1,80}$/.test(raw.id)) chars.push({ ...r.character, id: raw.id, ...(isObj(raw.temporary) ? { temporary: { room: o.room, at: Date.now(), since: num(raw.temporary.since), ...lentPart(raw.temporary.lent) } } : {}) }); }
   return { rec: { id: str(o.id, 40), at: Number.isFinite(o.at) ? o.at : Date.now(), name: str(o.name, 60), place: str(o.place, 40), party: (Array.isArray(o.party) ? o.party : []).slice(0, 12).map(x => str(x, 40)), maps: num(o.maps), fights: num(o.fights), level: num(o.level) || 1, ...(o.copy === true ? { copy: true } : {}), room: o.room, table: o.table,
     keys: Object.fromEntries(Object.entries(isObj(o.keys) ? o.keys : {}).filter(([k, x]) => keyOfRoom(k, o.room) && typeof x === 'string').slice(0, 80)), init: isObj(o.init) && Array.isArray(o.init.rows) ? o.init : null, chars } };
 }

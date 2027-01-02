@@ -25,7 +25,7 @@ export function drawList({ root, chars, packRef, open, add, random, again, syste
     n.classList.add('ch-card'); n.dataset.id = c.id; n.dataset.key = 'char:' + c.id;
     return n;
   };
-  const S = window.__pd.stays; now = { open, again }; backs ||= homecoming({ stays: S, sheet: id => now.open(id), changed: () => now.again() }); backs.sync();
+  const S = window.__pd.stays; now = { open, again }; backs ||= homecoming({ stays: S, waiting: true, sheet: id => now.open(id), changed: () => now.again() }); backs.sync();
   const list = el('div', 'lrows'); list.append(...[...chars.filter(c => half.has(c.id)), ...chars.filter(c => !half.has(c.id) && !gone(c)), ...chars.filter(c => !half.has(c.id) && gone(c))].map(card));
   if (!chars.length) list.append(el('p', 'ch-empty', 'No characters yet. Make one, or roll a random one.'));
   if (system) { system.classList.add('lsys'); }

@@ -115,7 +115,7 @@ function memberCard(x, { uid, c }, size) {
     actions.push({ label: 'Swap', disabled: !!swapWhy, why: swapWhy, onclick: () => { state.pick = { uid, name }; state.note = ''; redraw(x); } });
     actions.push({ label: 'Remove', disabled: !!removeWhy, why: removeWhy, onclick: () => say(x, unseat(t, uid)) });
   }
-  if (ch && ch.temporary && !ch.temporary.visit && !dead) actions.push({ label: 'Keep', onclick: () => say(x, keepCharacter(t, ch.id)) });
+  if (ch && ch.temporary && !ch.temporary.visit && !ch.temporary.lent && !dead) actions.push({ label: 'Keep', onclick: () => say(x, keepCharacter(t, ch.id)) });
   if (own && !away) {
     const which = c.of ? { cid: c.card.cid } : {};
     const file = () => {

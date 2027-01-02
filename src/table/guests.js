@@ -30,6 +30,11 @@ export function reduceGuests(g, op, ctx) {   // ctx: {dm}
       const [id, c] = hit;
       return c.guest ? tell({ ...g, cards: standDown(g.cards, id) }, `The bots play ${c.card.name} again.`) : tell({ ...g, cards: { ...g.cards, [id]: { ...c, away: true } } }, `${c.card.name} has left.`);
     }
+    case 'g/lodge': {   // MD-258: the DM's device, once it has the sheet: a guest's own hero stays with the party, and the bots play them
+      const hit = a === dm && g.own && Object.entries(g.cards).find(([, c]) => !c.away && !c.guest && c.card.cid === cid && guestly(g, c)), id = 'bot:' + cid.slice(0, 30); if (!hit || isGone(g, 'c:' + cid)) return g;
+      const { of: _o, bot: _b, ...e } = hit[1]; if (g.cards[id] && id !== hit[0]) return g;
+      return tell({ ...g, cards: swap(g.cards, hit[0], id, { ...e, seat: true, bot: true }) }, `${e.card.name} stays with the party.`);
+    }
     default: return undefined;
   }
 }

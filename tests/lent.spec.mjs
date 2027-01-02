@@ -82,3 +82,64 @@ test('Characters: a mark on who is out or has something to bring home, and the c
   await box.getByRole('button', { name: 'Undo' }).click(); await expect(card('Mira')).toContainText('Something to bring home'); expect(await xp()).toBe(was);
   await box.locator('.homecard:not(.dream)').getByRole('button', { name: 'Later' }).click(); await expect(box.getByRole('button', { name: 'Mira is back. See what comes home' })).toBeVisible(); await page.screenshot({ path: 'test-results/shots/md258-list-later.png' });
 });
+
+/* ---- step 4: left with the party ---- */
+import { game } from '../src/table/pd-game.js';
+import { lentPart } from '../src/game/saves.js';
+const pcard = cid => ({ cid, name: 'Mira', cls: 'Fighter', level: 3, hp: { cur: 20, max: 20 } });
+test('@quick g/lodge: only the table makes a guest\'s own hero one of the party, and only at a table that runs itself', () => {
+  let seq = 1; const red = (g, k, d, a = 'dm') => game.reduce(g, { a, s: seq++, k, d }, { host: 'dm', order: ['dm', 'ben'], isActive: () => true, members: ['dm', 'ben'] });
+  let g = red({ ...game.init(), dm: 'dm' }, 'g/own', { on: true }); g = red(g, 'g/card', { card: pcard('mira-at-x') }, 'ben');
+  expect(red(g, 'g/lodge', { cid: 'mira-at-x' }, 'ben')).toBe(g); expect(red(g, 'g/lodge', { cid: 'nobody' })).toBe(g); const friends = red(g, 'g/own', { on: false }); expect(red(friends, 'g/lodge', { cid: 'mira-at-x' })).toBe(friends);
+  const l = red(g, 'g/lodge', { cid: 'mira-at-x' }); expect(l.cards.ben).toBeUndefined(); expect(l.cards['bot:mira-at-x']).toMatchObject({ seat: true, bot: true, away: false }); expect(l.elog.at(-1)).toBe('Mira stays with the party.');
+  const sat = red(l, 'g/sit', { cid: 'mira-at-x' }, 'ben'); expect(sat.cards.ben).toMatchObject({ guest: true }); expect(red(sat, 'g/lodge', { cid: 'mira-at-x' })).toBe(sat);   // borrowed like any other now
+});
+test('@quick the stay of a hero left with a party: the key and what was brought, no copy here, home with what is new, or called off', () => {
+  const { bag, S, at, of } = world(); at('A'); const a = S.begin('mira', 'A', { table: 'Ben', won: 1 }), d = S.lodging('A', a); expect(d).toMatchObject({ items: ['w'], cp: 10000 }); expect(d.key).toMatch(/^[0-9a-f]{24}$/);
+  expect(S.lodged('B', a)).toBe(false); const sheet = JSON.parse(JSON.stringify(of(a))); expect(S.lodged('A', a)).toBe(true); expect(of(a)).toBeUndefined(); expect(bag.characters).toHaveLength(1); expect(S.lodging('A', a)).toBeNull();
+  at('C'); S.sweep(); expect(S.back()).toEqual([]); expect(S.left('B')).toEqual([]); expect(S.left('A')).toMatchObject([{ cid: a, name: 'Mira', table: 'Ben', key: d.key }]); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['With Ben’s party']);
+  expect(S.fetched('A', a, { sheet: { ...sheet, id: 'other' } })).toBe(false); expect(S.fetched('A', a, { sheet: { ...sheet, xp: 7900, purse: { gp: 130 } }, won: 4 })).toBe(true); expect(S.fetched('A', a, { sheet })).toBe(false);   // once
+  const [b] = S.back(); expect([b.fights, b.lines.map(l => l.text)]).toEqual([3, ['900 XP', '30 gp earned']]); S.settle(b.id); expect(of('mira').xp).toBe(7900);
+  const c = S.begin('mira', 'D'); S.lodged('D', c); S.fetched('D', c, { sheet: { ...sheet, id: c, xp: 20000 }, dead: true }); expect(S.back()[0].dream).toBe(true);
+  expect(lentPart({ key: 'k', items: ['w', 3], cp: 100, more: 1 })).toEqual({ lent: { key: 'k', items: ['w', expect.any(String)], cp: 100 } }); expect(lentPart(undefined)).toEqual({});
+});
+const back = async b => { const meta = await b.evaluate(() => window.__meta); await openTable(b); await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta); await until(b, () => window.__pdTable.view().ready); await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' })); };
+const atTable = (page, cid) => page.evaluate(cid => { const e = Object.entries(window.__pdTable.view().game.cards).find(([, c]) => !c.away && c.card.cid === cid), c = window.__pd.bag.characters.find(x => x.id === cid); return { seat: e ? [e[0], !!e[1].bot] : null, lent: c ? (c.temporary || {}).lent || null : null, sheet: !!c }; }, cid);
+async function leftThere(b, page, cid) {
+  await b.evaluate(() => { window.__meta = window.__pdTable.meta; }); await b.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu'));
+  const row = b.locator('[data-lodge]'); await expect(row).toContainText('Leave Mira with the party'); await expect(b.locator('[data-leavetable]')).toContainText('comes home with you');
+  for (const width of [320, 390]) { await b.setViewportSize({ width, height: 800 }); expect(await row.evaluate(r => r.getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth)).toBe(true); await b.screenshot({ path: `test-results/shots/md258-lodge-${width}.png` }); }
+  await row.click(); await until(b, () => !window.__pdTable.active); await expect.poll(async () => (await atTable(page, cid)).seat).toEqual(['bot:' + cid, true]);
+}
+test('a hero left with the party: the bots play on and part with nothing they brought; fetched again, the gains come home', async ({ app, page, context }) => {
+  test.setTimeout(120000); const { b, home, cid } = await visit(app, page, context), was = await sheetAt(b, home); await leftThere(b, page, cid);
+  const t = await atTable(page, cid); expect(t.lent.key).toMatch(/^[0-9a-f]{24}$/); expect(await page.evaluate(k => JSON.stringify(window.__pdTable.view().game).includes(k), t.lent.key)).toBe(false);
+  expect(await sheetAt(b, cid)).toBeFalsy(); expect(await sheetAt(b, home)).toEqual(was); expect(await page.evaluate(cid => window.__pd.bag.characters.find(c => c.id === cid).notes, cid)).toBeUndefined();
+  const pay = await page.evaluate(cid => { const pd = window.__pd, c = () => pd.bag.characters.find(x => x.id === cid), own = new Set(c().temporary.lent.items); c().items.forEach(i => { i.equipped = false; }); const first = [pd.sellable(cid).filter(x => own.has(x.id)).length, pd.purseOf(cid).cp, pd.payCoins(cid, 1)];
+    pd.charOps.coin(cid, 'gp', 7); c().items.push({ id: 'gem1', name: 'Jeweled cup worth 100 gp', type: 'generic', equipped: false }); c().xp += 350; pd.save(); return [...first, pd.purseOf(cid).cp, pd.sellable(cid).map(x => x.id), pd.payCoins(cid, 200), pd.payCoins(cid, 600)]; }, cid);
+  expect(pay).toEqual([0, 0, false, 700, ['gem1'], true, false]);
+  await b.evaluate(() => { document.getElementById('charpanel').hidden = true; }); await b.getByRole('button', { name: 'Characters' }).first().click(); await expect(b.locator('#charlist [data-left]')).toContainText('Mira is with another party since'); await expect(b.locator('#charlist .ch-card')).toContainText('With another party'); await b.screenshot({ path: 'test-results/shots/md258-left.png' });
+  await b.getByRole('button', { name: 'Stop waiting' }).click(); await expect(b.locator('[data-left]')).toContainText('Nothing Mira gains there will come home then.'); await b.getByRole('button', { name: 'Keep waiting' }).click(); await b.locator('#charback').click();
+  await back(b); const card = b.locator('#tabledrawer [data-guest]'); await expect(card).toContainText('Mira is here, with the party.'); await b.screenshot({ path: 'test-results/shots/md258-here.png' });
+  await card.getByRole('button', { name: 'Play Mira' }).click(); await until(b, c => Object.values(window.__pdTable.view().game.cards).some(x => x.guest && x.card.cid === c), cid);   // they play them, then take them home from the menu
+  await b.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('menu')); await b.locator('#tabledrawer [data-takehome]').click(); await expect.poll(() => atTable(page, cid)).toEqual({ seat: null, lent: null, sheet: false });
+  await expect(b.locator('#tabledrawer [data-leavenote]')).toContainText('Mira goes home.'); await leave(b); const c = b.locator('.homebox [data-stay]'); await expect(c).toContainText('350 XP'); await expect(c).toContainText('Jeweled cup'); await expect(c).toContainText('5 gp earned');
+  await c.getByRole('button', { name: 'Bring these home' }).click(); expect(await sheetAt(b, home)).toEqual({ ...was, xp: was.xp + 350, gp: was.gp + 5, n: was.n + 1 });
+});
+test('a hero left with the party is not fetched out of a fight, nor by anybody without the key; fallen there, it was a dream', async ({ app, page, context }) => {
+  test.setTimeout(120000); const { b, home, cid } = await visit(app, page, context), was = await sheetAt(b, home); await leftThere(b, page, cid); await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true })); await back(b);
+  const wrong = await b.evaluate(async cid => { const t = window.__pdTable, v = t.view(); t.whisper(v.game.dm || v.host, { t: 'home?', cid, key: '0'.repeat(24) }); t.whisper(v.game.dm || v.host, { t: 'homeok', cid, key: '' }); await new Promise(r => setTimeout(r, 800)); return true; }, cid); expect(wrong).toBe(true); expect((await atTable(page, cid)).seat).not.toBeNull();
+  const card = b.locator('#tabledrawer [data-guest]'); await expect(card).toContainText('Mira is here, with the party.');
+  await page.evaluate(async () => {
+    const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable;
+    loadMapRecord(t, { enc: encode({ w: 24, h: 6, cells: Array(24 * 6).fill('o') }), unrevealed: [], secret: [], name: 'Old hall' }); t.emit('state');
+  });
+  await until(page, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable, l = Object.values(t.view().game.cards).map(c => c.card); l.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.cid, x: 2, y: 1 + i })); t.submit('g/place', { key: 'm:Orc 1', x: 20, y: 2 }); t.submit('g/enc', {}); t.submit('g/init', { rows: [...l.map((c, i) => ({ name: c.name, key: 'c:' + c.cid, total: 15 - i, kind: 'pc' })), { name: 'Orc 1', key: 'm:Orc 1', total: 3, kind: 'npc' }], turn: 0, round: 1 }); });
+  expect(['rolling', 'combat']).toContain(await page.evaluate(() => (window.__pdTable.view().game.enc || {}).phase));
+  await card.getByRole('button', { name: 'Take Mira home' }).click(); await expect(card).toContainText('Mira is in a fight. Ask again after it.'); expect((await atTable(page, cid)).seat).not.toBeNull();
+  // fallen there: home as from a dream, and the body stays the table's
+  await page.evaluate(cid => { const t = window.__pdTable; t.submit('g/down', { key: 'm:Orc 1' }); t.submit('g/down', { key: 'c:' + cid, dead: true }); }, cid); await until(page, cid => (window.__pdTable.view().game.dying['c:' + cid] || {}).st === 'dead', cid);
+  await expect(card).toContainText('Mira lies dead here.'); await card.getByRole('button', { name: 'Take Mira home' }).click(); await expect.poll(async () => (await atTable(page, cid)).lent).toBeNull(); expect((await atTable(page, cid)).sheet).toBe(true);
+  await leave(b); await expect(b.locator('.homebox .dream')).toContainText('Mira wakes up at home'); await b.locator('.homebox .dream').getByRole('button', { name: 'OK' }).click(); expect(await sheetAt(b, home)).toEqual(was);
+});

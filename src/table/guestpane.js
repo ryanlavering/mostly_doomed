@@ -5,10 +5,11 @@ import { giLabel } from '../art/icons.js';
 import { host } from './host.js';
 import { guestEntry, guestsOf, guestly, holdsNone, uidOf, keyOf, entriesOf } from './owners.js';
 import { activeKey } from './encounter.js';
-import { cardFor } from './party.js';
+import { cardFor, unseat } from './party.js';
 import { normalizeCharacter, levelOf, deathOf, DEFAULT_RULES } from '../characters.js';
 import { isGone } from './dead.js';
 import { signOf } from './guestclock.js';
+import { homeSheets } from './sheets.js';
 
 export const AWAY_MS = 20000, SEND_MS = 700, ASK_MS = 8000;
 const room = t => (t.meta && t.meta.roomId) || 'x';
@@ -18,7 +19,7 @@ const write = (t, v) => { try { v ? localStorage.setItem(REC(t), JSON.stringify(
 const folded = t => { try { return sessionStorage.getItem(FOLD(t)) === '1'; } catch { return false; } };
 const fold = (t, on) => { try { on ? sessionStorage.setItem(FOLD(t), '1') : sessionStorage.removeItem(FOLD(t)); } catch {} };
 
-const fresh = id => ({ room: id, ask: null, step: '', note: '', card: '', sheet: null, due: 0, again: 0, off: {}, sat: {}, followed: {}, holding: false, tapped: 0, warn: 0, lax: false, why: '', back: null });
+const fresh = id => ({ room: id, ask: null, step: '', note: '', card: '', sheet: null, due: 0, again: 0, off: {}, sat: {}, lodge: null, fetch: null, followed: {}, holding: false, tapped: 0, warn: 0, lax: false, why: '', back: null });
 let mem = fresh('');
 const use = t => { if (mem.room !== room(t)) mem = fresh(room(t)); return mem; };
 const chars = () => (((host() || {}).bag || {}).characters) || [];
@@ -33,7 +34,8 @@ const dmOf = v => (v.game && v.game.dm) || v.host;
 export function visiting(raw, at = 0, where = '') {
   const c = (normalizeCharacter(raw) || {}).character; if (!c) return null;
   const { notes: _n, public: _p, temporary: _t, ...rest } = c;
-  return { ...rest, temporary: { visit: true, room: where, at, since: 1e9 } };
+  const l = ((raw && raw.temporary) || {}).lent;   // a friend's hero: what they brought is not to be sold by whoever plays them (MD-258); the key stays at the table
+  return { ...rest, temporary: { visit: true, room: where, at, since: 1e9, ...(l ? { lent: { items: l.items, cp: l.cp } } : {}) } };
 }
 const HELD = ['hp', 'items', 'xp'], PLAY = [...HELD, 'slots', 'pools', 'purse', 'conditions', 'exhaustion', 'death', 'hdUsed', 'form', 'active'];
 /** Only what play changes comes back into the table's own sheet; what the sheet no longer carries (a condition ended, a purse spent) goes. */
@@ -75,6 +77,43 @@ export function standUp(t) {
   const v = t.view(), e = guestEntry(v.game, v.me); if (!e) return;
   const cid = e.card.cid; send(t, cid); write(t, null); t.submit('g/stand', { cid }); drop(); t.emit('state');
 }
+/* ---- MD-258: a hero of one's own stays with the party when their person goes, and is fetched again ----
+   Nothing goes on one side before the other has it: the table keeps the sheet and only then lodges them (g/lodge); the copy leaves this bag when that shows. Home again: the sheet first, then `homeok`, then the seat is taken away. The key proves whose hero it is; it goes by whisper only. */
+const stays = () => (host() || {}).stays;
+const leftHere = t => { const S = stays(); return S ? S.left(room(t)) : []; };
+const ownHere = (g, me) => entriesOf(g, me).filter(([, c]) => !c.away && !c.guest && !isGone(g, 'c:' + c.card.cid)).map(([, c]) => c.card.cid).filter(cid => { const c = sheetOf(cid); return c && c.temporary && c.temporary.stay; });
+function lodge(t) {
+  const m = use(t), v = t.view(), S = stays(); let n = 0;
+  for (const cid of ownHere(v.game, v.me)) { const d = S.lodging(room(t), cid); if (d && d.key && t.whisper(dmOf(v), { t: 'lodge?', cid, ...d, sheet: JSON.parse(JSON.stringify(sheetOf(cid))) })) n++; }
+  m.lodge = n ? Date.now() : null; m.note = n ? '' : 'The table is not answering. Try again.'; t.emit('state');
+}
+function fetchHome(t, x) { const m = use(t), v = t.view(), e = guestEntry(v.game, v.me); if (e && e.card.cid === x.cid) send(t, x.cid); m.note = ''; m.fetch = { ...x, at: Date.now() }; if (!t.whisper(dmOf(v), { t: 'home?', cid: x.cid, key: x.key })) { m.fetch = null; m.note = 'The table is not answering. Try again.'; } t.emit('state'); }
+/** The guest's side, every tick. */
+function tickLent(t, v, now) {
+  const m = use(t), S = stays(), g = v.game; if (!S) return;
+  for (const c of Object.values(g.cards)) if (!c.away && c.seat && c.bot && ((sheetOf(c.card.cid) || {}).temporary || {}).stay && S.lodging(room(t), c.card.cid) && S.lodged(room(t), c.card.cid)) { try { if (localStorage.getItem('md.table.cid') === c.card.cid) localStorage.removeItem('md.table.cid'); } catch {} t.emit('state'); }
+  if (m.lodge && !ownHere(g, v.me).length) { m.lodge = null; dropVisits(); homeSheets(); t.leave(); return; }
+  if (m.lodge && now - m.lodge > ASK_MS) { m.lodge = null; m.note = 'The table did not answer. Try again.'; t.emit('state'); }
+  if (m.fetch && now - m.fetch.at > ASK_MS) { m.fetch = null; m.note = 'The table did not answer. Try again.'; t.emit('state'); }
+}
+/** The table's side. */
+function lentWhisper(t, from, d, cid) {
+  const v = t.view(), g = v.game, mine = sheetOf(cid), L = mine && mine.temporary && mine.temporary.lent, here = (v.members || []).some(x => x.uid === from);
+  if (d.t === 'lodge?') {
+    const own = here && g.own && Object.entries(g.cards).some(([id, c]) => !c.away && !c.guest && c.card.cid === cid && uidOf(id, c) === from && guestly(g, c)) && !isGone(g, 'c:' + cid); if (!own || !/^[0-9a-f]{24}$/.test(d.key) || (mine && !L)) return;
+    const c = visiting(d.sheet); if (!c || c.id !== cid) return;
+    c.temporary = { room: room(t), at: Date.now(), since: 1e9, lent: { key: d.key, items: (Array.isArray(d.items) ? d.items : []).slice(0, 300).map(x => String(x).slice(0, 60)), cp: Math.max(0, d.cp | 0) } };
+    const list = host().bag.characters, i = list.findIndex(x => x.id === cid); if (i < 0) list.push(c); else list[i] = c; host().save();
+    t.submit('g/lodge', { cid }); t.emit('state'); return;
+  }
+  if (!L || !L.key || d.key !== L.key || !here) { if (d.t === 'home?') t.whisper(from, { t: 'homeno', cid, why: 'gone' }); return; }
+  const gone = isGone(g, 'c:' + cid), fight = !gone && g.enc && (g.enc.phase === 'combat' || g.enc.phase === 'rolling') && !g.enc.defeat;
+  if (d.t === 'home?') { t.whisper(from, fight ? { t: 'homeno', cid, why: 'fight' } : { t: 'homesheet', cid, sheet: visiting(mine), dead: gone, won: (g.tally || {}).won | 0 }); return; }
+  if (gone) { delete mine.temporary.lent; host().save(); return; }   // homeok: the dead stay where they fell, and are the table's own from now on
+  const e = guestsOf(g).find(([, c]) => c.card.cid === cid); if (e) { if (uidOf(...e) !== from) t.whisper(uidOf(...e), { t: 'took', cid, why: 'home' }); t.submit('g/stand', { cid }); }
+  unseat(t, cid); host().charOps.remove(cid); host().save(); t.emit('state');
+}
+
 /** MD-258: at a table that runs itself a guest's own hero plays as a copy; what happens there comes home when the stay is over, and only what its owner wants. One who stands on the map already goes on as they are. */
 function sendCopy(t, v) {
   const S = (host() || {}).stays, g = v.game, me = v.me; if (!S || !g.own || guestEntry(g, me)) return;
@@ -86,7 +125,7 @@ function sendCopy(t, v) {
   S.tell(room(t), { won: (g.tally || {}).won | 0, dead: x => isGone(g, 'c:' + x) });
 }
 function tickGuest(t, v, now) {
-  sendCopy(t, v); const m = use(t), g = v.game, me = v.me, e = guestEntry(g, me), rec = read(t);
+  tickLent(t, v, now); if (!t.active) return; sendCopy(t, v); const m = use(t), g = v.game, me = v.me, e = guestEntry(g, me), rec = read(t);
   if (m.ask && now - m.ask.at > ASK_MS) { m.ask = null; m.note = 'The table did not answer. Try again.'; t.emit('state'); }
   m.holding = entriesOf(g, me).some(([, c]) => !c.away && guestly(g, c)); if (!m.holding) { m.warn = 0; m.lax = false; } else listen(t);
   drawWarn(t);
@@ -174,14 +213,22 @@ export function tickGuests(t, v, own, now = Date.now()) {
 }
 /** The sheet's whispers. True when it was one of ours. */
 export function guestWhisper(t, from, d) {
-  if (!['sit?', 'sitsheet', 'sitno', 'sitback', 'sitplay', 'here', 'warn', 'lax', 'took'].includes(d.t)) return false;
+  if (!['sit?', 'sitsheet', 'sitno', 'sitback', 'sitplay', 'here', 'warn', 'lax', 'took', 'lodge?', 'home?', 'homeok', 'homeno', 'homesheet'].includes(d.t)) return false;
   const v = t.view(), g = v.game, m = use(t), isDM = dmOf(v) === v.me, cid = String(d.cid || '');
   if (d.t === 'here') { if (isDM) signOf(t, from); return true; }
+  if (['lodge?', 'home?', 'homeok'].includes(d.t)) { if (isDM && from !== v.me) lentWhisper(t, from, d, cid); return true; }
+  if (d.t === 'homeno' || d.t === 'homesheet') {
+    const x = m.fetch, S = stays(); if (isDM || from !== dmOf(v) || !x || x.cid !== cid || !S) return true; m.fetch = null;
+    if (d.t === 'homeno') m.note = d.why === 'fight' ? `${x.name} is in a fight. Ask again after it.` : `${x.name} is no longer here.`;
+    else if (S.fetched(room(t), cid, { sheet: d.sheet, won: d.won, dead: d.dead })) { t.whisper(from, { t: 'homeok', cid, key: x.key }); const e = guestEntry(g, v.me); if (e && e.card.cid === cid) write(t, null); m.note = `${x.name} goes home. What they bring is on the start screen and in Characters.`; }
+    else m.note = `${x.name} could not be fetched. Try again.`;
+    t.emit('state'); return true;
+  }
   if (['sitplay', 'warn', 'lax', 'took'].includes(d.t)) {   // from the table alone
     if (isDM || from !== dmOf(v)) return true;
     if (d.t === 'warn') m.warn = d.s > 0 ? Date.now() + Math.min(600, d.s) * 1000 : 0;
     else if (d.t === 'lax') m.lax = d.on === true;
-    else if (d.t === 'took') { m.why = d.why === 'table' ? 'table' : 'idle'; t.emit('state'); }
+    else if (d.t === 'took') { m.why = d.why === 'table' || d.why === 'home' ? d.why : 'idle'; t.emit('state'); }
     else { const e = guestEntry(g, v.me), mine = e && e.card.cid === cid && sheetOf(cid); if (mine && mine.temporary && takePlay(mine, d.sheet)) { host().save(); try { host().refreshSheet && host().refreshSheet(); } catch {} m.sheet = JSON.stringify(mine); t.emit('state'); } }
     drawWarn(t); return true;
   }
@@ -221,7 +268,7 @@ export function guestCards({ t, view, $ }) {
   if (step === 'fetch') return card(`Fetching ${nameOf(g, m.ask.cid)}…`, row(b('‹ Back', () => { m.ask = null; t.emit('state'); })));
   if (m.back && !m.step) {
     const { cid, name } = m.back, seat = Object.values(g.cards).some(c => !c.away && c.seat && c.bot && c.card.cid === cid) && !isGone(g, 'c:' + cid), done = () => { m.back = null; m.why = ''; m.note = ''; };
-    return [$('div', { class: 'card', 'data-qk': 'guest', 'data-status': '', 'data-guest': 'back' }, $('p', { class: 'qline' }, m.why === 'table' ? `The table gave ${name} back to the bots.` : 'The bots took over while you were away.'),
+    return [$('div', { class: 'card', 'data-qk': 'guest', 'data-status': '', 'data-guest': 'back' }, $('p', { class: 'qline' }, m.why === 'home' ? `${name} went home with the one they belong to.` : m.why === 'table' ? `The table gave ${name} back to the bots.` : 'The bots took over while you were away.'),
       m.note ? $('p', { role: 'status', 'data-guestnote': '' }, m.note) : null,
       row(...(seat ? [b(`Take ${name} back`, () => ask(t, cid), { 'data-sit': cid })] : []), b(seat ? 'Just watch' : 'OK', () => { done(); if (seat) fold(t, true); t.emit('state'); })))];
   }
@@ -231,7 +278,14 @@ export function guestCards({ t, view, $ }) {
     return card('Who joins? They come in at the next scene.', mine.length ? $('p', { class: 'muted' }, 'A copy plays here. Afterwards you choose what comes home.') : null, ...mine.map(c => row(b(`${c.name} · ${[c.class, levelOf(c)].filter(Boolean).join(' ')}`, () => bring(t, c.id), { 'data-bring': c.id }))),
       row(b('A random one', ev => { ev.target.disabled = true; random(t).catch(e => console.warn('guest character', e)); }), b('‹ Back', go(''))));
   }
+  if (m.fetch) return card(`Fetching ${m.fetch.name}…`, row(b('‹ Back', () => { m.fetch = null; t.emit('state'); })));
   const free = Object.values(g.cards).filter(c => !c.away && c.seat && c.bot && !isGone(g, 'c:' + c.card.cid));
+  const mine = leftHere(t).find(x => Object.values(g.cards).some(c => !c.away && c.card.cid === x.cid));
+  if (mine && m.step !== 'all') {
+    const dead = isGone(g, 'c:' + mine.cid), play = free.some(c => c.card.cid === mine.cid);
+    return card(dead ? `${mine.name} lies dead here.` : play ? `${mine.name} is here, with the party.` : `${mine.name} is here. Somebody else plays them.`,
+      play ? row(b(`Play ${mine.name}`, () => ask(t, mine.cid), { 'data-sit': mine.cid })) : null, row(b(`Take ${mine.name} home`, () => fetchHome(t, mine), { 'data-takehome': mine.cid })), row(b('Something else', go('all'))));
+  }
   return card('You are watching. Join in?', ...free.map(({ card: c }) => row(b(`Play ${[c.name, [c.cls, c.level].filter(Boolean).join(' '), c.hp ? `${c.hp.cur}/${c.hp.max} HP` : ''].filter(Boolean).join(' · ')}`, () => ask(t, c.cid), { 'data-sit': c.cid }))),
     row(b('Bring my own', go('bring')), b('Just watch', () => { fold(t, true); t.emit('state'); })));
 }
@@ -243,5 +297,10 @@ export function joinChip({ t, view, $ }) {
 export function leaveRow({ t, view, $ }) {
   if (!isVisitor(view)) return [];
   const e = guestEntry(view.game, view.me), own = entriesOf(view.game, view.me).filter(([, c]) => !c.away && !c.guest).map(([, c]) => c.card.name);
-  return [$('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); t.leave(); } }, ...giLabel('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} ${own.length > 1 ? 'come' : 'comes'} home with you`) : null)];
+  const m = use(t), stay = ownHere(view.game, view.me), names = stay.map(cid => nameOf(view.game, cid)).join(', '), small = w => $('small', { style: 'display:block;font-size:14px' }, w);
+  const mine = e && leftHere(t).find(x => x.cid === e.card.cid), busy = m.lodge || m.fetch;
+  return [...(m.note ? [$('p', { role: 'status', 'data-leavenote': '' }, m.note)] : []),
+    ...(stay.length ? [$('button', { type: 'button', class: 'mout', 'data-lodge': '', ...(busy ? { disabled: '' } : {}), onclick: () => lodge(t) }, ...giLabel('leave', m.lodge ? 'Leaving…' : `Leave ${names} with the party`), small('The bots play them'))] : []),
+    ...(mine ? [$('button', { type: 'button', class: 'mout', 'data-takehome': mine.cid, ...(busy ? { disabled: '' } : {}), onclick: () => fetchHome(t, mine) }, ...giLabel('leave', m.fetch ? 'Fetching…' : `Take ${mine.name} home`), small('You choose what comes home'))] : []),
+    $('button', { type: 'button', class: 'mout', 'data-leavetable': '', onclick: () => { standUp(t); dropVisits(); homeSheets(); t.leave(); } }, ...giLabel('leave', 'Leave the table'), e || own.length ? $('small', { style: 'display:block;font-size:14px' }, e ? `${e.card.name} goes back to the bots` : `${own.join(', ')} ${own.length > 1 ? 'come' : 'comes'} home with you`) : null)];
 }
