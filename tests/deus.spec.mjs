@@ -96,8 +96,10 @@ test('MD-164: the points show in the corner of the map; the score sheet says wha
 });
 test('a slow press on the scene card lands although the table changes under the finger (MD-61)', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'auto'); await page.setViewportSize({ width: 320, height: 640 }); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('roll'));
-  const row = page.locator('#tabledrawer [data-deusrow]'), b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); await expect(async () => { await b.scrollIntoViewIfNeeded(); await b.hover({ timeout: 1000 }); }).toPass();
+  const row = page.locator('#tabledrawer [data-deusrow]'), b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ });
   await page.waitForFunction(() => !!(window.__pdTable.view().game.trail || {}).deus);   // the points a game begins with are there
+  // MD-267: rows still come in above it in the first moments and push it down: the finger goes down once it has stayed put and is under the pointer
+  const top = () => b.evaluate(x => x.getBoundingClientRect().top); await expect(async () => { await b.scrollIntoViewIfNeeded({ timeout: 1000 }); const y = await top(); await page.waitForTimeout(700); expect(await top()).toBe(y); await b.hover({ timeout: 1000 }); expect(await b.evaluate(x => x.matches(':hover'))).toBe(true); }).toPass();
   await page.mouse.down(); const same = await b.evaluate(async el => { for (let i = 0; i < 12; i++) { window.__pdTable.emit('state'); await new Promise(r => setTimeout(r, 50)); } return el.isConnected; }); await page.mouse.up();
   expect(same, 'the pressed button is not replaced').toBe(true); await expect(row).toHaveCount(0); expect((await state(page)).deus.n).toBe(1);
   await page.evaluate(() => { document.querySelector('#tabledrawer [data-rollall]').dataset.old = '1'; window.__pdTable.emit('state'); }); await expect(page.locator('#tabledrawer [data-rollall][data-old]'), 'and the card is drawn anew after it').toHaveCount(0);
