@@ -3,14 +3,14 @@
 Owner, 2026-12-31: a character's progress in a guest game can optionally come back to the lender's bag when it is done at the other table: compare the character as it joined with the character as it left, and apply the difference. Consider one character lent to two tables at once.
 Owner, 2027-01-01: yes to a copy at the table and a list of changes to bring home.
 
-Design only; nothing here is built. It extends [guests.md](guests.md).
+Being built, in the order at the end. It extends [guests.md](guests.md).
 
 ## The idea in five rules
 1. **Lending never takes the hero away.** The hero stays in the bag, can be looked at, edited and played. A copy goes to the table.
 2. **The copy lives by its table's story.** What happened there stays true there, whatever its owner does at home.
 3. **What comes home is the difference**, added to the hero as they are *now*. It never replaces the sheet.
 4. **The owner decides, once, at the end.** Everything is ticked. One tap brings it all home.
-5. **Nobody is lost by surprise.** Death away from home never kills the hero at home unless the owner says so.
+5. **Death away from home is a dream, and its reward just as ephemeral.** The hero wakes up at home, alive, with nothing gained and nothing lost.
 
 ## How it is today
 | Who plays what | Whose sheet | What comes home |
@@ -87,23 +87,23 @@ A hero left with the party keeps her own things. The bots may drink her potions 
 **18. Home was deleted from the bag.** The card offers "Keep this Neega as a new character".
 
 ### Death
-**19. She dies at the table.** She is dead there, by that table's rules. The point of a deus ex machina can bring her back there as for anybody. Nothing happens at home yet. When she leaves, the card starts with the question:
+**19. She dies at the table.** She is dead there, by that table's rules, and the point of a deus ex machina can bring her back there as for anybody. If she is dead when she leaves, the stay was a dream. There is nothing to choose:
 
 ```
-  Neega died at Coast, on day 4, by a troll.
-  (•) She is alive at home. It was a close call.
-  ( ) She is dead at home too.
-  [x] 2,500 XP    [x] 300 gp    ...
+  Neega wakes up at home.
+  She dreamt that she died at Coast, by a troll.
+  It was only a dream, and so was the gold.
+  [ OK ]
 ```
-Alive is chosen beforehand. Her gains up to then are offered as usual.
+Her log gets one line about the dream. What was already brought home before (12) stays: she was alive then. Brought back to life at the table before she leaves, she brings everything home as in 13.
 
 **20. Dead there, and Sam wants to play on there.** Sam joins with another hero or takes one over. Bringing the living Neega from home to that same table is not offered while she lies dead there.
 
-**21. The table revives her after Sam has settled.** Then she is the table's own hero. Nothing more comes home.
+**21. The table revives her after Sam has settled.** Then she is the table's own hero, and her story goes on there. Nothing more comes home.
 
 **22. She is down, captured or left behind when Sam leaves.** At home she is well. At the table she goes as any hero whose player leaves.
 
-**23. She dies at home while away.** Both things are true. On settling: "Neega is dead at home. She is alive at Coast." Choices: *Stay dead* (chosen beforehand, the gains still go on the sheet) or *This is how she got away*: alive again at home.
+**23. She dies at home while away.** Both things are true. On settling: "Neega is dead at home. She is alive at Coast." The gains are offered as usual, and she stays dead at home. A death at home is no dream.
 
 **24. The whole party dies.** As 19, for each hero of Sam's.
 
@@ -124,9 +124,9 @@ Settling Marsh first gives the same hero.
 
 **27. Both sold the same sword.** One sword goes, and both payments come home. Accepted, as in 16.
 
-**28. Both reached level 6, with different choices.** The first stay settled gives the choices. The second gives its XP, and its card says "Level 6: already chosen". A level above that is offered as in 15.
+**28. Both reached level 6, with different choices.** The first stay settled gives the choices. The second gives its XP, and its card says "Level 6: already chosen". A level above that is not taken step by step: its XP comes home, so she has a level waiting and chooses at home.
 
-**29. Dead at one, alive at the other.** Each stay asks for itself. Being dead at Coast does not touch the copy at Marsh.
+**29. Dead at one, alive at the other.** Coast was a dream and brings nothing. Marsh is settled as usual.
 
 **30. The same hero twice at one table.** Not offered.
 
@@ -140,41 +140,41 @@ Settling Marsh first gives the same hero.
 ---
 
 ## What comes home, field by field
-"New" = the copy now minus the copy at the start, minus what this stay has already brought home.
+"New" = the copy now minus the copy at the start, or as it was when something was last brought home.
 
 | On the sheet | Rule |
 |---|---|
 | XP | Add. Level is worked out once from the sum. A table that gives levels without XP counts as the XP that level needs. |
-| Level choices (HP, abilities, subclass, skills, class spells) | For levels home does not have yet: taken step by step. For levels home has: home's stay. |
+| Level choices (HP, abilities, subclass, skills, class spells) | Taken together, if home still has the level she left with. If home has levelled up meanwhile: only the XP comes home. |
 | Coins | Add or take away, per coin, never below 0. |
 | Items found or bought | Added, not worn or wielded, with a new id if the old one is taken. |
 | Items gone | Taken away if home still has them. |
 | Items with uses | The uses spent are taken off; at 0 the thing goes, as everywhere (MD-288). Things that recharge are left alone. |
 | Attuned, equipped | Home's stay. |
 | Spells and traits learned | Added if home lacks them. |
-| Log | One line per stay, plus the entries written there, marked with the table's name. |
+| Log | One line per stay. |
 | HP now, slots, uses per rest, hit dice, conditions, exhaustion, beast form | Stay there. Said in one line. |
 | Name, looks, notes, backstory, alignment | Home's stay. |
 | Animals, familiars, quests, points, standing with people | The table's. Not on the sheet today. |
 | Things a story still needs | Stay there. This needs a mark on such things; to check when building. |
 
-**What is new.** Home keeps, per stay, how much it has already taken (the sums, and the ids of items). The offer is always *total so far − already taken*, never below nothing. That one rule covers bringing things home twice (12), a file opened twice, a card answered on a page that was then closed, and a table that went back to an older save (31).
+**What is new.** Each time something is brought home, the copy as it is then becomes the new starting point, and the copy is marked with how often that has happened. So a file opened twice, or a card answered twice, finds no difference. A copy with an older mark comes from an older save of the table (31). It is compared with the very first start, everything already brought home is taken off, and losses are left out.
 
 ## How it is built
-- **The stay**, kept on the owner's device (IndexedDB, `mostlydoomed.stays`): hero's id, room, the table's name, when it began, the sheet at the start, the latest copy, what was already taken, state (here / left with the party / to settle / settled), a key.
+- **The stay**, kept on the owner's device (IndexedDB, `mostlydoomed.stays`): hero's id, room, the table's name, when it began, the sheet at the start, the latest copy, what was already brought home, state (here / left with the party / to settle / settled), a key.
 - **The copy has an id of its own**, made from the hero and the room. So it can never be written over the sheet at home, two stays never mix, and the table knows the hero again next time (5).
 - **The copy is a temporary character** (`temporary: {room, stay, home}`), like the heroes a table makes itself. Lists, saved games and cleaning up already handle those.
 - **Who has the newest copy**: the device that plays it. Sam's while Sam plays, and then the table gets it by whisper as for a borrowed hero; the table's while the bots or another guest play.
-- **The difference** is one pure module (`src/stays.js`): `differenceOf(start, now, taken)` → lines; `applyTo(home, lines, ticked)` → sheet and warnings. `takeGains` in `handover.js` then uses it too.
+- **The difference** is one pure module (`src/stays.js`): `differenceOf(start, now)` → lines; `applyTo(home, lines, ticked)` → sheet and remarks. `takeGains` in `handover.js` then uses it too.
 - **The key** lets the table know whose hero it is when Sam comes back on another device. It goes by whisper and in the file, never in an op, the log or a bug report.
 
 What a table or a file sends home is checked like any sheet from outside (`normalizeCharacter`), and the owner sees the list before anything is changed. Notes and backstory never leave home. The list holds nothing of the DM's: only what is on the hero's own sheet.
 
 ## Tests that matter most
-- Two stays settled in either order give the same hero (many random cases).
+- Two stays settled in either order give the same XP, coins and things (many random cases). The level choices are those of the stay settled first.
 - Settling the same stay twice, by card, file or reload, adds nothing.
 - Nothing unticked is changed, and home's HP, slots and notes never are.
-- No path leads from death at a table to death at home without the choice.
+- No path leads from death at a table to death, gain or loss at home.
 - A stay open while the game is updated goes on. Heroes already at somebody's table when this lands stay as they are until they leave.
 
 ## Order of work
@@ -186,9 +186,7 @@ What a table or a file sends home is checked like any sheet from outside (`norma
 
 Steps 1 and 2 go live together. Before step 2 the card is shown to the owner as a picture.
 
-## For the owner to decide
-**A. Your own games.** At your own *Just me* table your heroes play from the bag itself, and so do heroes in a *With friends* game that has a DM. Recommended: leave both as they are, since those are the hero's home, and a list after every evening would be a nuisance. Only a visit to a table that runs itself makes a copy. The catch: a hero in two of your own saved games still shares one sheet, wounds included.
-
-**B. Gains of a hero who died there.** Recommended: offered like any others, up to the moment of death. Stricter: a hero who "got away" comes home with the XP but without the coins and things.
-
-**C. Leaving a hero with the party (10).** Recommended: yes, as step 4. Without it a hero always goes home with their player, and steps 4 and 5 fall away.
+## Decided by the owner, 2027-01-01
+- **Your own games** (*Just me*, and *With friends* with a DM) play from the bag itself, as before. Only a visit to a table that runs itself makes a copy. So a hero in two of your own saved games still shares one sheet.
+- **Who dies there brings nothing home**: "Death is a dream, its reward just as ephemeral."
+- **A hero can be left with the party** (10): "their memory lives on".
