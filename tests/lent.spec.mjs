@@ -2,6 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { until, justMe, randomIntoParty, openTable, ownStorage } from './helpers/table.mjs';
 import { makeStays, settingOut, copyId, STAYS_KEY } from '../src/staying.js';
+import { stayTags } from '../src/game/homecoming.js';
 
 const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 const HERO = { id: 'mira', name: 'Mira', system: '5e', class: 'Fighter', level: 5, xp: 7000, hp: { max: 40, cur: 3 }, stats: {}, items: [{ id: 'w', name: 'Wand', type: 'generic', uses: 1, usesMax: 7, recharge: 'long', equipped: false }], purse: { gp: 100 }, notes: 'secret', conditions: ['Poisoned'], slots: { used: { 1: 2 } }, log: [] };
@@ -51,4 +52,33 @@ test('a hero who died at the other table wakes up at home as they were', async (
   test.setTimeout(90000); const { b, home, cid } = await visit(app, page, context), was = await sheetAt(b, home);
   await b.evaluate(cid => { const pd = window.__pd, c = pd.bag.characters.find(x => x.id === cid); c.xp = 5000; c.purse = {}; c.death = { s: 0, f: 3 }; c.hp.cur = 0; pd.save(); }, cid); await leave(b);
   const card = b.locator('.homebox .dream'); await expect(card).toContainText('Mira wakes up at home'); await expect(card).toContainText('It was only a dream, and so was the gold.'); await b.screenshot({ path: 'test-results/shots/md258-dream.png' }); await card.getByRole('button', { name: 'OK' }).click(); await expect(b.locator('.homebox')).toBeHidden(); expect(await sheetAt(b, home)).toEqual(was);
+});
+test('@quick where a hero stands: out at a table or two, back with something, back from a dream, back with nothing', () => {
+  const { S, at, of } = world(); expect(S.of('mira')).toEqual({ at: [], news: false, dream: false }); expect(stayTags(S.of('mira'))).toEqual([]);
+  at('A'); const a = S.begin('mira', 'A', { table: 'Ben' }); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['At Ben’s table']);
+  S.begin('mira', 'B', { table: 'me' }); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['At 2 other tables']);
+  of(a).xp = 7100; at('B'); S.sweep(); expect(stayTags(S.of('mira'))).toEqual([{ text: 'Something to bring home', due: true }, { text: 'At another table' }]); expect(S.of('somebody')).toEqual({ at: [], news: false, dream: false });
+  S.settle(S.back()[0].id); S.tell('B', { dead: () => true }); at('C'); S.sweep(); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['Woke from a dream']);
+  S.settle(S.back()[0].id); S.begin('mira', 'D'); at('E'); S.sweep(); expect(S.back()).toHaveLength(1); expect(stayTags(S.of('mira'))).toEqual([]);   // nothing new: no mark
+});
+test('@quick both tables made the same level: the first one home gives the choices, the second its XP', () => {
+  const { S, at, of } = world(); of('mira').xp = 13000; at('A'); const a = S.begin('mira', 'A'), b = S.begin('mira', 'B');
+  Object.assign(of(a), { xp: 14100, level: 6, hp: { max: 49, cur: 9 } }); Object.assign(of(b), { xp: 14500, level: 6, hp: { max: 46, cur: 9 } }); at('C'); S.sweep();
+  const [x, y] = S.back(); expect(S.settle(x.id)).toEqual([]); expect(of('mira')).toMatchObject({ level: 6, xp: 14100, hp: { max: 49 } });
+  expect(S.settle(y.id)).toEqual(['Level 6: already chosen at home.']); expect(of('mira')).toMatchObject({ level: 6, xp: 15600, hp: { max: 49 } });
+});
+test('Characters: a mark on who is out or has something to bring home, and the card to settle it, with Undo', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(async () => {
+    const pd = window.__pd; for (const c of [...pd.charOps.list()]) pd.charOps.remove(c.id); const S = pd.stays, ids = [];
+    for (const n of ['Mira', 'Tam', 'Odo']) { const id = await pd.randomCharacter({ class: 'Fighter', level: 3 }); pd.charOps.edit(id, { name: n }); ids.push(id); }
+    const a = S.begin(ids[0], 'A', { table: 'Ben' }); pd.bag.characters.find(c => c.id === a).xp += 500; S.begin(ids[1], 'B', { table: 'Ann' }); S.tell('B', { dead: () => true }); S.sweep('C'); S.sweep = () => false; S.begin(ids[2], 'C', { table: 'Kim' });
+  });
+  await page.getByRole('button', { name: 'Characters' }).first().click(); const box = page.locator('#charlist'), card = n => box.locator(`.ch-card[data-card="${n}"]`);
+  await expect(card('Mira')).toContainText('Something to bring home'); await expect(card('Tam')).toContainText('Woke from a dream'); await expect(card('Odo')).toContainText('At Kim’s table'); await expect(box.locator('.ch-card')).toHaveCount(3);
+  for (const width of [320, 390, 1200]) { await page.setViewportSize({ width, height: 800 }); expect(await page.evaluate(() => [document.getElementById('charlist').scrollWidth <= document.getElementById('charlist').clientWidth, [...document.querySelectorAll('#charlist .homecard button')].every(b => b.getBoundingClientRect().height >= 44)])).toEqual([true, true]); await page.screenshot({ path: `test-results/shots/md258-list-${width}.png` }); }
+  await page.setViewportSize({ width: 390, height: 800 }); const xp = () => page.evaluate(() => window.__pd.bag.characters.find(c => c.name === 'Mira').xp), was = await xp();
+  await box.getByRole('button', { name: 'Bring these home' }).click(); await expect(card('Mira')).not.toContainText('Something to bring home'); expect(await xp()).toBe(was + 500);
+  await box.getByRole('button', { name: 'Undo' }).click(); await expect(card('Mira')).toContainText('Something to bring home'); expect(await xp()).toBe(was);
+  await box.locator('.homecard:not(.dream)').getByRole('button', { name: 'Later' }).click(); await expect(box.getByRole('button', { name: 'Mira is back. See what comes home' })).toBeVisible(); await page.screenshot({ path: 'test-results/shots/md258-list-later.png' });
 });

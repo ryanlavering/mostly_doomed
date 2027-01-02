@@ -45,6 +45,11 @@ export function makeStays({ getBag, save, ops, storage = globalThis.localStorage
     },
     /** Those who are back: [{id, name, table, fights, dream, lines, home: the sheet at home or null, dead: dead at home}]. */
     back: () => read().filter(s => s.state === 'back').map(s => { const home = find(s.home) || null, dream = dreamt(s.now || s.start, s.dead); return { id: s.id, name: (home || s).name, table: s.table, fights: s.fights, dream, lines: dream ? [] : differenceOf(s.start, s.now || s.start), home, dead: !!home && deathOf(home).dead }; }),
+    /** Where a hero of the bag stands: {at: ['Ben', ''] (whose tables their copies are at, '' when that has no name), news: something to bring home, dream: one of the copies died}. */
+    of(home) {
+      const l = read().filter(s => s.home === home), b = l.filter(s => s.state === 'back'), dream = s => dreamt(s.now || s.start, s.dead);
+      return { at: l.filter(s => s.state === 'there').map(s => s.table), news: b.some(s => !dream(s) && differenceOf(s.start, s.now || s.start).length > 0), dream: b.some(dream) };
+    },
     /** Bring the ticked lines home; the others are left there for good. Returns the remarks, or null when it could not be done. */
     settle(id, ticked = null) {
       const l = read(), s = l.find(x => x.id === id), b = getBag(), i = s ? chars().findIndex(c => c.id === s.home) : -1; if (!s || i < 0) return null;

@@ -11,9 +11,14 @@ function small(l, c) {
   if (l.id === 'level' && (c.level || 1) !== l.from) return 'Has levelled up at home already, so only the XP counts.';
   return '';
 }
-export function homecoming({ stays, sheet }) {
+/** What a hero's card says about it, in the list of characters. */
+export function stayTags({ at, news, dream }) {
+  return [news ? { text: 'Something to bring home', due: true } : null, dream ? { text: 'Woke from a dream', due: true } : null, at.length > 1 ? { text: `At ${at.length} other tables` } : at.length ? { text: at[0] ? `At ${at[0]}’s table` : 'At another table' } : null].filter(Boolean);
+}
+/** `changed()`: after every tap in here, for a list beside it that has to be drawn again. */
+export function homecoming({ stays, sheet, changed = null }) {
   const box = el('div', 'homebox'); box.hidden = true; let sig = '', done = null;
-  const again = () => { sig = ''; sync(); };
+  const again = () => { sig = ''; sync(); if (changed) changed(); };
   function card(s) {
     const c = el('div', `homecard${s.dream ? ' dream' : ''}`), from = s.table ? `${s.table}’s table` : 'the other table', gold = (w, fn) => button('gold', w, fn); c.dataset.stay = s.id; c.setAttribute('role', 'group');
     const head = w => { c.append(el('h2', '', w)); c.setAttribute('aria-label', w); }, p = (w, cls = '') => c.append(el('p', cls, w)), two = (...x) => { const r = el('div', 'hometwo'); r.append(...x); c.append(r); };

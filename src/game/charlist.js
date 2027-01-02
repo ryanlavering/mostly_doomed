@@ -4,8 +4,10 @@ import { rulesetOf } from '../rulesets/index.js';
 import { isGone } from '../table/dead.js';
 import { charCard } from './charcard.js';
 import { found, bring } from './bring.js';
+import { homecoming, stayTags } from './homecoming.js';
 import { save, load, fromFile, BIGGEST } from './backup.js';
 
+let backs = null, now = {};   // who is back from another table (MD-258): one box for as long as the page is open, so that Undo outlives the drawing anew
 /** `ctx`: {root, chars, packRef, open(id), add(), random(), again() (draw the list anew), system (a select, when there are several rules), sub(text)} */
 export function drawList({ root, chars, packRef, open, add, random, again, system, sub }) {
   const t = window.__pdTable, g = t && t.active && t.view().ready ? t.view().game : null;
@@ -19,15 +21,16 @@ export function drawList({ root, chars, packRef, open, add, random, again, syste
   const half = new Map(window.__pd.halfMade().map(h => [h.id, h]));   // MD-45: left half typed; a tap goes on with it
   const card = c => {
     const h = half.get(c.id);
-    const n = charCard(h && h.making ? { ...c, name: h.name } : c, { size, packRef, open: () => open(c.id), tags: [h ? (h.making ? 'Not finished' : 'Changes not saved') : null, !gone(c) && seated(c) ? (fight ? 'In a fight' : 'In the party') : null] });
+    const n = charCard(h && h.making ? { ...c, name: h.name } : c, { size, packRef, open: () => open(c.id), tags: [h ? (h.making ? 'Not finished' : 'Changes not saved') : null, !gone(c) && seated(c) ? (fight ? 'In a fight' : 'In the party') : null, ...stayTags(window.__pd.stays.of(c.id))] });
     n.classList.add('ch-card'); n.dataset.id = c.id; n.dataset.key = 'char:' + c.id;
     return n;
   };
+  const S = window.__pd.stays; now = { open, again }; backs ||= homecoming({ stays: S, sheet: id => now.open(id), changed: () => now.again() }); backs.sync();
   const list = el('div', 'lrows'); list.append(...[...chars.filter(c => half.has(c.id)), ...chars.filter(c => !half.has(c.id) && !gone(c)), ...chars.filter(c => !half.has(c.id) && gone(c))].map(card));
   if (!chars.length) list.append(el('p', 'ch-empty', 'No characters yet. Make one, or roll a random one.'));
   if (system) { system.classList.add('lsys'); }
   const theirs = bringBox(again);
-  root.replaceChildren(top, ...(system ? [system] : []), list, ...(theirs ? [theirs] : []), backupBox(chars, again));
+  root.replaceChildren(backs.el, top, ...(system ? [system] : []), list, ...(theirs ? [theirs] : []), backupBox(chars, again));
 }
 
 /* Characters of Pretty Dice on the same address that are not here yet: copied in on a tap (bring.js). Open when there is nothing else to see. */

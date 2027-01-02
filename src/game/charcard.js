@@ -59,7 +59,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   who.append(el('b', 'chc-name', d.name + d.dead)); if (d.sub) who.append(el('span', 'chc-sub', d.sub)); head.append(pic, who);
   if (small && d.hp && !d.dead) head.append(el('span', 'chc-hpn', d.down ? d.down.toLowerCase() : `${d.hp.cur}/${d.hp.max}`));
   card.append(head);
-  const all = [...d.tags, ...tags.filter(t => t && !d.tags.some(x => x.text === t)).map(text => ({ text }))];
+  const all = [...d.tags, ...tags.filter(Boolean).map(t => t.text ? t : { text: t }).filter(t => !d.tags.some(x => x.text === t.text))];
   if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(t.act && act && !small ? button('chc-tag due chc-act', t.text, () => act(t.act)) : el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); if (keep && !small && all.some(t => t.temp)) { const b = button('chc-tag due chc-act chc-keep', 'Keep in my bag', () => keep()); b.setAttribute('aria-label', `Keep ${d.name} in my bag`); row.append(b); } who.append(row); }
   if (d.hp && !d.dead) card.append(hpRow(d, small));
   const list = d.dead ? [] : conds || d.conds;
@@ -93,7 +93,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   return card;
 }
 
-/** `c` is a bag character. opts: {size: 'full'|'small'|'glance' (abilities, gear, concentration and `now`: [[what, words]]), packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there; and `keep()`: a temporary character can be kept from its card (MD-265). */
+/** `c` is a bag character. opts: {size: 'full'|'small'|'glance' (abilities, gear, concentration and `now`: [[what, words]]), packRef, tags: [string or {text, due}], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there; and `keep()`: a temporary character can be kept from its card (MD-265). */
 export function charCard(c, opts = {}) {
   const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; card.dataset.card = c.name; return card;
 }
