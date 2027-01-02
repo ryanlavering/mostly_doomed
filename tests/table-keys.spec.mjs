@@ -24,7 +24,12 @@ test('@quick a key found opens doors as many steps away as its level says, floor
   }
   const g = find(find(room(), 4), 1); expect(keyFor(g).lv).toBe(1); expect(keyFor(be(g, 2, [1, 0, 0])).lv).toBe(4); expect(keyFor({ ...g, allow: { ...g.allow, keys: 'off' } })).toBeNull();
   for (const no of ['a jeweled cup worth 40 gp', 'a keyboard', 'a silver cup', 'a dagger', '']) expect(keyLevel(no)).toBe(0); expect(keyLevel('an iron key'), 'off a body').toBe(1);
-  expect(parseLoot(keyWords(3))).toEqual({ item: { name: 'Silver key (level 3)', type: 'generic', uses: null, notes: keyNote(3) } }); expect(keyNote(3)).toContain('up to 2 places');
+  expect(parseLoot(keyWords(3))).toEqual({ item: { name: 'Silver key (level 3)', type: 'generic', uses: null, notes: keyNote(3) } }); expect(keyNote(3)).toContain('one locked door up to 2 places');
+});
+test('@quick MD-301: a key opens one door and is used up: off the ring, and out of the bag of whoever carries it; only the DM can say so', () => {
+  let g = find(find(room(), 1), 1), ask = red(g, 'g/dreq', { key: 'c:a', act: 'unlock', x: 5, y: 2 }, 'a'); const k = keyFor(g); expect(g.keys).toHaveLength(2); expect(keyFor(g, [k.id]).id).not.toBe(k.id); expect(keyFor(g, g.keys.map(x => x.id))).toBeNull();
+  expect(red(ask, 'g/dres', { id: ask.dreq[0].id, msg: 'x', used: k.id }, 'a')).toBe(ask); const n = red(ask, 'g/dres', { id: ask.dreq[0].id, msg: 'Ann opens the locked door with the iron key. It is used up.', used: k.id });
+  expect(n.keys.map(x => x.id)).toEqual(g.keys.filter(x => x !== k).map(x => x.id)); expect(n.fx.at(-1)).toMatchObject({ key: 'c:a', kind: 'item', gone: true, label: keyWords(1) }); expect(n.dreq).toHaveLength(0);
 });
 test('@quick the ring is in a snapshot, comes back with it, and a new game empties it', () => {
   const g = find(room(), 2), p = pubOf(g); expect(p.keys).toEqual(g.keys); expect(pubOf(room()).keys).toBeUndefined(); expect(red(g, 'g/world', { clear: true }).keys).toBeUndefined();
@@ -51,5 +56,6 @@ test('Full auto: they pick up the key and open the locked door with it, without 
     hideInScene(t, { loot: [{ id: 'key', x: 5, y: 2, kind: 'loot', label: 'an iron key (level 1)' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map); await page.evaluate(() => { const t = window.__pdTable; Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 2, y: 2 + i })); t.submit('g/enc', {}); });
   await page.waitForFunction(() => window.__pdTable.view().game.map.cells[3 * 14 + 8] === 'O', null, { timeout: 45000 });
-  const log = await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.events)); expect(log).toContain('opens the locked door with the iron key'); expect(log).not.toContain('fails to pick'); expect(await page.evaluate(() => JSON.stringify(window.__pd.bag.characters.map(c => c.items)))).toContain('Iron key (level 1)');
+  const bags = () => page.evaluate(() => JSON.stringify(window.__pd.bag.characters.map(c => c.items))), log = await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.events)); expect(log).toContain('opens the locked door with the iron key. It is used up.'); expect(log).not.toContain('fails to pick');
+  await expect.poll(bags).not.toContain('Iron key'); expect(await page.evaluate(() => (window.__pdTable.view().game.keys || []).length)).toBe(0);   // MD-301
 });

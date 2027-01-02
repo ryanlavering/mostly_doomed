@@ -183,14 +183,14 @@ export function resolveDoors(t, g, rng = Math.random) {
   if (!g.dreq || !g.dreq.length || isEditing(t)) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return 0;
   const nameOf = k => k[0] === 'm' ? k.slice(2) : ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
-  let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
+  let n = 0; const spent = [], done = st.doorsDone || (st.doorsDone = new Set());
   for (const r of g.dreq) {
     const tag = lsKey(t) + '|' + r.id; if (done.has(tag)) continue; done.add(tag);   // request ids start over at every table: keyed by room, or a second table's first doors and searches went unanswered
-    const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg, found = false;
+    const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg, found = false, used = null;
     if (!tok) msg = `${who} is not on the board.`;
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} ${r.key[0] === 'm' ? 'gets the door open' : 'opens the door'}.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
-    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else if (keyFor(g)) { setKind(m, r.x, r.y, 'O'); n++; msg = `${who} opens the locked door with ${ringName(keyFor(g))}.`; } else {
+    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else if ((used = keyFor(g, spent))) { spent.push(used.id); setKind(m, r.x, r.y, 'O'); n++; msg = `${who} opens the locked door with ${ringName(used)}. It is used up.`; } else {
       const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, die = r.die || 0, roll = r.n || d20(), total = roll + mod + die, dc = dcAt(m, r.x, r.y), ok = total >= dc; if (ok) { setKind(m, r.x, r.y, 'D'); n++; } else if (lockStep()) { m.lockDcs = { ...(m.lockDcs || {}), [r.x + ',' + r.y]: Math.min(30, dc + lockStep()) }; saveLocal(t, m); }
       msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
       t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}${die ? `, inspiration +${die}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
@@ -199,7 +199,7 @@ export function resolveDoors(t, g, rng = Math.random) {
       const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = (petWatches(g, r.key) ? Math.max(d20(), d20()) : d20()) + (Number.isFinite(pp) ? pp - 10 : 0) + (r.die || 0);   // a Perception check with the character's own bonus
       if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); m.feats = m.feats && answered(m.feats, tok); found = true; n++; msg = `${who} finds a hidden door.`; } else { const q = (m.traps || []).find(o => total >= o.dc && Math.max(Math.abs(tok.x - o.x), Math.abs(tok.y - o.y)) <= TRAP_NEAR); if (q) { q.seen = r.key; n++; msg = `${who} finds a trap.`; } else msg = `${who} searches and finds nothing.`; }   // the same words whether or not there was one to find: a number here gave it away (run 8)
     }
-    t.submit('g/dres', { id: r.id, msg, ...(found ? { found } : {}) });
+    t.submit('g/dres', { id: r.id, msg, ...(found ? { found } : {}), ...(used ? { used: used.id } : {}) });
   }
   if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
   return n;

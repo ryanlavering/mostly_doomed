@@ -57,7 +57,9 @@ export function tickLoot(t, g, me, isDM, pd) {
     if (!en || !mine.has(cid) || !((en.seat && isDM) || isMine(g, me, en))) continue;
     if (!t.submit('g/fxdone', { id: f.id })) continue;   // the op first, as for XP: a second poll adds nothing
     try {
-      const l = parseLoot(f.label); if (!l) continue; if (l.item && pd.asCarried) l.item = pd.asCarried(cid, l.item);   // MD-154
+      const l = parseLoot(f.label); if (!l) continue;
+      if (f.gone) { const ch = pd.charOps.list().find(c => c.id === cid), it = ((ch && ch.items) || []).find(i => i.name === l.item.name); if (it && pd.charOps.removeItem(cid, it.id).ok) { store(t, [...load(t), { at: later(), cid, back: it }]); pd.save(); if (pd.refreshSheet) pd.refreshSheet(); } continue; }   // MD-301: a key that has opened its door
+      if (l.item && pd.asCarried) l.item = pd.asCarried(cid, l.item);   // MD-154
       const gear = !!l.item && GEAR.includes(l.item.type) && en.bot, to = gear ? whoFor(g, cid, l.item, mine, isDM, pd) : cid;
       const r = l.item ? pd.charOps.addItem(to, l.item) : pd.charOps.coin(cid, l.coin, l.n);
       if (r && r.ok && to !== cid) t.submit('g/elog', { text: `${en.card.name} hands ${l.item.name} to ${cardOf(g, to).card.name}.` });
@@ -73,5 +75,5 @@ export const noteTrade = (t, x) => store(t, [...load(t), { at: later(), ...x }])
 export function undoLoot(t, at, pd) {
   const all = load(t), late = all.filter(x => x.at > at); if (!late.length) return;
   store(t, all.filter(x => x.at <= at));
-  for (const x of late) { try { if (x.cp) pd.payCoins(x.cid, x.cp); if (x.item) pd.charOps.removeItem(x.cid, x.item); else if (x.coin) pd.charOps.coin(x.cid, x.coin, -x.n); } catch {} }
+  for (const x of late) { try { if (x.cp) pd.payCoins(x.cid, x.cp); if (x.back) { if (!late.some(y => y.item === x.back.id)) pd.charOps.addItem(x.cid, x.back); } else if (x.item) pd.charOps.removeItem(x.cid, x.item); else if (x.coin) pd.charOps.coin(x.cid, x.coin, -x.n); } catch {} }
 }

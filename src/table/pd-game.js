@@ -44,7 +44,7 @@ import { reduceHerd } from './herd.js';
 import { reducePets, cleanPets } from './pets.js';
 import { reduceFeats } from './feats.js';
 import { answered } from './secrets.js';
-import { noteKeys, keyFor, cleanKeys } from './keys.js';
+import { noteKeys, keyFor, cleanKeys, useKey } from './keys.js';
 import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, boonLaid, spellsOn } from './boons.js';
@@ -232,6 +232,7 @@ export const game = {
         const r = g.dreq.find(q => q.id === d.id);
         if (!(a === dm && r)) return g;
         const msg = String(d.msg || '').slice(0, 100), who = nameIn(g, r.key), mine = msg.startsWith(who + ' ');   // PD-459: the door log is an event too
+        if (typeof d.used === 'string') g = useKey(g, d.used, a + ':' + op.s);   // MD-301
         return {...(msg ? tell(g, g.enc && g.enc.phase === 'combat' ? msg : null, {k: 'door', ...(mine ? {a: r.key, w: msg.slice(who.length + 1)} : {w: msg})}) : g), ...(d.found === true ? {feats: answered(g.feats, r)} : {}), dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg}].slice(-6)};
       }
       case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
