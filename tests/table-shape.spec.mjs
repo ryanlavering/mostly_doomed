@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { openTable, justMe } from './helpers/table.mjs';
 import { powersOf } from '../src/rulesets/5e/powers.js';
-import { formsFor } from '../src/rulesets/5e/shape.js';
+import { formsFor, botForm } from '../src/rulesets/5e/shape.js';
 import { monsterInfo } from '../src/hooks.js';
 import { modOf } from '../src/sheetmath.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
@@ -89,4 +89,16 @@ test('in the page: a druid takes a beast form from More, the beast takes the blo
   await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); window.__pd.showSheet(id); }, c);   // the sheet says so too, and the way back is there
   if (await page.evaluate(() => { const b = document.querySelector('[data-sit="form"]'); if (b) b.scrollIntoView({ block: 'nearest' }); return !!b; }))   // looked for and scrolled to in one go: a redraw between two steps took the element away (GitHub, 2026-12-25 and 31)
     await page.screenshot({ path: 'test-results/shots/shape-sheet.png' });
+});
+
+test('@quick MD-296: bots take different wild beasts, never a farm animal or one that cannot walk, and always one the druid may take', () => {
+  for (const level of [2, 4, 8]) {
+    const may = new Set(named(level)), pick = x => botForm({ class: 'Druid', level }, PACK_SRD51.monsters, info, x), got = new Set(Array.from({ length: 200 }, (_, i) => pick('d|' + i).name));
+    expect(got.size, String(level)).toBeGreaterThanOrEqual(5); for (const n of got) { expect(may.has(n), n).toBe(true); expect(n).not.toMatch(/horse|pony|mule|goat|elk|deer|shark|octopus/i); } expect(pick('same').name).toBe(pick('same').name);
+  }
+  expect(botForm({ class: 'Druid', level: 1 }, PACK_SRD51.monsters, info, 'x')).toBe(null); expect(botForm({ class: 'Druid', level: 2 }, PACK_SRD51.monsters.filter(m => m.name === 'Draft Horse'), info, 'x').name).toBe('Draft Horse');   // better than nothing
+});
+test('MD-296 in the page: a druid keeps one form in a fight and takes others in later ones', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback&seed=11' }); const r = await page.evaluate(async () => { const pd = window.__pd, id = await pd.randomCharacter({ class: 'Druid', level: 2 }), l = n => pd.botForm(id, n + '|0').name; return { same: l(1) === l(1), many: new Set(Array.from({ length: 30 }, (_, n) => l(n))).size, ok: pd.shape(id, l(3)), fighter: pd.botForm('nobody', 1) }; });
+  expect(r.same).toBe(true); expect(r.many).toBeGreaterThan(3); expect(r.ok).toBe(true); expect(r.fighter).toBe(null);
 });

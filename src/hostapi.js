@@ -75,6 +75,7 @@ pd.nerve=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.nerve?r.
 pd.settle=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c), s=r&&r.settle?r.settle(c):null; if(!s||!ops().edit(cid,s.patch).ok) return ''; save(); return s.words; };   // a bot's open choices, decided; says what was chosen
 pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use
 /* MD-52: Wild Shape: the beasts open to this character, and the one it is in (on the sheet) */
+pd.botForm=(cid,seed)=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.botForm?r.botForm(c,pd.monsterPool(),m=>monsterInfo(m,packRef()),`${cid}|${seed}`):null; };   // MD-296
 pd.formsOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.forms?r.forms(c,pd.monsterPool(),m=>monsterInfo(m,packRef())):[]; };
 pd.formOf=cid=>((ops().find(cid)||{}).form)||null;
 pd.shape=(cid,name)=>{ const c=ops().find(cid), f=c&&!c.form&&pd.formsOf(cid).find(x=>x.name===name); if(!f||!ops().edit(cid,{form:f}).ok) return false; save(); pd.refreshSheet(); return true; };

@@ -4,7 +4,7 @@ import { shopping } from '../shopping.js';
 import { worthOf, loadOf } from './goods.js';
 import { listName } from '../../selling.js';
 import { powersOf } from './powers.js';
-import { formsFor, attackWords } from './shape.js';
+import { formsFor, botForm, attackWords } from './shape.js';
 import { nerveOf, heedOf } from './nerve.js';
 import { settle } from './settle.js';
 import { SHEETS, scoreOf, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
@@ -101,4 +101,4 @@ function head(c, ref) {
 }
 /** MD-288: {has, most, of(item)} in pounds. */
 function load(c, ref) { const std = n => { const l = listName(n).toLowerCase(); return ref && ref.shop ? ref.shop(l, 40).find(w => w.name.toLowerCase() === l) || null : null; }; return loadOf(c, scoreOf(c, 'str') || 10, std); }
-export default { load, worth: worthOf, shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+export default { load, worth: worthOf, shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, botForm, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

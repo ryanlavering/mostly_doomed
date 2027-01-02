@@ -67,6 +67,7 @@ export const HOST_MEMBERS = {
   settle:          { group: 'rules',      doc: 'Decide what a bot\'s sheet leaves open (subclass, fighting style, Expertise); the words for what was chosen, or an empty string.' },
   powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|mend|rage|again|quick, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
   usePower:        { group: 'rules',      doc: 'Spend n uses (or points) of a class feature on the sheet and switch a rage on; returns {ok}.' },
+  botForm:         { group: 'rules',      doc: 'The beast form a bot takes in one fight: (cid, seed) -> one of formsOf, varied by the seed, or null (MD-296).' },
   formsOf:         { group: 'rules',      doc: 'The beast forms a character can take with Wild Shape, the best for a fight first: [{name, hp, max, ac, speed, cr, str, dex, con, atk}] (MD-52).' },
   formOf:          { group: 'characters', doc: 'The beast form a character is in now, kept on the sheet, or null.' },
   shape:           { group: 'characters', doc: 'Put a character into one of its beast forms, by name; false when it cannot.' },
