@@ -54,10 +54,10 @@ test('a hero who died at the other table wakes up at home as they were', async (
   const card = b.locator('.homebox .dream'); await expect(card).toContainText('Mira wakes up at home'); await expect(card).toContainText('It was only a dream, and so was the gold.'); await b.screenshot({ path: 'test-results/shots/md258-dream.png' }); await card.getByRole('button', { name: 'OK' }).click(); await expect(b.locator('.homebox')).toBeHidden(); expect(await sheetAt(b, home)).toEqual(was);
 });
 test('@quick where a hero stands: out at a table or two, back with something, back from a dream, back with nothing', () => {
-  const { S, at, of } = world(); expect(S.of('mira')).toEqual({ at: [], news: false, dream: false }); expect(stayTags(S.of('mira'))).toEqual([]);
+  const { S, at, of } = world(); expect(S.of('mira')).toEqual({ at: [], left: [], news: false, dream: false }); expect(stayTags(S.of('mira'))).toEqual([]);
   at('A'); const a = S.begin('mira', 'A', { table: 'Ben' }); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['At Ben’s table']);
   S.begin('mira', 'B', { table: 'me' }); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['At 2 other tables']);
-  of(a).xp = 7100; at('B'); S.sweep(); expect(stayTags(S.of('mira'))).toEqual([{ text: 'Something to bring home', due: true }, { text: 'At another table' }]); expect(S.of('somebody')).toEqual({ at: [], news: false, dream: false });
+  of(a).xp = 7100; at('B'); S.sweep(); expect(stayTags(S.of('mira'))).toEqual([{ text: 'Something to bring home', due: true }, { text: 'At another table' }]); expect(S.of('somebody')).toEqual({ at: [], left: [], news: false, dream: false });
   S.settle(S.back()[0].id); S.tell('B', { dead: () => true }); at('C'); S.sweep(); expect(stayTags(S.of('mira')).map(t => t.text)).toEqual(['Woke from a dream']);
   S.settle(S.back()[0].id); S.begin('mira', 'D'); at('E'); S.sweep(); expect(S.back()).toHaveLength(1); expect(stayTags(S.of('mira'))).toEqual([]);   // nothing new: no mark
 });
