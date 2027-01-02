@@ -203,7 +203,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, zoom, shown
   const foe = !sel && aim && !aim.thing && (aim.peek || aim.sel), book = foe && foe[0] === 'm' ? bookOf(g, isDM, foe) : null;   // MD-123: beside the words, so it takes no place from the four buttons
   const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, ...giLabel('book', 'Read')) : null;
   let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null), read);
-  const glance = sel && !ask && roomy() ? glanceCard({ t, g, me, isDM, key: sel.key }) : null; if (glance) hint = $('div', { class: 'hglance', 'data-glance': sel.key }, glance);   // MD-255
+  const glance = sel && !ask && roomy() && ui.home.clientHeight > 500 ? glanceCard({ t, g, me, isDM, key: sel.key }) : null; if (glance) hint = $('div', { class: 'hglance', 'data-glance': sel.key }, glance);   // MD-255
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
     const to = takeOverOf(g, isDM, sel.key);

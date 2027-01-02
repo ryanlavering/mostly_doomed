@@ -159,7 +159,7 @@ body.tablepage .hbrand{display:none}
 
 /* desktop: the map on the left as large as fits; turn, actions, party and log down the right */
 body.tablepage #tabledrawer .tdgrip{display:none}
-@media (min-width:900px){
+@media (min-width:900px),(min-width:560px) and (max-height:500px){   /* MD-299: a phone on its side too */
   /* MD-216 (owner, 2026-12-30): the side's left edge drags (widthGrip in tablepane.js); never narrower than a small phone, and the map keeps 420 px */
   body.tablepage #tabledrawer{--sw:clamp(320px,var(--side,380px),calc(100vw - 420px))}
   body.tablepage #tabledrawer.page:not(.atstart).homed:not(.mapedit) .tdgrip{display:block;right:calc(var(--sw) - 5px);z-index:60}
@@ -198,6 +198,18 @@ body.tablepage #tabledrawer .tdgrip{display:none}
   body.tablepage #tabledrawer [data-editmap] .esheet{left:auto;top:0;width:var(--sw);max-height:none;border:0;border-left:1px solid #4a5468;border-radius:0}
   body.tablepage #tabledrawer [data-editmap] button.everveil{display:none}
   body.tablepage #tabledrawer [data-editmap]>[data-folded]{grid-area:4/1/5/3}
+}
+/* MD-299 (owner, 2027-01-02): a phone on its side: the same two columns, the map over the full height, and rows for some 330 px: turn, actions, log, party */
+@media (min-width:560px) and (max-height:500px){
+  body.tablepage #tabledrawer{--sw:clamp(300px,var(--side,380px),max(300px,calc(100vw - 420px)))}
+  body.tablepage #tabledrawer .home,body.tablepage #tabledrawer .home:has(.hglance){grid-template-rows:auto minmax(0,max-content) minmax(0,1fr) auto auto;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  body.tablepage #tabledrawer .home .hbrand{display:none}
+  body.tablepage #tabledrawer .hmap,body.tablepage #tabledrawer .home .hdoor{grid-row:1/6}
+  body.tablepage #tabledrawer .home .htop{min-height:48px;padding:2px 6px}
+  body.tablepage #tabledrawer .home .hact{min-height:0;padding:4px 8px}
+  body.tablepage #tabledrawer .home .hmid .hlog{grid-area:3/2;margin:0;padding:2px 8px;border-radius:0;border-left:1px solid var(--gt-line)}
+  body.tablepage #tabledrawer .hrowslot{grid-area:4/2;padding:0 2px}
+  #tabledrawer .hparty.n4:not(.crew) .mx{display:none}   /* as on an upright phone: the tiles are as narrow */
 }
 @media (max-width:359px){
   body.tablepage .startstack h1{font-size:50px}
