@@ -140,3 +140,14 @@ for (const how of ['replaced', 'left']) test(`MD-226: a hero left for dead (${ho
   expect(r).toMatchObject({ seats: 1, level: 3, hp: true, up: true, dead: false, dying: {}, n: n - 1, say: { t: expect.stringMatching(/\w/) } }); expect(Math.max(Math.abs(r.pos.x - 1), Math.abs(r.pos.y - 1)), 'where the party came in').toBeLessThanOrEqual(1); expect(r.log.join(' ')).toMatch(/not as dead as your medicine check said\. .* catches up with the party after many wrong turns\./);
   await page.keyboard.press('Escape'); await page.waitForTimeout(700); expect((await state(page)).dying).toEqual({}); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/late-${how}.png` });
 });
+test('MD-295: brought back after their place was taken: in for the longest dead; with nobody dead one too many, until somebody dies for good', async ({ app, page }) => {
+  test.setTimeout(60000); await party(app, page, 'manual');
+  const r = await page.evaluate(async () => { const D = await import('/src/table/deus.js'), t = window.__pdTable, pd = window.__pd, [a, b, c] = window.__cids, g = () => t.view().game, late = () => JSON.parse(localStorage.getItem('md.table.late.' + t.meta.roomId)), out = {};
+    const names = () => Object.values(g().cards).filter(x => !x.away).map(x => x.card.cid).map(x => ({ [a]: 'a', [b]: 'b', [c]: 'c' })[x] || 'new').sort().join(' '), die = x => { pd.charOps.hp(x, 'damage', 200); t.submit('g/down', { key: 'c:' + x, dead: true }); }, st = n => { const x = g(); return { ...x, enc: { ...x.enc, phase: 'combat', round: n, order: ['c:' + c], turn: 0 } }; };
+    D.awaitNewcomers(t, g()); await D.tickNewcomers(t, st(1), true, () => 0); await D.tickNewcomers(t, st(2), true, () => 0); out.taken = names();
+    die(b); D.awaitNewcomers(t, g()); out.waits = late().who.length; out.a = D.spendDeus(t, a); out.forB = [names(), late(), D.overOf(t)];
+    out.b = D.spendDeus(t, b); out.more = [names(), D.overOf(t)];
+    die(c); D.awaitNewcomers(t, g()); out.back = [names(), late(), D.overOf(t)];
+    die(a); D.awaitNewcomers(t, g()); out.next = [names(), late().who.length, D.overOf(t)]; return out; });
+  expect(r).toEqual({ taken: 'b c new', waits: 1, a: true, forB: ['a c new', null, 0], b: true, more: ['a b c new', 1], back: ['a b new', null, 0], next: ['a b new', 1, 0] });
+});

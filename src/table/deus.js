@@ -33,6 +33,16 @@ const upHere = g => Object.keys(g.pos || {}).find(k => k[0] === 'c' && !(g.dying
 export function tickCameIn(t, g) { const k = g.map && upHere(g); if (!k || cameIn(t, g)) return; try { localStorage.setItem(IN(t), JSON.stringify({ id: placeId(g), x: g.pos[k].x, y: g.pos[k].y })); } catch {} }
 const sheetOf = cid => { const pd = host(); return pd && pd.bag && (pd.bag.characters || []).find(c => c.id === cid); };
 export const LATE_WORDS = ['You checked my pulse through my boot.', 'Left at the crossroads. Then left again. It was right.', 'I followed the trail of bodies. Then I followed the wrong trail of bodies.', 'Somebody with cold hands woke me. They did not leave a name.', 'Who wrote “dead” on my forehead?', 'I asked the way four times. Twice it was the same goat.'];
+/* MD-295 (owner, 2027-01-01): one brought back after their place was given away takes the place of whoever has been dead longest. With nobody dead the party is larger than it was, and the next one who dies for good is not replaced. `over`: by how many, on this device. */
+const OVER = t => 'md.table.over.' + ((t.meta && t.meta.roomId) || 'x');
+export const overOf = t => { try { return Math.max(0, localStorage.getItem(OVER(t)) | 0); } catch { return 0; } };
+const setOver = (t, n) => { try { n > 0 ? localStorage.setItem(OVER(t), String(n)) : localStorage.removeItem(OVER(t)); } catch {} };
+/** The dead who still have a place, the longest dead first. */
+export const longDead = g => { const l = ((g.tally || {}).lost || []).map(x => x.cid); return deadSeats(g).map(c => c.cid).sort((a, b) => l.lastIndexOf(a) - l.lastIndexOf(b)); };
+function takePlace(t, cid) {
+  const old = longDead(t.view().game).filter(x => x !== cid)[0]; if (!old) { setOver(t, overOf(t) + 1); return; }
+  unseat(t, old); const late = load(t); if (late) { const who = late.who.filter(x => x !== old); keep(t, who.length ? { ...late, who } : null); }
+}
 /** They walk in where the party did, and have something to say about it. */
 function catchUp(t, cid) {
   const g = t.view().game, k = 'c:' + cid, near = upHere(g); if (!g.map || g.pos[k] || !near) return;   // between two places: they set out with the others
@@ -44,7 +54,7 @@ export function spendDeus(t, cid) {
   const g0 = t.view().game, had = seats(g0).some(c => c.card.cid === cid), late = isLeft(g0, cid), pd = host(), ch = sheetOf(cid); if (!had && !ch) return false;
   if (deusWhy(g0, cid) !== '' || !t.submit('g/deus', { cid })) return false;
   const half = ch && ch.hp ? Math.max(1, Math.floor(ch.hp.max / 2)) : 0; if (half && !had) pd.charOps.hp(cid, 'heal', half); else if (half) changeHp(t, t.view().game, 'c:' + cid, 'heal', half, pd, true, null, true);
-  if (!had) seatCharacter(t, sheetOf(cid));   // on their feet already
+  if (!had) { takePlace(t, cid); seatCharacter(t, sheetOf(cid)); }   // on their feet already
   if (late) catchUp(t, cid);
   t.emit('state'); return true;
 }
@@ -61,7 +71,8 @@ export function deusRows({ t, g, $ }) {
 
 /** A new scene begins: the dead who come no further are to be replaced. */
 export function awaitNewcomers(t, g) {
-  const n = takeFilled(t), dead = comes(g) ? deadSeats(g).map(c => c.cid) : [], who = dead.slice(n); for (const cid of dead.slice(0, n)) unseat(t, cid);   // their place was filled by hand
+  const n = takeFilled(t), dead = comes(g) ? longDead(g) : [], over = Math.min(overOf(t), Math.max(0, dead.length - n)), who = dead.slice(n + over); for (const cid of dead.slice(0, n + over)) unseat(t, cid);   // their place was filled by hand, or the party was one too many (MD-295)
+  if (over) setOver(t, overOf(t) - over);
   keep(t, who.length ? { who } : null);
 }
 /** The chance that somebody comes within FEW rounds, by the danger (owner, 2026-12-25: about half at the lowest, about 10% at doomed), and what that makes it each round. */

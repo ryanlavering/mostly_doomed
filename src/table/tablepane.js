@@ -10,7 +10,7 @@ import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
-import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, millTick, } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, realFor, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, millTick, } from '../map/mappane.js';
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { tickMenuPause } from './menupause.js';
@@ -461,7 +461,7 @@ function tick() {
   tickHits(table, g, dm === me, pd());   // P17-1
   tickRebuke(table, table.view().game, me, dm === me, pd());   // MD-293
   if (dm === me) tickCalls(table, table.view().game);   // MD-129: a guest's order is weighed before the bots act on it
-  tickBots(table, asked ? table.view().game : g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: soloNow() || !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, asked ? table.view().game : g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: soloNow() || !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), real: dm === me ? realFor(table) : null, rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOver(table, table.view().game, soloNow());
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
   if (dm === me) tickPoints(table, table.view().game, soloNow());   // MD-81

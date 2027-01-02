@@ -440,7 +440,8 @@ export const game = {
         const cut = forced ? null : haltAt(g, key, d.path, p => !pathCost(groundFor(g, key), tok, p, othersOf(g, key), g.mode.diag, 0, rulesetOfTable(g).distance).error);   // MD-209: caught in the webs, or not: that is settled before the next step
         if (cut) { const o = game.reduceAll(g, {...op, d: {...d, path: cut}}, ctx); return o === g || !o.use[key] ? o : {...o, use: {...o.use, [key]: {...o.use[key], came: true}}}; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
-        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: landed(g.map, tok, {x: last.x, y: last.y, q: !!tok.big}, othersOf(g, key))}}; }
+        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; const paid = Number.isInteger(d.ft) && d.ft > 0 && d.ft <= 200 && g.enc && g.enc.phase === 'combat' && activeKey(g) === key ? {use: {...g.use, [key]: {...u, ft: u.ft + d.ft}}} : {};   // MD-294: it walked there, unseen
+          return {...g, ...paid, pos: {...g.pos, [key]: landed(g.map, tok, {x: last.x, y: last.y, q: !!tok.big}, othersOf(g, key))}}; }
         const r = pathCost(groundFor(g, key), tok, d.path, othersOf(g, key), g.mode.diag, u.step ? 0 : u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, {...g.pos[k], any: rulesetOfTable(g).turn.reactsWithin})}));

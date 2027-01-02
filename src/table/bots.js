@@ -123,6 +123,15 @@ function turnPlan(g, me, opts) {
   let gone = 0, dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); gone += path.length < p.path.length ? ft : p.ft; here = landed(g.map, here, path[path.length - 1], others(state, key)); state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, awake(state, key));
+  // MD-294 (owner): a monster knows the place it lives in, whatever the party has seen of it. `opts.real` (the DM's device only): the map as it is.
+  const real = opts.real && isMonsterKey(key) && opts.real.w === g.map.w && opts.real.h === g.map.h ? afoot({...g, map: opts.real}, key).map : null, known = () => real ? {...state, map: real} : state;
+  /** Walk `p` of the known map: what the party sees of it is an ordinary move, the rest a step {t:'dark', x, y, ft, lit: it ends in their sight}. True when the monster is out of sight then. */
+  const stalk = (p, ft) => {
+    const w = known(), cut = trim(w, key, p, ft, diag), n = cut.findIndex(c => unlit(g.map, c, here.sz || 1)); if (n < 0) { move(p, ft); return false; }
+    const cost = l => l.length ? pathCost(w.map, here, l, others(w, key), diag, 0, distOf(g)).ft : 0, end = cut.at(-1), lit = !unlit(g.map, end, here.sz || 1) || awake(state, key).some(k => gap({...end, sz: here.sz}, state.pos[k], distOf(g)) <= 5 && clear(w.map, end, state.pos[k], distOf(g))), all = cost(cut);
+    if (n) steps.push({t: 'move', path: cut.slice(0, n)}); steps.push({t: 'dark', x: end.x, y: end.y, ft: all - cost(cut.slice(0, n)), ...(lit ? {lit} : {})});
+    gone += all; here = landed(w.map, here, end, others(w, key)); state = {...state, pos: {...state.pos, [key]: here}}; return !lit;
+  };
   const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at, false, distOf(g))) return {t: 'attack', target: aimed, attack: at.key}; const fs = awake(state, key).map(k => ({k, d: gap(from, state.pos[k], distOf(g)), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged, distOf(g))) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const aimed = opts.focus && foes.includes(opts.focus) ? opts.focus : '';   // MD-59: the foe the party was told to go for
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
@@ -291,16 +300,20 @@ function turnPlan(g, me, opts) {
   if (side) move(side, speed);
   else if (spot) move(spot, speed);
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk, false, distOf(g))) {
-    const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
+    const p = approach(known(), key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag); let hope = null;
     if (p) {
-      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? landed(g.map, here, cut[cut.length - 1], others(state, key)) : here; if (p.ft <= speed * 2 && (!option(end) || (isMonsterKey(key) && !atk.ranged && fast('dash')))) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash, unless the dash costs no action (MD-163: an orc)
-      move(p, speed);
-    } else if ((key[0] === 'c' || me.doors) && speed > 0 && !option() && (gate = doorWay(state, key, awake(state, key), speed, diag))) {   // MD-146
-      if (gate.path.length) move({path: gate.path, ft: speed}, speed);
+      if (p.ft > speed) { const cut = trim(known(), key, p, speed, diag), end = cut.length ? landed(known().map, here, cut[cut.length - 1], others(state, key)) : here; if (p.ft <= speed * 2 && (!option(end) || (isMonsterKey(key) && !atk.ranged && fast('dash')))) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash, unless the dash costs no action (MD-163: an orc)
+      if (stalk(p, speed)) return steps;
+    } else if ((key[0] === 'c' || me.doors) && speed > 0 && !option() && (gate = doorWay(known(), key, awake(state, key), speed, diag))) {   // MD-146
+      if (gate.path.length && stalk({path: gate.path, ft: speed}, speed)) return steps;
       return [...steps, ...(cheb(here, gate.door) <= (here.sz || 1) * 5 ? [{t: 'door', ...gate.door}, {t: 'on', ...gate.door}] : []), {t: 'endturn'}];
+    } else if (key[0] === 'c' && speed > 0 && !option() && (hope = hopeWay(state, key, awake(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag))) {   // MD-294
+      move(hope, speed); const at = {x: here.x, y: here.y}, end = hope.path.at(-1), there = !end || (end.x === at.x && end.y === at.y);
+      if (there && hope.door) return [...steps, {t: 'door', ...hope.door}, {t: 'on', ...hope.door}, {t: 'endturn'}];
+      if (there && speed - gone >= 5) return [...steps, {t: 'on', ...at, look: true}, {t: 'endturn'}];
     } else if (isMonsterKey(key) && speed > 0 && !option()) {
-      const o = noWay(state, key, awake(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
-      if (o && o.path) { if (o.path.ft > speed) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } move(o.path, speed); }
+      const o = noWay(known(), key, awake(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
+      if (o && o.path) { if (o.path.ft > speed) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } if (stalk(o.path, speed)) return steps; }
       else if (o && o.dodge) return [...steps, {t: 'dodge'}, {t: 'endturn'}];
     }
   }
@@ -346,6 +359,22 @@ export function doorWay(g, key, foes, speed, diag) {
   return null;
 }
 
+const over = (map, c, sz, f) => { for (let y = c.y; y < c.y + sz; y++) for (let x = c.x; x < c.x + sz; x++) if (f(map.cells[y * map.w + x])) return {x, y}; return null; };
+/** Would any of a body of `sz` at `c` stand where the party has not looked? */
+const unlit = (map, c, sz) => !!over(map, c, sz, k => k === 'u');
+/** MD-294 (owner): a hero sees a foe, say through a gap, and knows no way there: what nobody has looked at yet may well be floor. {path: the known squares up to where the dark begins, ft, door?: a shut one they come to first}, or null: nowhere to go for a better look. */
+export function hopeWay(g, key, foes, reach, speed, diag) {
+  const me = g.pos[key], sz = me.sz || 1, D = distOf(g); if (me.big || !g.map.cells.includes('u')) return null;
+  for (const shut of [false, true]) {   // a way without doors first
+    const free = {...g, map: {...g.map, cells: g.map.cells.map(c => c === 'u' ? 'o' : shut && c === 'D' ? 'O' : c)}};
+    for (const {k} of foes.map(k => ({k, d: gap(me, g.pos[k], D)})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))) {
+      const p = approach(free, key, k, reach, speed, diag), path = []; if (!p) continue; let door = null;
+      for (const c of p.path) { door = over(g.map, c, sz, q => q === 'D'); if (door || unlit(g.map, c, sz)) break; path.push({x: c.x, y: c.y}); }
+      if (path.length || door) return {path, ft: path.length ? pathCost(g.map, me, path, others(g, key), diag, 0, D).ft : 0, ...(door ? {door} : {})};
+    }
+  }
+  return null;
+}
 /** MD-77: a monster with no way to its nearest foe. Another foe it can get to; else, when only its own side is in the way (standing, not a body: that stays), up close behind them; else out of the foes' line of sight.
     {path: findPath's or null, dodge: nowhere to go and in somebody's sight}; null = it is hidden already. */
 export function noWay(g, key, foes, reach, speed, diag) {

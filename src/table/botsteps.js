@@ -92,10 +92,15 @@ function doorStep(cx, s) {
   t.submit('g/dreq', { key, act: 'open', x: s.x, y: s.y });   // MD-146: the DM's device opens it on the real map
 }
 
-function onStep(cx, s, i) {   // the door is open now: the rest of the turn is thought through again
+/** MD-294: a monster goes on where the party does not look; the DM's device alone knows where. It is out of sight then and its turn over, or it comes out into the light again. */
+function darkStep(cx, s) {
+  const { t, key, real } = cx; if (s.lit) { const p = t.view().game.pos[key]; if (p && (t.submit('g/move', { key, from: { x: p.x, y: p.y }, path: [{ x: s.x, y: s.y }], forced: true, ft: s.ft }) || t.submit('g/place', { ...p, key, x: s.x, y: s.y, fog: true }))) cx.pos = { ...t.view().game.pos[key] }; return; }   // at somebody's side on a square nobody looked at: it is noticed now
+  if (real && real.hide) real.hide(key, s); t.submit('g/endturn', {}); return STOP;
+}
+function onStep(cx, s, i) {   // the door is open now, or there is more to be seen (`look`): the rest of the turn is thought through again
   const { t, key, pd, steps } = cx;
-  const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0; if (!at.map || kindAt(at.map, s.x, s.y) !== 'O' || isOut(at, key) || !at.pos[key]) return;
-  const base = meOf(at, key, pd); steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
+  const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0; if (!at.map || (!s.look && kindAt(at.map, s.x, s.y) !== 'O') || isOut(at, key) || !at.pos[key]) return;
+  const base = meOf(at, key, pd); steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type), real: cx.real && cx.real.map() }));
 }
 
 function* attackStep(cx, s, i) {
@@ -306,7 +311,7 @@ function powerStep(cx, s, i) {   // MD-28
   if (doPower(t, now, key, p, { on: s.target || key, n: lost, acts: s.acts, pd, isDM, rng, say })) return;
   if (p.kind === 'again') {   // one more action: what is left of the turn is thought through again from here
     const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0, base = meOf(at, key, pd);
-    steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
+    steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type), real: cx.real && cx.real.map() }));
   }
 }
 
@@ -318,7 +323,7 @@ function endturnStep(cx, s) {
 /** Step type → what plays it. A type that is not here does nothing. */
 export const STEPS = {
   move: moveStep, hands: handsStep, lift: liftStep, reckless: recklessStep, out: outStep, dodge: dodgeStep, dash: dashStep, disengage: dashStep,
-  door: doorStep, on: onStep, attack: attackStep, pull: pullStep, heal: healStep, word: wordStep, mass: massStep, ward: wardStep, give: giveStep,
+  door: doorStep, on: onStep, dark: darkStep, attack: attackStep, pull: pullStep, heal: healStep, word: wordStep, mass: massStep, ward: wardStep, give: giveStep,
   more: moreStep, rampage: rampageStep, again: againStep, second: secondStep, boon: boonStep, cast: castStep, blade: bladeStep, foecast: foecastStep,
   breath: breathStep, flurry: flurryStep, fist: fistStep, power: powerStep, endturn: endturnStep,
 };

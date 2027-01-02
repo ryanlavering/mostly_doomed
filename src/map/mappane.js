@@ -421,9 +421,14 @@ function slipAway(t, g, m, key, to) {
   m.staged = { ...(m.staged || {}), [key]: { x: end.x, y: end.y, ...sidesOf(end), reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
   if (!fight) m.hiddenRows = [...new Set([...(m.hiddenRows || []), name])];
   saveLocal(t, m);
-  if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('md.table.automon') === '1'; } catch {} if (auto && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
+  if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('md.table.automon') === '1'; } catch {} if (auto && !to.still && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
   return `${name} is out of the party's sight now. Only you see where it stands; it shows again when they see it.`;
 }
+/** MD-294: for the monsters' turns, on the DM's device: the map as it is (a secret door still a wall), and the way out of the party's sight. */
+export const realFor = t => ({
+  map: () => { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return null; const cells = m.cells.slice(); for (const c of m.secret || []) { const [x, y] = c.split(',').map(Number); cells[y * m.w + x] = 's'; } return { ...t.view().game.map, w: m.w, h: m.h, cells }; },
+  hide: (key, to) => { const g = t.view().game, m = st.local; if (m && g.pos[key]) slipAway(t, g, m, key, { x: to.x, y: to.y, still: true }); },
+});
 /** The turn of a foe that is out of sight (called by tickBots on the DM's device). */
 export function creep(t, g, key) { if (!st.local) st.local = loadLocal(t); return !!st.local && creepOne(t, g, st.local, key); }
 /** The initiative a hidden monster rolled in private, for when it joins the fight; undefined when it has none. */
