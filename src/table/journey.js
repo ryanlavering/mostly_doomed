@@ -199,7 +199,7 @@ export function fitFor(t, place, via) { const w = loadWorld(t); return fitting(w
 export function joinPlace(t, rec, place, via = null) {
   const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? spotBy(from, via)[2] : 0;
   const back = via && !via.drop ? OPPOSITE[via.dir] : null, spot = spotFor(bare, place, via), house = houseOf(bare, spot, place, from), end = !house && z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && back !== end) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
-  rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); { const aim = heardAim(t, t.view().game, w); if (aim && !(via && via.again === aim.id)) rec.entries = wayNearer(bare, m, rec.entries, spot, aim.at, place); }   // MD-300
+  rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); { const aim = Object.values(w.nodes).some(isHeard) && heardAim(t, t.view().game, w); if (aim && !(via && via.again === aim.id)) rec.entries = wayNearer(bare, m, rec.entries, spot, aim.at, place); }   // MD-300
   const own = house ? { house } : {}, hall = marbleFor(house, place); if (hall && rec.mood) rec.mood = { ...rec.mood, floor: hall };   // MD-273, MD-274: nothing leads out over the street; a tower climbs, a palace spreads
   if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name, ...own } } }; }
   else {
