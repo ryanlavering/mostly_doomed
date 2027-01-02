@@ -38,7 +38,7 @@ export function homecoming({ stays, sheet, changed = null, waiting = false }) { 
   function away(s) {
     const c = el('div', 'homecard'), where = s.table ? `${s.table}’s party` : 'another party'; c.dataset.left = s.id;
     c.append(el('p', '', `${s.name} is with ${where}${s.since ? ` since ${new Date(s.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.`));
-    if (asked !== s.id) { c.append(el('p', 'dim', 'Join that game again to play them or take them home.'), button('', 'Stop waiting', () => { asked = s.id; again(); })); return c; }
+    if (asked !== s.id) { c.append(el('p', 'dim', 'Join that game again to play them or take them home. Or ask for their file, and open it with Load from a file below.'), button('', 'Stop waiting', () => { asked = s.id; again(); })); return c; }
     const r = el('div', 'hometwo'); r.append(button('', 'Keep waiting', () => { asked = ''; again(); }), button('', 'Stop waiting', () => { asked = ''; stays.drop(s.id); again(); }));
     c.append(el('p', 'dim', `Nothing ${s.name} gains there will come home then. At home nothing changes.`), r); return c;
   }

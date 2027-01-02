@@ -8,6 +8,8 @@ import { purseCopper, cleanPurse } from './economy.js';
 
 const secret = () => [...globalThis.crypto.getRandomValues(new Uint8Array(12))].map(n => n.toString(16).padStart(2, '0')).join('');
 export const STAYS_KEY = 'mostlydoomed.stays', TABLE = 'md.game_table/v1';
+/** MD-258, scenario 33: a hero who was left with a party goes home as a file, for two people who are never online together. `sheet` without the margin notes. */
+export const HOME_FORMAT = 'mostly-doomed-home', HOME_VERSION = 1;
 const copy = x => JSON.parse(JSON.stringify(x));
 /** The copy's id: always the same for one hero at one table, so the table knows them again. At most 30 letters (a seat's id is cut there). */
 export function copyId(cid, room) { let h = 7; for (const ch of `${cid}|${room}`) h = (h * 31 + ch.codePointAt(0)) >>> 0; return `${String(cid).slice(0, 20)}-at-${h.toString(36).slice(-6)}`; }
@@ -53,6 +55,13 @@ export function makeStays({ getBag, save, ops, storage = globalThis.localStorage
     fetched(room, cid, { sheet, won = 0, dead = false }) {
       const l = read(), s = l.find(x => x.room === room && x.cid === cid && x.state === 'left'), c = s && (normalizeCharacter(sheet) || {}).character; if (!c || c.id !== cid) return false;
       const { temporary: _t, log: _l, notes: _n, ...now } = c; Object.assign(s, { state: 'back', now, dead: !!dead || deathOf(c).dead, fights: Math.max(0, (won | 0) - s.won) }); return write(l);
+    },
+    /** A file from the table that has them (homeFile): {name} or {error}. Opened twice, it brings nothing twice: the stay is over after the first time. */
+    opened(o) {
+      if (!o || typeof o !== 'object' || !(o.version <= HOME_VERSION)) return { error: 'That file is from a newer version of the game. Reload the page and try again.' };
+      const s = read().find(x => x.cid === o.cid && x.key && x.key === o.key); if (!s) return { error: 'Nobody in this bag is waiting for that file. It opens once, on the device the hero was lent from.' };
+      if (s.state !== 'left') return { error: s.state === 'back' ? `${s.name} is back already. See the top of this page.` : `${s.name} is still at that table.` };
+      return api.fetched(s.room, s.cid, { sheet: o.sheet, won: o.won, dead: o.dead === true }) ? { name: (find(s.home) || s).name } : { error: 'That file could not be read.' };
     },
     /** Whoever's table is no longer the one on this device is back. */
     sweep(room = '') {   // `room`: the table this page is at, when it is at one: what is stored may lag behind

@@ -2,6 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { until, justMe, randomIntoParty, openTable, ownStorage } from './helpers/table.mjs';
 import { makeStays, settingOut, copyId, STAYS_KEY } from '../src/staying.js';
+import { fromFile } from '../src/game/backup.js';
 import { stayTags } from '../src/game/homecoming.js';
 
 const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
@@ -142,4 +143,26 @@ test('a hero left with the party is not fetched out of a fight, nor by anybody w
   await page.evaluate(cid => { const t = window.__pdTable; t.submit('g/down', { key: 'm:Orc 1' }); t.submit('g/down', { key: 'c:' + cid, dead: true }); }, cid); await until(page, cid => (window.__pdTable.view().game.dying['c:' + cid] || {}).st === 'dead', cid);
   await expect(card).toContainText('Mira lies dead here.'); await card.getByRole('button', { name: 'Take Mira home' }).click(); await expect.poll(async () => (await atTable(page, cid)).lent).toBeNull(); expect((await atTable(page, cid)).sheet).toBe(true);
   await leave(b); await expect(b.locator('.homebox .dream')).toContainText('Mira wakes up at home'); await b.locator('.homebox .dream').getByRole('button', { name: 'OK' }).click(); expect(await sheetAt(b, home)).toEqual(was);
+});
+
+// Step 5: the file.
+test('@quick a file brings a hero home once, only with the right key, only to the bag that waits', () => {
+  const { bag, S, at, of } = world(); at('A'); const a = S.begin('mira', 'A', { table: 'Ben', won: 1 }), key = S.lodging('A', a).key, sheet = JSON.parse(JSON.stringify(of(a))), file = (o = {}) => fromFile(JSON.stringify({ format: 'mostly-doomed-home', version: 1, cid: a, key, won: 3, dead: false, sheet: { ...sheet, xp: 7400, notes: 'theirs' }, ...o })).home;
+  expect(S.opened(file()).error).toContain('still at that table'); S.lodged('A', a); at('C');
+  for (const [o, w] of [[{ key: '0'.repeat(24) }, 'Nobody in this bag'], [{ key: undefined }, 'Nobody in this bag'], [{ cid: 'other' }, 'Nobody in this bag'], [{ version: 2 }, 'newer version'], [{ sheet: 7 }, 'could not be read'], [{ sheet: { ...sheet, id: 'x' } }, 'could not be read']]) expect(S.opened(file(o)).error, JSON.stringify(o).slice(0, 40)).toContain(w);
+  expect(S.left()).toHaveLength(1); expect(S.opened(file())).toEqual({ name: 'Mira' }); expect(S.opened(file()).error).toContain('back already'); const [b] = S.back(); expect([b.fights, b.lines.map(l => l.text)]).toEqual([2, ['400 XP']]); S.settle(b.id); expect(of('mira')).toMatchObject({ xp: 7400, notes: 'secret' });
+  expect(S.opened(file()).error).toContain('Nobody in this bag'); expect(of('mira').xp).toBe(7400); expect(bag.characters).toHaveLength(1); expect(fromFile('{"format":"mostly-doomed-characters"}').error).toBeTruthy();
+});
+test('never online together: the table saves a file from the hero\'s card, and it brings them home', async ({ app, page, context }) => {
+  test.setTimeout(120000); const { b, home, cid } = await visit(app, page, context), was = await sheetAt(b, home); await leftThere(b, page, cid);
+  await page.evaluate(cid => { const c = window.__pd.bag.characters.find(x => x.id === cid); c.xp += 250; window.__pd.save(); }, cid); const key = (await atTable(page, cid)).lent.key;
+  await page.evaluate(async k => (await import('/src/table/sheets.js')).openSheet('member', k), 'c:' + cid); const row = page.locator('#tabledrawer [data-homefile]'), go = row.getByRole('button'); await expect(go).toHaveText('Send Mira home as a file');
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 800 }); await go.scrollIntoViewIfNeeded(); await page.screenshot({ path: `test-results/shots/md258-file-${width}.png` }); const r = await go.evaluate(r => [r.getBoundingClientRect().height, document.documentElement.scrollWidth - innerWidth]); expect(r[0]).toBeGreaterThanOrEqual(44); expect(r[1]).toBeLessThanOrEqual(0); }
+  const [dl] = await Promise.all([page.waitForEvent('download'), go.click()]); expect(dl.suggestedFilename()).toBe('mostly-doomed-Mira-goes-home.json'); await expect(row).toContainText('Saved. Send the file to Mira\'s player.'); const path = 'test-results/md258-home.json'; await dl.saveAs(path);
+  expect(await page.evaluate(k => JSON.stringify(window.__pdTable.view().game).includes(k), key)).toBe(false); expect((await atTable(page, cid)).sheet).toBe(true);
+  const other = await page.evaluate(async cid => { const m = await import('/src/table/guestpane.js'), g = window.__pdTable.view().game; return Object.values(g.cards).filter(c => c.card.cid !== cid).map(c => m.homeFile(g, c.card.cid)); }, cid); expect(other.every(x => x === null)).toBe(true);
+  await b.evaluate(() => { document.getElementById('charpanel').hidden = true; }); await b.getByRole('button', { name: 'Characters' }).first().click(); await expect(b.locator('#charlist [data-left]')).toContainText('ask for their file');
+  const pick = b.locator('#charlist input[aria-label="File with characters"]'); await pick.setInputFiles(path); const card = b.locator('#charlist .homebox [data-stay]'); await expect(card).toContainText('250 XP'); await b.screenshot({ path: 'test-results/shots/md258-opened.png' });
+  await card.getByRole('button', { name: 'Bring these home' }).click(); expect(await sheetAt(b, home)).toEqual({ ...was, xp: was.xp + 250 });
+  await pick.setInputFiles(path); await expect(b.locator('.lbackup [role=status]')).toContainText('Nobody in this bag is waiting for that file.'); expect((await sheetAt(b, home)).xp).toBe(was.xp + 250);
 });

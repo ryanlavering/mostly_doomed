@@ -57,7 +57,8 @@ function backupBox(chars, again) {
   pick.onchange = async () => {
     const f = pick.files[0]; if (!f) return; filed = null; said = '';
     const r = f.size > BIGGEST ? { error: 'That file is too big.' } : await f.text().then(fromFile, () => ({ error: 'That file could not be read.' }));
-    if (r.error) said = r.error; else { filed = r.list.map(c => ({ c, done: false })); said = r.dropped ? `${r.dropped} more could not be read.` : ''; }
+    if (r.home) { const h = window.__pd.stays.opened(r.home); again(); if (h.error) { said = h.error; again(); } else { const top = document.querySelector('#charlist .homebox'); if (top) top.scrollIntoView({ block: 'start' }); return; } }
+    else if (r.error) said = r.error; else { filed = r.list.map(c => ({ c, done: false })); said = r.dropped ? `${r.dropped} more could not be read.` : ''; }
     again(); const b = document.querySelector('.lbackup'); if (b) b.scrollIntoView({ block: 'nearest' });
   };
   row.append(out, button('', 'Load from a file', () => pick.click()), pick); box.append(row);

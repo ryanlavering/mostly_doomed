@@ -114,6 +114,21 @@ function lentWhisper(t, from, d, cid) {
   unseat(t, cid); host().charOps.remove(cid); host().save(); t.emit('state');
 }
 
+/** MD-258 (scenario 33): the file that takes a friend's hero home, for when the two are never online together; null for anybody else, in a fight, or while the friend plays them. */
+export function homeFile(g, cid) {
+  const c = sheetOf(cid), L = c && c.temporary && c.temporary.lent, e = Object.values(g.cards).find(x => !x.away && x.card.cid === cid); if (!L || !L.key || !e || e.guest) return null;
+  const dead = isGone(g, 'c:' + cid); if (!dead && g.enc && ['combat', 'rolling'].includes(g.enc.phase) && !g.enc.defeat) return null;
+  const { temporary: _t, log: _l, ...sheet } = visiting(c); return { format: 'mostly-doomed-home', version: 1, cid, key: L.key, won: (g.tally || {}).won | 0, dead, sheet };
+}
+const sent = new Set();
+/** On the hero's card, for the table's device. */
+export function homeFileRow(t, g, cid, $) {
+  const c = sheetOf(cid); if (!((c && c.temporary && c.temporary.lent) || {}).key) return null; const o = homeFile(g, cid), tag = room(t) + cid, name = c.name;
+  const save = () => { const f = homeFile(t.view().game, cid); if (!f) return; const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(f)], { type: 'application/json' })); a.href = url; a.download = `mostly-doomed-${name.normalize('NFKD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'hero'}-goes-home.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); sent.add(tag); t.emit('state'); };
+  return $('div', { 'data-homefile': '' }, $('p', { class: 'muted' }, sent.has(tag) ? `Saved. Send the file to ${name}'s player. Once it is opened, what ${name} gains here stays here.` : `${name} is a friend's hero. Their player can take them home from the menu, or you can send a file.`),
+    $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', style: 'min-height:44px', onclick: save }, o ? {} : { disabled: '' }), sent.has(tag) ? 'Save the file again' : `Send ${name} home as a file`)), o ? null : $('p', { class: 'muted' }, 'Not during a fight, or while their player has them.'));
+}
+
 /** MD-258: at a table that runs itself a guest's own hero plays as a copy; what happens there comes home when the stay is over, and only what its owner wants. One who stands on the map already goes on as they are. */
 function sendCopy(t, v) {
   const S = (host() || {}).stays, g = v.game, me = v.me; if (!S || !g.own || guestEntry(g, me)) return;

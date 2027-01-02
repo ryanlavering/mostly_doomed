@@ -1,7 +1,7 @@
 ---
 id: MD-258
 title: 'A lent character brings its progress home'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-30T00:00:00Z'
 labels:
@@ -24,3 +24,5 @@ Proposal, not built. (1) On joining, the table plays a copy; the lender's device
 
 Checked 2027-01-01 (read in guestpane.js, not played): a guest's own character plays straight from its own bag, so what happens at the table already comes home, with no choice. Only a hero borrowed from the table visits as a copy. Still to build: the copy, the list of changes, two tables at once. Owner, 2027-01-01: yes. Design with 33 scenarios: docs/design/lent-characters.md. It replaces the proposal above where they differ. Owner, 2027-01-01: own games keep playing from the bag; who dies there brings nothing home ("Death is a dream, its reward just as ephemeral"); a hero can be left with the party. Step 1 done: src/stays.js, tests/stays.spec.mjs. Step 2 done: a guest's own hero plays as a copy at a table that runs itself (src/staying.js), the card and the dream on the start screen (src/game/homecoming.js), tests/lent.spec.mjs. Two stays add up already. Still to do: the mark on a hero in Characters, leaving a hero with the party, the file.
 <!-- SECTION:NOTES:END -->
+
+Step 5 (2027-01-01): a hero left with a party goes home as a file. Test: tests/lent.spec.mjs.

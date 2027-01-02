@@ -1,7 +1,7 @@
 /* PD-460: the party row under the log (design section 3) and a member's card. A view over g.cards and g.npcs: only what the public state holds about the party and its allies, never monsters. */
 import { gi } from '../art/icons.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { giveBack, standUp } from './guestpane.js';   // MD-129
+import { giveBack, standUp, homeFileRow } from './guestpane.js';   // MD-129
 import { activeKey } from './encounter.js';
 import { iconFor } from './classicon.js';
 import { marksOn } from './conds.js';
@@ -99,7 +99,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
       isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,
-      stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), hpe)];
+      stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), c && c.seat && isDM ? homeFileRow(t, g, key.slice(2), $) : null, hpe)];
 }
 /** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
 function sheetCard(t, g, m, { me, isDM, conds, glance = null }) {

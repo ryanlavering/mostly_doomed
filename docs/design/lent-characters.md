@@ -184,7 +184,7 @@ What a table or a file sends home is checked like any sheet from outside (`norma
 2. The copy for a guest's own hero, and the card when they leave (1–9, 13–20, 22–24).
 3. Two stays, and the mark in the bag (25–30).
 4. Left with the party, and coming back for her (10–12, 21, 32). Built: whispers `lodge?`, `home?`, `homesheet`, `homeno`, `homeok` (guestpane.js), op `g/lodge` (guests.js). The table's copy carries `temporary.lent: {key, items, cp}`; `hostapi.js` keeps those things and coins out of every sale, purchase and tidying.
-5. The file (33). The guide.
+5. The file (33). Built: `homeFile` (guestpane.js) on the hero's card at the table, `stays.opened` (staying.js) behind Load from a file. The hero stays at the table as the table's own; the stay ends when the file is opened. The guide.
 
 Steps 1 and 2 go live together. Before step 2 the card is shown to the owner as a picture.
 

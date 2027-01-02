@@ -11,9 +11,10 @@ export const fileName = (characters, now = new Date()) => {
   return `mostly-doomed-${one || 'characters'}-${now.toISOString().slice(0, 10)}.json`;
 };
 
-/** What a file holds: {list: [character], dropped} or {error}. A bag file saved from Pretty Dice is read too: it has the same list. Pure. */
+/** What a file holds: {list: [character], dropped}, {home} or {error}. A bag file saved from Pretty Dice is read too: it has the same list. Pure. */
 export function fromFile(text) {
   let o = null; try { o = JSON.parse(text); } catch { /* said below */ }
+  if (o && typeof o === 'object' && o.format === 'mostly-doomed-home') return { home: o };   // MD-258: one of this bag's heroes, back from a party (staying.js)
   if (!o || typeof o !== 'object' || !Array.isArray(o.characters)) return { error: 'There are no characters in that file.' };
   if (o.format === FORMAT && !(o.version <= VERSION)) return { error: 'That file is from a newer version of the game. Reload the page and try again.' };
   const list = [], ids = new Set();
