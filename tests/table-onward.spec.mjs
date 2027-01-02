@@ -97,3 +97,10 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the
   const box = await row.evaluate(r => { const o = r.querySelector('output'), d = document.querySelector('#tabledrawer'); return [r.querySelector('input').getBoundingClientRect().height, o.scrollWidth - o.clientWidth, d.scrollWidth - d.clientWidth]; }); expect(box[0]).toBeGreaterThanOrEqual(40); expect(box[1]).toBeLessThanOrEqual(1); expect(box[2]).toBeLessThanOrEqual(1);
   expect(await page.evaluate(async () => (await import('/src/table/tough.js')).toughNow())).toBe(2);
 });
+
+test('MD-289: the roll for initiative is asked for again when the fight still waits for it', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, cid = Object.values(t.view().game.cards)[0].card.cid, real = t.submit.bind(t); window.__asked = 0; t.submit = (k, d) => k === 'g/init' && !window.__asked++ ? false : real(k, d);
+    localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); t.submit('g/map', { enc: encode(makeMap(12, 10)), label: 'Yard' }); t.submit('g/place', { key: 'c:' + cid, x: 2, y: 2 }); t.submit('g/place', { key: 'm:Goblin 1', x: 9, y: 7 }); t.submit('g/enc', {}); });
+  await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; }); expect(await page.evaluate(() => window.__asked)).toBeGreaterThanOrEqual(2);
+});

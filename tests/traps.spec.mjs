@@ -14,7 +14,11 @@ import { lineText } from '../src/table/events.js';
 import { mulberry32 } from '../src/rand.js';
 
 const field = () => ({ ...makeMap(20, 9), entries: [{ x: 0, y: 4 }, { x: 19, y: 4 }] }), trap = (more = {}) => ({ id: 'trap1', x: 8, y: 4, kind: 'wire', dc: 14, foes: ['Goblin', 'Goblin'], ...more });
-test('@quick a trap lies on the way to a way out, away from both ends and from other things, in one place in four of those that have them', () => {
+test('@quick MD-290: where the way is narrow the trap lies in the narrow part, so that nobody walks around it by chance', () => {
+  const m = field(); for (let y = 0; y < 9; y++) if (y !== 4) for (const x of [9, 10]) m.cells[y * m.w + x] = 's'; let n = 0;
+  for (let i = 0; i < 200; i++) { const [q] = trapsFor({ map: m, place: 'crypt', start: { x: 0, y: 4 }, foes: ['Goblin'], rng: mulberry32(i + 1) }); if (q) { n++; expect([9, 10]).toContain(q.x); expect(q.y).toBe(4); } } expect(n).toBeGreaterThan(50);
+});
+test('@quick a trap lies on the way to a way out, away from both ends and from other things, in two places in five of those that have them', () => {
   expect(HOMES.filter(h => !PLACES.some(p => p.id === h))).toEqual([]); const m = field(), o = { map: m, place: 'crypt', start: { x: 0, y: 4 }, foes: ['Goblin'] }; let n = 0; const kinds = new Set();
   for (let i = 0; i < 1000; i++) { const [q] = trapsFor({ ...o, rng: mulberry32(i + 1), taken: [{ x: 9, y: 4 }] }); if (!q) continue; n++; kinds.add(q.kind); expect(q.x).toBeGreaterThanOrEqual(5); expect(q.x).toBeLessThanOrEqual(17); expect([q.x, q.y]).not.toEqual([9, 4]); expect(q.dc).toBeGreaterThanOrEqual(10); expect(q.dc).toBeLessThanOrEqual(15); expect(trapPart({ traps: [q] }).traps).toEqual([q]); }
   expect(n / 1000).toBeGreaterThan(ODDS - .05); expect(n / 1000).toBeLessThan(ODDS + .05); expect(kinds.size).toBe(3); expect(trapsFor({ ...o, place: 'street-market', rng: () => 0 })).toEqual([]); expect(trapsFor({ ...o, foes: [], rng: () => 0 })).toEqual([]);

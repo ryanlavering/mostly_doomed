@@ -19,7 +19,7 @@ export const TRAPS = {
 export const PITS = 1 / 3, SNARES = 1 / 3, INDOORS = ['warehouse', 'upper-floor', 'cellar'];
 /** How many floors a party of these levels may fall at most: the fall does 1d6 a floor. */
 export const deepFor = levels => { const l = Math.min(20, ...levels); return l >= 5 ? 3 : l >= 2 ? 2 : 1; };
-export const HOMES = ['warehouse', 'sewer', 'crypt', 'cave', 'mine', 'ruined-keep', 'cellar', 'upper-floor', 'forest'], ODDS = 1 / 4, NEAR = 2, WARNS = 4, BLIND = 5, ALONE = 5;
+export const HOMES = ['warehouse', 'sewer', 'crypt', 'cave', 'mine', 'ruined-keep', 'cellar', 'upper-floor', 'forest'], ODDS = .4, NEAR = 2, WARNS = 4, BLIND = 5, ALONE = 5;
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** That part of a stored or handed-over record, checked; nothing when there is none. */
 export function trapPart(j) {
@@ -31,7 +31,8 @@ export function trapsFor({ map: m, place, start, taken = [], foes = [], deep = 0
   if (!HOMES.includes(place) || !(foes.length || deep || snare) || rng() >= ODDS) return []; const outs = (m.entries || []).filter(e => apart(e, start) >= 8); if (!outs.length) return [];
   const to = outs[Math.floor(rng() * outs.length)], p = findPath(m, { x: start.x, y: start.y, sz: 1 }, { x: to.x, y: to.y }); if (!p || !p.path) return [];
   const can = p.path.filter(c => apart(c, start) >= 5 && apart(c, to) >= 2 && kindAt(m, c.x, c.y) === 'o' && !taken.some(o => apart(o, c) < 1)); if (!can.length) return [];
-  const c = can[Math.floor(rng() * can.length)], pit = deep > 0 && (!foes.length || rng() < PITS), sack = !pit && snare && (!foes.length || rng() < SNARES), kinds = pit ? [INDOORS.includes(place) ? 'boards' : 'pit'] : sack ? ['snare'] : Object.keys(TRAPS).filter(k => !TRAPS[k].falls && !TRAPS[k].takes && (place !== 'forest' || k !== 'plate')); return [{ id: 'trap1', x: c.x, y: c.y, kind: kinds[Math.floor(rng() * kinds.length)], dc: 10 + Math.floor(rng() * 6), foes: pit || sack ? [] : foes, ...(pit ? { deep: 1 + Math.floor(rng() * deep) } : {}) }];
+  const wall = (x, y) => kindAt(m, x, y) !== 'o', tight = can.filter(c => (wall(c.x - 1, c.y) && wall(c.x + 1, c.y)) || (wall(c.x, c.y - 1) && wall(c.x, c.y + 1))), from = tight.length ? tight : can;   // MD-290: where nobody walks around it by chance
+  const c = from[Math.floor(rng() * from.length)], pit = deep > 0 && (!foes.length || rng() < PITS), sack = !pit && snare && (!foes.length || rng() < SNARES), kinds = pit ? [INDOORS.includes(place) ? 'boards' : 'pit'] : sack ? ['snare'] : Object.keys(TRAPS).filter(k => !TRAPS[k].falls && !TRAPS[k].takes && (place !== 'forest' || k !== 'plate')); return [{ id: 'trap1', x: c.x, y: c.y, kind: kinds[Math.floor(rng() * kinds.length)], dc: 10 + Math.floor(rng() * 6), foes: pit || sack ? [] : foes, ...(pit ? { deep: 1 + Math.floor(rng() * deep) } : {}) }];
 }
 /** The first trap on a walk ([x, y] squares, the start first, where nobody steps on anything). */
 export const stepsOn = (traps, path) => { for (const [x, y] of path.slice(1)) { const q = traps.find(o => o.x === x && o.y === y); if (q) return q; } return null; };
