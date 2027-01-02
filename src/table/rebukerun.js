@@ -6,6 +6,8 @@ import { castAt } from './castrun.js';
 import { rollDice } from './botbits.js';
 
 const seen = { room: null, last: null, asked: new Set() };
+/** Has this device looked at the room yet? What was struck before its first look is not answered. */
+export const looking = room => seen.room === room && seen.last !== null;
 /** Every tick, on every device: the heroes whose sheets are played here. Once a turn: who let it go is not asked again for the next blow of the same turn. */
 export function tickRebuke(t, g, me, isDM, pd) {
   const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || [], last = ev.length ? ev[ev.length - 1].id : ''; if (seen.room !== r) { seen.room = r; seen.last = null; seen.asked.clear(); }

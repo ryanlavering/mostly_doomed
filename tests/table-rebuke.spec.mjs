@@ -49,7 +49,7 @@ const setup = async (app, page, { bot, width = 390, race, cls = 'Warlock', level
     pd.charOps.edit(id, { class: cls, level, ...(race ? { species: race } : {}), stats: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map(a => [a, { base: 16 }])), hp: { cur: 30, max: 30 } }); pd.charOps.edit(id, { spells: startSpells(pd.charOps.find(id)) }); pd.save();
     P.seatCharacter(t, pd.charOps.find(id), bot); t.submit('g/allowset', { quests: 'off', cast: 'off', beasts: 'off', pets: 'off', traps: 'off' }); loadMapRecord(t, { enc: encode(makeMap(12, 12, 'o')), unrevealed: [], secret: [], name: 'T' }); t.submit('g/map', { enc: encode(makeMap(12, 12, 'o')), label: 'T' }); t.submit('g/place', { key: 'c:' + id, x: 4, y: 5 }); t.submit('g/place', { key: 'm:Orc 1', x: 5, y: 5 });
     t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:' + id, total: 5 }] }); return id; }, { bot, race, cls, level });
-  await page.waitForTimeout(700); return cid;   // drawn once: what happened before a device looked is not answered
+  const at = Date.now(); await page.waitForFunction(async () => (await import('/src/table/rebukerun.js')).looking(window.__pdTable.meta.roomId), null, { timeout: 8000, polling: 50 }); if (Date.now() - at < 300) await page.waitForTimeout(300); return cid;   // what happened before a device looked is not answered, and it looks by a clock: GitHub's computer was faster than that
 };
 const hit = (page, cid) => page.evaluate(cid => window.__pdTable.submit('g/elog', { text: 'Orc 1 hits Vex', ev: { k: 'hit', a: 'm:Orc 1', t: 'c:' + cid, n: 3 } }), cid), slots = (page, cid) => page.evaluate(async id => (await import('/src/characters.js')).slotsLeft(window.__pd.charOps.find(id)).join(''), cid);
 
