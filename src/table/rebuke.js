@@ -3,7 +3,7 @@
 import { mayReact } from './offturn.js';
 import { condsIn, stanceOf } from './stance.js';
 import { gap, clear, distOf } from './range.js';
-import { tidOf } from './turns.js';
+import { tidOf, standing } from './turns.js';
 
 export const REBUKE = 'Hellish Rebuke', FAR = 60;
 export const BLOWS = new Set(['hit', 'crit', 'shot']);
@@ -16,6 +16,6 @@ export function reduceRebuke(g, op, h) {   // h: {dm, owns}
   switch (op.k) { case 'g/rebuke': return offerOf(g, op, h); default: return undefined; }
 }
 function offerOf(g, op, h) {
-  const d = op.d && typeof op.d === 'object' ? op.d : {}, tid = tidOf(g); if (typeof d.key !== 'string' || typeof d.by !== 'string' || !(op.a === h.dm || h.owns(g, op.a, d.key)) || !canRebuke(g, d.key, d.by, d.ev) || (g.oa || []).some(o => o.spell && o.reactor === d.key && o.tid === tid)) return g;
-  return { ...g, oa: [...(g.oa || []).filter(o => o.tid === tid), { id: `${op.a}:${op.s}:${d.key}`, reactor: d.key, mover: d.by, tid, spell: REBUKE }].slice(-20) };
+  const d = op.d && typeof op.d === 'object' ? op.d : {}, tid = tidOf(g); if (typeof d.key !== 'string' || typeof d.by !== 'string' || !(op.a === h.dm || h.owns(g, op.a, d.key)) || !canRebuke(g, d.key, d.by, d.ev) || (g.oa || []).some(o => o.spell && o.reactor === d.key && standing(g, o))) return g;
+  return { ...g, oa: [...(g.oa || []).filter(o => standing(g, o)), { id: `${op.a}:${op.s}:${d.key}`, reactor: d.key, mover: d.by, tid, spell: REBUKE }].slice(-20) };
 }

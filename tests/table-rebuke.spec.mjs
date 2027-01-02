@@ -3,6 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { justMe, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
+import { standing } from '../src/table/turns.js';
 import { QUIPS, quipOf } from '../src/table/quips.js';
 import { newQuips } from '../src/table/moments.js';
 import { meOf } from '../src/table/botrun.js';
@@ -19,6 +20,10 @@ test('@quick a blow may be answered: by whoever was hurt, in reach and sight, wi
   for (const o of [{ k: 'miss', n: undefined }, { n: 0 }]) { const m = blow(world(), o); expect(offer(m)).toBe(m); }
   const edge = blow(world(14)), far = blow(world(15)); expect(offer(edge).oa).toHaveLength(1); expect(offer(far)).toBe(far);   // 60 ft and 65 ft
   const blind = red(g, 'g/cond', { key: 'c:a', name: 'blinded', on: true }); expect(blind).not.toBe(g); expect(red(blind, 'g/rebuke', { key: 'c:a', by: 'm:Orc 1', ev: id(g) }, 'pa')).toBe(blind);
+});
+test('@quick the offer outlives the turn of the blow, for a round at most; an opportunity attack does not', () => {
+  const g = offer(blow(world())), next = red(g, 'g/endturn', {}); expect(next.enc.turn).toBe(1); expect(standing(next, next.oa[0])).toBe(true); expect(standing(next, { ...next.oa[0], spell: undefined })).toBe(false); expect(red(next, 'g/react', { id: next.oa[0].id, take: true }, 'pa').events.at(-1).w).toBe('Hellish Rebuke');
+  expect(standing({ ...next, enc: { ...next.enc, round: 3 } }, next.oa[0])).toBe(false); expect(standing({ ...next, enc: { ...next.enc, phase: 'free' } }, next.oa[0])).toBe(false);
 });
 test('@quick taken, it costs the reaction and is told as a spell; let go, neither', () => {
   const g = offer(blow(world())), o = g.oa[0].id, yes = red(g, 'g/react', { id: o, take: true, level: 2 }, 'pa'), no = red(g, 'g/react', { id: o, take: false }, 'pa');
@@ -55,6 +60,10 @@ for (const width of [390, 320]) test(`a hero played by hand is asked, at ${width
   expect(await page.evaluate(async () => { const m = await import('/src/table/moments.js'); return { talking: m.talking(), held: m.readers(window.__pdTable).size, wide: document.documentElement.scrollWidth > innerWidth }; })).toEqual({ talking: false, held: 0, wide: false });
   expect(Number(await slots(page, cid))).toBe(0); const words = await page.evaluate(() => { const e = window.__pdTable.view().game.events.find(e => e.w === 'Hellish Rebuke' && e.k === 'spell'); return import('/src/table/quips.js').then(q => q.quipOf(e.w, e.id)); }); await expect(page.locator('.npcword')).toContainText(words);
   await expect(page.locator('.npcword')).toHaveCount(0, { timeout: 6000 }); await hit(page, cid); await page.waitForTimeout(500); await expect(cast).toHaveCount(0);
+});
+test('the blow was the last thing in that turn: the question is still there', async ({ app, page }) => {
+  const cid = await setup(app, page, { bot: false }); await hit(page, cid); await until(page, () => window.__pdTable.view().game.oa.length > 0); await page.evaluate(() => { const t = window.__pdTable; if (t.view().game.enc.turn === 0) t.submit('g/endturn', {}); });
+  await until(page, () => window.__pdTable.view().game.enc.turn === 1); await page.waitForTimeout(600); const cast = page.getByRole('button', { name: 'Cast Hellish Rebuke' }); await expect(cast).toBeVisible(); await cast.click(); await expect.poll(() => slots(page, cid)).toMatch(/^0/);
 });
 test('a bot answers by itself; a short rest brings the slot back', async ({ app, page }) => {
   const cid = await setup(app, page, { bot: true }); await hit(page, cid); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.events.some(e => e.k === 'spell' && e.w === 'Hellish Rebuke'))).toBe(true); expect(Number(await slots(page, cid))).toBe(0);

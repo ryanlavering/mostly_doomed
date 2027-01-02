@@ -1,6 +1,7 @@
 /* PD-466: who decides at a "Just me" table (docs/design/table-panel-mobile.md, section 12). In "Big moments" and "Every turn" a big moment is a question that stops play: no bot, monster, countdown, XP or
    automatic step goes on until it is answered (`waits`, the one gate). Nothing here is shared game state: the setting, what is being asked and what was answered are kept on this device.
    Asked once: `done` holds what was answered. A question about something that is gone is dropped. At a table with other people nothing here does anything. In "Full auto" there is one question: a point of deus ex machina for a hero who died (owner, 2026-12-29, MD-168), for ten seconds (tiebreak.js, MD-169). */
+import { standing } from './turns.js';
 import { activeKey, isOut, tidOf, quietRounds, quietNeed } from './encounter.js';
 import { vitals, vitalWords, isDead, plainName } from './npc.js';
 import { CHECK_SKILLS } from './pd-game.js';
@@ -71,7 +72,7 @@ function takeable(g) {
 /** A save, a reaction or a death save of a character this person plays: it waits as long as it takes. */
 function yours(g) {
   const e = g.enc; if (!e) return false;
-  if ((g.oa || []).some(o => o.tid === tidOf(g) && mine(g, o.reactor) && !isOut(g, o.reactor))) return true;
+  if ((g.oa || []).some(o => standing(g, o) && mine(g, o.reactor) && !isOut(g, o.reactor))) return true;
   if ((g.tpl || []).some(x => x.save && [...(x.hits || []), ...(x.on ? [x.on] : [])].some(k => mine(g, k) && !isOut(g, k) && (x.saves || {})[k] === undefined))) return true;
   if ((g.conc || []).some(c => c.ok === undefined && mine(g, c.key))) return true;
   return Object.entries(g.dying || {}).some(([k, x]) => x.st === 'dying' && x.due && mine(g, k));

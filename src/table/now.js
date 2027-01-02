@@ -1,6 +1,7 @@
 /* PD-347: what the table drawer says about the present moment. Pure (no DOM): built from the flow graph (flow.js) and the game state, so a spec can check every stage and role,
    and the UI only has to draw the result. See docs/design/encounter-ui-design.md section 3.
    nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
+import { standing } from './turns.js';
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled, quietNeed, isLost, quietFight } from './encounter.js';
@@ -58,7 +59,7 @@ export function turnsUntil(g, key) {
 export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   const you = [], table = [], add = (kind, n, label, text) => { if (n) you.push({kind, n, label, text: text || `${n} ${label}${n > 1 ? 's' : ''}`}); };
   const mine = k => isDM || ownKey(g, me, k);
-  { const oa = (g.oa || []).filter(o => o.tid === tidOf(g)), away = isDM ? oa.filter(o => elsewhere(g, me, o.reactor)) : [];
+  { const oa = (g.oa || []).filter(o => standing(g, o)), away = isDM ? oa.filter(o => elsewhere(g, me, o.reactor)) : [];
     add('react', oa.filter(o => mine(o.reactor) && !away.includes(o)).length, 'reaction'); if (away.length) table.push(`${away.map(o => nameOf(g, o.reactor)).join(' and ')} to use or pass a reaction`); }
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && !(t.auto && k[0] !== 'c') && (isDM ? true : ownKey(g, me, k))).length;   // PD-465: a monster's save in an area that resolves itself is not waiting on anyone
@@ -162,7 +163,7 @@ export function nowState(g, me, opts = {}) {
         act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
         }
       }
-      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: (g.oa || []).some(o => o.tid === tidOf(g) && o.spell) ? 'A reaction is waiting for its answer' : 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
+      { const wait = (g.oa || []).some(o => standing(g, o)); act('end-turn', 'End turn', wait ? {disabled: true, reason: (g.oa || []).some(o => standing(g, o) && o.spell) ? 'A reaction is waiting for its answer' : 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? ' is taking its' : ' (bot) is taking their'} turn…`;
     else { const held = cardEntry(g, key), uid = held && uidOf(...held), who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
     if (who === 'me' && fleeing(g, key)) out.text += ` · way out: ${wayWords(g.flight.at)}`;

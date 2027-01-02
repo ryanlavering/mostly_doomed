@@ -1,5 +1,6 @@
 /* MD-129 (docs/design/guests.md, section 4): nobody waits long. The table's device alone: what waits for a guest, how long it has, and what the table does then, which is what a bot would do.
    Nothing here is game state. A sign of the guest (an op of theirs, or a tap on their screen, sent as a whisper) restarts the wait. */
+import { standing } from './turns.js';
 import { savedAs } from './burst.js';
 import { guestly, uidOf } from './owners.js';
 import { activeKey, tidOf } from './encounter.js';
@@ -35,7 +36,7 @@ export function asksOf(g) {
     if (down && down.st === 'dying' && down.due) add('dsave', `${down.s}:${down.f}:${e ? e.round : 0}`);
     for (const x of g.tpl || []) if (x.save && g.pos[key] && (x.on === key || (x.hits || []).includes(key)) && (x.saves || {})[key] === undefined) add('save', x.id);
     for (const x of g.conc || []) if (x.key === key && x.ok === undefined) add('conc', x.id);
-    for (const o of g.oa || []) if (o.reactor === key && o.tid === tidOf(g)) add('oa', o.id);
+    for (const o of g.oa || []) if (o.reactor === key && standing(g, o)) add('oa', o.id);
     for (const x of g.tries || []) if (x.key === key && x.st === 'roll') add('try', x.id);
     for (const x of g.exams || []) if (x.key === key && x.st === 'roll') add('exam', x.id);
     if (fight && !vote && !down && activeKey(g) === key) add('turn', `${e.round}:${e.turn}`);

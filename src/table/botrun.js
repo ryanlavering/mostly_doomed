@@ -1,5 +1,6 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+import { standing } from './turns.js';
 import { keyFor } from './keys.js';
 import { splitUp } from './split.js';
 import { layAuras } from './aura.js';   // MD-166
@@ -196,7 +197,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   rollBotSaves(t, g, pd, state, opts);
   { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && (isMonsterKey(x.by || '') || fromGround(x)) && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length || (!g.enc.defeat && catchesDue(g).length)) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
-  { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
+  { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => standing(g, o)), hit = state.reacted || (state.reacted = {});
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if (waits(t)) { hit[o.id] = 0; return; } if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700 * waitK(g)); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {
       if (h.tid !== tid || !g.pos[key]) { held.delete(key); continue; }   // the turn moved on (the mover fell, or the DM ended it)

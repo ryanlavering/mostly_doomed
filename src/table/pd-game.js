@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { standing } from './turns.js';
 import { kindName } from './kinds.js';   // MD-285
 import { reduceDm, noteMoved } from './standin.js';
 import { runTrail, reduceDeus } from './trail.js';
@@ -445,7 +446,7 @@ export const game = {
         const r = pathCost(groundFor(g, key), tok, d.path, othersOf(g, key), g.mode.diag, u.step ? 0 : u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, {...g.pos[k], any: rulesetOfTable(g).turn.reactsWithin})}));
-        const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
+        const oa = [...g.oa.filter(o => standing(g, o)), ...fresh].slice(-20);
         const own = g.enc && g.enc.phase === 'combat' && activeKey(g) === key, pays = own ? walkPays(g, key, u) : null, paid = pays && pays !== g.enc.acts[key] && pays.used ? pays : null; if (own && !pays) return g; if (u.step && (d.path.length > 1 || r.ft > 5)) return g;   // under some rules moving takes an action
         const end = landed(g.map, tok, last, othersOf(g, key)), up = standCost(g, key), ft = u.ft + up + r.ft * dragOf(g, key), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
