@@ -187,6 +187,15 @@ test('a guest brings their own: a random one joins the party, and leaving takes 
   await until(page, () => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).length === 2);
 });
 
+test('a hero picked before joining sits down as a copy from the first moment, never as the hero at home', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  await until(page, () => window.__pdTable.view().game.own === true);   // nobody else is here yet
+  await page.evaluate(() => { const seen = window.__seen = new Set(); setInterval(() => { for (const c of Object.values(window.__pdTable.view().game.cards)) if (c.card.name === 'Thorn') seen.add(c.card.cid); }, 5); });
+  await guest(page, context, { mine: 'Thorn' });
+  await until(page, () => window.__seen.size > 0); await page.waitForTimeout(2500);
+  const ids = await page.evaluate(() => [...window.__seen]); expect(ids).toHaveLength(1); expect(ids[0]).toContain('-at-');
+});
+
 test('a guest who brought a character and vanishes takes it along, off the board too', async ({ app, page, context }) => {
   test.setTimeout(150000); await ownTable(app, page);
   const b = await guest(page, context, { mine: 'Thorn' });

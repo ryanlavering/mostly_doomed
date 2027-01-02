@@ -117,8 +117,8 @@ function follow(card) {
   if (changed) host().save();
 }
 function tickTable(t, v, own, now) {
-  const m = use(t), g = v.game, others = (v.members || []).some(x => !x.me);
-  if ((others || g.own) && !!g.own !== own) t.submit('g/own', { on: own });
+  const m = use(t), g = v.game;
+  if (!!g.own !== own) t.submit('g/own', { on: own });   // before anybody joins: a guest's device has to know it with the first look, or their own hero sits down instead of a copy (MD-258)
   for (const [id, c] of Object.entries(g.cards || {})) {
     if (c.away || !guestly(g, c)) continue;
     const uid = uidOf(id, c), cid = c.card.cid, there = (v.members || []).find(x => x.uid === uid);
