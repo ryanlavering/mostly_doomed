@@ -100,7 +100,8 @@ test('MD-251: a tie is the viewer\'s; the answer that wants a fight brings one, 
   const card = page.locator('[data-choice="end"]'); await expect(card).toContainText('A tie: you decide.'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/choice-390.png` });
   for (const b of await card.locator('button').all()) { const r = await b.boundingBox(); expect(r.height).toBeGreaterThanOrEqual(44); expect(r.x + r.width).toBeLessThanOrEqual(390); }
   await card.getByRole('button', { name: 'Fight' }).click(); await expect.poll(() => game(page, () => [...new Set([...window.__pdTable.ops.values()].filter(o => o.k === 'g/place' && o.d.key[0] === 'm').map(o => o.d.key))].join()), { timeout: 15000 }).toBe('m:Pie thief 1');   // from the ops: a strong party can have felled it before the next look
-  expect(((await saga(page)) || { facts: [] }).facts).toHaveLength(0); await expect.poll(async () => (await saga(page)).facts.map(f => f.id).join(), { timeout: 80000 }).toBe('won');
+  await expect.poll(async () => (await saga(page)).facts.map(f => f.id).join(), { timeout: 80000 }).toBe('won');   // only after the fight: a strong party can have won it before the first look, so the order of the ops tells
+  expect(await game(page, () => { const l = [...window.__pdTable.ops.values()].sort((a, b) => a.s - b.s), foe = l.findIndex(o => o.k === 'g/place' && o.d.key[0] === 'm'), won = l.findIndex(o => o.k === 'g/saga' && o.d.fact && o.d.fact.id === 'won'); return foe >= 0 && won > foe && l.slice(foe, won).some(o => o.k === 'g/init'); })).toBe(true);
 });
 test('MD-251: from the stories to come: the story maps that come with the game, and the way there', async ({ app, page }) => {
   await go(app, page, { mode: 'manual', w: 320 }); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('tales')); const sh = page.locator('[data-sheet="tales"]'); await expect(sh).toContainText('Only you see this page.');

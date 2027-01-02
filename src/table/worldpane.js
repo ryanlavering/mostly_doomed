@@ -202,9 +202,9 @@ function drawAll(g, $) {
 }
 /** MD-270: what a quick trip is, in a line: "It skips the 4 places between. About 1 chance in 3 to run into somebody on the way." */
 export function tripWords(n, each) { const r = tripRisk(n, each); return `It skips the ${n} places between.${!r ? '' : r > .55 ? ` They will probably run into somebody on the way.` : ` About 1 chance in ${Math.round(1 / r)} to run into somebody on the way.`}`; }
-/** MD-269: "Go here" for a place the party can walk back to; what they are told already can be taken back. */
+/** MD-269: "Go here" for a place the party can walk back to, or has only heard of: the long road leads there when no way is known (MD-300); what they are told already can be taken back. */
 function sendRow(g, $, p) {
-  const t = ui.t; if (!t || p.id === g.world.here || !maySend(t, g)) return null; const on = goalOf(g) === p.id, way = on ? null : wayTo(t, p.id), far = way && isTrip(g, way.hops), send = (more, cls, mark, text) => $('button', { type: 'button', class: cls, [mark]: '', onclick: () => { if (order(t, t.view().game, { k: 'place', id: p.id, ...more })) homeSheets(); } }, gi('flag', 18), text); if (!on && !way) return $('p', { class: 'muted', 'data-nosend': '' }, 'The party knows no way there from here.');
+  const t = ui.t; if (!t || p.id === g.world.here || !maySend(t, g)) return null; const on = goalOf(g) === p.id, way = on ? null : wayTo(t, p.id), far = way && isTrip(g, way.hops), send = (more, cls, mark, text) => $('button', { type: 'button', class: cls, [mark]: '', onclick: () => { if (order(t, t.view().game, { k: 'place', id: p.id, ...more })) homeSheets(); } }, gi('flag', 18), text); if (!on && !way && !p.heard) return $('p', { class: 'muted', 'data-nosend': '' }, 'The party knows no way there from here.');
   return $('div', { class: 'wmsend' }, on ? $('p', {}, 'The party is on its way here.') : null, on ? $('button', { type: 'button', 'data-sendoff': '', onclick: () => order(t, t.view().game, { k: 'off', what: 'place' }) }, 'Take the order back') : send({}, 'primary', 'data-send', far ? ' Travel here' : ' Go here'), far ? $('p', { class: 'muted', 'data-trip': '' }, tripWords(way.hops.length - 1, tripOdds(g))) : null, far ? send({ walk: true }, '', 'data-sendwalk', ' Walk, place by place') : null);
 }
 const goalOf = g => ((g.orders || {}).place || {}).id || '';
