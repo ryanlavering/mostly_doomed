@@ -13,7 +13,7 @@ import { beginNext, restFor } from './scenepane.js';
 import { host } from './host.js';
 import { lairNow } from './story.js';
 import { sagaHolds } from './saga.js';   // MD-251
-import { wantedTrip, takeTrip, isTrip, waysFrom, markEdge, errand, shopTrip, loadWorld, fallTo, noteShut, depthNow, roundAgain, wayTo } from './journey.js';
+import { wantedTrip, takeTrip, isTrip, waysFrom, markEdge, errand, shopTrip, loadWorld, fallTo, noteShut, depthNow, roundAgain, wayTo, heardAim, roadLost, noteRoad, newHere } from './journey.js';
 import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -37,6 +37,7 @@ const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a
 const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot && !guestly(g, c));   // a character you play yourself is not walked away; a guest's comes along (MD-129)
 /** MD-156: is the party on its way out, everybody with it? Then the walk of a hero somebody plays by hand needs no tap either. */
 export const leaving = t => mem.room === String((t.meta && t.meta.roomId) || 'x') && !!mem.plan && !!going(t);
+const ROAD = 'road';   // MD-300: no side, but the long road to a place they have only heard of
 const TO = /^to:(\w+)\|/;   // likewise: the way somebody picked
 /** MD-199: the party walks on to the next place by a way out, as after "Move on" to the question (not the scene tables, which start somewhere else). */
 export const moveOn = (t, g) => { setGoing(t, placeKey(g)); t.emit('state'); };
@@ -118,12 +119,13 @@ export function pickSide(want, open, rng = Math.random) { const l = (want || [])
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
     const head = !to && g.orders && g.orders.head, open = openWays(t, g).map(w => w.dir); noteShut(t, open);
-    const goal = to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, wish = to ? null : wantedTrip(t, goal), want = to ? [to] : wish && wish.sides, side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], usable(g, l.entries), !!(g.map.mood && g.map.mood.out), side) : null;
-    let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
+    { const aim = heardAim(t, g); if (aim) noteRoad(t, aim.id); } const road = to === ROAD; if (road) to = '';   // MD-300
+    const goal = road || to || head || lairNow(t, g).length ? null : errand(t), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, wish = to || road ? null : wantedTrip(t, goal), want = to ? [to] : wish && wish.sides, side = to ? want : pickSide(want, open), exit = keys.length ? wayOut(g.map, g.pos[keys[0]], usable(g, l.entries), !!(g.map.mood && g.map.mood.out), side) : null;
+    let dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit); const far = road || !to && !!dir && ((want && !want.length) || roundAgain(t, dir)); if (far) dir = null;   // MD-156: nothing new can be reached from any place they know, or they have come through here again and again: a journey, anywhere. They went to and fro between two rooms for ever
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null, hops: null }; mem.at = now; mem.tries = {};
     { const o = to && g.orders && g.orders.place, hops = o ? !o.walk && (wayTo(t, o.id) || {}).hops : !to && wish && wish.hops; if (dir && isTrip(g, hops) && hops[0] === dir) mem.plan.hops = hops; }   // MD-270
     const shop = goal && goal.path[0] === dir ? goal : null; if (shop && (shop.path.length === 1 || mem.plan.hops)) shopTrip(t, shop.id);   // MD-108
-    t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far && !(wish && wish.name) ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${to && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${!shop && wish && wish.name ? `, making for ${wish.name.split(',')[0].replace(/^(?!a |an |the )/i, 'the ').replace(/^the (.)/, (_, c) => 'the ' + c.toLowerCase())}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
+    t.submit('g/elog', { text: `${g.orders && (g.orders.go || g.orders.place) ? '' : 'Nothing new here. '}${far && !road && !(wish && wish.name) ? 'They have been everywhere around here. ' : ''}The party moves on${far ? ', on a long road' : dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${(to || road) && g.orders && g.orders.place ? `, making for ${g.orders.place.name}` : ''}${!shop && wish && wish.name ? `, making for ${wish.name.split(',')[0].replace(/^(?!a |an |the )/i, 'the ').replace(/^the (.)/, (_, c) => 'the ' + c.toLowerCase())}` : ''}${head ? head === 'up' ? ', making for the surface' : ', looking for a way down' : ''}${shop ? `, back for ${shop.what}: ${shop.who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {
@@ -154,7 +156,10 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const aim = !go && g.orders && g.orders.place;   // MD-269: to a place on the world map: a step at a time, each by the next way there
   if (aim && g.map && g.enc && g.enc.phase === 'free' && !g.enc.defeat) {
     const r = wayTo(t, aim.id), dir = r && r.path[0]; if (r && !dir) { t.submit('g/order', { k: 'came' }); return; }
-    if (dir && (going(t).startsWith(`to:${dir}|`) || openWays(t, g).some(w => w.dir === dir))) go = { k: 'way', dir }; else if (!dir || done(t, g, now)) { t.submit('g/order', { k: 'came', lost: true }); return; }   // shut in: they look about first
+    const w = loadWorld(t), heard = heardAim(t, g, w), look = !!heard && newHere(t) && (w.nodes[w.here] || { taken: [] }).taken.includes(dir) && !going(t);   // MD-300: not back out of a new place before they have looked for a way on
+    if (heard && (going(t) ? going(t).startsWith(`to:${ROAD}|`) : roadLost(t, heard.id))) { if (going(t) || done(t, g, now)) go = { k: 'way', dir: ROAD }; }
+    else if (look && !done(t, g, now)) { /* they look about first */ }
+    else if (dir && (going(t).startsWith(`to:${dir}|`) || openWays(t, g).some(w => w.dir === dir))) go = { k: 'way', dir }; else if (heard) { if (done(t, g, now)) go = { k: 'way', dir: ROAD }; } else if (!dir || done(t, g, now)) { t.submit('g/order', { k: 'came', lost: true }); return; }   // shut in: they look about first
   }
   if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
   if (go && !going(t).startsWith(`to:${go.dir}|`) && !holdsXp(g, now) && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (askDeus(t, g)) return; mem = fresh(room); mem.ordered = true; setGoing(t, `to:${go.dir}|${placeKey(g)}`); }

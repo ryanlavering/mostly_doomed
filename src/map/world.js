@@ -139,13 +139,20 @@ export function nearestPlace(w, id, is) {
 export function spotNear(w, at, z, rng = Math.random) {
   const l = []; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const d = Math.abs(dx) + Math.abs(dy), p = [at[0] + dx, at[1] + dy, z]; if (d >= 2 && d <= 4 && !nodeAt(w, p) && !needed(w, p)) l.push(p); } return l.length ? l[Math.floor(rng() * l.length)] : null;
 }
+/** Steps between two spots of the world; a floor counts for two. */
+export const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + 2 * Math.abs(a[2] - b[2]);
+/** MD-300: the ways of a new map at `at` for a party that makes for `goal`, a spot it has only heard of: one of them at least leads nearer. Without it they came to the room next to the place, found no way in and went round and round it. */
+export function wayNearer(w, m, entries, at, goal, place) {
+  const air = overNothing(w, at, place), near = [...SIDES, 'down', 'up'].filter(d => !air.includes(d) && apart(stepFrom(at, d), goal) < apart(at, goal)), list = cleanEntries(entries), flat = at[0] === goal[0] && at[1] === goal[1];
+  if (list.some(e => !e.win && near.includes(wayDir(m, e)))) return list; const fit = d => { const n = nodeAt(w, stepFrom(at, d)); return !n || n.at.join() === goal.join(); };
+  for (const d of near.filter(d => fit(d) && (SIDES.includes(d) || flat || at[2] > 0))) { const l = openWay(m, list, d); if (l && l.length > list.length && wayDir(m, l.at(-1)) === d) return l; } return list;
+}
 /** MD-244: towards a place no way they have walked leads to: by the way nobody has taken that ends nearest to it, counting the steps to get there. The sides to go, in order; null when no way is left. */
 export function towards(w, id, target, known = n => n.ways) {
   const goal = w.nodes[target], seen = new Set([id]), todo = [[id, []]]; if (!goal || !w.nodes[id]) return null; let best = null;
-  const far = a => Math.abs(a[0] - goal.at[0]) + Math.abs(a[1] - goal.at[1]) + 2 * Math.abs(a[2] - goal.at[2]);
   while (todo.length) {
     const [at, path] = todo.shift(), n = w.nodes[at];
-    for (const { dir } of known(n)) if (!n.taken.includes(dir)) { const cost = path.length + 1 + far(stepFrom(n.at, dir)); if (!best || cost < best.cost) best = { cost, path: [...path, dir] }; }
+    for (const { dir } of known(n)) if (!n.taken.includes(dir)) { const cost = path.length + 1 + apart(stepFrom(n.at, dir), goal.at); if (!best || cost < best.cost) best = { cost, path: [...path, dir] }; }
     for (const d of n.taken) { const to = past(w, at, d).node; if (to && !seen.has(to.id)) { seen.add(to.id); todo.push([to.id, [...path, d]]); } }
   }
   return best && best.path;

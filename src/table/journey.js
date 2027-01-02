@@ -5,7 +5,7 @@ import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { handOf, aimOf } from './questlist.js';
 import { marbleFor } from '../map/floors.js';
-import { nearestPlace, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, under, stepFrom, toUnknown, walked, waysOf, fitting, houseOf, houseWays } from '../map/world.js';
+import { nearestPlace, apart, wayNearer, isSurface, downward, belowNow, spotNear, towards, trip, TRIP_OVER, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, floorOf, openWay, past, under, stepFrom, toUnknown, walked, waysOf, fitting, houseOf, houseWays } from '../map/world.js';
 import { canClimb } from './windows.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
@@ -87,7 +87,7 @@ export function wantedTrip(t, shop = null, rng = Math.random) {   // shop: erran
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)).filter(e => x.taken.includes(e.dir) || !(x.shut || []).includes(e.dir)), head = headOf(t.view().game);   // MD-138: an order for where to go comes before the party's own wish for daylight
   const goal = !head && goalNow(t, w); if (goal) {   // MD-244: a story map they have heard of, else the quest in hand, before their own wish for daylight
     const near = nearestPlace(w, n.id, x => x === goal.id); if (near && near.path.length) return by([near.path[0]], near.path, goal.name);
-    if (!near && (goal.story || goal.quest)) { const path = w.n - (goal.asof | 0) <= TALE_FAR && towards(w, n.id, goal.id, known); return path ? by([path[0]], path.slice(0, -1), goal.name) : by([], [], goal.name); }   // no way there, or too long on the way: the long road, which ends there (beginNext)
+    if (!near && (goal.story || goal.quest)) { const path = w.n - (goal.asof | 0) <= TALE_FAR && !tired(w, goal.id) && towards(w, n.id, goal.id, known); return path ? by([path[0]], path.slice(0, -1), goal.name) : by([], [], goal.name); }   // no way there, or too long on the way: the long road, which ends there (beginNext)
   }
   const up = head ? +(head === 'up') : upChance(w.below | 0), rise = head === 'down' ? downward(w, n.id, known) : up && rng() < up && upward(w, n.id, known); if (rise) return by(rise);
   const path = toUnknown(w, n.id, known); if (!path) return by([]);
@@ -106,6 +106,19 @@ const heardPlace = n => ({ id: n.id, place: n.place, name: n.name, at: n.at, enc
 /** The table has lost sight of it (a step back in time): said again. True when it was. */
 export function sayHeard(t, g) { const w = loadWorld(t), q = ((g.quests || {}).list || []).filter(x => x.st === 'open').map(x => x.id), n = Object.values(w.nodes).find(x => (x.story || q.includes(x.quest)) && !((g.world || {}).places || {})[x.id]); return !!n && !!g.world && g.world.w === w.key && t.submit('g/world', { w: w.key, here: g.world.here, place: heardPlace(n) }) !== false; }
 const isHeard = n => !!n && !!(n.story || n.quest);
+/* MD-300 (owner, 2027-01-01): "I picked a mystery 'heard about it' spot", and the party went to and fro for ever. world.road = {id, best: the fewest steps it ever seemed to be from there, n: places since then that brought them no nearer, at: the last place counted}. */
+const PATIENCE = 3, tired = (w, id) => !!w.road && w.road.id === id && w.road.n >= PATIENCE;
+/** The place they have only heard of that they make for: as told, else by themselves; null without one. */
+export function heardAim(t, g, w = loadWorld(t)) { const o = g.orders || {}, n = o.place ? w.nodes[o.place.id] : o.head || o.go ? null : goalNow(t, w); return isHeard(n) ? n : null; }
+/** Have they looked for a way there long enough? Then the long road takes them (beginNext). */
+export const roadLost = (t, id) => tired(loadWorld(t), id);
+/** They set out from here for a place only heard of: has the last stretch brought them nearer? */
+export function noteRoad(t, id) {
+  const w = loadWorld(t), n = hereIn(w, loadLocal(t)), goal = w.nodes[id]; if (!n || !goal) return; const had = w.road && w.road.id === id ? w.road : { id, best: Infinity, n: 0, at: '' }; if (had.at === n.id) return;
+  const r = wayTo(t, id), left = r ? r.path.length + apart(r.path.reduce(stepFrom, n.at), goal.at) : Infinity, near = left < had.best; w.road = { id, best: near ? left : had.best ?? Infinity, n: near ? 0 : had.n + 1, at: n.id }; if (w.road.best === Infinity) w.road.best = 999; keep(t, w);
+}
+/** Is this the first time they are here, so that there may be ways they have not seen yet? */
+export function newHere(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return !!n && !w.recs[n.id]; }
 /** Where the party wants to go by itself: a story map it has heard of, else where the quest in hand takes it, unless it ran from there and has not slept since. null without either. */
 export function goalNow(t, w = loadWorld(t)) { const tale = heardOf(w); if (tale) return tale; const q = handOf(t.view().game), n = q && w.nodes[aimOf(q)], r = n && w.recs[n.id]; return n && !(r && r.ran && (r.longs | 0) >= (w.longs | 0)) ? n : null; }
 /** Put it on the map, two to four places from here: where a story map is, or where a quest leads. Its place in the world, or '' when that cannot be done now. */
@@ -186,7 +199,8 @@ export function fitFor(t, place, via) { const w = loadWorld(t); return fitting(w
 export function joinPlace(t, rec, place, via = null) {
   const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? spotBy(from, via)[2] : 0;
   const back = via && !via.drop ? OPPOSITE[via.dir] : null, spot = spotFor(bare, place, via), house = houseOf(bare, spot, place, from), end = !house && z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && back !== end) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
-  rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); const own = house ? { house } : {}, hall = marbleFor(house, place); if (hall && rec.mood) rec.mood = { ...rec.mood, floor: hall };   // MD-273, MD-274: nothing leads out over the street; a tower climbs, a palace spreads
+  rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); { const aim = heardAim(t, t.view().game, w); if (aim && !(via && via.again === aim.id)) rec.entries = wayNearer(bare, m, rec.entries, spot, aim.at, place); }   // MD-300
+  const own = house ? { house } : {}, hall = marbleFor(house, place); if (hall && rec.mood) rec.mood = { ...rec.mood, floor: hall };   // MD-273, MD-274: nothing leads out over the street; a tower climbs, a palace spreads
   if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name, ...own } } }; }
   else {
     const at = from && spotBy(from, via), joined = at && !nodeAt(bare, at);

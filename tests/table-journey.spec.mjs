@@ -2,11 +2,12 @@
 import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty, until, justMe } from './helpers/table.mjs';
 import { movedIn } from '../src/table/journey.js';
-import { beyond, isSurface, stepFrom } from '../src/map/world.js';
+import { addPlace, apart, beyond, emptyWorld, isSurface, stepFrom, wayNearer } from '../src/map/world.js';
 import { wayOut, pickSide } from '../src/table/onward.js';
 import { makeMap } from '../src/map/grid.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, decode } from '../src/map/grid.js';
+import { wayDir } from '../src/map/entries.js';
 
 async function table(app, page) {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
@@ -195,6 +196,24 @@ test('MD-156: two rooms with nothing new past either are not walked to and fro f
     const put = () => Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 3, y: 2 + i })), a = room('Room A', 7), b = room('Room B', 0);
     const id = J.joinPlace(t, a, 'cellar'); M.loadMapRecord(t, a); await new Promise(r => setTimeout(r, 400)); put(); J.leavePlace(t, t.view().game); J.joinPlace(t, b, 'cellar', { from: id, dir: 'e' }); t.submit('g/leave', {}); M.loadMapRecord(t, b); await new Promise(r => setTimeout(r, 400)); put(); t.submit('g/enc', {}); localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); });
   await expect.poll(() => page.evaluate(() => window.__seen), { timeout: 20000 }).toContain('p3'); expect(await page.evaluate(() => window.__seen)).toEqual(['p1', 'p2', 'p3']); expect(await page.evaluate(async () => (await import('/src/table/journey.js')).loadWorld(window.__pdTable).back)).toEqual([]);
+});
+test('@quick MD-300: a new place on the way to one only heard of has a way that leads nearer, straight in when they are neighbours', () => {
+  const m = makeMap(9, 9), west = [{ x: 0, y: 4, name: 'Door', dir: 'w' }]; let [w] = addPlace(emptyWorld(), { place: 'cave', at: [0, 0, 0], land: 'wild' }), id; [w, id] = addPlace(w, { place: 'crypt', at: [1, 1, -1], land: 'wild' });
+  const dirs = (at, entries = west) => wayNearer(w, m, entries, at, w.nodes[id].at, 'cave').map(e => wayDir(m, e));
+  for (const at of [[1, 0, -1], [1, 2, -1], [0, 1, -1], [1, 1, 0]]) { const l = dirs(at, [{ x: 4, y: 4, name: 'Stairs', dir: 'up' }]); expect(l, at.join()).toHaveLength(2); expect(stepFrom(at, l[1])).toEqual([1, 1, -1]); }
+  expect(dirs([-3, 1, -1])).toEqual(['w', 'e']); expect(dirs([4, 1, -1])).toEqual(['w']);   // there is one already: nothing is added
+  expect(apart([0, 0, 0], [1, 1, -1])).toBe(4);
+});
+test('MD-300: told to go to a place they have only heard of, a party between two rooms with no other way out does not walk to and fro: the long road takes them there', async ({ app, page }) => {
+  test.setTimeout(90000); await table(app, page); await page.evaluate(async () => {
+    const J = await import('/src/table/journey.js'), M = await import('/src/map/mappane.js'), { makeMap, encode } = await import('/src/map/grid.js'), t = window.__pdTable, room = (name, x) => ({ enc: encode(makeMap(8, 8)), unrevealed: [], secret: [], name, entries: [{ x, y: 4, name: 'Door', dir: x ? 'e' : 'w' }] }), seen = window.__seen = [];
+    t.submit('g/mode', { pace: 'ludicrous' }); t.submit('g/allowset', { feats: 'off', quests: 'off' }); for (const c of Object.values(t.view().game.cards)) t.submit('g/autoplay', { cid: c.card.cid, on: true }); window.__told = '';
+    t.on('state', () => { const l = J.loadWorld(t).here; if (l && l !== seen.at(-1)) seen.push(l); for (const x of t.view().game.events || []) if (x.w && !window.__told.includes(x.w)) window.__told += x.w + '|'; });
+    const put = () => Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 3, y: 2 + i })), a = room('Room A', 7), b = room('Room B', 0);
+    const id = J.joinPlace(t, a, 'cellar'); M.loadMapRecord(t, a); await new Promise(r => setTimeout(r, 400)); put(); J.leavePlace(t, t.view().game); J.joinPlace(t, b, 'cellar', { from: id, dir: 'e' }); t.submit('g/leave', {}); M.loadMapRecord(t, b); await new Promise(r => setTimeout(r, 400)); put(); t.submit('g/enc', {});
+    for (let i = 0; i < 50 && !window.__goal; i++) { window.__goal = J.hearOf(t, t.view().game, { quest: 'qq', heard: 'a far place', place: 'street-market' }); await new Promise(r => setTimeout(r, 50)); } localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); t.submit('g/order', { k: 'place', id: window.__goal }); });
+  const goal = await page.evaluate(() => window.__goal); expect(goal).toBeTruthy(); await expect.poll(() => page.evaluate(() => window.__told), { timeout: 40000 }).toContain('The party has come to a far place');
+  const seen = await page.evaluate(() => window.__seen); expect(seen.indexOf(goal)).toBeGreaterThan(0); expect(seen.indexOf(goal)).toBeLessThanOrEqual(5);
 });
 test('MD-246: a party that runs does not run back to those it ran from while there is another way; when it must, they do not stand at the door', async ({ app, page }) => {
   test.setTimeout(120000); await table(app, page); await go(page, { place: 'street-market' }); let w = await world(page); const home = w.nodes[w.here], dir = home.ways.find(e => ['n', 'e', 's', 'w'].includes(e.dir) && e.dir !== home.ways[0].dir).dir, back = { n: 's', s: 'n', e: 'w', w: 'e' }[dir];

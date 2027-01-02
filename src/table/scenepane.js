@@ -1,7 +1,7 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
 import { isSurface, openWay } from '../map/world.js';
-import { leavePlace, joinPlace, fitFor, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf, goalNow } from './journey.js';
+import { leavePlace, joinPlace, fitFor, openPlace, nextBy, waysFrom, edgeWay, loadWorld, heardOf, heardAim } from './journey.js';
 import { climbWords } from './windows.js';
 import { OPPOSITE, DIR_WORDS, arriveBy } from '../map/entries.js';
 import { decode } from '../map/grid.js';
@@ -113,7 +113,7 @@ export const notThrice = (places, kinds) => { const o = kinds.length > 1 && kind
 /** MD-227: the rooms over a tavern are private: three times in four there is nobody up there to fight. */
 export const quietUp = (from, dir, place, rng = Math.random) => from === 'tavern' && dir === 'up' && place === 'upper-floor' && rng() < .75;
 /** MD-244: the long road ends where the party wanted to go, when nobody has been there yet. */
-const longRoad = (t, w) => { const n = goalNow(t, w); return n && n.quest ? { places: [n.place], again: n.id } : null; };
+const longRoad = (t, w) => { const n = heardAim(t, t.view().game, w); return n && !w.recs[n.id] && (n.quest || (t.view().game.orders || {}).place) ? { places: [n.place], again: n.id } : null; };
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true, far = null) {   // far: {by: fallTo()'s answer} for a party that goes down a hole (MD-239), or takeTrip()'s answer, a place further off than the next (MD-270); arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const w = loadWorld(t), here = (w.nodes[w.here] || {}).place || '', by = far ? far.by : arrive && nextBy(t, OPPOSITE[arrive]) || longRoad(t, w); let rest = resting ? restFor(g, host()) : null, back = null;
