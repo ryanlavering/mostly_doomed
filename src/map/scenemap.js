@@ -14,7 +14,7 @@ export function fitSides({ w, h }, { most, least } = {}) {
 }
 /** `rolls.fit`: {most, least}, from fitting() in world.js. `rolls.arrive`: where the way in must lead ('n', 's', 'e', 'w', 'up', 'down'), when the party left the last map by a known way. */
 export function sceneMap(rolls, rng = Math.random) {
-  const place = entryFor('place', rolls).id, layout = entryFor('layout', rolls).id, arrive = rolls.arrive || null, size = entryFor('size', rolls), built = SAMPLES.filter(s => s.place === place && (!size || size.id === 'medium')).map(s => builtFor(s, arrive)).filter(r => { if (!r) return false; const m = rolls.fit && decode(r.enc), f = m && fitSides(m, rolls.fit); return !m || f.w === m.w && f.h === m.h; }), name = sceneLabel(rolls), mood = moodOf(rolls);
+  const place = entryFor('place', rolls).id, layout = entryFor('layout', rolls).id, arrive = rolls.arrive && rolls.arrive !== 'short' ? rolls.arrive : null, size = entryFor('size', rolls), built = SAMPLES.filter(s => s.place === place && (!size || size.id === 'medium')).map(s => builtFor(s, arrive)).filter(r => { if (!r) return false; const m = rolls.fit && decode(r.enc), f = m && fitSides(m, rolls.fit); return !m || f.w === m.w && f.h === m.h; }), name = sceneLabel(rolls), mood = moodOf(rolls);
   if (built.length && rng() < (size ? 1 / 2 : 1 / 3)) return { ...built[Math.floor(rng() * built.length)], name, mood };
   const { w, h } = fitSides(size ? sidesOf(size, rng) : { w: 24, h: 18 }, rolls.fit);
   const m = generate({ place, layout, w, h, seed: 1 + Math.floor(rng() * 2 ** 30), arrive });

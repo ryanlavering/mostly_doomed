@@ -1,5 +1,5 @@
 /* MD-263: the world from above, as a slanted picture: every floor at once, one step lower for each level down (MD-280: they may cover each other; whoever draws it makes one level clear and ghosts those above it), and the party's way through it as one line. Pure: numbers only; src/table/worldpane.js draws them. Docs: docs/design/chronicle.md. */
-import { stepFrom } from './world.js';
+import { placePast } from './world.js';
 import { OPPOSITE } from './entries.js';
 
 export const TILE = 80, STEP = 112, A = .62, B = .36, THICK = 9, LIFT = 130;   // a flat tile and the way to the next; what one unit east or south is on the slant; LIFT: from one floor to the next
@@ -18,8 +18,8 @@ export function isoLayout(world, pad = 26) {
   const x0 = Math.min(...flat.map(s => s.x)) - HALF_W - pad, y0 = Math.min(...flat.map(s => s.y)) - HALF_H - pad; for (const s of flat) { s.x -= x0; s.y -= y0; }
   const ghosts = flat.filter(s => s.p.ghost), spots = flat.filter(s => !s.p.ghost).sort((a, b) => a.p.at[2] - b.p.at[2] || a.y - b.y || a.x - b.x), pos = new Map(spots.map(s => [s.p.id, s])), lines = [], stubs = [], done = new Set(), D = { n: [A, -B], s: [-A, B], e: [A, B], w: [-A, -B] };
   for (const s of spots) for (const e of s.p.ways) {
-    const to = byAt.get(stepFrom(s.p.at, e.dir).join()), went = e.taken || to && to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken), stairs = e.dir === 'up' || e.dir === 'down';
-    if (!went || !to) { if (!stairs && !went) stubs.push({ x: s.x, y: s.y, dx: D[e.dir][0], dy: D[e.dir][1], dir: e.dir, z: s.p.at[2] }); continue; }
+    const to = placePast(world.places, byAt, s.p, e), went = e.taken || to && to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken), stairs = e.dir === 'up' || e.dir === 'down';
+    if (!went || !to) { if (D[e.dir] && !went) stubs.push({ x: s.x, y: s.y, dx: D[e.dir][0], dy: D[e.dir][1], dir: e.dir, z: s.p.at[2] }); continue; }
     const key = [s.p.id, to.id].sort().join(); if (!done.has(key)) { done.add(key); lines.push([s, pos.get(to.id), stairs ? 'stairs' : 'way']); }
   }
   const floors = zs.map(z => { const l = flat.filter(s => s.p.at[2] === z).sort((a, b) => a.x - b.x)[0]; return { z, x: l.x - HALF_W, y: l.y - HALF_H - 6 }; });
@@ -38,7 +38,7 @@ export function trailOf(rows, world) {
 }
 /** MD-270: the stops with the places a quick trip went past put back in, so that the line follows the ways and does not cut across. */
 export function between(stops, world) {
-  const byAt = new Map(Object.values(world.places).map(p => [p.at.join(), p])), near = new Map(), next = p => near.get(p.id) || near.set(p.id, nextTo(p)).get(p.id), nextTo = p => p.ways.filter(e => e.taken).map(e => byAt.get(stepFrom(p.at, e.dir).join())).filter(Boolean), out = stops.slice(0, 1);
+  const byAt = new Map(Object.values(world.places).map(p => [p.at.join(), p])), near = new Map(), next = p => near.get(p.id) || near.set(p.id, nextTo(p)).get(p.id), nextTo = p => p.ways.filter(e => e.taken).map(e => placePast(world.places, byAt, p, e)).filter(Boolean), out = stops.slice(0, 1);
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1].id, b = stops[i].id; if (next(world.places[a]).some(n => n.id === b)) { out.push(stops[i]); continue; }
     const seen = new Map([[a, null]]), todo = [a]; while (todo.length && !seen.has(b)) { const x = todo.shift(); for (const n of next(world.places[x])) if (!seen.has(n.id)) { seen.set(n.id, x); todo.push(n.id); } }

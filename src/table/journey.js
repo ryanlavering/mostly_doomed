@@ -14,6 +14,8 @@ import { priceAt } from './trade.js';
 import { sidesOf } from '../map/path.js';
 import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
 import { PLACES } from '../map/scenetables.js';
+import { aimFrom, withPassage, SHORT, SHORT_NAME } from '../map/passage.js';
+import { lockMost } from './keys.js';
 import { distances, place } from '../map/scene.js';
 
 const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60, HANDED = 20, TOP = 2, BOTTOM = -4;
@@ -44,8 +46,9 @@ export function importWorld(t, w) {
 /** The party leaves by the side `dir` without walking there (the scene card): under the open sky a way is made on that edge when the map has none. */
 export function edgeWay(t, dir) { const l = loadLocal(t), list = l && openWay(l, l.entries, dir); if (list && list.length !== cleanEntries(l.entries).length) setEntries(t, list); }
 /** MD-93 (owner, 2026-12-25): a way that leads to a place the party has been to is known by its name, so the way back always is. The mark is kept with the ways of the map on this device; publishMap sends it. */
+const beenTo = (w, n) => !!n && !(isHeard(n) && !w.recs[n.id]);   // not one they have only heard of
 export function nameKnown(t) {
-  const l = loadLocal(t), w = l && loadWorld(t), n = l && hereIn(w, l); if (!n) return false; const list = cleanEntries(l.entries), next = list.map(({ known: _k, ...e }) => past(w, n.id, wayDir(l, e)).node ? { ...e, known: true } : e);
+  const l = loadLocal(t), w = l && loadWorld(t), n = l && hereIn(w, l); if (!n) return false; const list = cleanEntries(l.entries), next = list.map(({ known: _k, ...e }) => beenTo(w, past(w, n.id, wayDir(l, e)).node) ? { ...e, known: true } : e);
   if (JSON.stringify(list) === JSON.stringify(next)) return false; setEntries(t, next); return true;
 }
 export const clearWorld = t => { try { localStorage.removeItem(KEY(t)); } catch {} };
@@ -115,7 +118,7 @@ export const roadLost = (t, id) => tired(loadWorld(t), id);
 /** They set out from here for a place only heard of: has the last stretch brought them nearer? */
 export function noteRoad(t, id) {
   const w = loadWorld(t), n = hereIn(w, loadLocal(t)), goal = w.nodes[id]; if (!n || !goal) return; const had = w.road && w.road.id === id ? w.road : { id, best: Infinity, n: 0, at: '' }; if (had.at === n.id) return;
-  const r = wayTo(t, id), left = r ? r.path.length + apart(r.path.reduce(stepFrom, n.at), goal.at) : Infinity, near = left < had.best; w.road = { id, best: near ? left : had.best ?? Infinity, n: near ? 0 : had.n + 1, at: n.id }; if (w.road.best === Infinity) w.road.best = 999; keep(t, w);
+  const r = wayTo(t, id), left = r ? r.path.length + apart(r.path.reduce((a, d) => { if (!a.id) return a; const p = past(w, a.id, d); return { at: p.at, id: p.node && p.node.id }; }, { at: n.at, id: n.id }).at, goal.at) : Infinity, near = left < had.best; w.road = { id, best: near ? left : had.best ?? Infinity, n: near ? 0 : had.n + 1, at: n.id }; if (w.road.best === Infinity) w.road.best = 999; keep(t, w);
 }
 /** Is this the first time they are here, so that there may be ways they have not seen yet? */
 export function newHere(t) { const w = loadWorld(t), n = hereIn(w, loadLocal(t)); return !!n && !w.recs[n.id]; }
@@ -153,7 +156,7 @@ export function fallTo(t, deep) {
   return to.node ? w.recs[to.node.id] ? { ...by, node: to.node } : { ...by, places: [to.node.place], again: to.node.id } : { ...by, places: to.places };
 }
 /** The spot `via` leads to. */
-const spotBy = (from, via) => via.drop ? [from.at[0], from.at[1], from.at[2] - via.drop] : stepFrom(from.at, via.dir);
+const spotBy = (from, via) => via.dir === SHORT ? from.at : via.drop ? [from.at[0], from.at[1], from.at[2] - via.drop] : stepFrom(from.at, via.dir);
 /** MD-270: each place between, on a quick trip: the chance that somebody is met there; null when long ways are walked place by place. */
 export const tripOdds = g => ({ ten: .1, five: .2, safe: 0, walk: null })[houseRule(g, 'trips')];
 export const isTrip = (g, hops) => tripOdds(g) !== null && !!hops && hops.length > TRIP_OVER;
@@ -195,11 +198,16 @@ export function markEdge(t, spot, dir) {
 function spotFor(w, place, via) { const from = via && w.nodes[via.from], at = from && spotBy(from, via); return via && via.again && w.nodes[via.again] ? w.nodes[via.again].at : at && !nodeAt(w, at) ? at : farSpot(w, place); }
 /** MD-273: how big its map may be, for sceneMap(); {} when nothing stands over or under it. */
 export function fitFor(t, place, via) { const w = loadWorld(t); return fitting(w, spotFor(w, place, via), via && w.nodes[via.from]); }
+/** They come out of a passage: the way in here leads back through it. */
+const cameBy = (m, entries, from) => { const l = cleanEntries(entries), i = Math.max(0, l.findIndex(e => wayDir(m, e) === SHORT)); return l.map((e, j) => j === i ? { x: e.x, y: e.y, name: SHORT_NAME, dir: SHORT, to: from } : e); };
+const PASSAGES = .5;
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
-export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? spotBy(from, via)[2] : 0;
+export function joinPlace(t, rec, place, via = null, cut = false) {   // cut: a passage may be dug here (MD-302)
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); w.back = []; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? (via.dir === SHORT ? spotFor(bare, place, via) : spotBy(from, via))[2] : 0;
   const back = via && !via.drop ? OPPOSITE[via.dir] : null, spot = spotFor(bare, place, via), house = houseOf(bare, spot, place, from), end = !house && z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && back !== end) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
   rec.entries = houseWays(bare, m, rec.entries, { at: spot, place, house, back, top: TOP }); { const aim = Object.values(w.nodes).some(isHeard) && heardAim(t, t.view().game, w); if (aim && !(via && via.again === aim.id)) rec.entries = wayNearer(bare, m, rec.entries, spot, aim.at, place); }   // MD-300
+  if (back === SHORT) rec.entries = cameBy(m, rec.entries, via.from);
+  if (cut && houseRule(t.view().game, 'passage') === 'on' && Math.random() < PASSAGES) { const to = aimFrom(spot, Object.values(bare.nodes).filter(n => isHeard(n) && !recs[n.id] && n.id !== (via && via.again)), lockMost(Object.values(t.view().game.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1))); if (to) Object.assign(rec, withPassage(rec, to)); }
   const own = house ? { house } : {}, hall = marbleFor(house, place); if (hall && rec.mood) rec.mood = { ...rec.mood, floor: hall };   // MD-273, MD-274: nothing leads out over the street; a tower climbs, a palace spreads
   if (via && via.again && bare.nodes[via.again]) { id = via.again; const { story: _s, quest: _q, ...was } = bare.nodes[id]; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...was, ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name, ...own } } }; }
   else {
@@ -222,7 +230,7 @@ export function stepBack(m, staged, door, rng = Math.random) {
 }
 /** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
 export function openPlace(t, via, resting = false, met = false) {   // met: somebody is there now, whatever the chance was (MD-270)
-  const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && (via.drop ? cleanEntries(r.local.entries) : openWay(m, r.local.entries, back)), list = via.drop ? ways : ways && arriveBy(m, ways, back); if (!list) return null;   // MD-239: who falls in comes by no way
+  const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && (via.drop ? cleanEntries(r.local.entries) : openWay(m, r.local.entries, back)), list = via.drop ? ways : ways && arriveBy(m, back === SHORT ? cameBy(m, ways, via.from) : ways, back); if (!list) return null;   // MD-239: who falls in comes by no way
   const refill = met || movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; if (r.ran && list[0]) r.local.staged = stepBack(m, r.local.staged || {}, list[0]); const next = { ...w, back: refill ? [] : [...(w.back || []), [id, t.view().game.combats | 0]].slice(-30), below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
   keep(t, { ...(via.drop ? { ...next, here: id } : walked(next, via.from, via.dir, id)), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, met, place: via.node.place, ...(via.win ? { win: true } : {}), ...(via.drop ? { drop: via.drop } : {}) };
 }

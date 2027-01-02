@@ -48,6 +48,7 @@ import { trapsOn, pitsOn, snaresOn } from './traps.js';
 import { speakUp } from './decide.js';
 import { prizeOf, anyPrize, vaultPrizes, KINDS } from '../map/treasure.js';
 import { vaultOf, hinted } from '../map/vault.js';
+import { hiddenPassage } from '../map/passage.js';
 import { keyFor, keyName, keyRoll, keyWords, lockLevel, LOCK_DCS } from './keys.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
@@ -111,7 +112,8 @@ const BUSY = ['ambush', 'nest', 'two-groups'].map(id => 1 + tableOf('trouble').l
 /** MD-236: what the secret room of this map holds, and who or what hints at it: {feats, loot, note}. `feats` = what stands about already. */
 const vaultOn = g => houseRule(g, 'vault') === 'on';
 function secretRoom(t, g, feats, rich, rng, keep = []) {   // keep: the ones with something of their own to say (a story)
-  const m = vaultOn(g) && loadLocal(t), v = m && vaultOf(m); if (!v) return { feats, loot: [], note: '' };
+  const m = loadLocal(t), pass = m && hiddenPassage(m); if (pass) { const was = feats; feats = hinted(feats, pass, rng, keep); keep = [...keep, ...feats.filter(f => !was.includes(f))]; }   // MD-302
+  const v = m && vaultOn(g) && vaultOf(m); if (!v) return { feats, loot: [], note: '' };
   const spots = v.spots.length > 1 ? v.spots : [v.spots[0]], loot = vaultPrizes(rich, rng).slice(0, spots.length).map((label, i) => ({ id: 'vault' + (i + 1), ...spots[i], kind: 'loot', label }));
   return { feats: hinted(feats, v.door, rng, keep), loot, note: ` There is a secret room behind the hidden door at ${v.door}: ${loot.map(l => l.label).join(' and ')}.` };
 }

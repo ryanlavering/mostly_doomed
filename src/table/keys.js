@@ -33,6 +33,8 @@ export const cleanKeys = v => (Array.isArray(v) ? v : []).filter(k => k && typeo
 
 /** The level of a new lock: with the party's level, one more or less by chance. */
 export const lockLevel = (levels, rng = Math.random) => Math.max(1, Math.min(5, 1 + Math.floor((Math.max(1, ...levels) - 1) / 4) + Math.floor(rng() * 3) - (rng() < .5 ? 1 : 0)));
+/** The hardest lock that lockLevel can give them. */
+export const lockMost = levels => Math.min(5, 3 + Math.floor((Math.max(1, ...levels) - 1) / 4));
 /** The level of a key that turns up, or 0 for none: `locked` = there is a locked door here. Where there is none it is one that reaches further. */
 export function keyRoll(locked, rng = Math.random) {
   if (rng() >= (locked ? .5 : .12)) return 0; const n = rng(), lv = n < .5 ? 1 : n < .75 ? 2 : n < .9 ? 3 : n < .97 ? 4 : 5; return locked ? lv : Math.max(2, lv);

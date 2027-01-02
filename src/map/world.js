@@ -94,6 +94,7 @@ export function fitting(w, at, from = null) {
 }
 /** What lies past the way `dir` of place `id`: {at, node} when it is there already, else {at, places} to choose from. */
 export function past(w, id, dir) {
+  if (dir === 'short') { const from = w.nodes[id], node = w.nodes[((from.ways || []).find(e => e.dir === dir) || {}).to] || null; return { at: node ? node.at : from.at, node, places: node ? undefined : [from.place] }; }   // MD-302
   const from = w.nodes[id], side = stepFrom(from.at, dir), win = (from.ways || []).some(e => e.win && e.dir === dir), at = win ? [side[0], side[1], 0] : side, node = nodeAt(w, at);
   if (node) return { at, node }; const places = beyond(from, dir, at[2]), want = needed(w, at), fit = want && places.filter(p => want.includes(p)); return { at, node: null, places: !want ? places : fit.length ? fit : want.slice(0, want[0] === 'ruined-keep' || want[0] === 'upper-floor' ? 1 : 2) };
 }
@@ -152,7 +153,7 @@ export function towards(w, id, target, known = n => n.ways) {
   const goal = w.nodes[target], seen = new Set([id]), todo = [[id, []]]; if (!goal || !w.nodes[id]) return null; let best = null;
   while (todo.length) {
     const [at, path] = todo.shift(), n = w.nodes[at];
-    for (const { dir } of known(n)) if (!n.taken.includes(dir)) { const cost = path.length + 1 + apart(stepFrom(n.at, dir), goal.at); if (!best || cost < best.cost) best = { cost, path: [...path, dir] }; }
+    for (const { dir } of known(n)) if (!n.taken.includes(dir)) { const cost = path.length + 1 + apart(past(w, at, dir).at, goal.at); if (!best || cost < best.cost) best = { cost, path: [...path, dir] }; }
     for (const d of n.taken) { const to = past(w, at, d).node; if (to && !seen.has(to.id)) { seen.add(to.id); todo.push([to.id, [...path, d]]); } }
   }
   return best && best.path;
@@ -197,14 +198,14 @@ export const riskAt = n => 1 + 0.15 * Math.abs(n), gainAt = n => 1 + 0.3 * Math.
 const isUnder = n => !!n && !isSurface(n.place);
 
 /* ---- the map's own side ---- */
-const NEW_WAY = { n: 'North passage', s: 'South passage', e: 'East passage', w: 'West passage', up: 'Stairs up', down: 'Stairs down' };
+const NEW_WAY = { n: 'North passage', s: 'South passage', e: 'East passage', w: 'West passage', up: 'Stairs up', down: 'Stairs down', short: 'Passage' };
 /** The ways of a map with their sides. */
-export const waysOf = (m, entries) => cleanEntries(entries).map(e => ({ x: e.x, y: e.y, name: e.name, dir: wayDir(m, e), ...(e.win ? { win: true } : {}) }));
+export const waysOf = (m, entries) => cleanEntries(entries).map(e => ({ x: e.x, y: e.y, name: e.name, dir: wayDir(m, e), ...(e.win ? { win: true } : {}), ...(e.to ? { to: e.to } : {}) }));
 /** Two maps that grew together: this one gets a way on the side `dir` when it has none, on floor that can be walked to, as near that side as there is. Returns the entries (the same list when it had one), or null when there is no floor at all. */
 export function openWay(m, entries, dir) {
   const list = cleanEntries(entries); if (list.some(e => wayDir(m, e) === dir)) return list;
   const from = list[0] || (() => { const i = m.cells.findIndex(c => c === 'o'); return i < 0 ? null : { x: i % m.w, y: Math.floor(i / m.w) }; })(); if (!from) return null;
-  const seen = new Set([from.y * m.w + from.x]), todo = [from], stair = dir === 'up' || dir === 'down'; let best = null;
+  const seen = new Set([from.y * m.w + from.x]), todo = [from], stair = !SIDES.includes(dir); let best = null;
   while (todo.length) {
     const c = todo.shift(), edge = { n: c.y, s: m.h - 1 - c.y, w: c.x, e: m.w - 1 - c.x }, apart = Math.min(99, ...list.map(e => Math.max(Math.abs(e.x - c.x), Math.abs(e.y - c.y))));
     const cost = stair ? -apart : edge[dir] * 10 - Math.min(6, apart);
@@ -217,13 +218,15 @@ export function openWay(m, entries, dir) {
 /** What everybody may see of a place on the world map: its shape as far as the party has seen it, and the ways whose square it has seen. `map` is the published map, never the DM's. */
 export function publicPlace(node, map) {
   const ways = node.ways.filter(e => !e.win && e.x < map.w && e.y < map.h && (node.taken.includes(e.dir) || !['u', 's'].includes(kindAt(map, e.x, e.y))))   // 's': a secret square looks like a wall
-    .map(e => ({ x: e.x, y: e.y, dir: e.dir, ...(node.taken.includes(e.dir) ? { name: e.name, taken: true } : { name: '' }) }));   // what the DM calls a way is told once it has been taken
+    .map(e => ({ x: e.x, y: e.y, dir: e.dir, ...(node.taken.includes(e.dir) ? { name: e.name, taken: true, ...(e.to ? { to: e.to } : {}) } : { name: '' }) }));   // what the DM calls a way is told once it has been taken
   return { id: node.id, place: node.place, name: node.name, at: node.at, enc: encode(map), ways };
 }
-const DIRS = Object.keys(STEP), int = v => Number.isInteger(v) && Math.abs(v) < 1000;
+/** The public place past a way `e` of the public place `p`: next door, or where a passage they have gone comes out. */
+export const placePast = (places, byAt, p, e) => e.dir !== 'short' ? byAt.get(stepFrom(p.at, e.dir).join()) : places[e.to] || Object.values(places).find(q => q.ways.some(x => x.dir === 'short' && x.taken && x.to === p.id));
+const DIRS = Object.keys(OPPOSITE), int = v => Number.isInteger(v) && Math.abs(v) < 1000;
 /** A public place as it comes in an op, checked; null when it is not one. */
 export function cleanPlace(p) {
   if (!p || typeof p !== 'object' || !/^p\d{1,4}$/.test(p.id) || !Array.isArray(p.at) || p.at.length !== 3 || !p.at.every(int) || typeof p.enc !== 'string' || p.enc.length > 8000 || !(p.enc === '' ? p.heard === true || !p.name : p.heard !== true && decode(p.enc))) return null;   // heard: nobody has been there yet (MD-244); no picture and no name: one left long ago (MD-280)
-  const ways = (Array.isArray(p.ways) ? p.ways : []).filter(e => e && DIRS.includes(e.dir) && int(e.x) && int(e.y)).slice(0, 8).map(e => ({ x: e.x, y: e.y, dir: e.dir, name: String(e.name || '').slice(0, 30), ...(e.taken === true ? { taken: true } : {}) }));
+  const ways = (Array.isArray(p.ways) ? p.ways : []).filter(e => e && DIRS.includes(e.dir) && int(e.x) && int(e.y)).slice(0, 8).map(e => ({ x: e.x, y: e.y, dir: e.dir, name: String(e.name || '').slice(0, 30), ...(e.taken === true ? { taken: true, ...(e.dir === 'short' && /^p\d{1,4}$/.test(e.to) ? { to: e.to } : {}) } : {}) }));
   return { id: p.id, place: String(p.place || '').slice(0, 20), name: String(p.name || '').slice(0, 40), at: [...p.at], enc: p.enc, ways: p.heard === true ? [] : ways, ...(p.heard === true ? { heard: true } : {}) };
 }

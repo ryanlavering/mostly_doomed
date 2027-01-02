@@ -37,7 +37,7 @@ export const voteOpen = g => !!(g.flight && g.flight.st === 'ask' && fighting(g)
 export const fleeing = (g, k) => !!(g.flight && g.flight.st === 'flee' && fighting(g) && k[0] === 'c');
 export const gotAway = g => !!(g.flight && g.flight.st === 'gone' && !g.enc);
 export const atWay = (g, k) => { const f = g.flight, p = g.pos[k]; return !!(f && f.at && p && Math.max(Math.abs(p.x - f.at.x), Math.abs(p.y - f.at.y)) <= 1); };
-export const wayWords = at => !at || !at.dir ? '' : at.dir.length > 1 ? `the way ${at.dir}` : `the ${DIR_WORDS[at.dir]}`;
+export const wayWords = at => !at || !at.dir ? '' : at.dir.length > 1 ? `the way ${DIR_WORDS[at.dir]}` : `the ${DIR_WORDS[at.dir]}`;
 export const tallyOf = g => { const v = voters(g).map(k => g.flight.votes[k]); return { flee: v.filter(x => x === 'flee').length, stand: v.filter(x => x === 'stand').length, open: v.filter(x => !x).length }; };
 
 /** The wounded go where their carrier goes; they are laid down when the carrier falls, when they wake or die, or when the fight is over. */

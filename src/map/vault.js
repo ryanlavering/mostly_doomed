@@ -8,14 +8,14 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], dry = k => k === 'o' || k === 
 export const ODDS = { rooms: .4, caves: .25 };
 const SIZES = [[3, 3], [3, 2], [2, 3], [2, 2]];
 
-/** The first secret room of a map: {door: 'x,y', spots: [{x, y}, ...] (its floor, the farthest from the door first)}, or null. `m` = the DM's own map with its doors as they are. */
+/** The floor behind the door 'x,y' that is cut off by it, the farthest from the door first: [{x, y}]; [] when it joins two places one can walk to. */
+export function pocketOf(m, door) {
+  const e = (m.entries || [])[0]; if (!e) return []; const shut = [...new Set([...(m.secret || []), door])], out = reach(m, e.x, e.y, shut), [x, y] = at(door), beside = SIDES.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(c => dry(kindAt(m, c.x, c.y))), in_ = beside.find(c => !out.has(c.y * m.w + c.x));
+  if (!in_ || !beside.some(c => out.has(c.y * m.w + c.x))) return []; return [...reach(m, in_.x, in_.y, shut)].map(i => ({ x: i % m.w, y: Math.floor(i / m.w) })).filter(c => dry(kindAt(m, c.x, c.y))).sort((a, b) => cheb(b, { x, y }) - cheb(a, { x, y }));
+}
+/** The first secret room of a map, not one with a way out of its own (passage.js): {door: 'x,y', spots: [{x, y}, ...] (its floor, the farthest from the door first)}, or null. `m` = the DM's own map with its doors as they are. */
 export function vaultOf(m) {
-  const e = (m.entries || [])[0]; if (!e || !(m.secret || []).length) return null; const out = reach(m, e.x, e.y, m.secret);
-  for (const door of m.secret) {
-    const [x, y] = at(door), beside = SIDES.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(c => dry(kindAt(m, c.x, c.y))), way = beside.find(c => out.has(c.y * m.w + c.x)), in_ = beside.find(c => !out.has(c.y * m.w + c.x)); if (!way || !in_) continue;
-    const spots = [...reach(m, in_.x, in_.y, m.secret)].map(i => ({ x: i % m.w, y: Math.floor(i / m.w) })).filter(c => dry(kindAt(m, c.x, c.y))); if (spots.length) return { door, spots: spots.sort((a, b) => cheb(b, { x, y }) - cheb(a, { x, y })) };
-  }
-  return null;
+  for (const door of m.secret || []) { const spots = pocketOf(m, door); if (spots.length && !(m.entries || []).some(e => spots.some(c => c.x === e.x && c.y === e.y))) return { door, spots }; } return null;
 }
 const LEAST = 4, MOST = 30;
 /** `m` with the only door of a small room hidden, or null when no room has just one: no way in or out of the place may be in it. */

@@ -1,5 +1,5 @@
 /* The mark of a way in or out on the map (owner, 2026-12-23: "clear entry and exit direction"): an arrow off the side it leads to, or steps with an arrow up or down, bigger than a square so that a phone shows it, with the name beside it. Canvas only. */
-const TURN = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2, up: -Math.PI / 2, down: Math.PI / 2 };
+const TURN = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2, up: -Math.PI / 2, down: Math.PI / 2, short: -Math.PI / 4 };
 /** MD-94 (owner, 2026-12-25: "a little heavy handed"): the everyday mark: a soft arrow, or steps with one, filling its own square (owner, 2026-12-28: they were too small), and a name. drawWay is the loud one, for where the party runs or was told to go. */
 export function drawExit(x, e, dir, C, W, H) {
   const B = Math.max(14, C), hold = (v, max) => Math.max(B / 2, Math.min(max - B / 2, v)), cx = hold((e.x + .5) * C, W), cy = hold((e.y + .5) * C, H), stair = dir === 'up' || dir === 'down', low = cy > H / 2;

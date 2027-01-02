@@ -5,7 +5,7 @@ import { fuelCounts } from './lamps.js';
 import { loadWorld, hereIn, nameKnown, shopFor, wayTo, isTrip, tripOdds } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { COLORS } from '../map/tiles.js';
-import { publicPlace, stepFrom, tripRisk } from '../map/world.js';
+import { publicPlace, placePast, tripRisk } from '../map/world.js';
 import { DIR_WORDS, OPPOSITE } from '../map/entries.js';
 import { decode, kindAt } from '../map/grid.js';
 import { PLACES } from '../map/scenetables.js';
@@ -47,12 +47,11 @@ function squeeze(values) { const at = new Map(); let p = 0, last = null; for (co
 export function layout(world, z) {
   const all = Object.values(world.places), byAt = new Map(all.map(p => [p.at.join(), p])), xs = squeeze(all.map(p => p.at[0])), ys = squeeze(all.map(p => p.at[1]));
   const list = all.filter(p => p.at[2] === z), spots = list.map(p => ({ p, x: xs.get(p.at[0]), y: ys.get(p.at[1]) })), lines = [], stubs = [], done = new Set(), pos = new Map(spots.map(s => [s.p.id, s]));
-  const next = (p, dir) => byAt.get(stepFrom(p.at, dir).join());
   for (const s of spots) for (const e of s.p.ways) {
-    const to = next(s.p, e.dir), went = e.taken || (to && to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken));
+    const to = placePast(world.places, byAt, s.p, e), went = e.taken || (to && to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken));
     if (e.dir === 'up' || e.dir === 'down') continue;
-    if (!went) { stubs.push({ x: s.x, y: s.y, dir: e.dir }); continue; }
-    if (!to) continue; const key = [s.p.id, to.id].sort().join(); if (!done.has(key)) { done.add(key); lines.push([s, pos.get(to.id)]); }
+    if (!went) { if (e.dir !== 'short') stubs.push({ x: s.x, y: s.y, dir: e.dir }); continue; }
+    if (!to) continue; const key = [s.p.id, to.id].sort().join(); if (!done.has(key) && pos.has(to.id)) { done.add(key); lines.push([s, pos.get(to.id)]); }
   }
   return { w: Math.max(0, ...xs.values()) + 1, h: Math.max(0, ...ys.values()) + 1, spots, lines, stubs };
 }
@@ -61,7 +60,7 @@ export const floorName = z => z === 0 ? 'Ground' : `${z > 0 ? 'Above' : 'Below'}
 /** The ways of a place in words: [{dir, text, to: id | ''}]. */
 const byAt = world => new Map(Object.values(world.places).map(x => [x.at.join(), x]));
 export function waysText(world, p, by = byAt(world)) {
-  return p.ways.map(e => { const to = by.get(stepFrom(p.at, e.dir).join()), went = to && (e.taken || to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken)), side = DIR_WORDS[e.dir][0].toUpperCase() + DIR_WORDS[e.dir].slice(1); return { dir: e.dir, text: `${side}: ${went ? kindName(to) : 'nobody has gone this way'}`, to: went ? to.id : '' }; });
+  return p.ways.map(e => { const to = placePast(world.places, by, p, e), went = to && (e.taken || to.ways.some(x => x.dir === OPPOSITE[e.dir] && x.taken)), side = DIR_WORDS[e.dir][0].toUpperCase() + DIR_WORDS[e.dir].slice(1); return { dir: e.dir, text: `${side}: ${went ? kindName(to) : 'nobody has gone this way'}`, to: went ? to.id : '' }; });
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const kindName = p => p.heard ? p.name : (PLACES.find(x => x.id === p.place) || {}).name || p.name || 'A place';
