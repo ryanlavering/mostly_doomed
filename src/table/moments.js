@@ -5,6 +5,7 @@ import { picFor, drawPic } from '../map/tokenpic.js';
 import { showSpot } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
 import { moneyOf } from './events.js';
+import { quipOf } from './quips.js';
 
 /** The metal of the coin this event is worth: 'gp', 'sp', ... or ''. */
 export const coinOf = e => (moneyOf(e) || {}).coin || '';
@@ -13,6 +14,11 @@ export function newMoments(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
   const deal = e => /^(buys|sells|pays) /.test(e.w || ''), after = e => e.say && !deal(e) && coinOf(e);
   return { says: fresh.filter(e => e.say).map(e => ({ ...e.say, ...(e.a ? { to: e.a } : {}), ...(deal(e) ? { deal: true } : {}), ...(after(e) ? { coin: after(e) } : {}) })), coins: [...new Map(fresh.filter(e => !after(e)).map(e => { const at = e.say && /^(buys|pays) /.test(e.w || '') ? { x: e.say.x, y: e.say.y } : null; return [at ? `${at.x},${at.y}` : e.a, { key: e.a, metal: coinOf(e), ...(at ? { at } : {}) }]; }).filter(([, c]) => c.metal)).values()] };
+}
+/** What heroes say with the spells they have just cast (owner, 2027-01-01), for those on the map: soft, so the fight goes on meanwhile. `nameOf(key)` is who speaks. */
+export function newQuips(events, last, pos, nameOf) {
+  const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
+  return fresh.filter(e => e.k === 'spell' && String(e.a)[0] === 'c' && pos[e.a]).map(e => ({ x: pos[e.a].x, y: pos[e.a].y, by: nameOf(e.a), t: quipOf(e.w, e.id), to: e.a, soft: true, quip: true })).filter(s => s.t);
 }
 /** How long a bubble stays: a while to notice it, and so much for each letter (owner, 2026-12-30). MD-218: `k` = the game's speed (waitK): a quick game does not stand still for words. */
 export const sayMs = (s, k = 1) => Math.max(600, Math.round((s ? 2600 + 55 * s.length : 1800) * k));
@@ -23,8 +29,8 @@ const layerNow = () => { const cv = document.querySelector('#tabledrawer canvas[
 export function showMoments(t, g) {
   const r = String((t.meta && t.meta.roomId) || ''), ev = g.events || []; if (kept.room !== r) { kept.room = r; kept.last = null; kept.map = ''; }
   kept.k = waitK(g); const place = (g.map || {}).label || ''; if (kept.map !== place) { kept.map = place; hush(); }   // elsewhere now
-  const { says, coins } = newMoments(ev, kept.last); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
-  says.forEach(s => coming.push(s.to)); const map = g.map, arrived = s => { const i = coming.indexOf(s.to); if (i >= 0) coming.splice(i, 1); }, later = (key, f, first = () => {}) => after(key ? newsIn(t, g, key) : 0, () => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); });
+  const { says, coins } = newMoments(ev, kept.last); says.push(...newQuips(ev, kept.last, g.pos || {}, k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card.name || '').split(' ')[0])); kept.last = ev.length ? ev[ev.length - 1].id : ''; if (!says.length && !coins.length) return;
+  says.forEach(s => { if (!s.quip) coming.push(s.to); }); const map = g.map, arrived = s => { if (s.quip) return; const i = coming.indexOf(s.to); if (i >= 0) coming.splice(i, 1); }, later = (key, f, first = () => {}) => after(key ? newsIn(t, g, key) : 0, () => { first(); if (t.view().game.map === map || (t.view().game.map || {}).label === (map || {}).label) f(); });
   requestAnimationFrame(() => requestAnimationFrame(() => { says.forEach(s => { const n = s.soft ? 0 : 1; due += n; later(s.to, () => (s.deal ? inTurn : now => now())(() => speak({ ...s, there: seenAt(t.view().game, s), ...(s.coin ? { toss: () => toss({ key: s.to, metal: s.coin }, t.view().game.pos[s.to]) } : {}) })), () => { due -= n; if (!s.deal) arrived(s); else setTimeout(() => arrived(s), Math.max(500, 1200 * (kept.k || 1))); }); }); coins.forEach(c => later(c.key, () => toss(c, c.at || t.view().game.pos[c.key]))); }));   // after the board has been redrawn
 }
 /** A deal: the coin first, then the trader's word, so that the one does not cover the other. */
@@ -46,18 +52,21 @@ const line = []; let now = null;
 const MOST = 6;
 const coming = [];   // whose words are on their way, held up or not
 let due = 0;   // on its way: the walker is not there yet
-/* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty. */
-export const talking = () => (!!now && !now.s.soft) || line.length > 0 || due > 0;
-setSpeaking(() => !!now || line.length > 0 || due > 0);
+/* MD-218, MD-219: a `soft` one (only what anybody sees there) holds nobody up while it is alone; with another behind it, both get their time, and play waits until the line is empty.
+   What a hero says with a spell (`quip`) never holds anybody, whoever else is waiting to speak. */
+export const talking = () => (!!now && !now.s.soft) || line.some(s => !s.quip) || due > 0;
+setSpeaking(() => (!!now && !now.s.quip) || line.some(s => !s.quip) || due > 0);
 /** MD-224 (owner, 2026-12-30): who has to stay where they are: whoever looks at something and has not heard yet what it is, and whoever the words on the map (now, or still to come) belong to, until they are gone. The others may walk. A Set of keys. */
 export function readers(t) {
   const g = t.view().game, ev = g.events || [], here = kept.room === String((t.meta && t.meta.roomId) || '') && kept.last !== null, at = here ? ev.findIndex(e => e.id === kept.last) : -1;
-  return new Set([...(g.feats || []).map(f => f.ask && f.ask.key), now && now.s.to, ...line.map(s => s.to), ...coming, ...(at < 0 && !(here && kept.last === '') ? [] : ev.slice(at + 1).filter(e => e.say).map(e => e.a))].filter(Boolean));
+  return new Set([...(g.feats || []).map(f => f.ask && f.ask.key), now && !now.s.quip && now.s.to, ...line.filter(s => !s.quip).map(s => s.to), ...coming, ...(at < 0 && !(here && kept.last === '') ? [] : ev.slice(at + 1).filter(e => e.say).map(e => e.a))].filter(Boolean));
 }
 const hush = () => { line.length = 0; if (now) now.end(true); };
 function speak(s) {
   if (s.deal) { for (let i = line.length; i--;) if (line[i].x === s.x && line[i].y === s.y) line.splice(i, 1); if (now && now.s.x === s.x && now.s.y === s.y) { line.unshift(s); now.end(); return; } }
-  line.push(s); if (line.length > MOST) line.shift(); if (!now) next();
+  if (s.quip) for (let i = line.length; i--;) if (line[i].quip) line.splice(i, 1);   // the latest one only: by then the fight is further on
+  line.push(s); if (!s.quip && now && now.s.quip) { now.end(); return; }   // news goes before a phrase
+  if (line.length > MOST) line.shift(); if (!now) next();
 }
 /** MD-222 (owner, 2026-12-30): the words are gone, a beat, then the coin is tossed; play and the next words wait until it is down. */
 function pay(s) {
@@ -79,9 +88,9 @@ function bubble(s) {
   d.prepend(ring, b);
   me.end = gone => { if (now !== me) return; now = null; clearTimeout(left); clearInterval(again); d.remove(); if (s.toss && !gone) pay(s); else next(); };
   b.addEventListener('click', e => { e.stopPropagation(); me.end(); });
-  d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = (s.y + .5) / L.h * 100 + '%'; L.l.append(d); showSpot(s.x, s.y);
+  d.style.left = (s.x + .5) / L.w * 100 + '%'; d.style.top = (s.y + .5) / L.h * 100 + '%'; L.l.append(d); if (!s.quip) showSpot(s.x, s.y);
   settle(d, L); d.classList.add('on'); again = setInterval(() => { if (d.isConnected) settle(d, L); }, 450);   // the map may move or be zoomed under it
-  left = setTimeout(() => me.end(), sayMs(s.t, kept.k));
+  left = setTimeout(() => me.end(), sayMs(s.t, kept.k) * (s.quip ? .6 : 1));
 }
 const FACE = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" class="rim"/><circle cx="20" cy="20" r="15" class="in"/>', SKULL = FACE + '<path class="cut" d="M20 9c-6 0-9.500 4-9.500 9 0 3.500 1.700 5.500 3.500 6.700V29h12v-4.300c1.800-1.200 3.500-3.200 3.500-6.700 0-5-3.500-9-9.500-9z"/><circle cx="16" cy="19" r="2.400" class="in"/><circle cx="24" cy="19" r="2.400" class="in"/></svg>', STAR = FACE + '<path class="cut" d="M20 9l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L20 25.900l-6.800 4 1.700-7.700L9 17l7.800-.8z"/></svg>';
 /** Over the purse, or the trader's name when they are paid, if the shop is open (it covers the map on a phone); else over whoever gets it on the map. */

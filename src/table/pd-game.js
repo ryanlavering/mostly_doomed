@@ -20,6 +20,7 @@ import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps, landed } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
 import { reduceOffturn, mayReact } from './offturn.js';
+import { reduceRebuke } from './rebuke.js';
 import { runGut, reduceGut, gutOf } from './gullet.js';   // MD-186
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
@@ -168,6 +169,7 @@ export const game = {
     if (tr !== undefined) return tr;
     const gt = reduceGut(g, op, g.dm || ctx.host, owns); if (gt !== undefined) return gt;   // MD-186
     const ot = reduceOffturn(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (ot !== undefined) return ot;   // MD-181, MD-182
+    const rb = reduceRebuke(g, op, {dm: g.dm || ctx.host, owns}); if (rb !== undefined) return rb;   // MD-293
     const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf, use: freshUse});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;
     const sc = reduceSpells(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // PD-413: casting
@@ -452,6 +454,7 @@ export const game = {
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);
         if (!o || !(a === dm || owns(g, a, o.reactor))) return g;
+        if (o.spell && d.take) { const nm = k => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2), lv = Number.isInteger(d.level) && d.level >= 1 && d.level <= 9 ? d.level : 1; g = tell(g, `${nm(o.reactor)} answers ${nm(o.mover)} with ${o.spell}.`, {k: 'spell', a: o.reactor, t: o.mover, w: o.spell, x: d.innate === true ? 'reaction' : `reaction, level ${lv} slot`}); }   // MD-293
         return {...g, oa: g.oa.filter(x => x.id !== d.id), reacted: d.take ? {...g.reacted, [o.reactor]: roundOf(g)} : g.reacted};
       }
       case 'g/act': {

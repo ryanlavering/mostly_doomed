@@ -34,6 +34,7 @@ import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isMend, mendTargets } from './mend.js';
 import { kindOf as kindSeen } from './spells.js';
 import { layLegend } from './castrun.js';
+import { takeRebuke } from './rebukerun.js';
 import { regain } from './breath.js';
 import { tickHolds } from './foecast.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
@@ -59,6 +60,7 @@ export {
 /** The reactor's opportunity attack, made where the mover was when it left the reach (so cover counts from there; run 13): rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
 export function takeOA(t, g, o, pd, opts = {}) {
   if (g.halt && t.view().me !== (g.dm || t.view().host)) { t.submit('g/react', { id: o.id, take: true }); return true; }   // paused: refused, and said so; nothing is rolled
+  if (o.spell) return takeRebuke(t, o, pd, opts.rng);   // MD-293
   let done = false;
   try { const at = pd && oaAttack(g, o.reactor, pd, o.mover); if (at && g.pos[o.mover]) { const then = o.at ? { ...g, pos: { ...g.pos, [o.mover]: { ...g.pos[o.mover], ...o.at } } } : g; playTurn(t, then, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key, at }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
   t.submit('g/react', { id: o.id, take: true });

@@ -82,7 +82,7 @@ export function meOf(g, key, pd) {
   // MD-52: the form a druid would take: one that hits at least as well as the druid does, or any when the druid is half down
   const beast = powers.some(p => p.kind === 'shape' && p.left > 0) ? (pd.formsOf(cid) || [])[0] : null, better = beast && (hpCur <= hpMax / 2 || beast.atk[0].toHit >= Math.max(0, ...at.filter(a => !a.slot).map(a => a.bonus || 0)));
   // MD-220: a fight that goes well by day: slots are dearer, and the last third is for a worse one (healing never waits)
-  const thrift = thriftOf(g, foePoints(pd)), frugal = thrift > 1 && !!pd.worn && pd.worn(cid).slots <= .34;
+  const worn = pd.worn ? pd.worn(cid) : { slots: 1 }, thrift = worn.pact ? .5 : thriftOf(g, foePoints(pd)), frugal = thrift > 1 && worn.slots <= .34;   // MD-293: a Warlock's slots are back after the next short rest: spent freely
   const boon = !frugal && hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
   // MD-203: spells for the bonus action: who heals keeps a slot back for it
   const spirits = !frugal && (!SUPPORT.test(cls) || (hf.kind === 'slot' && hf.left > 1)) ? (pd.spellsOf ? pd.spellsOf(cid) || [] : []).find(s => s.around && s.time === 'action' && !s.ends && s.slots.length) : null;   // MD-235

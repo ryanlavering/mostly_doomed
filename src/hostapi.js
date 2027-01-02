@@ -5,7 +5,7 @@ import { betterGear, gearWords } from './gear.js';
 import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext, lessOne, usedUp } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
-import { spellsOf as spellsReady } from './spellcast.js';
+import { spellsOf as spellsReady, rebukeOf } from './spellcast.js';
 import { OWN_ID, loadOwn, mergeOwn } from './monsters.js';
 import { poolsOf, spentOf, wornOf } from './resources.js';
 import { rowHp } from './dmkit.js';
@@ -82,6 +82,8 @@ pd.unshape=cid=>{ const c=ops().find(cid); if(!c||!c.form) return false; const o
 pd.usePower=(cid,id,n=1)=>{ const p=pd.powersOf(cid).find(x=>x.id===id); if(!p||p.left<n||n<1) return {ok:false}; const r=ops().setPoolUsed(cid,id,p.max-p.left+n); if(!r.ok) return r; if(p.kind==='rage') ops().edit(cid,{active:{...(ops().find(cid).active||{}),rage:true}}); save(); pd.refreshSheet(); return {ok:true}; };
 pd.endPower=(cid,id)=>{ const c=ops().find(cid); if(!c||!c.active||!c.active[id]) return; const a={...c.active}; delete a[id]; ops().edit(cid,{active:a}); save(); pd.refreshSheet(); };
 pd.castNow=(cid,id,at)=>{ const s=pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(s.acts){ if(s.level){ const r=ops().castSpell(cid,s.level,s.name,lv); if(!r||r.none) return {ok:false,error:`${s.name} could not be cast.`}; save(); pd.refreshSheet(); } }   /* MD-141: from the rules' own list, not from a pack */ else if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; pd.dropUndo(); return {ok:true,level:lv}; };
+pd.rebukeOf=cid=>{ const c=ops().find(cid); return c?rebukeOf(c,packRef(),poolsOf(c)):null; };   // MD-293
+pd.castRebuke=cid=>{ const s=pd.rebukeOf(cid); if(!s||!castFromList(cid,s.id,'Hellish Rebuke',{at:s.innate?undefined:s.level,table:true})) return null; pd.dropUndo(); return s; };
 pd.castHeal=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
 pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
 const potionOf=cid=>{ const c=ops().find(cid); return c&&!c.form&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };

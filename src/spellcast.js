@@ -47,5 +47,17 @@ export function spellsOf(ch, ref, pools = []) {
   }
   return out;
 }
+/** MD-293: Hellish Rebuke as this character can cast it now: {id, level, dc, dmg, innate?}, or null. A tiefling's own use goes before a slot; of the slots the lowest. */
+export function rebukeOf(ch, ref, pools = []) {
+  if (!ch || ch.form || (ch.hp && ch.hp.cur !== undefined && ch.hp.cur <= 0) || !ref || !ref.spell || (SHEETS[rulesOf(ch)] || {}).spells) return null;
+  const sp = ref.spell('Hellish Rebuke'), rows = sp ? sheetRolls(ch, ref) : [], left = slotsLeft(ch), uc = sp && upcastOf(sp), out = [];
+  for (const e of sp ? listedSpells(ch) : []) {
+    if (!/^hellish rebuke$/i.test(e.name) || !(e.mode === 'known' || e.mode === 'always' || e.prepared || e.innate)) continue;
+    const dc = rows.find(r => r.key === 'sdc:' + e.id), dmg = rows.find(r => r.key === 'sdmg:' + e.id), die = dmg && dmg.terms && dmg.terms[0]; if (!dc || !die) continue;
+    if (e.innate) { if ((pools.find(p => p.id === e.innate.pool) || {}).left > 0) out.unshift({ id: e.id, level: e.innate.level, innate: true, dc: dc.dc, dmg: `${die.count}d${die.sides}` }); continue; }
+    const level = left.findIndex(n => n > 0) + 1; if (level) out.push({ id: e.id, level, dc: dc.dc, dmg: `${die.count + (uc ? uc.n * (level - 1) : 0)}d${die.sides}` });
+  }
+  return out[0] || null;
+}
 /** The casting modifier for a healing spell the sheet has no healing row for (Healing Word): from the DC of any spell row, else worked out as the sheet does. */
 const wordMod = (rows, ch, sp) => { const any = rows.find(r => /^s(atk|dc|heal):/.test(r.key)), ab = (castingAbility(ch) || {}).ab || (any && any.ability) || 'wis', life = ch.subclass && /life/i.test(String(ch.subclass)) && sp.level ? 2 + sp.level : 0; return modOf(ch, ab) + life; };

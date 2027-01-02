@@ -71,6 +71,7 @@ import { sheetId, openSheet, pushSheet, homeSheets } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
+import { tickRebuke } from './rebukerun.js';   // MD-293
 import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
 import { tickGuestClock } from './guestclock.js';
 import { tickDoor, doorCard, doorOn } from './door.js';
@@ -236,9 +237,10 @@ function renderGame({ table: t, view, $ }) {
     const mineKey = k => inHand(g, me, k);
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const oaWith = (k, mover) => { try { const a = pd() && (isDM || mineKey(k)) && oaAttack(g, k, pd(), mover); return a && a.label ? String(a.label).replace(/\s*\(.*\)$/, '').slice(0, 20) : ''; } catch { return ''; } };   // says what will be rolled
+    const rebukeCost = (P, o) => { const r = P && P.rebukeOf && P.rebukeOf(o.reactor.slice(2)); return r ? $('small', {}, r.innate ? 'once per long rest' : `level ${r.level} slot`) : null; };
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
-    if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', Object.assign({ class: 'prow', 'data-qk': 'oa:' + o.id }, isDM && elsewhere(g, me, o.reactor) ? { 'data-status': '' } : {}), $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`, isDM && elsewhere(g, me, o.reactor) ? $('div', { class: 'st' }, `${nameOf((entryOf(g, o.reactor) || [])[0])} decides`) : null),
-      isDM && elsewhere(g, me, o.reactor) ? null : $('button', { class: 'small primary', 'aria-label': `Strike${oaWith(o.reactor, o.mover) ? ` with ${oaWith(o.reactor, o.mover)}` : ''}`, onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
+    if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, mine.some(o => o.spell) ? 'Reactions' : 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', Object.assign({ class: 'prow', 'data-qk': 'oa:' + o.id }, isDM && elsewhere(g, me, o.reactor) ? { 'data-status': '' } : {}), $('div', { class: 'nm' }, o.spell ? `${nameKey(o.reactor)} can answer ${nameKey(o.mover)} with ${o.spell}` : `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`, isDM && elsewhere(g, me, o.reactor) ? $('div', { class: 'st' }, `${nameOf((entryOf(g, o.reactor) || [])[0])} decides`) : null),
+      isDM && elsewhere(g, me, o.reactor) ? null : o.spell ? $('button', { class: 'small primary', 'aria-label': `Cast ${o.spell}`, onclick: () => takeOA(t, g, o, pd(), { own: true }) }, 'Cast', rebukeCost(pd(), o)) : $('button', { class: 'small primary', 'aria-label': `Strike${oaWith(o.reactor, o.mover) ? ` with ${oaWith(o.reactor, o.mover)}` : ''}`, onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
         if (!takeOA(t, g, o, pd(), { own: true, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, 'Strike', oaWith(o.reactor, o.mover) ? $('small', {}, oaWith(o.reactor, o.mover)) : null),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Let it go'))))); }
   if (isDM && !g.halt) B.needs.push(...legendCards({ t, g, pd: pd(), state: last.bots, $, opts: { own: true, say: (n, own, ev) => { mapNote(n); if (g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } }));
@@ -457,6 +459,7 @@ function tick() {
   tickFlight(table, table.view().game, me, dm === me);   // MD-53
   if (dm === me && !waits(table) && tickCreep(table, table.view().game)) asked = true;   // MD-171: heard or not, before they go on
   tickHits(table, g, dm === me, pd());   // P17-1
+  tickRebuke(table, table.view().game, me, dm === me, pd());   // MD-293
   if (dm === me) tickCalls(table, table.view().game);   // MD-129: a guest's order is weighed before the bots act on it
   tickBots(table, asked ? table.view().game : g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: soloNow() || !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOver(table, table.view().game, soloNow());

@@ -72,6 +72,8 @@ export const HOST_MEMBERS = {
   shape:           { group: 'characters', doc: 'Put a character into one of its beast forms, by name; false when it cannot.' },
   unshape:         { group: 'characters', doc: 'Give a character its own shape back.' },
   endPower:        { group: 'rules',      doc: 'Switch a class feature that lasts (a rage) off on the sheet.' },
+  rebukeOf:        { group: 'rules',      doc: 'Hellish Rebuke as a character can cast it now: {id, level, dc, dmg, innate?}, or null (MD-293).' },
+  castRebuke:      { group: 'rules',      doc: 'Cast it: spends the innate use or the slot; returns the same, or null.' },
   castNow:         { group: 'rules',      doc: 'Cast a spell from the list by id, with a slot of the given level: spends the slot or innate use, sets concentration, logs it; returns {ok, level} or {ok: false, error}.' },
   castHeal:        { group: 'rules',      doc: 'Spend a level-1 slot on Cure Wounds; returns {ok, level}.' },
   castWord:        { group: 'rules',      doc: 'Spend a level-1 slot on Healing Word; returns {ok, level}.' },
