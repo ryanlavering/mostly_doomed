@@ -13,7 +13,9 @@ export function canRebuke(g, key, by, ev) {
   return mayReact(g, key) && !(g.enc.down || {})[by] && !condsIn(g, key).includes('blinded') && !condsIn(g, by).includes('invisible') && stanceOf(g, by).hide === undefined && gap(a, b, distOf(g)) <= FAR && (!g.map || clear(g.map, a, b, distOf(g)));
 }
 export function reduceRebuke(g, op, h) {   // h: {dm, owns}
-  if (op.k !== 'g/rebuke') return undefined;
+  switch (op.k) { case 'g/rebuke': return offerOf(g, op, h); default: return undefined; }
+}
+function offerOf(g, op, h) {
   const d = op.d && typeof op.d === 'object' ? op.d : {}, tid = tidOf(g); if (typeof d.key !== 'string' || typeof d.by !== 'string' || !(op.a === h.dm || h.owns(g, op.a, d.key)) || !canRebuke(g, d.key, d.by, d.ev) || (g.oa || []).some(o => o.spell && o.reactor === d.key && o.tid === tid)) return g;
   return { ...g, oa: [...(g.oa || []).filter(o => o.tid === tid), { id: `${op.a}:${op.s}:${d.key}`, reactor: d.key, mover: d.by, tid, spell: REBUKE }].slice(-20) };
 }
