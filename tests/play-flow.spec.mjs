@@ -225,7 +225,7 @@ test('with friends at the table: New game keeps them; a player changes only thei
   await expect(member(b, 'Thorn')).toContainText('You'); await expect(member(b, 'Thorn').getByRole('button', { name: 'Remove' })).toBeDisabled();
   await look(b, 'party-player', '.pscreen, .shead', [[390, 780]]);
   await party(page).getByRole('button', { name: 'Fill the empty places' }).click(); await count(page, 4);
-  await expect(member(page, 'Thorn')).toContainText('Ben'); await expect(member(page, 'Thorn').getByRole('button', { name: 'Swap' })).toBeDisabled(); await expect(member(page, 'Thorn')).toContainText('Ben changes it');
+  await expect(member(page, 'Thorn')).toContainText('Ben'); await expect(member(page, 'Thorn').getByRole('button', { name: 'Swap' })).toBeDisabled(); await expect(member(page, 'Thorn')).toContainText('only Ben can change them');
   await toScene(page); await begin(page);
   await toStart(page); await startScreen(page).getByRole('button', { name: /New game/ }).click(); await expect(over(page)).toContainText('At the table: Ben.');
   await over(page).getByRole('button', { name: 'End it and start new' }).click(); await over(page).getByRole('button', { name: 'Continue' }).click();

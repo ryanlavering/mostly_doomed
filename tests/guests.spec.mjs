@@ -302,7 +302,7 @@ test('a pause stops the clock; the person at the table gives the hero back from 
 test('a brought character is waited for twice, then not until its guest acts; the hero of one who only asks gets the DM\'s answer at once', async ({ app, page, context }) => {
   test.setTimeout(180000); await ownTable(app, page, { bots: 1 });
   const b = await guest(page, context, { mine: 'Thorn' });
-  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === 'Thorn'));
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === 'Thorn' && /-at-/.test(c.card.cid)));   // MD-258: a copy of Thorn
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.card.name === 'Thorn').card.cid);
   await limit(page, 5000); await startFight(page); await harmless(page);
   await myTurn(page, cid); await turnOver(page, cid); await myTurn(page, cid); await turnOver(page, cid);
