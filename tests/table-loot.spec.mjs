@@ -10,7 +10,7 @@ import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 
 test('@quick MD-26: prizes grow with the level and the danger; a small one is worth less; every one becomes coins or an item', () => {
   const gold = o => +/(\d+) gp/.exec(prizeOf('coins', o))[1], at = l => [l, l, l, l]; expect(gold({})).toBe(40); expect(richness([1, 1, 1, 1])).toBe(1);
-  const byLevel = [1, 3, 5, 8, 12, 20].map(l => gold({ levels: at(l) })); expect(byLevel).toEqual([...byLevel].sort((a, b) => a - b)); expect(new Set(byLevel).size).toBe(6); expect(byLevel.at(-1)).toBeGreaterThan(1500);
+  const byLevel = [1, 3, 5, 8, 12, 20].map(l => gold({ levels: at(l) })); expect(byLevel).toEqual([...byLevel].sort((a, b) => a - b)); expect(new Set(byLevel).size).toBe(6); expect(byLevel.at(-1)).toBe(800);
   const byDanger = Object.values(TOUGH).map(tough => gold({ tough })); expect(new Set(byDanger).size).toBe(5); expect(byDanger).toEqual([...byDanger].sort((a, b) => a - b)); expect(gold({ levels: [1, 1, 3, 3] })).toBe(gold({ levels: at(2) }));
   expect(prizeOf('potion', { levels: at(4) })).toBe('a potion of healing'); expect(prizeOf('potion', { levels: at(5) })).toBe('a potion of greater healing'); expect(prizeOf('dagger', { levels: at(6) })).toBe('a +1 dagger'); expect([3, 97, 123, 512, 2345].map(round)).toEqual([5, 95, 120, 500, 2300]);
   for (const l of [1, 5, 11, 20]) for (const id of KINDS) for (const tough of Object.values(TOUGH)) { const o = { levels: at(l), tough }, big = prizeOf(id, o), small = prizeOf(id, { ...o, less: true }); expect(small, `${id} at ${l}`).not.toBe(big); for (const w of [big, small]) { expect(w.length).toBeLessThanOrEqual(60); const p = parseLoot(w); expect(p.coin ? p.n > 0 : !!p.item.name, w).toBe(true); } }

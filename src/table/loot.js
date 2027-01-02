@@ -1,6 +1,7 @@
 /* Taken loot reaches the sheet (run 10 friction 024: "Thessaly took 2 potions of healing" and no sheet had a potion). The g/take op leaves a g.fx entry (kind 'item') for the taker; the device that holds that sheet
    turns the reward's words into an item or coins here, once. What was added is remembered on that device, so a rewind to before the find takes it out again (the reward is back on the map). */
 import { isMine } from './owners.js';
+import { houseRule } from './allow.js';
 import { later } from './later.js';
 import { keyLevel, keyNote } from './keys.js';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -37,11 +38,19 @@ function tickGear(t, g, mine, me, isDM, pd) {
   for (const x of all) { if (!x.gear || !mine.has(x.cid)) continue; const c = cardOf(g, x.cid); delete x.gear; store(t, all); if (!c || !c.bot || !((c.seat && isDM) || isMine(g, me, c))) continue;
     const w = pd.gearUp(x.cid, x.item); if (w) { const text = `${c.card.name} ${w}.`; t.submit('g/elog', { text, ...(isDM ? {} : { key: 'c:' + x.cid }) }); if (pd.refreshSheet) pd.refreshSheet(); } }
 }
+/** MD-288: what is used up goes, and a bot leaves behind what it cannot carry; asked once for each pack on a page, and after each find. */
+const tidied = new Set();
+function tidy(t, g, c, pd) {
+  if (typeof pd.tidyPack !== 'function') return; const l = pd.tidyPack(c.card.cid, !!c.bot && houseRule(g, 'load') === 'str'); if (!l.length) return;
+  const n = [...new Set(l)], some = n.slice(0, 3), more = l.length - l.filter(x => some.includes(x)).length, names = some.map(x => { const k = l.filter(y => y === x).length; return k > 1 ? `${x} (${k})` : x; });
+  t.submit('g/elog', { text: `${c.card.name} cannot carry it all and leaves ${more ? `${names.join(', ')} and ${more} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} behind.`, ...(c.seat ? {} : { key: 'c:' + c.card.cid }) });
+}
 /** Every device's poll: loot for a character whose sheet is here goes onto the sheet. No tap: the take was the tap. */
 export function tickLoot(t, g, me, isDM, pd) {
   if (!pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
   const mine = new Set(pd.charOps.list().map(c => c.id));
   tickGear(t, g, mine, me, isDM, pd);
+  if (!g.enc || g.enc.phase === 'free') for (const c of Object.values(g.cards)) { const id = ((t.meta && t.meta.roomId) || 'x') + '|' + c.card.cid; if (c.away || tidied.has(id) || !mine.has(c.card.cid) || !((c.seat && isDM) || isMine(g, me, c))) continue; tidied.add(id); tidy(t, g, c, pd); }
   for (const f of g.fx || []) {
     if (f.kind !== 'item') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
@@ -53,6 +62,7 @@ export function tickLoot(t, g, me, isDM, pd) {
       const r = l.item ? pd.charOps.addItem(to, l.item) : pd.charOps.coin(cid, l.coin, l.n);
       if (r && r.ok && to !== cid) t.submit('g/elog', { text: `${en.card.name} hands ${l.item.name} to ${cardOf(g, to).card.name}.` });
       if (r && r.ok) store(t, [...load(t), { at: later(), cid: to, ...(gear ? { gear: 1 } : {}), ...(l.item ? { item: r.item.id } : { coin: l.coin, n: l.n }) }]);
+      if (r && r.ok && l.item) { const c = cardOf(g, to); if (c && c.bot) tidy(t, g, c, pd); }
       pd.save(); if (pd.refreshSheet) pd.refreshSheet();
     } catch (e) { console.warn('loot', e); }
   }

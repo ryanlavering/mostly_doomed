@@ -1,6 +1,8 @@
 // D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
 import { stockOf, BED } from './wares.js';
 import { shopping } from '../shopping.js';
+import { worthOf, loadOf } from './goods.js';
+import { listName } from '../../selling.js';
 import { powersOf } from './powers.js';
 import { formsFor, attackWords } from './shape.js';
 import { nerveOf, heedOf } from './nerve.js';
@@ -97,4 +99,6 @@ function head(c, ref) {
     advice: advice(c, ref),
   };
 }
-export default { shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+/** MD-288: {has, most, of(item)} in pounds. */
+function load(c, ref) { const std = n => { const l = listName(n).toLowerCase(); return ref && ref.shop ? ref.shop(l, 40).find(w => w.name.toLowerCase() === l) || null : null; }; return loadOf(c, Number((c.stats || {}).str) || 10, std); }
+export default { load, worth: worthOf, shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

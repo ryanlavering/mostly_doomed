@@ -9,10 +9,12 @@ export const dearest = level => 100 * ([75, 100, 200, 400, 750, 1500][Math.max(1
 export function stockOf(kind, level, rng, shop) {
   const cap = dearest(level), left = l => [...l], some = (list, n) => { const from = left(list).map(shop).filter(w => w && w.cp <= cap), out = []; while (out.length < n && from.length) out.push(from.splice(Math.floor(rng() * from.length), 1)[0]); return out; };
   const many = (w, lo, hi) => w && { name: w.name, type: w.type, cp: w.cp, q: lo + Math.floor(rng() * (hi - lo + 1)) }, by = l => l.filter(Boolean).sort((a, b) => a.cp - b.cp || a.name.localeCompare(b.name));
+  const tier = level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0, any = l => l[Math.floor(rng() * l.length)], magic = () => tier ? [shop(`+${tier} ${any(ARMS)}`), shop(any([`+${tier} Shield`, `+${Math.max(1, tier - 1)} ${any(ARMOR)}`]))].map(w => many(w, 1, 1)) : [];   // MD-288: something to spend it on
+  const cures = [[5, 'greater'], [11, 'superior'], [17, 'supreme']].filter(([from]) => level >= from).map(([, n]) => many(shop(`Potion of ${n} healing`), 2, 4));
   switch (kind) {
-    case 'arms': return [...by(some(ARMS, 5).map(w => many(w, 1, 2))), ...by([...some(ARMOR, 3), shop('Shield')].map(w => many(w, 1, 1)))];
+    case 'arms': return [...by(some(ARMS, tier ? 4 : 5).map(w => many(w, 1, 2))), ...by([...some(ARMOR, 3), shop('Shield')].map(w => many(w, 1, 1))), ...by(magic())];
     case 'goods': { const l = some(GOODS, 8).map(w => many(w, 1, 5)), t = shop('Torch'), has = l.find(w => w.name === 'Torch'); if (has) has.q = Math.max(has.q, 6); else if (t) l.push({ name: t.name, type: t.type, cp: t.cp, q: 6 }); return by(l); }   // MD-108: a merchant always has torches
-    case 'healer': return [many(shop('Potion of healing'), 2, 2 + Math.min(3, Math.ceil(level / 2))), ...by(CURES.map(shop).map(w => many(w, 1, 3)))].filter(Boolean);
+    case 'healer': return [many(shop('Potion of healing'), 2, 2 + Math.min(3, Math.ceil(level / 2))), ...cures, ...by(CURES.map(shop).map(w => many(w, 1, 3)))].filter(Boolean);
     case 'inn': return by(INN.map(shop).map(w => many(w, 3, 8)));
     default: return [];
   }

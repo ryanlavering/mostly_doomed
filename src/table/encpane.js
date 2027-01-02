@@ -1,5 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
-import { houseRule } from './allow.js';
+import { coinK, houseRule } from './allow.js';
 import { floorsOff, fallTo } from './journey.js';
 import { riskAt, gainAt } from '../map/world.js';
 import { guestly } from './owners.js';
@@ -146,7 +146,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
     const fact = factScene(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], fight: false, full: !!clue, pd }); if (fact.feat) folk.push(fact.feat);
     const asks = questScene(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], fight: false, levels: lv, rng }); folk.push(...asks);
     const again = comesBack(t, g, { map: real || map, taken: [...Object.values(g.pos), ...folk], levels: lv, rng }, fact); if (again) folk.push(again);
-    const v = secretRoom(t, g, folk, { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, rng, [clue, old, fact.feat, again, ...asks]);
+    const v = secretRoom(t, g, folk, { coin: rulesetOfTable(g).reward.COIN * coinK(g), levels: lv, tough: toughNow() }, rng, [clue, old, fact.feat, again, ...asks]);
     const herd = herdHere(g, { map: real || map, place, taken: [...Object.values(g.pos), ...v.feats, ...v.loot], near: start, rng, stop, n: v.feats.length });
     hideInScene(t, { feats: [...v.feats, ...herd], ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody to fight here. About: ${inWords([...folk, ...herd]).join('; ')}.${v.note}`;
   }
@@ -164,7 +164,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push(rowOf(m, name, houseRule(g, 'mhp') === 'roll')); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, best = hard ? { ...rich, tough: rich.tough * 2, more: true } : rich, what = laid ? prizeOf(entryFor('prize', scene).id, best) : anyPrize(rich, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { coin: rulesetOfTable(g).reward.COIN * coinK(g), levels: lv, tough: toughNow() * gainAt(off), deep: off, ...(boss.length ? { more: true } : {}) }, best = hard ? { ...rich, tough: rich.tough * 2, more: true } : rich, what = laid ? prizeOf(entryFor('prize', scene).id, best) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   if (r && hard) {   // MD-170: a second one beside it, of another kind
     const at = place(map, [{}], start, rng, { taken: used.concat([r], laid.npc ? [laid.npc] : []), near: r })[0], kinds = KINDS.filter(k => k !== entryFor('prize', scene).id);
@@ -200,7 +200,7 @@ const herdHere = (g, { n, place, ...o }) => beastsOn(g) && featsOn(g) ? herdFor(
 function settleIn(t, g, pd, { map, scene, laid, lv, start, taken, tale, fact, rng }) {
   const by = folkBy(g, pd, lv, rng), folk = patronsFor({ picks: laid.picks, spots: laid.spots, rng, newName: by.newName }), used = [...taken, ...folk], inn = innFor({ map, taken: used, near: start, ...by });
   recent.push(...new Set(laid.picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6)); const told = [tale.feat, fact.feat].filter(Boolean); told.push(...questScene(t, g, { map, taken: [...used, ...inn, ...told], fight: false, levels: lv, rng })); { const again = comesBack(t, g, { map, taken: [...used, ...inn, ...told], levels: lv, rng }, fact); if (again) told.push(again); } used.push(...told);
-  const rich = { coin: rulesetOfTable(g).reward.COIN, levels: lv, tough: toughNow() }, feats = featuresFor({ map, place: 'tavern', ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: [...used, ...inn], ...rich });
+  const rich = { coin: rulesetOfTable(g).reward.COIN * coinK(g), levels: lv, tough: toughNow() }, feats = featuresFor({ map, place: 'tavern', ...(vaultOn(g) ? { hidden: false } : {}), rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: [...used, ...inn], ...rich });
   const v = secretRoom(t, g, [...inn, ...folk, ...told, ...feats].slice(0, FEATS_MAX), rich, rng, [...told, ...folk]);
   const herd = herdHere(g, { map, place: 'tavern', taken: [...used, ...inn, ...v.feats, ...v.loot], near: start, rng, stop: true, n: v.feats.length });
   hardLaid(t, g, false); sneakLaid(t, g, false); hideInScene(t, { feats: [...v.feats, ...herd], ...boxed(v.loot, false, rng) }); setSight(true); darken(t); return `Nobody here starts a fight unless provoked. About: ${folk.map(f => f.name).join('; ')}.${v.note}`;

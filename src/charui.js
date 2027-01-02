@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { gi } from './art/icons.js';
-import { flatHpOf, castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { lessOne, usedUp, flatHpOf, castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport, rulesOf } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
@@ -259,15 +259,15 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     useItem(id, itemId) {
       const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
       const u = useItem(cur); if (u.error) return { ok: false, errors: [u.error] };
-      const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? u.item : i) }); if (!r.ok) return r;
+      const r = this.edit(id, { items: lessOne(c.items, itemId) }); if (!r.ok) return r; const at = c.items.indexOf(cur), gone = usedUp(u.item);   // MD-288: with its last use it is gone; the log line keeps it for Undo
       const hd = find(id).hp && healingDice(cur); let heal = null;   // no hit points on the sheet yet: nothing to heal
       if (hd) { let t = hd.mod; const rolls = []; for (let k = 0; k < hd.n; k++) { const v = 1 + Math.floor(Math.random() * hd.d); rolls.push(v); t += v; } t = Math.max(0, t); const c2 = find(id), from = c2.hp.cur ?? c2.hp.max, r2 = changeHp(c2, 'heal', t); if (!r2.error) { c2.hp = r2.hp; heal = { from, to: r2.hp.cur, total: t, rolls }; } }
-      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${hd.n}d${hd.d}${hd.mod ? (hd.mod > 0 ? '+' : '') + hd.mod : ''}: ${heal.rolls.join('+')}${hd.mod ? (hd.mod > 0 ? ' +' : ' ') + hd.mod : ''}) → ${heal.to}/${find(id).hp.max}` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
+      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${hd.n}d${hd.d}${hd.mod ? (hd.mod > 0 ? '+' : '') + hd.mod : ''}: ${heal.rolls.join('+')}${hd.mod ? (hd.mod > 0 ? ' +' : ' ') + hd.mod : ''}) → ${heal.to}/${find(id).hp.max}` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(gone ? { gone: cur, at } : {}), ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
     },
     undoUse(id, entryId) {
       const c = find(id); const e = c && (c.log || []).find(x => x.id === entryId); if (!e || !e.data || e.data.kind !== 'use' || e.undone) return { ok: false, errors: ['Nothing to undo'] };
-      const cur = (c.items || []).find(i => i.id === e.data.item); if (!cur) return { ok: false, errors: ['The item is gone'] };
-      const patch = { items: c.items.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i), log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) };
+      const had = c.items || [], cur = had.find(i => i.id === e.data.item), { gone, at } = e.data; if (!cur && !gone) return { ok: false, errors: ['The item is gone'] };
+      const patch = { items: cur ? had.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i) : [...had.slice(0, at), gone, ...had.slice(at)], log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) };
       if (e.data.heal) patch.hp = { ...c.hp, cur: e.data.heal.from };
       const r = this.edit(id, patch); return r;
     },
@@ -730,10 +730,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (needsKit(c) && !view.editItem) { const kit = btn(`Give ${c.class} starting gear`, 'pri', () => { const snap = ops.snapshot(c.id), have = new Set(items.map(i => i.id)), add = startItems(c).filter(i => !have.has(i.id)), sp = (c.spells || []).length ? [] : startSpells(c); const r = ops.edit(c.id, { items: [...items, ...add], ...(sp.length ? { spells: sp } : {}) }); if (!r.ok) { note.textContent = r.errors.join('; '); return; } render(); offerUndo(`${c.name} has ${add.filter(i => i.equipped).map(i => i.name).join(', ')} ready${sp.length ? ', and spells' : ''}.`, () => { ops.restore(snap); render(); }); });
       kit.id = 'chkit'; kit.title = 'The usual weapons and armor for a new character of this class' + (startSpells(c).length && !(c.spells || []).length ? ', with cantrips and first-level spells' : ''); wrap.append(kit); }   // PD-444: for characters made before they came with gear
     const hv = packRef ? handsOf(c, packRef) : null;
+    const load = packRef && rulesetOf(c).load, ld = load && load(c, packRef);   // MD-288: what it all weighs, where the rules count pounds
+    if (ld && items.length) { const over = ld.has > ld.most, l = el('div', 'ch-hint' + (over ? ' warn' : ''), `Carries ${ld.has} of ${ld.most} lb` + (over ? '. That is too much: sell or leave something.' : '.')); l.id = 'chload'; wrap.append(l); }
+    const same = i => i.equipped || i.attuned || view.editItem === i.id || view.handsFull === i.id ? i.id : JSON.stringify([i.name, i.type, i.uses, i.usesMax, i.recharge, i.notes, i.cost, i.ability]), stacks = new Map(); for (const i of items) stacks.set(same(i), (stacks.get(same(i)) || 0) + 1); const shown = new Set();
     items.forEach((it, idx) => {
+      const k = same(it), n = stacks.get(k); if (shown.has(k)) return; shown.add(k);   // equal things are one line: its buttons act on one of them
       const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
       const ic = el('span', 'ch-ico'); ic.append(itemIcon(it.type)); ic.title = ITEM_LABELS[it.type] || 'Other';
-      const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left` + (it.recharge ? ` · back on a ${it.recharge} rest` + (it.usesMax ? ` (to ${it.usesMax})` : '') : ''))); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
+      const main = el('div', 'ch-grow'); main.append(el('b', '', n > 1 ? `${it.name} ×${n}` : it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left` + (it.recharge ? ` · back on a ${it.recharge} rest` + (it.usesMax ? ` (to ${it.usesMax})` : '') : ''))); { const lb = ld ? ld.of(it) : 0; if (lb) main.append(el('small', '', ` · ${lb} lb${n > 1 ? ' each' : ''}`)); } if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
       const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => {
         if (cb.checked && packRef && handsOf(c, packRef, { equip: it.id }).carried.some(x => x.id === it.id)) { cb.checked = false; view.handsFull = it.id; render(); return; }   // PD-365: both hands are taken: offer to put something away instead of equipping into nothing
         const r = ops.editItem(c.id, it.id, { equipped: cb.checked }); if (!r.ok) showNote(r.errors.join(' ')); render(); }; eq.append(cb, el('span', '', 'Equipped'));

@@ -56,6 +56,8 @@ export const HOUSE = {
   heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
   depth: {name: 'Deeper down or higher up', opts: {on: 'more danger, better loot', off: 'the same as on the ground'}},   // MD-139
   guests: {name: 'Guests have this long to act', opts: {mid: '45 s', short: '30 s', long: '2 min', none: 'no limit'}},   // MD-129
+  coin: {name: 'Coins and treasure', opts: {fair: 'grow with the level', rich: 'three times as much', poor: 'half as much'}},   // MD-288
+  load: {name: 'What bots carry (5e)', opts: {str: '15 pounds for each point of Strength; they leave the rest behind', free: 'as much as they like'}},   // MD-288
   nights: {name: 'A long rest between places', opts: {dusk: 'after 8 in the evening, or when half the party is down', spent: 'as soon as somebody is spent'}},   // MD-220
   quests: {name: 'People ask the party for things', opts: {on: 'yes: quests', off: 'no'}},   // MD-244
   cast: {name: 'People the party has met come back', opts: {on: 'yes, and they remember', off: 'no'}},   // MD-252
@@ -65,6 +67,8 @@ export const HOUSE = {
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };
+/** MD-288: how much of its coins the table wants, times the rule set's own. */
+export const coinK = g => ({ rich: 3, poor: .5 })[houseRule(g, 'coin')] || 1;
 export const healRule = g => (g.allow && Object.hasOwn(HEALS, g.allow.heal) && g.allow.heal) || 'sign';
 /** PD-469 house rule: searching the body of a fallen monster. */
 export const BODIES = {on: 'yes, as an action', free: 'yes, free in fights', off: 'no'};

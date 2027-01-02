@@ -1,11 +1,11 @@
 /* MD-26: how much a prize is worth, and which one (owner, 2026-12-18: rooms hold treasure, scaled to the party's level and the danger). Pure. A budget of our own, not the book's tables:
-   what a prize of the scene card holds is said for a party of level 1 at Hard (40 gp); it grows with the level to the power 1.4 and with the danger, as the monsters do.
+   what a prize of the scene card holds is said for a party of level 1 at Hard (40 gp); it grows in step with the level (MD-288: to the power 1.4 it made a party of level 15 rich beyond use) and with the danger.
    What one takes stays a few words ("a pouch of 40 gp"): table/loot.js makes the coins and the item of them. */
 import { TOUGH } from './scene.js';
 
 const mean = l => l && l.length ? l.reduce((a, b) => a + (Number(b) || 1), 0) / l.length : 1;
 /** How many times the prize of a first-level party at Hard. `tough` = the monsters' share (TOUGH). */
-export const richness = (levels, tough = TOUGH.hard) => Math.max(1, mean(levels)) ** 1.4 * (tough || TOUGH.hard) / TOUGH.hard;
+export const richness = (levels, tough = TOUGH.hard) => Math.max(1, mean(levels)) * (tough || TOUGH.hard) / TOUGH.hard;
 /** A round sum: to 5 below 100, 10 below 500, 50 below 2000, then 100. Never less than 5. */
 export const round = n => { const s = n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : 100; return Math.max(5, Math.round(n / s) * s); };
 
@@ -33,7 +33,7 @@ function prize(id, { levels = [1], tough = TOUGH.hard, less = false, more = fals
 }
 export const KINDS = ['coins', 'potion', 'dagger', 'scroll', 'cup', 'shield', 'potions'];
 /** MD-236: what lies in a secret room: [an item, something worth money], far better than a boss guards; one time in eight something for the end of the game, whatever the level. */
-const RELICS = ['a +3 longsword', 'a +3 greatsword', 'a +3 longbow', 'a +3 shield', 'a crown worth 5000 gp', 'a dragon\'s egg of gold worth 7500 gp'];
+const RELICS = ['a +3 longsword', 'a +3 greatsword', 'a +3 longbow', 'a +3 shield', 'a crown worth 1000 gp', 'a dragon\'s egg of gold worth 1500 gp'];
 export function vaultPrizes(o = {}, rng = Math.random) {
   const any = l => l[Math.floor(rng() * l.length)], best = { ...o, more: true, tough: (o.tough || TOUGH.hard) * 4, deep: (o.deep || 0) + 3 };
   return [rng() < 1 / 8 ? inCoins(any(RELICS), o.coin) : prizeOf(any(['dagger', 'shield', 'scroll', 'potions']), best), prizeOf(any(['coins', 'cup', 'cup']), best)];

@@ -1,7 +1,7 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
 import { betterGear, gearWords } from './gear.js';
-import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext } from './characters.js';
+import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext, lessOne, usedUp } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
@@ -14,7 +14,7 @@ import { lastRollOf, logMark, planRoll } from './sheetroll.js';
 import { sheetRolls, inHand } from './characters.js';
 import { charCard, publicCard } from './game/charcard.js';
 import { purseCopper, formatPurse, spend, earn } from './economy.js';
-import { sellableOf, boughtItem } from './selling.js';
+import { sellableOf, boughtItem, offerFor, listName } from './selling.js';
 import { rulesetOf } from './rulesets/index.js';
 import { randomName } from './names.js';
 
@@ -52,13 +52,16 @@ pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag
 pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
 pd.stock=(kind,level,rng=Math.random,rules)=>{ const R=rulesetOf({system:rules}); return R.stock?R.stock(kind,level,rng,listed()):[]; };   // MD-32: what a trader keeps
 pd.bedPrice=rules=>rulesetOf({system:rules}).bed||0;
-const listed=c=>{ const R=c?rulesetOf(c):{}, std=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null; return !R.priced?std:n=>R.priced(n)||(w=>w&&{...w,cp:Math.max(1,Math.round(w.cp/10))})(std(n)); };   // the prices of this character's rules; a thing they do not list goes for a tenth of the standard price
+const listed=c=>{ const R=c?rulesetOf(c):{}, std=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null; return !R.priced?(R.worth?n=>R.worth(n,m=>std(m)||std(listName(m))):std):n=>R.priced(n)||(w=>w&&{...w,cp:Math.max(1,Math.round(w.cp/10))})(std(n)); };   // the prices of this character's rules; a thing they do not list goes for a tenth of the standard price
 pd.asCarried=(cid,item)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.carried?R.carried(item):item; };   // MD-154
 pd.purseOf=cid=>{ const c=ops().find(cid); return {cp:c?purseCopper(c.purse):0,text:c?formatPurse(c.purse):''}; };
+pd.tidyPack=(cid,limit)=>{ const c=ops().find(cid); if(!c||!c.items) return []; let items=c.items.filter(i=>!usedUp(i)); const left=[], R=rulesetOf(c);   // MD-288
+  if(limit&&R.load&&!c.form){ const ld=R.load(c,packRef()), shop=listed(c), rate=i=>offerFor(i,shop)/ld.of(i), heavy=items.filter(i=>!i.equipped&&ld.of(i)>0).sort((a,b)=>rate(a)-rate(b)); let has=items.reduce((n,i)=>n+ld.of(i),0); while(has>ld.most&&heavy.length){ const i=heavy.shift(); has-=ld.of(i); left.push(i); } items=items.filter(i=>!left.includes(i)); }
+  if(items.length!==c.items.length&&ops().edit(cid,{items}).ok) save(); return left.map(i=>i.name); };
 pd.sellable=cid=>sellableOf(ops().find(cid),listed(ops().find(cid)));
 pd.shopping=(cid,f,price,torches=0,buys=false)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed(c)),price,torches,buys,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
 pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
-pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
+pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell'&&d.items) return {ok:d.items.filter(x=>ops().sell(cid,x.id,x.cp).ok).length===d.items.length}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,pd.asCarried(cid,boughtItem(d)),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form||pd.powersOf(cid).some(p=>p.kind==='mend')) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?once('s:',c,()=>spellsReady(c,packRef(),poolsOf(c))):[]; };   // PD-413: the palette
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
@@ -79,7 +82,7 @@ pd.castHeal=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell
 pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
 const potionOf=cid=>{ const c=ops().find(cid); return c&&!c.form&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
 pd.castWord=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
-pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); const h=healingDice(it)||{n:2,d:4,mod:2}; return {ok:!!(r&&r.ok),dice:`${h.n}d${h.d}+${h.mod}`}; };   // a potion handed to someone else: spends a use without healing its owner
+pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:lessOne(c.items,it.id)}); save(); const h=healingDice(it)||{n:2,d:4,mod:2}; return {ok:!!(r&&r.ok),dice:`${h.n}d${h.d}+${h.mod}`}; };   // a potion handed to someone else: spends a use without healing its owner
 pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 pd.monsterPool=monsterPool;   // PD-342 E2: every monster record of the table's rules, for scene population

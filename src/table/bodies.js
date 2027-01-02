@@ -4,7 +4,7 @@
 import { kindName } from './kinds.js';   // MD-285
 import { activeKey, isOut, isMonsterKey } from './turns.js';
 import { seen } from '../map/grid.js';
-import { bodyRule } from './allow.js';
+import { coinK, bodyRule } from './allow.js';
 import { tell } from './events.js';
 import { bodyLoot } from './bodyloot.js';
 import { inCoins } from '../map/treasure.js';
@@ -72,6 +72,6 @@ export function tickBodies(t, g, pd, rng = Math.random) {
     const cr = mon ? crNum(mon.cr) : 0, leader = cr >= 3 && fight.every(k => crNum((find(k) || {}).cr) <= cr);
     const k = `${(t.meta && t.meta.roomId) || 'x'}|${b.id}`, r = rolled.get(k) || bodyLoot(mon || { name: baseName(b.key), type: '', cr: 0 }, rng, { leader });
     rolled.set(k, r);
-    if (t.submit('g/searched', { id: b.id, req: b.ask.id, found: r.found.map(w => inCoins(w, rulesetOfTable(g).reward.COIN)), line: r.line })) sent.add(tag);
+    if (t.submit('g/searched', { id: b.id, req: b.ask.id, found: r.found.map(w => inCoins(w, rulesetOfTable(g).reward.COIN * coinK(g))), line: r.line })) sent.add(tag);
   }
 }

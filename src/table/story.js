@@ -1,7 +1,7 @@
 /* MD-33: the story the party is in (docs/design/stories.md). Two parts:
    public, g.story = {list: [{id, title, of, notes: [{how, from, at, text}], foe?, end?}]}: what has been found, the story of now last; op g/story, from the DM only.
    On the DM's device alone, md.table.story.<room> = {plan, had, since, hunt, key, on, thanked}: every clue to come, the villain and the end (map/stories.js), `owe` = {story id: what is said in thanks for it, '' = nothing}, and `key`, the villain's token once it is laid out; `on` = the token that carries the next clue, found when its body is searched; `thanked` = the stories somebody has said thanks for. How far the story is = the notes in g.story, so going back in time takes it back too. */
-import { houseRule, bodyRule } from './allow.js';
+import { coinK, houseRule, bodyRule } from './allow.js';
 import { featsOn } from './feats.js';
 import { tell } from './events.js';
 import { anyPrize } from '../map/treasure.js';
@@ -77,7 +77,7 @@ export const clueCarried = (t, key) => keep(t, { ...load(t), on: key });
 /** At a stop: somebody the party talked to in a story that ended well is here, says thanks and hands something over, once for each story. A feature `f9` for the DM's record, or null. */
 export function thanksAt(t, g, { map, taken = [], levels = [1], rng = Math.random }) {
   if (!storyOn(g)) return null; const r = load(t), done = r.thanked || [], words = x => Object.hasOwn(r.owe || {}, x.id) ? r.owe[x.id] : thanksFor(x.title), s = ((g.story || {}).list || []).find(x => x.end && !x.drop && !done.includes(x.id) && words(x) && x.notes.some(n => n.how === 'who')); if (!s) return null;
-  const f = clueAt({ map, rng, taken, loot: anyPrize({ levels, coin: rulesetOfTable(g).reward.COIN, less: true }, rng), clue: { how: 'who', name: s.notes.find(n => n.how === 'who').from, look: 'Waves with both hands. You have met before.', text: words(s) } }); if (!f) return null;
+  const f = clueAt({ map, rng, taken, loot: anyPrize({ levels, coin: rulesetOfTable(g).reward.COIN * coinK(g), less: true }, rng), clue: { how: 'who', name: s.notes.find(n => n.how === 'who').from, look: 'Waves with both hands. You have met before.', text: words(s) } }); if (!f) return null;
   keep(t, { ...r, thanked: [...done, s.id].slice(-20) }); return { ...f, id: 'f9' };
 }
 const at = g => str(((g.map || {}).label || '').split(',')[0], 40);

@@ -1,7 +1,7 @@
 /* MD-244: quests on the DM's device (docs/design/quests.md): who asks, what waits at the goal, when it is done and who pays. What everybody knows is g.quests (questlist.js); the rest stays here, md.table.quests.<room> =
    {had: [templates], laid?: {tpl, place, name, text, pay}: somebody here would ask, told: {quest id: {tpl, name}}, n: new places without anybody asking}. */
 import { host } from './host.js';
-import { houseRule } from './allow.js';
+import { coinK, houseRule } from './allow.js';
 import { featsOn, capFirst } from './feats.js';
 import { questsOf, openQuests, OPEN_MOST } from './questlist.js';
 import { loadWorld, hearOf, sayHeard } from './journey.js';
@@ -38,7 +38,7 @@ export function questScene(t, g, { map, taken = [], fight = true, levels = [1], 
   const many = openQuests(g).length; r.n = (r.n | 0) + 1; if (many >= OPEN_MOST || out.length || rng() >= (fight ? .2 : .7) + (many ? 0 : .1 * r.n)) { keep(t, r); return out; }
   const q = makeQuest(rng, { had: r.had, written: fight, newName: namer }), T = q && questOf(q.tpl); if (!T) { keep(t, r); return out; }
   const clue = fight ? { how: 'note', name: T.note[0], look: T.note[1], text: T.note[2] } : { how: 'who', name: q.name, look: 'Looks at you as if you could help.', text: T.ask };
-  if (lay('f7', clue)) { r.laid = { ...q, text: clue.text, name: clue.name, pay: prizeOf('coins', { levels, coin: rulesetOfTable(g).reward.COIN, more: true }) }; r.n = 0; } keep(t, r); return out;
+  if (lay('f7', clue)) { r.laid = { ...q, text: clue.text, name: clue.name, pay: prizeOf('coins', { levels, coin: rulesetOfTable(g).reward.COIN * coinK(g), more: true }) }; r.n = 0; } keep(t, r); return out;
 }
 const upOnes = g => Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying || {})[k] && !isOut(g, k));
 const homeOf = (t, q) => ((loadWorld(t).nodes[q.home] || {}).name || '').split(',')[0].replace(/^the /i, '');

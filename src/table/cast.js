@@ -2,7 +2,7 @@
    {cast: [the campaign's people, map/cast.js], folk: {id: {small?: {name, trade, look}, feels, at, last: new places when last met, said: [lines], met, heir?: the heir has taken over, dead?}}, n: new places since somebody came back,
     laid: [{id, name, text, i?}]: who stands here now, held?: {id, name, look, st: 'held' | 'seen' | 'dead'}: the captive of this place}. */
 import { featsOn } from './feats.js';
-import { houseRule } from './allow.js';
+import { coinK, houseRule } from './allow.js';
 import { folkOf } from './folklist.js';
 import { isDead, plainName } from './npc.js';
 import { loadWorld } from './journey.js';
@@ -61,7 +61,7 @@ export function castScene(t, g, { map, taken = [], levels = [1], rng = Math.rand
     const line = p.heir && !f.said.includes(-1) ? { t: p.heir.says, i: -1 } : p.lines ? nextLine(p, { known, feels: f.feels, said: f.said }) : smallLine(f.feels, f.at, f.said, rng); if (line) can.push({ p, line, small: !p.lines, feels: f.feels });
   }
   if (!can.length || rng() >= .3 + .15 * r.n) return null; const main = can.filter(x => !x.small), pool = main.length && rng() < .6 ? main : can, { p, line, small, feels } = pool[Math.floor(rng() * pool.length)];
-  const loot = small && feels === 'helped' ? anyPrize({ levels, coin: rulesetOfTable(g).reward.COIN, less: true }, rng) : '', met = recOf(r, p.id).met || small, f = clueAt({ map, rng, taken, loot, clue: { how: 'who', name: p.name, look: met ? s(`You know this face. ${p.look}`, 140) : p.look || 'Looks as if there is something to tell.', text: line.t } }); if (!f) return null;
+  const loot = small && feels === 'helped' ? anyPrize({ levels, coin: rulesetOfTable(g).reward.COIN * coinK(g), less: true }, rng) : '', met = recOf(r, p.id).met || small, f = clueAt({ map, rng, taken, loot, clue: { how: 'who', name: p.name, look: met ? s(`You know this face. ${p.look}`, 140) : p.look || 'Looks as if there is something to tell.', text: line.t } }); if (!f) return null;
   keep(t, { ...r, n: 0, laid: [{ id: p.id, name: p.name, text: line.t, i: line.i }] }); return { ...f, id: 'fa', dc: 1 };
 }
 /** The captive of a new place: now and then it is somebody they know. `who`: the person made up for it (map/people.js); the same, or another. */
