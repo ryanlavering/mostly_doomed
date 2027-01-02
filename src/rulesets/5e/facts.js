@@ -7,7 +7,7 @@ import { powersOf } from './powers.js';
 import { formsFor, attackWords } from './shape.js';
 import { nerveOf, heedOf } from './nerve.js';
 import { settle } from './settle.js';
-import { SHEETS, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
+import { SHEETS, scoreOf, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
 import { acOf, speedBonusOf } from '../../armor.js';
 import { choicesDue } from '../../rules.js';
 import { cleanConds, speedAdvice } from '../../dmkit.js';
@@ -100,5 +100,5 @@ function head(c, ref) {
   };
 }
 /** MD-288: {has, most, of(item)} in pounds. */
-function load(c, ref) { const std = n => { const l = listName(n).toLowerCase(); return ref && ref.shop ? ref.shop(l, 40).find(w => w.name.toLowerCase() === l) || null : null; }; return loadOf(c, Number((c.stats || {}).str) || 10, std); }
+function load(c, ref) { const std = n => { const l = listName(n).toLowerCase(); return ref && ref.shop ? ref.shop(l, 40).find(w => w.name.toLowerCase() === l) || null : null; }; return loadOf(c, scoreOf(c, 'str') || 10, std); }
 export default { load, worth: worthOf, shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
